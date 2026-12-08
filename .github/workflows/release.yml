@@ -1,0 +1,155 @@
+# Releases every integration whose version in connector.json has no tag yet, and publishes a new
+# signed index; also publishes a new index when withdrawn.json changes.
+#
+# The integrations are tested and packed by test.yml first. The signing job runs in the
+# `marketplace` environment, which holds the signing key and waits for a maintainer's approval. It
+# packs the releases again from the same commit, signs them only when they are identical to the
+# ones tested, and publishes them under the tags <key>/v<version>, with the index under the tag
+# `index`. Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      keys: ${{ steps.plan.outputs.keys }}
+      withdrawn: ${{ steps.plan.outputs.withdrawn }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version: 1.27.4
+          cache: false
+      - name: Install the tools
+        run: scripts/install-tools.sh
+      - name: What to release
+        id: plan
+        run: |
+          keys=$(integrations unreleased | paste -sd, -)
+          withdrawn=false
+          if ! git diff --quiet HEAD^ HEAD -- withdrawn.json; then
+            withdrawn=true
+          fi
+          echo "To release: ${keys:-nothing}. Withdrawals changed: $withdrawn"
+          echo "keys=$keys" >> "$GITHUB_OUTPUT"
+          echo "withdrawn=$withdrawn" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: plan
+    if: needs.plan.outputs.keys != ''
+    uses: ./.github/workflows/test.yml
+    with:
+      select: -keys ${{ needs.plan.outputs.keys }}
+      base: HEAD^
+
+  sign:
+    needs: [plan, tests]
+    if: >-
+      always() && needs.plan.result == 'success' &&
+      (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.withdrawn == 'true'))
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: write  # create the release tags and upload their files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version: 1.27.4
+          cache: false
+      - name: Install the tools
+        run: scripts/install-tools.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: needs.plan.outputs.keys != ''
+        with:
+          name: release-build
+          path: .
+      - name: Pack again and compare with the tested releases
+        if: needs.plan.outputs.keys != ''
+        env:
+          KEYS: ${{ needs.plan.outputs.keys }}
+          REPO: ${{ github.server_url }}/${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          scripts/pack.sh signed ${KEYS//,/ }
+          for doc in signed/*.release.json; do
+            tested=dist/$(basename "$doc")
+            if ! cmp -s <(jq -S '{files, digest, bundle}' "$doc") <(jq -S '{files, digest, bundle}' "$tested"); then
+              echo "$(basename "$doc") differs from the release that was tested" >&2
+              exit 1
+            fi
+          done
+      - name: Sign the releases
+        if: needs.plan.outputs.keys != ''
+        env:
+          INCENTRU_MARKETPLACE_SIGNING_KEY: ${{ secrets.INCENTRU_MARKETPLACE_SIGNING_KEY }}
+        run: integrations sign signed/*.release.json
+      - name: Publish the releases
+        if: needs.plan.outputs.keys != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYS: ${{ needs.plan.outputs.keys }}
+        run: |
+          for k in ${KEYS//,/ }; do
+            dir=integrations/$k
+            v=$(jq -r .version "$dir/connector.json")
+            name=$(jq -r .name "$dir/connector.json")
+            logo=$dir/$(jq -r .logo "$dir/connector.json")
+            files=("signed/$k-$v.tar.gz" "signed/$k-$v.release.json" "signed/$k-$v.release.json.sig" "$logo")
+            if gh release view "$k/v$v" > /dev/null 2>&1; then
+              # When this job is re-run, the releases an earlier attempt created get this run's files,
+              # so every release matches the index this run publishes.
+              gh release upload "$k/v$v" "${files[@]}" --clobber
+              continue
+            fi
+            awk -v h="## $v" '$0 == h {on = 1; next} /^## / {on = 0} on' "$dir/CHANGELOG.md" > "$RUNNER_TEMP/notes.md"
+            gh release create "$k/v$v" --target "$GITHUB_SHA" --title "$name $v" --notes-file "$RUNNER_TEMP/notes.md" \
+              --latest=false "${files[@]}"
+          done
+      - name: Build the index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p releases previous index
+          if compgen -G 'signed/*.release.json' > /dev/null; then
+            cp signed/*.release.json signed/*.release.json.sig releases/
+          fi
+          previous=()
+          if gh release view index > /dev/null 2>&1; then
+            gh release download index -p 'index.json*' -D previous
+            previous=(-previous previous/index.json)
+          fi
+          integrations index -releases releases -withdrawn withdrawn.json "${previous[@]}" -out index
+      - name: Sign the index
+        env:
+          INCENTRU_MARKETPLACE_SIGNING_KEY: ${{ secrets.INCENTRU_MARKETPLACE_SIGNING_KEY }}
+        run: integrations sign index/index.json
+      - name: Publish the index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          integrations verify -index index/index.json
+          if gh release view index > /dev/null 2>&1; then
+            gh release upload index index/index.json index/index.json.sig --clobber
+          else
+            gh release create index --target "$GITHUB_SHA" --title Index \
+              --notes "The signed index of every integration release." --latest=false index/index.json index/index.json.sig
+          fi

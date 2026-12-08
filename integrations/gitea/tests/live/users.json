@@ -1,0 +1,20 @@
+{
+  "description": "Create, find, suspend, unsuspend and delete a user",
+  "connection": {"base_url": "${GITEA_URL}", "organisation": "${GITEA_ORG}"},
+  "secrets": {"token": "${GITEA_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"username": "example-admin", "is_admin": true}}},
+    {"action": "create_user", "input": {"username": "ann-${run}", "email": "ann-${run}@example.org", "password": "Example-pass-1", "full_name": "Ann Example", "must_change_password": false},
+     "expect": {"output": {"username": "ann-${run}", "created": true}}},
+    {"action": "find_user", "input": {"username": "ann-${run}"},
+     "expect": {"output": {"found": true, "username": "ann-${run}", "email": "ann-${run}@example.org", "full_name": "Ann Example", "suspended": false}}},
+    {"action": "search_users", "input": {"query": "ann-${run}"}, "expect": {"output": {"count": 1, "/users/0/username": "ann-${run}"}}},
+    {"action": "suspend_user", "input": {"username": "ann-${run}"}, "expect": {"output": {"suspended": true}}},
+    {"action": "find_user", "input": {"username": "ann-${run}"}, "expect": {"output": {"suspended": true}}},
+    {"action": "unsuspend_user", "input": {"username": "ann-${run}"}, "expect": {"output": {"suspended": false}}},
+    {"action": "find_user", "input": {"username": "ann-${run}"}, "expect": {"output": {"suspended": false}}},
+    {"action": "delete_user", "input": {"username": "ann-${run}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "find_user", "input": {"username": "ann-${run}"}, "expect": {"output": {"found": false}}}
+  ],
+  "cleanup": [{"action": "delete_user", "input": {"username": "ann-${run}", "purge": true}}]
+}

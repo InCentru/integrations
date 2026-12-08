@@ -1,0 +1,25 @@
+{
+  "description": "Create, read, change, disable, find and delete a user, and set a password",
+  "connection": {"server_url": "${KEYCLOAK_URL}", "realm": "example", "client_id": "incentru"},
+  "secrets": {"client_secret": "${KEYCLOAK_CLIENT_SECRET}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"realm": "example"}}},
+    {"action": "create_user", "save": {"user": "/user_id"},
+     "input": {"username": "ann-${run}", "email": "ann-${run}@example.org", "first_name": "Ann", "last_name": "Example"}},
+    {"action": "get_user", "input": {"user_id": "${user}"},
+     "expect": {"output": {"/user/username": "ann-${run}", "/user/email": "ann-${run}@example.org", "/user/firstName": "Ann", "/user/enabled": true}}},
+    {"action": "update_user", "input": {"user_id": "${user}", "changes": {"firstName": "Anna", "attributes": {"dept": ["IT"]}}}},
+    {"action": "get_user", "input": {"user_id": "${user}"},
+     "expect": {"output": {"/user/firstName": "Anna", "/user/attributes/dept": ["IT"]}}},
+    {"action": "disable_user", "input": {"user_id": "${user}"}},
+    {"action": "get_user", "input": {"user_id": "${user}"}, "expect": {"output": {"/user/enabled": false}}},
+    {"action": "enable_user", "input": {"user_id": "${user}"}},
+    {"action": "get_user", "input": {"user_id": "${user}"}, "expect": {"output": {"/user/enabled": true}}},
+    {"action": "list_users", "input": {"search": "ann-${run}"}, "expect": {"output": {"/rows/0/id": "${user}"}}},
+    {"action": "set_password", "input": {"user_id": "${user}", "password": "Example-pass-1", "temporary": false}},
+    {"action": "set_password", "input": {"user_id": "${user}", "password": ""}, "expect": {"error_code": "invalid_input"}},
+    {"action": "delete_user", "input": {"user_id": "${user}"}},
+    {"action": "get_user", "input": {"user_id": "${user}"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "delete_user", "input": {"user_id": "${user}"}}]
+}

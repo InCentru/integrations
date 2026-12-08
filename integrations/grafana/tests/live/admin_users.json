@@ -1,0 +1,42 @@
+{
+  "description": "With an admin login: create a user, find and list it, change its role, disable and enable it, and manage its team membership",
+  "connection": {"base_url": "${GRAFANA_URL}", "username": "${GRAFANA_ADMIN_USER}"},
+  "secrets": {"password": "${GRAFANA_ADMIN_PASSWORD}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true}}},
+    {"action": "create_user", "save": {"user": "/user_id"},
+     "input": {"email": "ann-${run}@example.org", "login": "ann-${run}", "name": "Ann Example", "password": "Example-pass-1", "role": "Editor"},
+     "expect": {"output": {"created": true}}},
+    {"action": "create_user", "input": {"email": "ann-${run}@example.org", "login": "ann-${run}", "password": "Example-pass-1"},
+     "expect": {"error_code": "permanent"}},
+    {"action": "find_user", "input": {"login_or_email": "ANN-${run}@example.org"},
+     "expect": {"output": {"found": true, "user_id": "${user}", "login": "ann-${run}", "email": "ann-${run}@example.org", "name": "Ann Example", "role": "Editor", "disabled": false}}},
+    {"action": "find_user", "input": {"login_or_email": "nobody-${run}@example.org"}, "expect": {"output": {"found": false}}},
+    {"action": "list_users", "input": {"query": "ann-${run}"},
+     "expect": {"output": {"count": 1, "/users/0/user_id": "${user}", "/users/0/login": "ann-${run}"}}},
+    {"action": "set_role", "input": {"user_id": "${user}", "role": "Viewer"}, "expect": {"output": {"role": "Viewer"}}},
+    {"action": "find_user", "input": {"login_or_email": "ann-${run}"}, "expect": {"output": {"role": "Viewer"}}},
+    {"action": "set_role", "input": {"user_id": "${user}", "role": "Owner"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "disable_user", "input": {"user_id": "${user}"}, "expect": {"output": {"disabled": true}}},
+    {"action": "find_user", "input": {"login_or_email": "ann-${run}"}, "expect": {"output": {"disabled": true}}},
+    {"action": "enable_user", "input": {"user_id": "${user}"}, "expect": {"output": {"disabled": false}}},
+    {"action": "find_user", "input": {"login_or_email": "ann-${run}"}, "expect": {"output": {"disabled": false}}},
+    {"action": "list_teams", "input": {"query": "Example Platform"},
+     "expect": {"output": {"count": 1, "/teams/0/name": "Example Platform"}}},
+    {"action": "add_to_team", "input": {"team": "Example Platform", "user_id": "${user}"}, "expect": {"output": {"added": true}}},
+    {"action": "add_to_team", "input": {"team": "Example Platform", "user_id": "${user}"}, "expect": {"output": {"added": true}}},
+    {"action": "list_teams", "input": {"query": "Example Platform"}, "expect": {"output": {"/teams/0/member_count": 2}}},
+    {"action": "remove_from_team", "input": {"team": "Example Platform", "user_id": "${user}"}, "expect": {"output": {"removed": true}}},
+    {"action": "remove_from_team", "input": {"team": "Example Platform", "user_id": "${user}"}, "expect": {"output": {"removed": true}}},
+    {"action": "list_teams", "input": {"query": "Example Platform"}, "expect": {"output": {"/teams/0/member_count": 1}}},
+    {"action": "add_to_team", "input": {"team": "No Such Team ${run}", "user_id": "${user}"}, "expect": {"error_code": "not_found"}},
+    {"action": "remove_from_team", "input": {"team": "No Such Team ${run}", "user_id": "${user}"}, "expect": {"error_code": "not_found"}},
+    {"action": "remove_from_org", "input": {"user_id": "${user}"}, "expect": {"output": {"removed": true}}},
+    {"action": "find_user", "input": {"login_or_email": "ann-${run}"}, "expect": {"output": {"found": false}}},
+    {"action": "disable_user", "input": {"user_id": "999999"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [
+    {"action": "remove_from_team", "input": {"team": "Example Platform", "user_id": "${user}"}},
+    {"action": "remove_from_org", "input": {"user_id": "${user}"}}
+  ]
+}

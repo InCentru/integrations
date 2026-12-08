@@ -1,0 +1,25 @@
+{
+  "description": "Create, read, find and deactivate a user",
+  "connection": {"base_url": "${MATRIX_URL}", "server_name": "example.org"},
+  "secrets": {"access_token": "${MATRIX_TOKEN}"},
+  "steps": [
+    {"action": "create_user", "input": {"user": "ann-${run}", "password": "Example-pass-1", "display_name": "Ann Example", "email": "ann-${run}@example.org"},
+     "expect": {"output": {"user_id": "@ann-${run}:example.org", "created": true}}},
+    {"action": "get_user", "input": {"user": "ann-${run}"},
+     "expect": {"output": {"found": true, "user_id": "@ann-${run}:example.org", "display_name": "Ann Example", "admin": false, "deactivated": false, "/emails/0": "ann-${run}@example.org"}}},
+    {"action": "create_user", "input": {"user": "@ann-${run}:example.org", "display_name": "Anna Example", "admin": true},
+     "expect": {"output": {"created": false}}},
+    {"action": "get_user", "input": {"user": "@ann-${run}:example.org"},
+     "expect": {"output": {"display_name": "Anna Example", "admin": true}}},
+    {"action": "list_users", "input": {"query": "ann-${run}"},
+     "expect": {"output": {"count": 1, "/users/0/user_id": "@ann-${run}:example.org", "/users/0/display_name": "Anna Example"}}},
+    {"action": "list_users", "input": {"limit": 1}, "expect": {"output": {"count": 1}}},
+    {"action": "deactivate_user", "input": {"user": "ann-${run}"},
+     "expect": {"output": {"user_id": "@ann-${run}:example.org", "deactivated": true}}},
+    {"action": "get_user", "input": {"user": "ann-${run}"}, "expect": {"output": {"found": true, "deactivated": true}}},
+    {"action": "list_users", "input": {"query": "ann-${run}"}, "expect": {"output": {"count": 0}}},
+    {"action": "list_users", "input": {"query": "ann-${run}", "deactivated": true}, "expect": {"output": {"count": 1}}},
+    {"action": "get_user", "input": {"user": "nobody-${run}"}, "expect": {"output": {"found": false}}}
+  ],
+  "cleanup": [{"action": "deactivate_user", "input": {"user": "ann-${run}"}}]
+}
