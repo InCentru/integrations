@@ -2,4 +2,4 @@
 
 ## 1.1.0
 
-First release. The webhook address may also be an http:// address on this machine (127.0.0.1 or localhost), for a local relay or a test server.
+First release. The webhook address may also be an http:// address with a port on this machine (127.0.0.1 or localhost), for a local relay or a test server.

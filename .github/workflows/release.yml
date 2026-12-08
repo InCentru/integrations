@@ -113,9 +113,16 @@ jobs:
             v=$(jq -r .version "$dir/connector.json")
             name=$(jq -r .name "$dir/connector.json")
             logo=$dir/$(jq -r .logo "$dir/connector.json")
+            files=("signed/$k-$v.tar.gz" "signed/$k-$v.release.json" "signed/$k-$v.release.json.sig" "$logo")
+            if gh release view "$k/v$v" > /dev/null 2>&1; then
+              # When this job is re-run, the releases an earlier attempt created get this run's files,
+              # so every release matches the index this run publishes.
+              gh release upload "$k/v$v" "${files[@]}" --clobber
+              continue
+            fi
             awk -v h="## $v" '$0 == h {on = 1; next} /^## / {on = 0} on' "$dir/CHANGELOG.md" > "$RUNNER_TEMP/notes.md"
             gh release create "$k/v$v" --target "$GITHUB_SHA" --title "$name $v" --notes-file "$RUNNER_TEMP/notes.md" \
-              --latest=false "signed/$k-$v.tar.gz" "signed/$k-$v.release.json" "signed/$k-$v.release.json.sig" "$logo"
+              --latest=false "${files[@]}"
           done
       - name: Build the index
         env:
