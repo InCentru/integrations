@@ -5,6 +5,8 @@ work with one system (a directory, a help desk, a chat tool and so on). Every in
 versioned, tested against fixtures and, where a system can run in a container, against real
 versions of it, and released with a signature that incentru checks before it installs anything.
 
+Browse them in the marketplace: <https://marketplace.incentru.com>.
+
 An integration is a [declarative module](https://github.com/InCentru/incentru/blob/main/docs/connector-language.md)
 or a [WebAssembly module](https://github.com/InCentru/incentru/blob/main/docs/wasm-connectors.md),
 and nothing else: no native programs, no scripts, no external servers. Installing one never runs
