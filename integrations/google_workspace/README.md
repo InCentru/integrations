@@ -29,7 +29,7 @@ Key `google_workspace`, declarative module, version 1.1.0, published by incentru
 | `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account, shown in the Admin console under Account settings. "my_customer" when empty. |
 | `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. All domains when empty. |
 | `base_url` (API address) | url | advanced | Only to reach the Directory API through a proxy or a test server; https://admin.googleapis.com/admin/directory/v1 when empty. |
-| `auth_url` (Token address) | url | advanced | Only to get tokens through a proxy or a test server; https://oauth2.googleapis.com/token when empty. |
+| `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server; https://oauth2.googleapis.com/token when empty. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
 
 **Actions**
