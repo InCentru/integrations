@@ -1,0 +1,59 @@
+# Redmine
+
+Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.
+
+<!-- generated below: do not edit -->
+
+<a id="redmine"></a>
+
+## Reference
+
+Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.
+
+Key `redmine`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+
+**Setup**
+
+1. Under Administration, Settings, API, switch on the REST web service.
+2. Create a Redmine user for incentru. Make it an administrator if it should manage users; otherwise a member of the projects it works in is enough.
+3. Signed in as that user, open My account and show the API access key.
+4. Give the server address and the key in the connection.
+
+**Connection fields**
+
+| Field | Type | | What it is |
+|---|---|---|---|
+| `base_url` (Server address) | url | required | The address of your Redmine server, without a path. |
+| `api_key` (API key) | string | required, secret | The REST API key of the Redmine user incentru acts as, shown on that user's My account page. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty. |
+| `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
+
+**Actions**
+
+| Action | | What it does |
+|---|---|---|
+| `add_project_member` (Add a project member) | changes | Adds a user to a project with a role. Nothing changes if they already are a member. |
+| `create_issue` (Create an issue) | changes | Creates an issue in a project, with an optional tracker, priority and assignee. |
+| `create_user` (Create a user) | changes | Creates a Redmine user. A password is generated unless one is given. |
+| `find_user` (Find a user) | reads | Finds the user whose login or email is the one given. |
+| `get_issue` (Get an issue) | reads | Reads one issue: title, text, status, tracker, priority, author and assignee. |
+| `list_projects` (List projects) | reads | Lists the projects, a page at a time. |
+| `lock_user` (Lock a user) | changes | Locks a user so that they can no longer sign in. |
+| `remove_project_member` (Remove a project member) | changes | Removes a user from a project. Nothing changes if they are not a member. |
+| `unlock_user` (Unlock a user) | changes | Unlocks a locked user so that they can sign in again. |
+| `update_issue` (Update an issue) | changes | Adds a note to an issue, or changes its status, priority or assignee. |
+
+**Privacy defaults** on this connector's connections
+
+- personal: `assigned_to`, `author`, `email`, `first_name`, `last_name`, `name`
+- identifier: `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`
+- text: `description`, `subject`
+- organisational: `added`, `done_ratio`, `found`, `priority`, `removed`, `role`, `status`, `tracker`
+- holds text people outside an AI session can write
+
+## Tested with
+
+- Redmine API REST, with fixtures, not live
+
+The compatibility report of each release lists the results with their dates.

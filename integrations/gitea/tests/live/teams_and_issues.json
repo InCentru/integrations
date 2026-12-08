@@ -1,0 +1,20 @@
+{
+  "description": "Organisation members and teams, adding and removing a team member, and creating an issue",
+  "connection": {"base_url": "${GITEA_URL}", "organisation": "${GITEA_ORG}"},
+  "secrets": {"token": "${GITEA_TOKEN}"},
+  "steps": [
+    {"action": "create_user", "input": {"username": "bob-${run}", "email": "bob-${run}@example.org", "password": "Example-pass-1", "must_change_password": false}},
+    {"action": "list_org_members", "expect": {"output": {"/members/0/username": "example-admin"}}},
+    {"action": "list_teams", "expect": {"output": {"count": 2}}},
+    {"action": "list_teams", "input": {"organisation": "example-org", "limit": 1}, "expect": {"output": {"count": 1, "next_page": 2}}},
+    {"action": "add_to_team", "input": {"team": "developers", "username": "bob-${run}"}, "expect": {"output": {"added": true}}},
+    {"action": "add_to_team", "input": {"team": "no-such-team-${run}", "username": "bob-${run}"}, "expect": {"error_code": "not_found"}},
+    {"action": "remove_from_team", "input": {"team": "developers", "username": "bob-${run}"}, "expect": {"output": {"removed": true}}},
+    {"action": "remove_from_team", "input": {"team": "no-such-team-${run}", "username": "bob-${run}"}, "expect": {"error_code": "not_found"}},
+    {"action": "create_issue", "input": {"repository": "example-repo", "title": "Check ${run}", "body": "Created by a test"},
+     "expect": {"output": {"created": true}}},
+    {"action": "create_issue", "input": {"repository": "example-org/example-repo", "title": "Check again ${run}"}, "expect": {"output": {"created": true}}},
+    {"action": "create_issue", "input": {"repository": "example-org/no-such-repo-${run}", "title": "x"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "delete_user", "input": {"username": "bob-${run}", "purge": true}}]
+}

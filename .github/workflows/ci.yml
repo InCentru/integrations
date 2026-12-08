@@ -1,0 +1,22 @@
+# Tests the integrations a pull request changes, or all of them when incentru.version or the
+# workflows change. See test.yml for what runs.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+    with:
+      select: ${{ github.event_name == 'pull_request' && format('-changed origin/{0}', github.base_ref) || '-all' }}
+      base: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^' }}

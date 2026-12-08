@@ -1,0 +1,30 @@
+{
+  "description": "Add, invite and remove users in a room, and list its members",
+  "connection": {"base_url": "${MATRIX_URL}", "server_name": "example.org"},
+  "secrets": {"access_token": "${MATRIX_TOKEN}"},
+  "steps": [
+    {"action": "create_user", "input": {"user": "bea-${run}", "password": "Example-pass-1"}},
+    {"action": "create_user", "input": {"user": "cal-${run}", "password": "Example-pass-1"}},
+    {"action": "add_to_room", "input": {"room": "${MATRIX_ROOM}", "user": "bea-${run}"},
+     "expect": {"output": {"room_id": "${MATRIX_ROOM}", "user_id": "@bea-${run}:example.org", "added": true}}},
+    {"action": "list_room_members", "input": {"room": "${MATRIX_ROOM}"},
+     "expect": {"output": {"room_id": "${MATRIX_ROOM}", "count": 2}}},
+    {"action": "list_room_members", "input": {"room": "${MATRIX_ALIAS}"}, "expect": {"output": {"room_id": "${MATRIX_ROOM}", "count": 2}}},
+    {"action": "remove_from_room", "input": {"room": "${MATRIX_ROOM}", "user": "bea-${run}", "reason": "test ${run}"},
+     "expect": {"output": {"user_id": "@bea-${run}:example.org", "removed": true}}},
+    {"action": "list_room_members", "input": {"room": "${MATRIX_ROOM}"}, "expect": {"output": {"count": 1}}},
+    {"action": "invite_to_room", "input": {"room": "${MATRIX_ROOM}", "user": "cal-${run}"},
+     "expect": {"output": {"room_id": "${MATRIX_ROOM}", "user_id": "@cal-${run}:example.org", "invited": true}}},
+    {"action": "invite_to_room", "input": {"room": "${MATRIX_ALIAS}", "user": "bea-${run}"},
+     "expect": {"output": {"room_id": "${MATRIX_ROOM}", "invited": true}}},
+    {"action": "add_to_room", "input": {"room": "${MATRIX_ROOM}", "user": "cal-${run}"}, "expect": {"output": {"added": true}}},
+    {"action": "invite_to_room", "input": {"room": "${MATRIX_ROOM}", "user": "cal-${run}"}, "expect": {"output": {"invited": true}}},
+    {"action": "remove_from_room", "input": {"room": "${MATRIX_ALIAS}", "user": "cal-${run}"}, "expect": {"output": {"removed": true}}},
+    {"action": "invite_to_room", "input": {"room": "!nosuchroom${run}:example.org", "user": "cal-${run}"}, "expect": {"error_code": "permission_denied"}},
+    {"action": "list_room_members", "input": {"room": "!nosuchroom${run}:example.org"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [
+    {"action": "deactivate_user", "input": {"user": "bea-${run}"}},
+    {"action": "deactivate_user", "input": {"user": "cal-${run}"}}
+  ]
+}

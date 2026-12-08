@@ -1,0 +1,21 @@
+{
+  "description": "Groups and realm roles: find them, and add and remove a member",
+  "connection": {"server_url": "${KEYCLOAK_URL}", "realm": "example", "client_id": "incentru"},
+  "secrets": {"client_secret": "${KEYCLOAK_CLIENT_SECRET}"},
+  "steps": [
+    {"op": "discover"},
+    {"action": "list_groups", "input": {"search": "Example Sales"}, "save": {"sales": "/rows/0/id"},
+     "expect": {"output": {"/rows/0/name": "Example Sales"}}},
+    {"action": "get_group", "input": {"group_id": "${sales}"}, "expect": {"output": {"/group/path": "/Example Sales"}}},
+    {"action": "create_user", "input": {"username": "gus-${run}"}, "save": {"user": "/user_id"}},
+    {"action": "group_add_member", "input": {"user_id": "${user}", "group_id": "${sales}"}, "expect": {"output": {"changed": true}}},
+    {"action": "group_remove_member", "input": {"user_id": "${user}", "group_id": "${sales}"}, "expect": {"output": {"changed": true}}},
+    {"action": "group_remove_member", "input": {"user_id": "${user}", "group_id": "${sales}"}, "expect": {"output": {"changed": false}}},
+    {"action": "list_realm_roles"},
+    {"action": "assign_realm_role", "input": {"user_id": "${user}", "role_name": "example-approver"}},
+    {"action": "remove_realm_role", "input": {"user_id": "${user}", "role_name": "example-approver"}},
+    {"action": "assign_realm_role", "input": {"user_id": "${user}", "role_name": "no-such-role"}, "expect": {"error_code": "not_found"}},
+    {"action": "list_user_federations", "expect": {"output": {"count": 0}}}
+  ],
+  "cleanup": [{"action": "delete_user", "input": {"user_id": "${user}"}}]
+}
