@@ -1,0 +1,30 @@
+{
+  "description": "Create and find a user, turn their sign-in off and on, and check an asset out to them and back in",
+  "connection": {"base_url": "${SNIPEIT_URL}"},
+  "secrets": {"api_key": "${SNIPEIT_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "username": "example-admin"}}},
+    {"action": "create_user", "input": {"first_name": "Ann", "last_name": "Example", "username": "ann-${run}", "email": "ann-${run}@example.org", "password": "Example-pass-1234"},
+     "save": {"user": "/user_id"}, "expect": {"output": {"created": true, "username": "ann-${run}"}}},
+    {"action": "find_user", "input": {"username_or_email": "ann-${run}@example.org"},
+     "expect": {"output": {"found": true, "user_id": "${user}", "username": "ann-${run}", "assets_count": 0}}},
+    {"action": "set_sign_in", "input": {"user_id": "${user}", "can_sign_in": false}, "expect": {"output": {"user_id": "${user}", "can_sign_in": false}}},
+    {"action": "find_user", "input": {"username_or_email": "ann-${run}"}, "expect": {"output": {"can_sign_in": false}}},
+    {"action": "set_sign_in", "input": {"user_id": "${user}", "can_sign_in": true}, "expect": {"output": {"can_sign_in": true}}},
+    {"action": "find_user", "input": {"username_or_email": "ann-${run}"}, "expect": {"output": {"can_sign_in": true}}},
+    {"action": "find_asset", "input": {"asset_tag": "${SNIPEIT_ASSET_TAG}"},
+     "save": {"asset": "/asset_id"}, "expect": {"output": {"found": true, "model": "Example Laptop 14", "status": "Ready to Deploy"}}},
+    {"action": "list_assets", "input": {"query": "${SNIPEIT_ASSET_TAG}"}, "expect": {"output": {"count": 1, "/assets/0/asset_tag": "${SNIPEIT_ASSET_TAG}"}}},
+    {"action": "check_out_asset", "input": {"asset_tag": "${SNIPEIT_ASSET_TAG}", "user_id": "${user}", "note": "Loan for ${run}"},
+     "expect": {"output": {"asset_id": "${asset}", "asset_tag": "${SNIPEIT_ASSET_TAG}", "user_id": "${user}", "checked_out": true}}},
+    {"action": "list_user_assets", "input": {"user_id": "${user}"},
+     "expect": {"output": {"user_id": "${user}", "count": 1, "/assets/0/asset_tag": "${SNIPEIT_ASSET_TAG}", "/assets/0/serial": "C02XK1EXAMPLE"}}},
+    {"action": "find_asset", "input": {"asset_tag": "${SNIPEIT_ASSET_TAG}"}, "expect": {"output": {"assigned_to": "Ann Example", "assigned_type": "user"}}},
+    {"action": "check_in_asset", "input": {"asset_tag": "${SNIPEIT_ASSET_TAG}", "note": "Returned"},
+     "expect": {"output": {"asset_id": "${asset}", "checked_in": true, "was_checked_out": true}}},
+    {"action": "list_user_assets", "input": {"user_id": "${user}"}, "expect": {"output": {"count": 0}}},
+    {"action": "find_asset", "input": {"asset_tag": "NOPE-${run}"}, "expect": {"output": {"found": false}}},
+    {"action": "check_out_asset", "input": {"asset_tag": "NOPE-${run}", "user_id": "${user}"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "check_in_asset", "input": {"asset_tag": "${SNIPEIT_ASSET_TAG}"}}]
+}

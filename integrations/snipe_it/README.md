@@ -49,6 +49,8 @@ Key `snipe_it`, declarative module, version 1.0.0, published by incentru. Capabi
 
 ## Tested with
 
+- Snipe-IT 8.8.6, live
+- Snipe-IT 8.7.2, live
 - Snipe-IT API REST v1, with fixtures, not live
 
 The compatibility report of each release lists the results with their dates.
