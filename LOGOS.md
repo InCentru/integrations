@@ -14,21 +14,21 @@ work with; this implies no endorsement or affiliation.
 | discord | brand | Simple Icons 16.40.0, slug `discord` | CC0-1.0 | https://discord.com/branding |
 | entra_id | monogram | drawn for this repository | Apache-2.0 | |
 | freshdesk | monogram | drawn for this repository | Apache-2.0 | |
-| gitea | brand | Simple Icons 16.40.0, slug `gitea` | CC0-1.0 | https://github.com/go-gitea/gitea |
+| gitea | brand | Simple Icons 16.40.0, slug `gitea` | CC0-1.0 | |
 | github | brand | Simple Icons 16.40.0, slug `github` | CC0-1.0 | https://github.com/logos |
 | gitlab | brand | Simple Icons 16.40.0, slug `gitlab` | CC0-1.0 | https://about.gitlab.com/handbook/marketing/corporate-marketing/brand-activation/trademark-guidelines/ |
 | google_workspace | brand (the Google "G") | Simple Icons 16.40.0, slug `google` | CC0-1.0 | https://about.google/brand-resource-center/brand-elements/ |
-| grafana | brand | Simple Icons 16.40.0, slug `grafana` | CC0-1.0 | https://grafana.com |
+| grafana | brand | Simple Icons 16.40.0, slug `grafana` | CC0-1.0 | |
 | jira | brand | Simple Icons 16.40.0, slug `jira` | CC0-1.0 | https://atlassian.design/foundations/logos/ |
 | keycloak | brand | Simple Icons 16.40.0, slug `keycloak` | Linux Foundation trademark usage terms | https://www.linuxfoundation.org/legal/trademark-usage |
-| matrix | brand | Simple Icons 16.40.0, slug `matrix` | CC0-1.0 | https://matrix.org |
+| matrix | brand | Simple Icons 16.40.0, slug `matrix` | CC0-1.0 | |
 | mattermost | brand | Simple Icons 16.40.0, slug `mattermost` | CC0-1.0 | https://www.mattermost.org/brand-guidelines/ |
 | microsoft_teams | monogram | drawn for this repository | Apache-2.0 | |
 | nextcloud | brand | Simple Icons 16.40.0, slug `nextcloud` | CC0-1.0 | https://nextcloud.com/trademarks/ |
-| ntfy | brand | Simple Icons 16.40.0, slug `ntfy` | CC0-1.0 | https://ntfy.sh |
+| ntfy | brand | Simple Icons 16.40.0, slug `ntfy` | CC0-1.0 | |
 | okta | brand | Simple Icons 16.40.0, slug `okta` | CC0-1.0 | https://www.okta.com/terms-of-use-for-okta-content/ |
 | pagerduty | brand | Simple Icons 16.40.0, slug `pagerduty` | CC0-1.0 | https://www.pagerduty.com/brand/ |
-| redmine | brand | Simple Icons 16.40.0, slug `redmine`; Redmine logo by Martin Herr | CC BY-SA 2.5 (this file stays under that licence) | https://www.redmine.org/projects/redmine/wiki/logo |
+| redmine | brand | Simple Icons 16.40.0, slug `redmine`, adapted from the Redmine logo, Copyright (C) 2009 Martin Herr | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) (this file stays under that licence) | https://www.redmine.org/projects/redmine/wiki/logo |
 | servicenow | monogram | drawn for this repository | Apache-2.0 | |
 | slack | monogram | drawn for this repository | Apache-2.0 | |
 | snipe_it | monogram | drawn for this repository | Apache-2.0 | |
