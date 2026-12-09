@@ -10,7 +10,7 @@ People and teams in Grafana: find and create users, set roles, disable or remove
 
 People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.
 
-Key `grafana`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,12 +36,13 @@ Key `grafana`, declarative module, version 1.0.0, published by incentru. Capabil
 |---|---|---|
 | `add_to_team` (Add a person to a team) | changes | Adds a person to a team. Nothing changes if they are already in it. |
 | `create_user` (Create a person) | changes | Creates a user, and sets the role in the organisation when one is given. |
+| `delete_user` (Delete a person) | changes | Deletes a user from Grafana, with their memberships in every organisation and team. |
 | `disable_user` (Disable a person) | changes | Disables a user so they cannot sign in. |
 | `enable_user` (Enable a person) | changes | Enables a disabled user. |
 | `find_user` (Find a person) | reads | Finds the person in the organisation whose login or email is the one given. |
 | `list_teams` (List teams) | reads | Lists the teams in the organisation, a page at a time. |
 | `list_users` (List people) | reads | Lists the people in the organisation, a page at a time. |
-| `remove_from_org` (Remove a person from the organisation) | changes | Removes a person from the organisation. The user keeps their account. |
+| `remove_from_org` (Remove a person from the organisation) | changes | Removes a person from the organisation. Grafana deletes a user who belongs to no other organisation. For someone who is not a member, nothing changes and removed is false. |
 | `remove_from_team` (Remove a person from a team) | changes | Removes a person from a team. Nothing changes if they are not in it. |
 | `set_role` (Set a role) | changes | Sets a person's role in the organisation. |
 
@@ -49,7 +50,7 @@ Key `grafana`, declarative module, version 1.0.0, published by incentru. Capabil
 
 - personal: `email`, `name`, `team`
 - identifier: `id`, `login`, `user_id`
-- organisational: `added`, `found`, `member_count`, `next_page`, `removed`, `role`
+- organisational: `added`, `deleted`, `found`, `member_count`, `next_page`, `removed`, `role`
 
 ## Tested with
 
