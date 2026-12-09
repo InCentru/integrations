@@ -1,0 +1,19 @@
+{
+  "description": "Create, find, lock and unlock a user, and refuse a second user with the same login",
+  "connection": {"base_url": "${REDMINE_URL}"},
+  "secrets": {"api_key": "${REDMINE_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "login": "admin", "admin": true}}},
+    {"action": "create_user", "input": {"login": "ann-${run}", "first_name": "Ann", "last_name": "Example", "email": "ann-${run}@example.org", "send_information": false},
+     "save": {"user": "/user_id"}, "expect": {"output": {"login": "ann-${run}", "created": true}}},
+    {"action": "find_user", "input": {"login_or_email": "ann-${run}@example.org"},
+     "expect": {"output": {"found": true, "user_id": "${user}", "login": "ann-${run}", "first_name": "Ann", "last_name": "Example", "locked": false}}},
+    {"action": "lock_user", "input": {"user_id": "${user}"}, "expect": {"output": {"user_id": "${user}", "locked": true}}},
+    {"action": "find_user", "input": {"login_or_email": "ann-${run}"}, "expect": {"output": {"locked": true}}},
+    {"action": "unlock_user", "input": {"user_id": "${user}"}, "expect": {"output": {"locked": false}}},
+    {"action": "find_user", "input": {"login_or_email": "ann-${run}"}, "expect": {"output": {"locked": false}}},
+    {"action": "create_user", "input": {"login": "ann-${run}", "first_name": "Ann", "last_name": "Example", "email": "ann-${run}@example.org", "send_information": false},
+     "expect": {"error_code": "invalid_input"}}
+  ],
+  "cleanup": [{"action": "lock_user", "input": {"user_id": "${user}"}}]
+}

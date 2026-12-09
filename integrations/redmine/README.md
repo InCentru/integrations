@@ -54,6 +54,8 @@ Key `redmine`, declarative module, version 1.0.0, published by incentru. Capabil
 
 ## Tested with
 
+- Redmine 7.0.4, live
+- Redmine 6.1.7, live
 - Redmine API REST, with fixtures, not live
 
 The compatibility report of each release lists the results with their dates.
