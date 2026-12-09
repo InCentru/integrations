@@ -10,7 +10,7 @@ Sends push notifications to ntfy topics, on ntfy.sh or your own server.
 
 Sends push notifications to ntfy topics, on ntfy.sh or your own server.
 
-Key `ntfy`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 

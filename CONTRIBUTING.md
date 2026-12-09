@@ -33,6 +33,9 @@ lists.
 3. When the change touches what ships (`connector.json`, the logo, a WebAssembly module's source or
    `build.json`), raise the version in `connector.json` and add a `## <version>` section to the
    integration's `CHANGELOG.md` that says, in plain words, what changed for the people using it.
+   A new or changed logo is a single colour drawn in `currentColor`, taken from
+   [Simple Icons](https://simpleicons.org) or the owner's own brand kit where its terms allow naming
+   the product, and needs a row in [LOGOS.md](LOGOS.md) with its source and licence.
 4. Run the checks (see [Test an integration](README.md#test-an-integration)) and update the README:
 
    ```sh

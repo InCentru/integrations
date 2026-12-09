@@ -10,7 +10,7 @@ Mattermost chat: post messages, list channels, manage channel members and user a
 
 Mattermost chat: post messages, list channels, manage channel members and user accounts.
 
-Key `mattermost`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 

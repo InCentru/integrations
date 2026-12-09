@@ -10,7 +10,7 @@ Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowl
 
 Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.
 
-Key `pagerduty`, declarative module, version 1.0.0, published by incentru. Capabilities: none.
+Key `pagerduty`, declarative module, version 1.0.1, published by incentru. Capabilities: none.
 
 **Setup**
 

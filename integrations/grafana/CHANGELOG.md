@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- The logo is now Grafana's own mark.
+
 ## 1.1.0
 
 - Creating a person whose email address or login is taken now fails as a conflict.

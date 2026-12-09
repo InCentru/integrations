@@ -10,7 +10,7 @@ GitLab users, groups and issues: find users, manage group members, open issues a
 
 GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.
 
-Key `gitlab`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 

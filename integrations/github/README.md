@@ -10,7 +10,7 @@ GitHub organisation members, teams and issues: invite and remove people, manage 
 
 GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.
 
-Key `github`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 

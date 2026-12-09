@@ -10,7 +10,7 @@ Issues in Jira: create, read, search, comment on, assign and move issues through
 
 Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.
 
-Key `jira`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
