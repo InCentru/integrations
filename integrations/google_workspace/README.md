@@ -10,7 +10,7 @@ Google Workspace users, groups and organisational units: look up, create, suspen
 
 Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.
 
-Key `google_workspace`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.1.1, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 

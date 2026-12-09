@@ -10,7 +10,7 @@ Searches Confluence pages and reads one page as text, on Confluence Cloud or Dat
 
 Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.
 
-Key `confluence`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 

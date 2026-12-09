@@ -6,6 +6,7 @@
 - Removing someone from the organisation who is not a member no longer fails: nothing changes and
   `removed` is false.
 - New action `delete_user` deletes a person from Grafana.
+- The logo is now Grafana's own mark.
 
 ## 1.0.0
 

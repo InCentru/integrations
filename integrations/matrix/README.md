@@ -10,7 +10,7 @@ Matrix rooms and Synapse users: send messages, invite or remove people, and crea
 
 Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.
 
-Key `matrix`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 

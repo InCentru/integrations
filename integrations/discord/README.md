@@ -10,7 +10,7 @@ Posts messages to a Discord channel through its webhook.
 
 Posts messages to a Discord channel through its webhook.
 
-Key `discord`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.1.1, published by incentru. Capabilities: test.
 
 **Setup**
 

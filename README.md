@@ -32,7 +32,7 @@ Without a network connection, download a release's `.tar.gz`, `.release.json` an
 ```
 integrations/<key>/
   connector.json     the module
-  logo.svg
+  logo.svg           its mark; source and licence in LOGOS.md
   README.md          what it does; the part below the marker is generated
   CHANGELOG.md       one "## <version>" section per release
   compat.json        the system, the versions it is tested against live, the API its fixtures follow
