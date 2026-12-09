@@ -49,7 +49,8 @@ artisan passport:client --personal --name=incentru-test --provider=users --no-in
 artisan snipeit:create-admin --first_name=Example --last_name=Admin --email=admin@example.org \
   --username=example-admin --password="$password" >/dev/null
 # Snipe-IT sends every request to its setup page until a settings row exists, so make the one the
-# setup page would.
+# setup page would. The PHP code is in single quotes on purpose.
+# shellcheck disable=SC2016
 artisan tinker --execute '$s = new App\Models\Setting; $s->site_name = "Example Org";
   $s->alert_email = "admin@example.org"; $s->alerts_enabled = 0; $s->pwd_secure_min = 10; $s->brand = 1;
   $s->locale = "en-US"; $s->default_currency = "USD"; $s->created_by = 1; $s->email_domain = "example.org";

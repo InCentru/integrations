@@ -1,0 +1,18 @@
+{
+  "description": "Find a user, block and unblock them, and refuse to block a user who does not exist",
+  "connection": {"base_url": "${GITLAB_URL}"},
+  "secrets": {"access_token": "${GITLAB_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "username": "root"}}},
+    {"action": "find_user", "input": {"username": "${GITLAB_USERNAME}"},
+     "expect": {"output": {"found": true, "count": 1, "/users/0/username": "${GITLAB_USERNAME}", "/users/0/name": "Example User", "/users/0/state": "active"}}},
+    {"action": "find_user", "input": {"search": "Example User"}, "expect": {"output": {"count": 1, "/users/0/username": "${GITLAB_USERNAME}"}}},
+    {"action": "block_user", "input": {"user_id": "${GITLAB_USER_ID}"}, "expect": {"output": {"user_id": "${GITLAB_USER_ID}", "blocked": true}}},
+    {"action": "find_user", "input": {"username": "${GITLAB_USERNAME}"}, "expect": {"output": {"/users/0/state": "blocked"}}},
+    {"action": "unblock_user", "input": {"user_id": "${GITLAB_USER_ID}"}, "expect": {"output": {"user_id": "${GITLAB_USER_ID}", "blocked": false}}},
+    {"action": "find_user", "input": {"username": "${GITLAB_USERNAME}"}, "expect": {"output": {"/users/0/state": "active"}}},
+    {"action": "find_user", "input": {"username": "nobody-${run}"}, "expect": {"output": {"found": false, "count": 0}}},
+    {"action": "block_user", "input": {"user_id": "999999"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "unblock_user", "input": {"user_id": "${GITLAB_USER_ID}"}}]
+}

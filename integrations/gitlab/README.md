@@ -50,6 +50,8 @@ Key `gitlab`, declarative module, version 1.0.0, published by incentru. Capabili
 
 ## Tested with
 
+- GitLab 19.6.3, live
+- GitLab 19.5.10, live
 - GitLab API REST v4, with fixtures, not live
 
 The compatibility report of each release lists the results with their dates.

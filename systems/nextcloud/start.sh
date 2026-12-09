@@ -21,7 +21,7 @@ docker run -d --name "$name" "${labels[@]}" -p "127.0.0.1:$port:80" \
 
 url="http://127.0.0.1:$port"
 installed() {
-  curl -fsS "$url/status.php" | grep -q '"installed":true'
+  grep -q '"installed":true' <<<"$(curl -fsS "$url/status.php")"
 }
 # The installation goes on for a while after status.php reports it, so wait for the user API too.
 if ! wait_for 300 Nextcloud installed ||
