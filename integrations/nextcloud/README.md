@@ -55,6 +55,8 @@ Key `nextcloud`, declarative module, version 1.0.1, published by incentru. Capab
 
 ## Tested with
 
+- Nextcloud 35.0.3, live
+- Nextcloud 34.0.6, live
 - Nextcloud API OCS Provisioning v2, with fixtures, not live
 
 The compatibility report of each release lists the results with their dates.
