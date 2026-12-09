@@ -1,0 +1,18 @@
+{
+  "description": "List a team's channels, add a team member to a channel, post a message and remove the member",
+  "connection": {"base_url": "${MATTERMOST_URL}"},
+  "secrets": {"access_token": "${MATTERMOST_TOKEN}"},
+  "steps": [
+    {"action": "list_channels", "input": {"team_id": "${MATTERMOST_TEAM_ID}"}, "expect": {"output": {"count": 3}}},
+    {"action": "list_channels", "input": {"team_id": "${MATTERMOST_TEAM_ID}", "page": 0, "per_page": 1}, "expect": {"output": {"count": 1, "next_page": 1}}},
+    {"action": "add_to_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}"},
+     "expect": {"output": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}", "added": true}}},
+    {"action": "post_message", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "message": "Deployment ${run} finished."},
+     "save": {"post": "/post_id"}, "expect": {"output": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "posted": true}}},
+    {"action": "post_message", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "message": "Thanks.", "root_id": "${post}"},
+     "expect": {"output": {"posted": true}}},
+    {"action": "remove_from_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}"},
+     "expect": {"output": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}", "removed": true}}}
+  ],
+  "cleanup": [{"action": "remove_from_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}"}}]
+}

@@ -51,6 +51,8 @@ Key `mattermost`, declarative module, version 1.0.0, published by incentru. Capa
 
 ## Tested with
 
+- Mattermost 12.2.0, live
+- Mattermost 12.1.1, live
 - Mattermost API REST v4, with fixtures, not live
 
 The compatibility report of each release lists the results with their dates.
