@@ -1,0 +1,21 @@
+{
+  "description": "Create, find, deactivate and activate a user, and refuse a second user with the same name",
+  "connection": {"base_url": "${MATTERMOST_URL}"},
+  "secrets": {"access_token": "${MATTERMOST_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "username": "example-admin"}}},
+    {"action": "create_user", "input": {"username": "ann-${run}", "email": "ann-${run}@example.org", "password": "Example-pass-1234!", "first_name": "Ann", "last_name": "Example"},
+     "save": {"user": "/user_id"}, "expect": {"output": {"username": "ann-${run}", "created": true}}},
+    {"action": "find_user_by_email", "input": {"email": "ann-${run}@example.org"},
+     "expect": {"output": {"found": true, "user_id": "${user}", "username": "ann-${run}", "first_name": "Ann", "last_name": "Example", "deactivated": false}}},
+    {"action": "create_user", "input": {"username": "ann-${run}", "email": "ann-${run}@example.org", "password": "Example-pass-1234!"},
+     "expect": {"error_code": "invalid_input"}},
+    {"action": "deactivate_user", "input": {"user_id": "${user}"}, "expect": {"output": {"user_id": "${user}", "deactivated": true}}},
+    {"action": "find_user_by_email", "input": {"email": "ann-${run}@example.org"}, "expect": {"output": {"deactivated": true}}},
+    {"action": "activate_user", "input": {"user_id": "${user}"}, "expect": {"output": {"user_id": "${user}", "deactivated": false}}},
+    {"action": "find_user_by_email", "input": {"email": "ann-${run}@example.org"}, "expect": {"output": {"deactivated": false}}},
+    {"action": "find_user_by_email", "input": {"email": "nobody-${run}@example.org"}, "expect": {"output": {"found": false}}},
+    {"action": "deactivate_user", "input": {"user_id": "zzzzzzzzzzzzzzzzzzzzzzzzzz"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "deactivate_user", "input": {"user_id": "${user}"}}]
+}
