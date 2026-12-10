@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Corrects some of the Romanian wording.
+
 ## 1.1.0
 
 - Shows its text in Romanian when the Client is set to Romanian.

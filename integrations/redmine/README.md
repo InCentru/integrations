@@ -10,7 +10,7 @@ Create and update Redmine issues, manage users and who is in each project, and l
 
 Create and update Redmine issues, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabilities: test.
 
 **Setup**
 
