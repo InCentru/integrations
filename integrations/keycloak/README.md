@@ -10,28 +10,30 @@ Keycloak users, groups, realm roles and user federation: find, create, change, d
 
 Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.
 
-Key `keycloak`, declarative module, version 1.0.2, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.0.3, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. Preferred: in the realm, create a client for incentru with Client authentication and Service accounts roles turned on.
-2. Under the client's Service account roles, add the realm-management roles manage-users and view-users; add query-groups and view-realm if the actions need to list groups and roles.
-3. Copy the client ID and the secret from the Credentials tab into the connection. Alternatively use an admin user and password.
+1. Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.
+2. For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.
+3. Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.
+4. Open the client's Credentials tab and copy the Client Secret.
+5. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `server_url` (Server address) | url |  | The address people open Keycloak at, without the /admin path. Add the context path if Keycloak runs under one. |
-| `realm` (Realm) | string |  | The realm whose users and groups the actions manage: its name in the realm list. |
-| `auth_realm` (Sign-in realm) | string | advanced | The realm the account or client signs in to, when it is not the managed realm (often master); the managed realm when empty. |
-| `client_id` (Client ID) | string |  | The client used to sign in: the service account client when there is a client secret, otherwise a public client such as admin-cli. admin-cli when empty. |
-| `client_secret` (Client secret) | string | secret | The secret of a client with service accounts enabled, from the client Credentials tab. Use it instead of a username and password. |
-| `username` (Admin username) | string |  | A user that may manage the realm, when signing in as a user instead of with a client secret. |
-| `password` (Admin password) | string | secret | The password of that user. |
-| `verify_tls` (Check the TLS certificate) | boolean | advanced | Turn off only for a test system with a self-signed certificate; on when empty. |
+| `server_url` (Server address) | url |  | The address you open Keycloak at, without /admin. Add the context path if Keycloak runs under one. |
+| `realm` (Realm) | string |  | The realm whose users and groups incentru manages. Use its name as the realm list in the admin console shows it. |
+| `auth_realm` (Sign-in realm) | string | advanced | The realm the client or admin user signs in to, when that is not the realm you manage (often master). Leave empty to use the realm above. |
+| `client_id` (Client ID) | string |  | The client incentru signs in with. Use the client you made for incentru when you give a client secret; otherwise a public client such as admin-cli. Empty means admin-cli. |
+| `client_secret` (Client secret) | string | secret | The secret of a client that has service accounts turned on. Use it instead of an admin username and password. |
+| `username` (Admin username) | string |  | A user who may manage the realm. Only fill this in, with the password, if you are not using a client and its secret. |
+| `password` (Admin password) | string | secret | The password of that admin user. Only needed together with the admin username. |
+| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

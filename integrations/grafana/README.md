@@ -10,24 +10,26 @@ People and teams in Grafana: find and create users, set roles, disable or remove
 
 People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.
 
-Key `grafana`, declarative module, version 1.1.1, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.1.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. In Grafana create a service account for incentru with the Admin role in the organisation, and add a token to it.
-2. Creating, disabling and enabling users uses the server admin API, which a service account token cannot reach: for those actions use the username and password of a server admin instead.
-3. Give the server address and the token, or the admin username and password, in the connection.
+1. Sign in to Grafana as an administrator.
+2. Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.
+3. Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.
+4. Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.
+5. Paste the token (or the administrator's username and password) here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Grafana server, without /api. |
-| `token` (Service account token) | string | secret | A token of a Grafana service account with the Admin role, made under Administration, Users and access, Service accounts. Used when set. |
-| `username` (Admin username) | string |  | Only when no token is given: the username of a Grafana server admin. |
-| `password` (Admin password) | string | secret | Only when no token is given: the password of that admin. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address you open Grafana at in your browser, without /api. |
+| `token` (Service account token) | string | secret | A token of a Grafana service account with the Admin role. incentru uses it when it is set. |
+| `username` (Admin username) | string |  | Only when no token is given: the username of a Grafana server administrator. |
+| `password` (Admin password) | string | secret | Only when no token is given: the password of that server administrator. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |
 
 **Actions**

@@ -17,16 +17,16 @@
         "label": "Server address",
         "type": "url",
         "group": "simple",
-        "help": "The address people open Keycloak at, without the /admin path. Add the context path if Keycloak runs under one.",
-        "placeholder": "https://sso.example.org",
-        "pattern": "^https?://"
+        "pattern": "^https?://",
+        "help": "The address you open Keycloak at, without /admin. Add the context path if Keycloak runs under one.",
+        "placeholder": "https://sso.example.org"
       },
       {
         "key": "realm",
         "label": "Realm",
         "type": "string",
         "group": "simple",
-        "help": "The realm whose users and groups the actions manage: its name in the realm list.",
+        "help": "The realm whose users and groups incentru manages. Use its name as the realm list in the admin console shows it.",
         "placeholder": "example"
       },
       {
@@ -34,7 +34,7 @@
         "label": "Sign-in realm",
         "type": "string",
         "group": "advanced",
-        "help": "The realm the account or client signs in to, when it is not the managed realm (often master); the managed realm when empty.",
+        "help": "The realm the client or admin user signs in to, when that is not the realm you manage (often master). Leave empty to use the realm above.",
         "placeholder": "master"
       },
       {
@@ -42,7 +42,7 @@
         "label": "Client ID",
         "type": "string",
         "group": "simple",
-        "help": "The client used to sign in: the service account client when there is a client secret, otherwise a public client such as admin-cli. admin-cli when empty.",
+        "help": "The client incentru signs in with. Use the client you made for incentru when you give a client secret; otherwise a public client such as admin-cli. Empty means admin-cli.",
         "placeholder": "incentru"
       },
       {
@@ -51,14 +51,15 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "The secret of a client with service accounts enabled, from the client Credentials tab. Use it instead of a username and password."
+        "help": "The secret of a client that has service accounts turned on. Use it instead of an admin username and password.",
+        "where": "Clients → your client → Credentials → Client Secret"
       },
       {
         "key": "username",
         "label": "Admin username",
         "type": "string",
         "group": "simple",
-        "help": "A user that may manage the realm, when signing in as a user instead of with a client secret.",
+        "help": "A user who may manage the realm. Only fill this in, with the password, if you are not using a client and its secret.",
         "placeholder": "incentru-admin"
       },
       {
@@ -67,7 +68,7 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "The password of that user."
+        "help": "The password of that admin user. Only needed together with the admin username."
       },
       {
         "key": "verify_tls",
@@ -97,10 +98,26 @@
       }
     ],
     "setup": [
-      "Preferred: in the realm, create a client for incentru with Client authentication and Service accounts roles turned on.",
-      "Under the client's Service account roles, add the realm-management roles manage-users and view-users; add query-groups and view-realm if the actions need to list groups and roles.",
-      "Copy the client ID and the secret from the Credentials tab into the connection. Alternatively use an admin user and password."
-    ]
+      "Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.",
+      "For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.",
+      "Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.",
+      "Open the client's Credentials tab and copy the Client Secret.",
+      "Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Keycloak did not accept the sign-in, or the account may not manage this realm.",
+        "fix": "Check the client ID and secret (or the admin username and password). Then open Clients → your client → Service accounts roles and make sure it has the realm-management role manage-users. If the realm has a client scope called kc-admin-api, add it to the client as a default scope."
+      },
+      "not_found": {
+        "title": "Keycloak has no realm with this name.",
+        "fix": "Check the realm name in the realm list of the admin console, and that the server address has no /admin at the end."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give the server address and the realm, and either a client ID with its client secret or an admin username with its password."
+      }
+    }
   },
   "capabilities": ["test", "discover", "classify", "search"],
   "actions": {

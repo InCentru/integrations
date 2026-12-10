@@ -10,23 +10,24 @@ Zendesk tickets and users: create, read and update tickets, and find, create and
 
 Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.
 
-Key `zendesk`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create an agent in Zendesk for incentru. Make it an administrator if it should create or suspend users; an agent is enough for tickets.
-2. In the Admin Center, open Apps and integrations, APIs, Zendesk API and switch on token access.
-3. Add an API token and copy it; it is shown once.
-4. Give the account address, the agent's email address and the token in the connection.
+1. Sign in to Zendesk as an administrator and open the Admin Center.
+2. Make a user for incentru. It needs to be an administrator if it should create or suspend users; an agent is enough for tickets.
+3. Open Apps and integrations → APIs → API configuration, tick Allow API token access and click Save.
+4. Open Apps and integrations → APIs → API tokens, click Add API token, give it a description and click Save. Copy the token: it is shown only once.
+5. Paste your account address, the user's email address and the token here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Account address) | url | required | The address of your Zendesk account, without a path. |
-| `email` (Email address) | string |  | The email address of the Zendesk user incentru acts as. |
-| `api_token` (API token) | string | secret | An API token made in the Admin Center, under Apps and integrations, APIs, Zendesk API. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `base_url` (Account address) | url | required | The address of your Zendesk account, with no path after it. |
+| `email` (Email address) | string |  | The email address that user signs in to Zendesk with. Tickets and changes are made as this user. |
+| `api_token` (API token) | string | secret | A token Zendesk makes for incentru, used with the email address in place of a password. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

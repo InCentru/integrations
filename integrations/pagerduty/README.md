@@ -10,21 +10,22 @@ Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowl
 
 Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.
 
-Key `pagerduty`, declarative module, version 1.0.1, published by incentru. Capabilities: none.
+Key `pagerduty`, declarative module, version 1.0.2, published by incentru. Capabilities: none.
 
 **Setup**
 
-1. In PagerDuty, open the service that should receive the alerts, or create one.
-2. On its Integrations tab add an integration of type Events API v2.
-3. Copy its integration key into the connection. That key is all the actions need.
+1. Sign in to PagerDuty and open Services → Service Directory.
+2. Open the service that should receive the alerts, or create one.
+3. On its Integrations tab click Add another integration, choose Events API V2 and click Add.
+4. Click the new integration, copy its Integration Key and paste it here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `routing_key` (Integration key) | string | required, secret | The integration key of an Events API v2 integration on a service, shown on the service's Integrations tab. |
-| `base_url` (Events address) | url | advanced | Only when PagerDuty gives your account another events address; https://events.pagerduty.com when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `routing_key` (Integration key) | string | required, secret | The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only. |
+| `base_url` (Events address) | url | advanced | Only when PagerDuty gives your account another events address. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

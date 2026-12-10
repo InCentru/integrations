@@ -10,25 +10,27 @@ Microsoft Entra ID users, groups and licences: look up, create, enable, disable,
 
 Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.
 
-Key `entra_id`, declarative module, version 1.0.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.0.1, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. In the Entra admin center, register an application for incentru and note its tenant ID and application ID.
-2. Under Certificates and secrets, add a client secret and copy its value.
-3. Under API permissions, add Microsoft Graph application permissions: User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.
-4. Grant admin consent for those permissions. Resetting passwords or disabling administrators needs a directory role for the application too.
+1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
+2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
+3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
+4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.
+5. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
+6. Paste the tenant ID, the client ID and the secret value here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `tenant_id` (Tenant ID) | string |  | The directory (tenant) ID, shown on the app registration's overview page. |
-| `client_id` (Application (client) ID) | string |  | The application ID of the app registration incentru signs in as. |
-| `client_secret` (Client secret) | string | secret | A client secret of the app registration, made under Certificates and secrets. Copy its value, not its ID. |
-| `authority_host` (Sign-in address) | url | advanced | Only for a national or sovereign cloud; the public cloud's sign-in address when empty. |
-| `graph_base` (Graph API address) | url | advanced | Only for a national or sovereign cloud; the public cloud's Microsoft Graph v1.0 address when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `tenant_id` (Directory (tenant) ID) | string |  | The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered. |
+| `client_id` (Application (client) ID) | string |  | The ID of the app you registered for incentru to sign in as. |
+| `client_secret` (Client secret) | string | secret | A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose. |
+| `authority_host` (Sign-in address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
+| `graph_base` (Microsoft Graph address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

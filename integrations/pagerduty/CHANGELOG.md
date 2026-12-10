@@ -2,7 +2,9 @@
 
 ## 1.0.2
 
-- NOTES
+- The connection form explains each setting in plain words and says where to find it in PagerDuty.
+- A wrongly copied setting is explained in plain words.
+- Optional settings show their usual value.
 
 ## 1.0.1
 

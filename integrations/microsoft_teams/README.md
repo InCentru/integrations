@@ -10,20 +10,21 @@ Posts messages to a Microsoft Teams channel through a workflow that accepts webh
 
 Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.
 
-Key `microsoft_teams`, declarative module, version 1.1.0, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.1.1, published by incentru. Capabilities: none.
 
 **Setup**
 
-1. In Teams, open the channel that should receive the messages and add a workflow that posts a card when a webhook request arrives.
-2. Copy the address of the workflow trigger once it is saved.
-3. Give the address in the connection. It lets incentru post to that one channel and nothing else.
+1. In Teams, open the Workflows app.
+2. Choose the template Send webhook alerts to a channel.
+3. Choose the team and channel that should receive the messages and click Save.
+4. Copy the webhook address shown on the workflow's page and paste it here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `webhook_url` (Workflow address) | url | required | The address of a Teams workflow that starts on a webhook request and posts to a channel. Anyone who has it can post to the channel. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `webhook_url` (Workflow address) | url | required | The address of a Teams workflow that posts to one channel when it receives a webhook request. Anyone who has it can post to that channel, so keep it private. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

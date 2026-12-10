@@ -10,22 +10,23 @@ Employees in BambooHR: the directory, one employee, and who changed since a date
 
 Employees in BambooHR: the directory, one employee, and who changed since a date.
 
-Key `bamboohr`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a BambooHR user for incentru, or use an existing one, with an access level that can see the employee fields the actions read.
-2. Signed in as that user, open the account menu, choose API Keys and add a key.
-3. Give the company domain and the key in the connection.
+1. Sign in to BambooHR as the user incentru should act as, or make a user for it first.
+2. Check that user's access level can see the employee fields the actions read. A key can see only what its user can see.
+3. Click your name in the lower left corner, choose API Keys and add a new key. Copy it.
+4. Paste your company domain and the key here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `company_domain` (Company domain) | string | required | The name in your BambooHR address: example for example.bamboohr.com. |
-| `api_key` (API key) | string | required, secret | An API key of the BambooHR user incentru acts as, made under the account menu, API Keys. |
-| `base_url` (API address) | url | advanced | Only when BambooHR gives your company another API address; https://api.bamboohr.com when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `company_domain` (Company domain) | string | required | The first part of your BambooHR address, before .bamboohr.com. |
+| `api_key` (API key) | string | required, secret | A key that lets incentru act as one BambooHR user, with the same access that user has. |
+| `base_url` (API address) | url | advanced | Only when BambooHR gives your company another API address. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

@@ -2,7 +2,9 @@
 
 ## 1.1.2
 
-- NOTES
+- The connection form explains each setting in plain words and says where to find it in Discord.
+- When the connection test fails, it says what went wrong and what to change in Discord.
+- Optional settings show their usual value.
 
 ## 1.1.1
 

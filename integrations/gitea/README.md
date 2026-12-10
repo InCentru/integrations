@@ -10,24 +10,24 @@ Gitea users, organisation members and teams, and issues: find, create and suspen
 
 Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues.
 
-Key `gitea`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Gitea user for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.
-2. Signed in as that user, open Settings, Applications and generate a token.
-3. Give the token the scopes for what the actions do: users and organisations for management, issues for opening issues.
-4. Give the server address and the token in the connection.
+1. Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.
+2. Open your avatar → Settings → Applications.
+3. Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.
+4. Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Gitea server, without /api/v1. |
-| `token` (Access token) | string | required, secret | An access token of the Gitea user incentru acts as, made under Settings, Applications. |
-| `organisation` (Default organisation) | string |  | The organisation used by the team and member actions when none is given. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address of your Gitea server, as you open it in your browser. Leave out /api/v1. |
+| `token` (Access token) | string | required, secret | An access token of the Gitea user incentru acts as. You can delete it at any time on the same page. |
+| `organisation` (Default organisation) | string |  | The organisation the team and member actions use when none is named. It is the name in the organisation's address on your server. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
 
 **Actions**

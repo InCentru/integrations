@@ -10,23 +10,23 @@ Issues in Jira: create, read, search, comment on, assign and move issues through
 
 Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.
 
-Key `jira`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create an Atlassian account for incentru, or use an existing one.
-2. Give it access to the projects the actions use, with permission to browse, create and edit issues, add comments, assign and transition issues.
-3. Signed in as that account, create an API token in the Atlassian account settings.
-4. Give the site address, the account email and the token in the connection.
+1. Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.
+2. Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).
+3. Click Create API token, type incentru as the name, choose when it expires and click Create.
+4. Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Site address) | url | required | The address of your Jira site. |
-| `email` (Account email) | string |  | The email address of the Jira account incentru acts as. |
-| `api_token` (API token) | string | secret | An API token of that account, made in the Atlassian account settings under Security, API tokens. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `base_url` (Site address) | url | required | The address you open your Jira site at. |
+| `email` (Account email) | string |  | The email address of the Atlassian account incentru acts as. |
+| `api_token` (API token) | string | secret | An API token of that account. It is used instead of a password. You can revoke it at any time on the same page. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

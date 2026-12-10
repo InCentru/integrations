@@ -10,22 +10,23 @@ Slack: send messages, find people by email, and list, create and manage channel 
 
 Slack: send messages, find people by email, and list, create and manage channel members.
 
-Key `slack`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Slack app for your workspace and add a bot user to it.
-2. Under OAuth and Permissions, add the bot scopes the actions need: chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.
-3. Install the app to the workspace and copy the bot user OAuth token.
-4. Invite the bot to the channels it should post in or manage.
+1. Open your Slack apps and create an app for your workspace (Create New App → From scratch).
+2. Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.
+3. Click Install to Workspace (Reinstall after any change to the scopes) and allow it.
+4. Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.
+5. In Slack, invite the bot to the channels it should post in or manage.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `bot_token` (Bot token) | string | required, secret | The bot user OAuth token of your Slack app; it starts with xoxb-. Find it under OAuth and Permissions. |
-| `base_url` (API address) | url | advanced | Only when Slack gives your workspace another API address; https://slack.com/api when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `bot_token` (Bot User OAuth Token) | string | required, secret | The token Slack gives your app's bot when you install the app. It starts with xoxb-. |
+| `base_url` (API address) | url | advanced | Only when Slack gives your workspace another address for its API. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

@@ -10,23 +10,24 @@ People and groups in Nextcloud: find, create, change, disable and delete account
 
 People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.
 
-Key `nextcloud`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.
-2. Signed in as that account, open Personal settings, Security, and create an app password.
-3. Give the server address, the username and the app password in the connection.
+2. Sign in as that account, click the profile picture at the top right and open Personal settings → Security.
+3. At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.
+4. Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Nextcloud server. |
-| `username` (Admin username) | string |  | The username of an administrator account, or of a subadmin for the groups it manages. |
-| `password` (App password) | string | secret | An app password for that account, made under Personal settings, Security, Devices and sessions. The account password also works. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address you open Nextcloud at in your browser, without anything after the host name. |
+| `username` (Username) | string |  | The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account. |
+| `password` (App password) | string | secret | A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |
 
 **Actions**
