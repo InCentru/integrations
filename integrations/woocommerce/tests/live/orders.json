@@ -1,0 +1,33 @@
+{
+  "description": "Find the order stuck in processing, look at it, note it, complete it and refund part of it",
+  "connection": {"base_url": "${WOOCOMMERCE_URL}"},
+  "secrets": {"consumer_key": "${WOOCOMMERCE_KEY}", "consumer_secret": "${WOOCOMMERCE_SECRET}"},
+  "steps": [
+    {"action": "find_orders", "input": {"status": "processing", "placed_before": "${WOOCOMMERCE_THREE_DAYS_AGO}"},
+     "expect": {"output": {"count": 1, "/orders/0/customer_name": "Sam Example", "/orders/0/total": "29.00"}}},
+    {"action": "find_orders", "input": {"status": "processing", "oldest_first": true},
+     "expect": {"output": {"count": 2, "/orders/0/customer_name": "Sam Example", "/orders/0/items_count": 2}}},
+    {"action": "get_order", "input": {"order_id": "${WOOCOMMERCE_ORDER}"},
+     "expect": {"output": {"found": true, "status": "processing", "total": "29.00", "/items/0/product": "Example Mug", "/items/1/quantity": 2, "payment_method": "Direct bank transfer"}},
+     "save": {"left": "/left_to_refund"}},
+    {"action": "add_order_note", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "note": "Checked by incentru ${run}"},
+     "expect": {"output": {"to_customer": false}}},
+    {"action": "change_order_status", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "status": "completed"},
+     "expect": {"output": {"status": "completed"}}},
+    {"action": "change_order_status", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "status": "processing"},
+     "expect": {"output": {"status": "processing"}}},
+    {"action": "refund_order", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "amount": 500, "return_money": false},
+     "expect": {"error_code": "invalid_input"}},
+    {"action": "refund_order", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "amount": 1, "return_money": true},
+     "expect": {"error_code": "permanent"}},
+    {"action": "refund_order", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "amount": 2, "reason": "Damaged ${run}", "return_money": false},
+     "expect": {"output": {"amount": "2.00", "money_returned": false}}},
+    {"action": "get_order", "input": {"order_id": "${WOOCOMMERCE_ORDER}"},
+     "expect": {"output": {"/refunds/0/amount": "2.00", "/refunds/0/reason": "Damaged ${run}"}}},
+    {"action": "get_order", "input": {"order_id": 999999}, "expect": {"output": {"found": false}}},
+    {"action": "change_order_status", "input": {"order_id": 999999, "status": "completed"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [
+    {"action": "change_order_status", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "status": "processing"}}
+  ]
+}

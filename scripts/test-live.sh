@@ -28,7 +28,7 @@ while IFS=$'\t' read -r version image expect; do
     continue
   fi
   echo "== $key against $setup $version ($image)"
-  systems/"$setup"/start.sh "$image" "$env_file"
+  systems/"$setup"/start.sh "$image" "$env_file" "$version"
   result=pass
   "$incentru" connector test --live --env-file "$env_file" --json "$dir" > "results/$key.live.$version.json" || result=fail
   systems/"$setup"/stop.sh

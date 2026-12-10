@@ -1,0 +1,8 @@
+# Changelog
+
+## 1.0.0
+
+- Orders, customers, products and stock in a WooCommerce shop: find and look at orders, change their
+  status, add notes, refund them, list what is running low, set stock and change prices.
+- Customers' names, addresses, emails and phone numbers are hidden from your AI by default; order
+  totals and statuses are shown.
