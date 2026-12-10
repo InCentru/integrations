@@ -55,6 +55,28 @@ lists.
   dummy secrets.
 - A live scenario creates its objects with names that contain `${run}`, and deletes them in `cleanup`.
 
+## Translations
+
+The incentru Client shows an integration's text in the person's language when the integration
+carries a translation, and in English otherwise. The translations go in `connector.json`, under
+`translations`: one catalog per language code (`ro`), each mapping an English text of the
+module to the same text in that language. A module with translations says `"language": 4`.
+[Translations](https://github.com/InCentru/incentru/blob/main/docs/connector-language.md#translations)
+lists which texts are translated and the rules a catalog must meet.
+
+- The key is the English text exactly as it is in the module. When you change an English text,
+  change its key and its translation in every catalog too.
+- Keep every `{placeholder}`, such as `{system}`, in the translation.
+- Keep the system's own menu, page and button names as they are written in English, such as
+  `Settings → Developer settings`: the person's system may not show them in their language.
+  Translate the sentence around them.
+- Keep example values (`ada@example.org`, `https://example.org`) and product names as they are.
+- `integrations lint` lists every text a catalog does not translate yet, and every translation
+  whose English text is gone. It must report nothing for a change to be accepted.
+- A new language may add its catalog to every integration in one pull request, so the gallery
+  shows one language. The Client must speak the language too; see
+  [Translating the Client](https://github.com/InCentru/incentru/blob/main/docs/translate.md).
+
 ## Security problems
 
 Do not open a public issue for a vulnerability. Follow [SECURITY.md](SECURITY.md).

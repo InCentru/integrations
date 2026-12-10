@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Shows its text in Romanian when the Client is set to Romanian.
+
 ## 1.2.0
 
 - Before a change runs, the Client shows what it changes, before and after, and whether and how it can be undone.

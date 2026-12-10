@@ -10,7 +10,7 @@ Find assets in Snipe-IT, check them out to people and back in, and manage people
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 

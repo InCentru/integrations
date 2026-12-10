@@ -10,7 +10,7 @@ Open and update ServiceNow incidents, look up records in any table, and manage u
 
 Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
 
-Key `servicenow`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
