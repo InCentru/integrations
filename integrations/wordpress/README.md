@@ -10,7 +10,7 @@ Manage people, posts, pages and comments on your WordPress site, see its plugins
 
 Manage people, posts, pages and comments on your WordPress site, see its plugins and themes, and check its health.
 
-Key `wordpress`, declarative module, version 1.1.2, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -68,6 +68,7 @@ Key `wordpress`, declarative module, version 1.1.2, published by incentru. Capab
 - holds text people outside an AI session can write
 - privacy control **Posts and pages** (`posts`): sets `title`, `content`, `excerpt` to one of standin, record, real; recommended: real
 - privacy control **Comments** (`comments`): sets `comment_text` to one of standin, summary, record, real; recommended: record
+- privacy control **Sign-ups** (`signups`): sets `username`, `email` to one of standin, hints, real
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
