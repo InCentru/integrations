@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 2,
+  "language": 3,
   "key": "okta",
   "name": "Okta",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.",
@@ -234,7 +234,12 @@
           "json": "present(input.password) ? {'profile': v.profile, 'credentials': {'password': {'value': input.password}}} : {'profile': v.profile}"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}"
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "preview": {
+        "target": "present(input.login) ? text(input.login) : text(input.email)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Status', 'before': '', 'after': input.activate == false ? 'staged' : 'active'}]"
+      },
+      "undo": "delete_user"
     },
     "update_user": {
       "title": "Update a user",
@@ -261,7 +266,14 @@
         }
       ],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id)", "json": "input.changes"}],
-      "output": "{'user_id': input.user_id, 'updated': true}"
+      "output": "{'user_id': input.user_id, 'updated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "input.changes == null ? [] : input.changes.map(k, k).sort().map(k, type(input.changes[k]) == map && !(k == 'credentials') ? input.changes[k].map(s, s).sort().map(s, {'field': k + '.' + s, 'before': s == 'password' ? '' : (type(get(before, 'user.' + k + '.' + s)) == map || (type(get(before, 'user.' + k + '.' + s)) == list && get(before, 'user.' + k + '.' + s).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k + '.' + s)), 'after': s == 'password' ? 'changed' : (type(input.changes[k][s]) == map || (type(input.changes[k][s]) == list && input.changes[k][s].exists(e, type(e) == map)) ? '(several values)' : input.changes[k][s])}) : [{'field': k, 'before': k == 'password' || k == 'credentials' ? '' : (type(get(before, 'user.' + k)) == map || (type(get(before, 'user.' + k)) == list && get(before, 'user.' + k).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k)), 'after': k == 'password' || k == 'credentials' ? 'changed' : (type(input.changes[k]) == map || (type(input.changes[k]) == list && input.changes[k].exists(e, type(e) == map)) ? '(several values)' : input.changes[k])}]).flatten()"
+      },
+      "undo_note": "Update the user again with the earlier values to undo it."
     },
     "activate_user": {
       "title": "Activate a user",
@@ -281,7 +293,14 @@
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'activated': true}"
+      "output": "{'user_id': input.user_id, 'activated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'active'}]"
+      },
+      "undo": "deactivate_user"
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -295,7 +314,14 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"}],
-      "output": "{'user_id': input.user_id, 'suspended': true}"
+      "output": "{'user_id': input.user_id, 'suspended': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'suspended'}]"
+      },
+      "undo": "unsuspend_user"
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
@@ -309,7 +335,14 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}"
+      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'active'}]"
+      },
+      "undo": "suspend_user"
     },
     "deactivate_user": {
       "title": "Deactivate a user",
@@ -329,7 +362,15 @@
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'deactivated': true}"
+      "output": "{'user_id': input.user_id, 'deactivated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'deactivated'}]"
+      },
+      "undo": "activate_user",
+      "undo_note": "Run \"Activate a user\" to bring them back; app assignments Okta removed when deactivating are not given back."
     },
     "delete_user": {
       "title": "Delete a user",
@@ -351,7 +392,15 @@
         },
         {"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}
       ],
-      "output": "{'user_id': input.user_id, 'deleted': true}"
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "Okta removes a deleted user for good."
     },
     "set_password": {
       "title": "Set a password",
@@ -381,7 +430,15 @@
           "json": "{'credentials': {'password': {'value': input.password}}}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'ok': true}"
+      "output": "{'user_id': input.user_id, 'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Password', 'before': '', 'after': 'changed'}]"
+      },
+      "undo": false,
+      "undo_note": "The earlier password can't be set back."
     },
     "list_groups": {
       "title": "List groups",
@@ -464,7 +521,14 @@
       "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [{"method": "PUT", "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"}],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.profile.name', input.group_id))}]"
+      },
+      "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a group member",
@@ -491,7 +555,14 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.profile.name', input.group_id)), 'after': ''}]"
+      },
+      "undo": "group_add_member"
     }
   },
   "checks": [{"if": "!present(conn.org_url)", "error": "'Okta connection requires org_url'"}],
