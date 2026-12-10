@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Shows its text in Romanian when the Client is set to Romanian.
+
 ## 1.1.0
 
 - Offers ready-made requests to start from, such as "Raise an alert" and "Close an alert".

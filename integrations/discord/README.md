@@ -10,7 +10,7 @@ Post messages to a Discord channel.
 
 Post messages to a Discord channel.
 
-Key `discord`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 

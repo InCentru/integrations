@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Shows its text in Romanian when the Client is set to Romanian.
+
 ## 1.0.3
 
 - Signs in to WordPress with the standard sign-in rule for a username and password; nothing changes for you.

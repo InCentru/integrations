@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Shows its text in Romanian when the Client is set to Romanian.
+
 ## 1.0.2
 
 - Refunding an order always waits for your approval, even when approval of changes is turned off.
