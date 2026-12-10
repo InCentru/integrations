@@ -10,7 +10,7 @@ Find, add and suspend people in Google Workspace, move them between organisation
 
 Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.
 
-Key `google_workspace`, declarative module, version 1.1.3, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.1.4, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -58,6 +58,7 @@ Key `google_workspace`, declarative module, version 1.1.3, published by incentru
 - personal: `email`, `familyname`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `name`, `primaryemail`, `user`, `users`
 - identifier: `group_key`, `id`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `user_key`
 - organisational: `changed`, `deleted`, `directmemberscount`, `isadmin`, `moved`, `suspended`
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

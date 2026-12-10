@@ -10,7 +10,7 @@ Find GitLab users, block or unblock them, manage group members, and open and com
 
 Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
 
-Key `gitlab`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -49,6 +49,7 @@ Key `gitlab`, declarative module, version 1.0.3, published by incentru. Capabili
 - identifier: `group_id`, `id`, `issue_iid`, `next_page`, `note_id`, `url`, `user_id`, `username`
 - organisational: `access_level`, `added`, `blocked`, `found`, `removed`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 ## Tested with
 

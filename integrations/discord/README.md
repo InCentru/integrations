@@ -10,7 +10,7 @@ Post messages to a Discord channel.
 
 Post messages to a Discord channel.
 
-Key `discord`, declarative module, version 1.1.3, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.1.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,6 +36,7 @@ Key `discord`, declarative module, version 1.1.3, published by incentru. Capabil
 - identifier: `channel_id`, `message_id`
 - organisational: `sent`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

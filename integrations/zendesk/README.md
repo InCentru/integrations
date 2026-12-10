@@ -10,7 +10,7 @@ Create, read and update Zendesk tickets, and find, add and suspend users.
 
 Create, read and update Zendesk tickets, and find, add and suspend users.
 
-Key `zendesk`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -48,7 +48,8 @@ Key `zendesk`, declarative module, version 1.0.3, published by incentru. Capabil
 - text: `description`, `subject`, `tags`
 - organisational: `found`, `priority`, `role`, `suspended`
 - holds text people outside an AI session can write
-- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real
+- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

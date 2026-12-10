@@ -10,7 +10,7 @@ Post messages to a Microsoft Teams channel.
 
 Post messages to a Microsoft Teams channel.
 
-Key `microsoft_teams`, declarative module, version 1.1.2, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.1.3, published by incentru. Capabilities: none.
 
 **Setup**
 
@@ -36,6 +36,7 @@ Key `microsoft_teams`, declarative module, version 1.1.2, published by incentru.
 
 - organisational: `sent`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

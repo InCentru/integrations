@@ -10,7 +10,7 @@ Create, find and read Jira issues, comment on them, assign them and move them al
 
 Create, find and read Jira issues, comment on them, assign them and move them along.
 
-Key `jira`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -48,6 +48,7 @@ Key `jira`, declarative module, version 1.0.3, published by incentru. Capabiliti
 - text: `labels`, `summary`
 - organisational: `assigned`, `found`, `issue_type`, `priority`, `to`, `transitioned`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 ## Tested with
 

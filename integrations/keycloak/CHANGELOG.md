@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- New connections start with the recommended privacy, Hide people: your AI works with placeholders instead of people's names, email addresses, logins and what they wrote.
+
 ## 1.0.4
 
 - Says in one plain sentence what an AI can do with Keycloak.

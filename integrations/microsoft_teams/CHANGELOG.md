@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- New connections start with the recommended privacy, Hide people: your AI works with placeholders instead of people's names, email addresses, logins and what they wrote.
+
 ## 1.1.2
 
 - Says in one plain sentence what an AI can do with Microsoft Teams.

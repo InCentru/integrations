@@ -10,7 +10,7 @@ Search your Confluence pages and read any page as plain text.
 
 Search your Confluence pages and read any page as plain text.
 
-Key `confluence`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -44,7 +44,8 @@ Key `confluence`, declarative module, version 1.0.3, published by incentru. Capa
 - text: `article_text`, `article_title`, `article_url`
 - organisational: `more_parts`, `part`
 - holds text people outside an AI session can write
-- privacy control **Page text** (`pages`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real
+- privacy control **Page text** (`pages`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 
