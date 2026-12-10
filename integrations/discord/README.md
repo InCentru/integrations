@@ -10,20 +10,20 @@ Posts messages to a Discord channel through its webhook.
 
 Posts messages to a Discord channel through its webhook.
 
-Key `discord`, declarative module, version 1.1.1, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.1.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Open the settings of the channel that should receive the messages and choose Integrations, then Webhooks.
-2. Create a webhook, name it and copy its address.
-3. Give the address in the connection. It lets incentru post to that one channel and nothing else.
+1. In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.
+2. Click New Webhook, give it a name and choose the channel it should post to.
+3. Click Copy Webhook URL and paste the address here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `webhook_url` (Webhook address) | url | required | The address of a channel webhook, made in the channel settings under Integrations, Webhooks. Anyone who has it can post to the channel. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `webhook_url` (Webhook address) | url | required | The address of a Discord webhook for one channel. Anyone who has it can post to that channel, so keep it private. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

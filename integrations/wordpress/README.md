@@ -10,7 +10,7 @@ People, posts, pages, comments, plugins and themes on a WordPress site: find, ch
 
 People, posts, pages, comments, plugins and themes on a WordPress site: find, change and moderate, and check the site's health.
 
-Key `wordpress`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -27,8 +27,8 @@ Key `wordpress`, declarative module, version 1.0.0, published by incentru. Capab
 | `base_url` (Site address) | url | required | The address of your site, as visitors see it. |
 | `username` (WordPress username) | string | required | The username you sign in to WordPress with. The account must be an administrator. |
 | `app_password` (Application password) | string | required, secret | A password WordPress makes for incentru, separate from the one you sign in with. You can take it back at any time on the same page. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Check the site's certificate) | boolean | advanced | Turn off only for a test site with a certificate it made itself; on when empty. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the site's certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (Certificate authority) | text | advanced | A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities. |
 
 **Actions**

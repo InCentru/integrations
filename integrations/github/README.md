@@ -10,22 +10,24 @@ GitHub organisation members, teams and issues: invite and remove people, manage 
 
 GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.
 
-Key `github`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Use an account that is an owner of the organisation, or create a machine account and make it one.
-2. Create a personal access token for that account with the admin:org scope to manage members and teams, and repo (or issues access) to open and comment on issues.
-3. Give the token and the organisation name in the connection. If the organisation enforces SAML single sign-on, authorise the token for it.
+1. Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.
+2. Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).
+3. Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).
+4. Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.
+5. If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `token` (Access token) | string | required, secret | A personal access token of the account incentru acts as, made under Settings, Developer settings. |
-| `organisation` (Organisation) | string | required | The name of the organisation, as in its address. |
-| `base_url` (API address) | url | advanced | Only for GitHub Enterprise Server: its API address. https://api.github.com when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `token` (Access token (classic)) | string | required, secret | A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page. |
+| `organisation` (Organisation) | string | required | The name of your organisation, as it appears in its address: github.com/<name>. |
+| `base_url` (API address) | url | advanced | Only for GitHub Enterprise Server: the address of its API. Leave as it is for github.com. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

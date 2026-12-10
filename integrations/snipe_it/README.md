@@ -10,22 +10,23 @@ Assets and people in Snipe-IT: find and list assets, check them in and out, and 
 
 Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people.
 
-Key `snipe_it`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Snipe-IT user for incentru with permission to view and check out assets, and to create and edit users if those actions are used.
-2. Signed in as that user, open the account menu, choose Manage API Keys and create a personal token.
-3. Give the server address and the token in the connection.
+1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.
+2. Sign in as that user, click the name at the top right and choose Manage API Keys.
+3. Click Create New Token, type incentru as the name and click Create.
+4. Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Snipe-IT server, without /api. |
-| `api_key` (API key) | string | required, secret | A personal API token of the Snipe-IT user incentru acts as, made under the account menu, Manage API Keys. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address of your Snipe-IT server, without anything after the host name. |
+| `api_key` (API token) | string | required, secret | A personal token Snipe-IT makes for a user. incentru uses it to work with Snipe-IT as that user. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |
 
 **Actions**

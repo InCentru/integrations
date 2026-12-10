@@ -10,23 +10,24 @@ Redmine issues, users, and project memberships: create and update issues, manage
 
 Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.
 
-Key `redmine`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Under Administration, Settings, API, switch on the REST web service.
-2. Create a Redmine user for incentru. Make it an administrator if it should manage users; otherwise a member of the projects it works in is enough.
-3. Signed in as that user, open My account and show the API access key.
-4. Give the server address and the key in the connection.
+1. Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.
+2. Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.
+3. Sign in as that user and open My account.
+4. In the right-hand column, under API access key, click Show and copy the key.
+5. Paste the key here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Redmine server, without a path. |
-| `api_key` (API key) | string | required, secret | The REST API key of the Redmine user incentru acts as, shown on that user's My account page. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address of your Redmine server, without a path after the host name. |
+| `api_key` (API access key) | string | required, secret | The key Redmine gives each user for programs that act as that user. incentru uses it to work with Redmine as that user. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
 
 **Actions**

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- The link next to the application password opens WordPress's page that makes one for incentru.
+- Optional settings show their usual value.
+
 ## 1.0.0
 
 - People, posts, pages, comments, plugins, themes and site health on a WordPress site.

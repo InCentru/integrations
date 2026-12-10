@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- The connection form explains each setting in plain words and says where to find it in GitHub, with a link to the page that makes the key.
+- When the connection test fails, it says what went wrong and what to change in GitHub.
+- Optional settings show their usual value.
+
 ## 1.0.1
 
 - The logo follows the text colour of the page it is shown on.

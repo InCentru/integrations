@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- The connection form explains each setting in plain words and says where to find it in Jira, with a link to the page that makes the key.
+- When the connection test fails, it says what went wrong and what to change in Jira.
+- Optional settings show their usual value.
+
 ## 1.0.1
 
 - The logo is now Jira's own mark.

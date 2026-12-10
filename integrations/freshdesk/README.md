@@ -10,22 +10,22 @@ Tickets, contacts and knowledge base articles in Freshdesk: search and read them
 
 Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets.
 
-Key `freshdesk`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Freshdesk agent for incentru, or use an existing one.
-2. Give the agent a role that can view tickets, contacts and solution articles, and that can add notes and replies and edit tickets if those actions are used.
-3. Signed in as that agent, open profile settings and copy the API key.
-4. Give the helpdesk address and the key in the connection.
+1. Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first.
+2. Check the agent's role can view tickets, contacts and solution articles, and can add notes and replies and edit tickets if you use those actions.
+3. Click your profile picture in the top right, choose Profile Settings and copy the API Key from the right-hand pane.
+4. Paste your helpdesk address and the key here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Helpdesk address) | url | required | The address of your Freshdesk helpdesk, as you open it in a browser. |
-| `api_key` (API key) | string | required, secret | The API key of the agent incentru acts as: profile settings, then View API key. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `base_url` (Helpdesk address) | url | required | The address you open your Freshdesk helpdesk at. |
+| `api_key` (API key) | string | required, secret | The key that lets incentru act as one Freshdesk agent. Take it from that agent's own profile. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

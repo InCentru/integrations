@@ -10,22 +10,25 @@ Mattermost chat: post messages, list channels, manage channel members and user a
 
 Mattermost chat: post messages, list channels, manage channel members and user accounts.
 
-Key `mattermost`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a bot account for incentru under Integrations, Bot Accounts, or use a user.
-2. For the user actions give it the system role that manages users; for posting and channel members, make it a member of those channels or give it a role that may manage them.
-3. Create a personal access token for it and give the token and the server address.
+1. Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.
+2. Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.
+3. For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role.
+4. If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.
+5. Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.
+6. Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address people open Mattermost at, without /api. |
-| `access_token` (Access token) | string | required, secret | A personal access token of a user or bot, made under the profile or in the integrations settings. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Check the TLS certificate) | boolean | advanced | Turn off only for a test system with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address you open Mattermost at in your browser, without anything after the host name. |
+| `access_token` (Personal access token) | string | required, secret | A token Mattermost makes for a user or a bot account. incentru acts as that account, with its rights. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
 
 **Actions**

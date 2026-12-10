@@ -10,25 +10,26 @@ ServiceNow incidents and users: create and update incidents, read and query any 
 
 ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts.
 
-Key `servicenow`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. In ServiceNow, create a user for incentru, an integration account that signs in only through the API.
-2. Give it the roles to read the tables you query, to create and update incidents (itil), and to change users (user_admin) if you use the user actions.
-3. Give the instance address, the user name and the password in the connection.
-4. To use OAuth instead of basic sign-in, register an OAuth application under System OAuth and add its client ID and secret.
+1. Sign in to ServiceNow as an administrator.
+2. Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.
+3. Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.
+4. Paste your instance address, the user name and the password here.
+5. To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Instance address) | url | required | The address of your ServiceNow instance, such as https://example.service-now.com. |
-| `username` (Username) | string |  | The user name of the integration account incentru signs in as. |
-| `password` (Password) | string | secret | The password of that account. |
-| `client_id` (OAuth client ID) | string |  | Only when you sign in with OAuth: the client ID of an OAuth application registered in the instance, under System OAuth, Application Registry. |
+| `base_url` (Instance address) | url | required | The address of your ServiceNow instance, as you open it in a browser. |
+| `username` (User name) | string |  | The user name of the account incentru signs in as. Use a separate account made for this, not a person's own. |
+| `password` (Password) | string | secret | The password of that account. Leave empty if you sign in with OAuth. |
+| `client_id` (OAuth client ID) | string |  | Only to sign in with OAuth: the client ID of the OAuth application you registered in your instance. |
 | `client_secret` (OAuth client secret) | string | secret | The client secret of the same OAuth application. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

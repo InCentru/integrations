@@ -10,25 +10,25 @@ Searches Confluence pages and reads one page as text, on Confluence Cloud or Dat
 
 Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.
 
-Key `confluence`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create an account for incentru that can view the spaces whose pages it should read.
-2. On Confluence Cloud, make an API token for that account and give its email and the token.
-3. On Data Center, make a personal access token for the account and give it as the personal access token.
-4. Give the site address, including /wiki on Confluence Cloud.
+1. Use an account for incentru that can view the spaces whose pages it should read.
+2. On Confluence Cloud, open https://id.atlassian.com/manage-profile/security/api-tokens, click Create API token, type incentru as the name and click Create. Copy the token and paste it here with the account email.
+3. On Confluence Data Center, open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name and click Create. Copy the token and paste it as the personal access token.
+4. Give the address of your site. On Confluence Cloud it ends in /wiki, like https://example.atlassian.net/wiki.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Site address) | url | required | The address of the Confluence site. On Confluence Cloud it ends in /wiki. |
-| `email` (Email) | string |  | The email address of the Atlassian account the API token belongs to. Confluence Cloud only. |
-| `api_token` (API token) | string | secret | An API token of that account, made in the Atlassian account security settings. Confluence Cloud only. |
-| `token` (Personal access token) | string | secret | A personal access token, made in the profile settings. Confluence Data Center only; when set, the email and API token are not used. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Check the TLS certificate) | boolean | advanced | Turn off only for a test system with a self-signed certificate; on when empty. |
+| `base_url` (Site address) | url | required | The address of your Confluence site. On Confluence Cloud it is the address you open it at plus /wiki. |
+| `email` (Account email) | string |  | The email address of the Atlassian account the API token belongs to. For Confluence Cloud only. |
+| `api_token` (API token) | string | secret | An API token of that account. For Confluence Cloud only. You can revoke it at any time on the same page. |
+| `token` (Personal access token) | string | secret | A personal access token of the account incentru acts as. For Confluence Data Center only; when you give one, the email and API token are not used. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
 
 **Actions**

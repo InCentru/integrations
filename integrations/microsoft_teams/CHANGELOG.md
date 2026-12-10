@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- The connection form explains each setting in plain words and says where to find it in Microsoft Teams.
+- A wrongly copied setting is explained in plain words.
+- Optional settings show their usual value.
+
 ## 1.1.0
 
 First release. The webhook address may also be an http:// address with a port on this machine (127.0.0.1 or localhost), for a local relay or a test server.

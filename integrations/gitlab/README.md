@@ -10,22 +10,24 @@ GitLab users, groups and issues: find users, manage group members, open issues a
 
 GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.
 
-Key `gitlab`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. In GitLab, create a user for incentru, or use a service account.
-2. Create an access token for it with the api scope. Blocking users and changing group members need an administrator or an owner of the group.
-3. Give the GitLab address and the token in the connection.
+1. Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.
+2. Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.
+3. Type incentru as the name, tick the api scope and click Generate token.
+4. Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.
+5. Blocking users and changing group members need an account that is an administrator or an owner of the group.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (GitLab address) | url | required | The address of your GitLab server, such as https://gitlab.example.org. |
-| `access_token` (Access token) | string | required, secret | A personal or group access token, made under the user menu, Preferences, Access tokens, with the api scope. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (GitLab address) | url | required | The address of your GitLab server, as you open it in your browser. |
+| `access_token` (Access token) | string | required, secret | A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate is signed by a private authority. |
 
 **Actions**

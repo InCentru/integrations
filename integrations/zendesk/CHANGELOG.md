@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- The connection form explains each setting in plain words and says where to find it in Zendesk.
+- When the connection test fails, it says what went wrong and what to change in Zendesk.
+- Optional settings show their usual value.
+
 ## 1.0.1
 
 - The logo is now Zendesk's own mark.

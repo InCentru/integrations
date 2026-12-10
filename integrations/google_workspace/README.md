@@ -10,27 +10,28 @@ Google Workspace users, groups and organisational units: look up, create, suspen
 
 Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.
 
-Key `google_workspace`, declarative module, version 1.1.1, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.1.2, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. In a Google Cloud project, create a service account and download a JSON key for it.
-2. Turn on the Admin SDK API for that project and enable domain-wide delegation on the service account.
-3. In the Admin console, under API controls, authorise the service account's client ID for the user, group, group member and organisational unit scopes of the Directory API.
-4. Choose an administrator account for incentru to act as; it needs the user and group management privileges for the actions you use.
-5. Give the key and the administrator's email in the connection.
+1. In the Google Cloud console, choose or create a project, then open IAM & Admin → Service Accounts → Create service account.
+2. Open the service account, go to Keys → Add key → Create new key → JSON, and save the file. Turn on the Admin SDK API for the project.
+3. On the service account, find its client ID (under Show advanced settings, Domain-wide delegation) and note it.
+4. Sign in to the Google Admin console as a super administrator. Open Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Paste the client ID and the Directory API scopes for users, groups, group members and organisational units.
+5. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
+6. Paste the key and the administrator's email address here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `service_account_json` (Service account key) | text | secret | The JSON key file of a service account that has domain-wide delegation, pasted whole. |
-| `subject` (Administrator to act as) | string |  | The email of the Google Workspace administrator the service account acts for. |
-| `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account, shown in the Admin console under Account settings. "my_customer" when empty. |
-| `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. All domains when empty. |
-| `base_url` (API address) | url | advanced | Only to reach the Directory API through a proxy or a test server; https://admin.googleapis.com/admin/directory/v1 when empty. |
-| `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server; https://oauth2.googleapis.com/token when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `service_account_json` (Service account key) | text | secret | The JSON key file of a service account that has domain-wide delegation. Open the file and paste all of it. |
+| `subject` (Administrator to act as) | string |  | The email address of the Google Workspace administrator the service account acts for. |
+| `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account. Leave it as my_customer to use the account of the administrator above. |
+| `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. Empty means all domains. |
+| `base_url` (Directory address) | url | advanced | Only to reach the Google Workspace directory through a proxy or a test server. Leave as it is otherwise. |
+| `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 

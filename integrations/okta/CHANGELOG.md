@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- The connection form explains each setting in plain words and says where to find it in Okta.
+- When the connection test fails, it says what went wrong and what to change in Okta.
+- Optional settings show their usual value.
+
 ## 1.0.1
 
 - The logo is now Okta's own mark.
