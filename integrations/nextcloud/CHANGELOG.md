@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- NOTES
+
 ## 1.0.2
 
 - The logo is now Nextcloud's own mark.

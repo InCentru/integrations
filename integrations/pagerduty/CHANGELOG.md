@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- NOTES
+
 ## 1.0.1
 
 - The logo is now PagerDuty's own mark.
