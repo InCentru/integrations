@@ -1,0 +1,1707 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 3,
+  "key": "wordpress",
+  "name": "WordPress",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "website",
+  "description": "People, posts, pages, comments, plugins and themes on a WordPress site: find, change and moderate, and check the site's health.",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Site address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your site, as visitors see it.",
+        "placeholder": "https://www.example.org",
+        "where": "Settings → General → Site Address (URL)",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "username",
+        "label": "WordPress username",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "help": "The username you sign in to WordPress with. The account must be an administrator.",
+        "where": "Users → Profile → Username",
+        "placeholder": "example-admin"
+      },
+      {
+        "key": "app_password",
+        "label": "Application password",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A password WordPress makes for incentru, separate from the one you sign in with. You can take it back at any time on the same page.",
+        "where": "Users → Profile → Application Passwords, near the bottom of the page: type incentru as the name and click Add Application Password",
+        "link": {
+          "label": "Create one in WordPress",
+          "url": "{base_url}/wp-admin/profile.php#application-passwords-section"
+        }
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      },
+      {
+        "key": "verify_tls",
+        "label": "Check the site's certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test site with a certificate it made itself; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "Certificate authority",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities."
+      }
+    ],
+    "setup": [
+      "Sign in to WordPress as an administrator.",
+      "Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.",
+      "Open Users → Profile, scroll to Application Passwords, type incentru as the name and click Add Application Password.",
+      "Copy the password WordPress shows: it is shown only once. Paste it here with your username and your site's address.",
+      "Your site must use an address that starts with https:// for WordPress to offer application passwords."
+    ],
+    "problems": {
+      "denied": {
+        "title": "WordPress did not accept the application password.",
+        "fix": "Check the username, and make a new application password under Users → Profile. Some security plugins and hosting companies turn application passwords off; if yours does, ask them to allow them."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a WordPress site.",
+        "fix": "Check the site's address, and that Settings → Permalinks is set to anything except Plain."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give your site's address, your WordPress username and an application password."
+      }
+    }
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "classes": {
+      "user_id": "identifier",
+      "username": "identifier",
+      "reassigned_to": "identifier",
+      "name": "personal",
+      "email": "personal",
+      "author_name": "personal",
+      "author_email": "personal",
+      "author_ip": "personal",
+      "title": "text",
+      "content": "text",
+      "excerpt": "text",
+      "comment_text": "text",
+      "roles": "organisational",
+      "registered": "organisational",
+      "found": "organisational",
+      "created": "organisational",
+      "updated": "organisational",
+      "removed": "organisational",
+      "deleted": "organisational",
+      "permanently": "organisational",
+      "changed": "organisational",
+      "count": "organisational",
+      "more": "organisational",
+      "post_id": "organisational",
+      "type": "organisational",
+      "status": "organisational",
+      "date": "organisational",
+      "modified": "organisational",
+      "link": "organisational",
+      "comment_id": "organisational",
+      "plugin": "organisational",
+      "plugin_title": "organisational",
+      "theme": "organisational",
+      "theme_title": "organisational",
+      "version": "organisational",
+      "requires_wp": "organisational",
+      "requires_php": "organisational",
+      "made_by": "organisational",
+      "test": "organisational",
+      "label": "organisational",
+      "good": "organisational",
+      "recommended": "organisational",
+      "critical": "organisational",
+      "ok": "organisational"
+    },
+    "kinds": {
+      "name": "name",
+      "author_name": "name",
+      "email": "email",
+      "author_email": "email",
+      "author_ip": "value"
+    },
+    "outside_content": true,
+    "controls": [
+      {
+        "key": "posts",
+        "title": "Posts and pages",
+        "help": "How your AI reads the titles and text of your posts and pages. They are public on your site, so it sees them as they are unless you choose otherwise.",
+        "fields": [
+          "title",
+          "content",
+          "excerpt"
+        ],
+        "rules": [
+          "standin",
+          "record",
+          "real"
+        ],
+        "default": "real"
+      },
+      {
+        "key": "comments",
+        "title": "Comments",
+        "help": "How your AI reads what visitors write in comments. Anyone can write one, so the names in them are hidden unless you choose otherwise.",
+        "fields": [
+          "comment_text"
+        ],
+        "rules": [
+          "standin",
+          "summary",
+          "record",
+          "real"
+        ],
+        "default": "record"
+      }
+    ],
+    "preset": "hide-people"
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'Give the address of your WordPress site, such as https://www.example.org.'"
+    },
+    {
+      "if": "!present(conn.username)",
+      "error": "'Give the username of a WordPress administrator.'"
+    },
+    {
+      "if": "!present(conn.app_password)",
+      "error": "'Give an application password, made under Users → Profile in WordPress.'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/wp-json'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "headers": {
+    "Authorization": "'Basic ' + base64.encode(bytes(text(conn.username) + ':' + text(conn.app_password)))"
+  },
+  "error_message": "cel.bind(m, get(body, 'message'), type(m) == string ? htmlText(m) : '')",
+  "test": {
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/wp/v2/users/me'",
+        "query": {
+          "context": "'edit'"
+        },
+        "after": [
+          {
+            "if": "!('administrator' in get(r.me.body, 'roles', []))",
+            "code": "permission_denied",
+            "error": "'This account is not an administrator. Use the username and application password of an administrator.'"
+          }
+        ]
+      }
+    ],
+    "output": "{'ok': true, 'username': get(r.me.body, 'username'), 'roles': get(r.me.body, 'roles', [])}"
+  },
+  "actions": {
+    "find_users": {
+      "title": "Find people",
+      "description": "Lists the people with an account on the site, newest first, by a search text or a role.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "text to look for in usernames, names and emails; everyone when empty"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "",
+              "administrator",
+              "editor",
+              "author",
+              "contributor",
+              "subscriber"
+            ],
+            "description": "only people with this role; every role when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most people to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "integer"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "registered": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "search": "",
+        "role": "",
+        "max": 50
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wp/v2/users'",
+          "query": {
+            "context": "'edit'",
+            "search": "text(input.search)",
+            "roles": "text(input.role)",
+            "orderby": "'registered_date'",
+            "order": "'desc'",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'users': r.list.items.map(u, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "get_user": {
+      "title": "Look up a person",
+      "description": "Gives one person's account: username, name, email, roles and when they signed up.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "description": "the person's user id, from Find people"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "registered": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "user_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'user_id': int(input.user_id)} : cel.bind(u, r.get.body, merge({'found': true}, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}))"
+    },
+    "create_user": {
+      "title": "Add a person",
+      "description": "Creates an account with a role (subscriber when not given). WordPress needs a first password; the person can choose their own with \"Lost your password?\" on the login page.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "the login name; it can't be changed later"
+          },
+          "email": {
+            "type": "string",
+            "description": "the person's email address"
+          },
+          "password": {
+            "type": "string",
+            "description": "a first password for the account"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "administrator",
+              "editor",
+              "author",
+              "contributor",
+              "subscriber"
+            ],
+            "description": "subscriber when empty"
+          },
+          "name": {
+            "type": "string",
+            "description": "the name shown on the site; the username when empty"
+          }
+        },
+        "required": [
+          "username",
+          "email",
+          "password"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "registered": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "username",
+        "email",
+        "password"
+      ],
+      "defaults": {
+        "role": "subscriber",
+        "name": ""
+      },
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/wp/v2/users'",
+          "query": {
+            "context": "'edit'"
+          },
+          "json": "compact({'username': text(input.username), 'email': text(input.email), 'password': text(input.password), 'roles': [text(input.role)], 'name': text(input.name) != '' ? dyn(text(input.name)) : null})"
+        }
+      ],
+      "output": "cel.bind(u, r.create.body, merge({'created': true}, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}))",
+      "preview": {
+        "target": "text(input.username)",
+        "rows": "[{'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Role', 'before': '', 'after': text(input.role)}]"
+      },
+      "undo": "remove_user"
+    },
+    "change_role": {
+      "title": "Change someone's role",
+      "description": "Gives a person a new role, which replaces the one they have: administrator, editor, author, contributor or subscriber.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "description": "the person's user id, from Find people"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "administrator",
+              "editor",
+              "author",
+              "contributor",
+              "subscriber"
+            ],
+            "description": "the new role"
+          }
+        },
+        "required": [
+          "user_id",
+          "role"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "require": [
+        "user_id",
+        "role"
+      ],
+      "requests": [
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/wp/v2/users/me'",
+          "query": {
+            "context": "'edit'"
+          },
+          "after": [
+            {
+              "if": "int(r.me.body.id) == int(input.user_id) && text(input.role) != 'administrator'",
+              "code": "invalid_input",
+              "error": "'This would take the administrator role away from the account this connection signs in with.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "POST",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "json": "{'roles': [text(input.role)]}"
+        }
+      ],
+      "output": "{'user_id': r.set.body.id, 'roles': get(r.set.body, 'roles', [])}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? string(input.user_id) : text(before.name)",
+        "rows": "[{'field': 'Role', 'before': before == null ? '' : before.roles, 'after': text(input.role)}]"
+      },
+      "undo_note": "Change the role back to undo it."
+    },
+    "reset_password": {
+      "title": "Set a new password",
+      "description": "Gives a person's account a new password. Their old password stops working; application passwords keep working.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "description": "the person's user id, from Find people"
+          },
+          "password": {
+            "type": "string",
+            "description": "the new password"
+          }
+        },
+        "required": [
+          "user_id",
+          "password"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "user_id",
+        "password"
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "POST",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "json": "{'password': text(input.password)}"
+        }
+      ],
+      "output": "{'user_id': int(input.user_id), 'changed': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? string(input.user_id) : text(before.name)",
+        "rows": "[{'field': 'Password', 'before': 'current password', 'after': 'new password'}]"
+      },
+      "undo": false,
+      "undo_note": "The old password can't be brought back."
+    },
+    "remove_user": {
+      "title": "Remove a person",
+      "description": "Deletes a person's account. Their posts and pages go to another person (reassign_to), or are deleted with the account when delete_their_content is true; one of the two is needed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "description": "the user id of the person to remove, from Find people"
+          },
+          "reassign_to": {
+            "type": "integer",
+            "description": "the user id of the person who gets their posts and pages"
+          },
+          "delete_their_content": {
+            "type": "boolean",
+            "description": "true deletes their posts and pages with the account; false when empty"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "reassigned_to": {
+            "type": "integer"
+          }
+        }
+      },
+      "require": [
+        "user_id"
+      ],
+      "defaults": {
+        "reassign_to": 0,
+        "delete_their_content": false
+      },
+      "checks": [
+        {
+          "if": "int(input.reassign_to) <= 0 && input.delete_their_content != true",
+          "error": "'Say who should get this person\\'s posts and pages (reassign_to), or that they may be deleted (delete_their_content).'"
+        },
+        {
+          "if": "int(input.reassign_to) == int(input.user_id)",
+          "error": "'The person who gets the posts and pages must be someone else.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/wp/v2/users/me'",
+          "query": {
+            "context": "'edit'"
+          },
+          "after": [
+            {
+              "if": "int(r.me.body.id) == int(input.user_id)",
+              "code": "invalid_input",
+              "error": "'This is the account this connection signs in with, so it can\\'t be removed here.'"
+            }
+          ]
+        },
+        {
+          "name": "remove",
+          "method": "DELETE",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {
+            "force": "'true'",
+            "reassign": "int(input.reassign_to) > 0 ? string(int(input.reassign_to)) : 'false'"
+          },
+          "ok_status": [
+            501
+          ],
+          "after": [
+            {
+              "if": "r.remove.status == 501",
+              "code": "permanent",
+              "error": "'On a network of sites, WordPress removes people only under Network Admin → Users.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': int(input.user_id), 'removed': true, 'reassigned_to': int(input.reassign_to) > 0 ? dyn(int(input.reassign_to)) : null}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? string(input.user_id) : text(before.name) + ' (' + text(before.email) + ')'",
+        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'removed'}, {'field': 'Their posts and pages', 'before': 'theirs', 'after': int(input.reassign_to) > 0 ? 'given to user ' + string(int(input.reassign_to)) : 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "A removed account can't be brought back; add the person again to give them a new account."
+    },
+    "list_posts": {
+      "title": "List posts or pages",
+      "description": "Lists posts or pages, newest first, by status or a search text.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "post",
+              "page"
+            ],
+            "description": "post or page; post when empty"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "any",
+              "publish",
+              "draft",
+              "pending",
+              "private",
+              "future"
+            ],
+            "description": "publish, draft, pending (waiting for review), private or future (scheduled); any when empty"
+          },
+          "search": {
+            "type": "string",
+            "description": "text to look for in titles and text; all when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 20 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "posts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "post_id": {
+                  "type": "integer"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "excerpt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "type": "post",
+        "status": "any",
+        "search": "",
+        "max": 20
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wp/v2/' + (input.type == 'page' ? 'pages' : 'posts')",
+          "query": {
+            "context": "'edit'",
+            "status": "text(input.status)",
+            "search": "text(input.search)",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'posts': r.list.items.map(p, {'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'modified': get(p, 'modified'), 'link': get(p, 'link'), 'excerpt': text(get(p, 'excerpt.raw')) != '' ? text(get(p, 'excerpt.raw')) : htmlText(text(get(p, 'excerpt.rendered')))}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "get_post": {
+      "title": "Read a post or page",
+      "description": "Gives one post or page with its full text.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "post_id": {
+            "type": "integer",
+            "description": "the post or page id, from List posts or pages"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "post",
+              "page"
+            ],
+            "description": "post or page; post when empty"
+          }
+        },
+        "required": [
+          "post_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "content": {
+            "type": "string"
+          },
+          "post_id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "post_id"
+      ],
+      "defaults": {
+        "type": "post"
+      },
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wp/v2/' + (input.type == 'page' ? 'pages' : 'posts') + '/' + seg(string(int(input.post_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'post_id': int(input.post_id)} : cel.bind(p, r.get.body, merge({'found': true, 'content': text(get(p, 'content.raw'))}, {'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'modified': get(p, 'modified'), 'link': get(p, 'link'), 'excerpt': text(get(p, 'excerpt.raw')) != '' ? text(get(p, 'excerpt.raw')) : htmlText(text(get(p, 'excerpt.rendered')))}))"
+    },
+    "create_draft": {
+      "title": "Write a draft",
+      "description": "Saves a new post or page as a draft, which nobody sees on the site until it is published.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "post",
+              "page"
+            ],
+            "description": "post or page; post when empty"
+          },
+          "title": {
+            "type": "string",
+            "description": "the title"
+          },
+          "content": {
+            "type": "string",
+            "description": "the text; HTML or plain paragraphs"
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "a short summary, for posts"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "post_id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "title"
+      ],
+      "defaults": {
+        "type": "post",
+        "content": "",
+        "excerpt": ""
+      },
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/wp/v2/' + (input.type == 'page' ? 'pages' : 'posts')",
+          "query": {
+            "context": "'edit'"
+          },
+          "json": "compact({'title': text(input.title) != '' ? dyn(text(input.title)) : null, 'content': text(input.content) != '' ? dyn(text(input.content)) : null, 'excerpt': text(input.excerpt) != '' ? dyn(text(input.excerpt)) : null, 'status': 'draft'})"
+        }
+      ],
+      "output": "cel.bind(p, r.create.body, merge({'created': true}, {'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'modified': get(p, 'modified'), 'link': get(p, 'link'), 'excerpt': text(get(p, 'excerpt.raw')) != '' ? text(get(p, 'excerpt.raw')) : htmlText(text(get(p, 'excerpt.rendered')))}))",
+      "preview": {
+        "target": "text(input.title)",
+        "rows": "[{'field': 'Status', 'before': '', 'after': 'draft'}]"
+      },
+      "undo_note": "Move the draft to the trash in WordPress to undo it."
+    },
+    "update_post": {
+      "title": "Change a post or page",
+      "description": "Changes the title, text, summary or status of a post or page; what is not given stays as it is. Status publish puts it on the site.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "post_id": {
+            "type": "integer",
+            "description": "the post or page id, from List posts or pages"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "post",
+              "page"
+            ],
+            "description": "post or page; post when empty"
+          },
+          "title": {
+            "type": "string",
+            "description": "the new title"
+          },
+          "content": {
+            "type": "string",
+            "description": "the new text"
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "the new summary"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "",
+              "draft",
+              "pending",
+              "publish",
+              "private"
+            ],
+            "description": "the new status"
+          }
+        },
+        "required": [
+          "post_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "boolean"
+          },
+          "post_id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "post_id"
+      ],
+      "defaults": {
+        "type": "post",
+        "title": "",
+        "content": "",
+        "excerpt": "",
+        "status": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.title) == '' && text(input.content) == '' && text(input.excerpt) == '' && text(input.status) == ''",
+          "error": "'Say what to change: the title, the text, the summary or the status.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "POST",
+          "path": "'/wp/v2/' + (input.type == 'page' ? 'pages' : 'posts') + '/' + seg(string(int(input.post_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "json": "compact({'title': text(input.title) != '' ? dyn(text(input.title)) : null, 'content': text(input.content) != '' ? dyn(text(input.content)) : null, 'excerpt': text(input.excerpt) != '' ? dyn(text(input.excerpt)) : null, 'status': text(input.status) != '' ? dyn(text(input.status)) : null})"
+        }
+      ],
+      "output": "cel.bind(p, r.update.body, merge({'updated': true}, {'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'modified': get(p, 'modified'), 'link': get(p, 'link'), 'excerpt': text(get(p, 'excerpt.raw')) != '' ? text(get(p, 'excerpt.raw')) : htmlText(text(get(p, 'excerpt.rendered')))}))",
+      "preview": {
+        "read": "get_post",
+        "input": "{'post_id': input.post_id, 'type': input.type}",
+        "target": "before == null ? string(input.post_id) : text(before.title)",
+        "rows": "cel.bind(b, before == null ? {} : before, [{'field': 'Title', 'before': get(b, 'title'), 'after': text(input.title)}, {'field': 'Text', 'before': get(b, 'content'), 'after': text(input.content)}, {'field': 'Summary', 'before': get(b, 'excerpt'), 'after': text(input.excerpt)}, {'field': 'Status', 'before': get(b, 'status'), 'after': text(input.status)}].filter(x, x.after != ''))"
+      },
+      "undo_note": "To undo it, open it in WordPress and restore the earlier version under Revisions."
+    },
+    "list_comments": {
+      "title": "List comments",
+      "description": "Lists comments, newest first: those waiting for approval unless another status is asked for.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "hold",
+              "approve",
+              "spam",
+              "trash"
+            ],
+            "description": "hold (waiting for approval), approve (shown on the site), spam or trash; hold when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "only comments written after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00, in the site's time zone"
+          },
+          "post_id": {
+            "type": "integer",
+            "description": "only comments on this post or page"
+          },
+          "search": {
+            "type": "string",
+            "description": "text to look for in the comments"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "comment_id": {
+                  "type": "integer"
+                },
+                "post_id": {
+                  "type": "integer"
+                },
+                "author_name": {
+                  "type": "string"
+                },
+                "author_email": {
+                  "type": "string"
+                },
+                "author_ip": {
+                  "type": "string"
+                },
+                "comment_text": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "status": "hold",
+        "after": "",
+        "post_id": 0,
+        "search": "",
+        "max": 50
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wp/v2/comments'",
+          "query": {
+            "context": "'edit'",
+            "status": "text(input.status)",
+            "after": "size(text(input.after)) == 10 ? text(input.after) + 'T00:00:00' : text(input.after)",
+            "post": "int(input.post_id) > 0 ? string(int(input.post_id)) : ''",
+            "search": "text(input.search)",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'comments': r.list.items.map(c, {'comment_id': c.id, 'post_id': get(c, 'post'), 'author_name': get(c, 'author_name'), 'author_email': get(c, 'author_email'), 'author_ip': get(c, 'author_ip'), 'comment_text': text(get(c, 'content.raw')), 'date': get(c, 'date'), 'status': get(c, 'status'), 'link': get(c, 'link')}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "get_comment": {
+      "title": "Read a comment",
+      "description": "Gives one comment with who wrote it and its status.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "integer",
+            "description": "the comment id, from List comments"
+          }
+        },
+        "required": [
+          "comment_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "comment_id": {
+            "type": "integer"
+          },
+          "post_id": {
+            "type": "integer"
+          },
+          "author_name": {
+            "type": "string"
+          },
+          "author_email": {
+            "type": "string"
+          },
+          "author_ip": {
+            "type": "string"
+          },
+          "comment_text": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "comment_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wp/v2/comments/' + seg(string(int(input.comment_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'comment_id': int(input.comment_id)} : cel.bind(c, r.get.body, merge({'found': true}, {'comment_id': c.id, 'post_id': get(c, 'post'), 'author_name': get(c, 'author_name'), 'author_email': get(c, 'author_email'), 'author_ip': get(c, 'author_ip'), 'comment_text': text(get(c, 'content.raw')), 'date': get(c, 'date'), 'status': get(c, 'status'), 'link': get(c, 'link')}))"
+    },
+    "approve_comment": {
+      "title": "Approve a comment",
+      "description": "Approves a comment, so it shows on the site.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "integer",
+            "description": "the comment id, from List comments"
+          }
+        },
+        "required": [
+          "comment_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "comment_id"
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "POST",
+          "path": "'/wp/v2/comments/' + seg(string(int(input.comment_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "json": "{'status': 'approve'}"
+        }
+      ],
+      "output": "{'comment_id': r.set.body.id, 'status': get(r.set.body, 'status')}",
+      "preview": {
+        "read": "get_comment",
+        "input": "{'comment_id': input.comment_id}",
+        "target": "before == null ? string(input.comment_id) : text(before.author_name)",
+        "rows": "[{'field': 'Comment', 'before': before == null ? '' : before.status, 'after': 'approved'}]"
+      },
+      "undo_note": "Move it back to Pending under Comments in WordPress to undo it."
+    },
+    "spam_comment": {
+      "title": "Mark a comment as spam",
+      "description": "Marks a comment as spam, which takes it off the site and helps spot similar ones.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "integer",
+            "description": "the comment id, from List comments"
+          }
+        },
+        "required": [
+          "comment_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "comment_id"
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "POST",
+          "path": "'/wp/v2/comments/' + seg(string(int(input.comment_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "json": "{'status': 'spam'}"
+        }
+      ],
+      "output": "{'comment_id': r.set.body.id, 'status': get(r.set.body, 'status')}",
+      "preview": {
+        "read": "get_comment",
+        "input": "{'comment_id': input.comment_id}",
+        "target": "before == null ? string(input.comment_id) : text(before.author_name)",
+        "rows": "[{'field': 'Comment', 'before': before == null ? '' : before.status, 'after': 'spam'}]"
+      },
+      "undo_note": "Open Comments → Spam in WordPress and choose Not Spam to undo it."
+    },
+    "delete_comment": {
+      "title": "Delete a comment",
+      "description": "Moves a comment to the trash, where WordPress keeps it for 30 days; permanently true deletes it for good.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "integer",
+            "description": "the comment id, from List comments"
+          },
+          "permanently": {
+            "type": "boolean",
+            "description": "true deletes it for good instead of moving it to the trash; false when empty"
+          }
+        },
+        "required": [
+          "comment_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "integer"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "permanently": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "comment_id"
+      ],
+      "defaults": {
+        "permanently": false
+      },
+      "requests": [
+        {
+          "name": "delete",
+          "method": "DELETE",
+          "path": "'/wp/v2/comments/' + seg(string(int(input.comment_id)))",
+          "query": {
+            "force": "input.permanently == true ? 'true' : ''"
+          }
+        }
+      ],
+      "output": "{'comment_id': int(input.comment_id), 'deleted': true, 'permanently': input.permanently == true}",
+      "preview": {
+        "read": "get_comment",
+        "input": "{'comment_id': input.comment_id}",
+        "target": "before == null ? string(input.comment_id) : text(before.author_name)",
+        "rows": "[{'field': 'Comment', 'before': before == null ? '' : before.status, 'after': input.permanently == true ? 'deleted for good' : 'in the trash'}]"
+      },
+      "undo_note": "Unless it was deleted for good, restore it from Comments → Trash in WordPress within 30 days."
+    },
+    "list_plugins": {
+      "title": "List plugins",
+      "description": "Lists the installed plugins with their versions, whether each is turned on, and the WordPress and PHP versions each needs.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "",
+              "active",
+              "inactive"
+            ],
+            "description": "active (turned on) or inactive (turned off); all when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plugin": {
+                  "type": "string"
+                },
+                "plugin_title": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "requires_wp": {
+                  "type": "string"
+                },
+                "requires_php": {
+                  "type": "string"
+                },
+                "made_by": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "defaults": {
+        "status": ""
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wp/v2/plugins'",
+          "query": {
+            "status": "text(input.status)"
+          }
+        }
+      ],
+      "output": "cel.bind(ps, objects(r.list.body), {'plugins': ps.map(p, {'plugin': get(p, 'plugin'), 'plugin_title': get(p, 'name'), 'version': get(p, 'version'), 'status': get(p, 'status'), 'requires_wp': get(p, 'requires_wp'), 'requires_php': get(p, 'requires_php'), 'made_by': get(p, 'author')}), 'count': size(ps)})"
+    },
+    "list_themes": {
+      "title": "List themes",
+      "description": "Lists the installed themes with their versions, which one is in use, and the WordPress and PHP versions each needs.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "themes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "theme": {
+                  "type": "string"
+                },
+                "theme_title": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "requires_wp": {
+                  "type": "string"
+                },
+                "requires_php": {
+                  "type": "string"
+                },
+                "made_by": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wp/v2/themes'"
+        }
+      ],
+      "output": "cel.bind(ts, objects(r.list.body), {'themes': ts.map(t, {'theme': get(t, 'stylesheet'), 'theme_title': text(get(t, 'name.raw')), 'version': get(t, 'version'), 'status': get(t, 'status'), 'requires_wp': get(t, 'requires_wp'), 'requires_php': get(t, 'requires_php'), 'made_by': text(get(t, 'author.raw'))}), 'count': size(ts)})"
+    },
+    "site_health": {
+      "title": "Check the site's health",
+      "description": "Runs WordPress's site health checks (automatic updates, HTTPS, reaching WordPress.org, page cache and more) and gives each result: good, recommended or critical.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "test": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "good": {
+            "type": "integer"
+          },
+          "recommended": {
+            "type": "integer"
+          },
+          "critical": {
+            "type": "integer"
+          }
+        }
+      },
+      "requests": [
+        {
+          "name": "tests",
+          "for_each": "['background-updates', 'loopback-requests', 'https-status', 'dotorg-communication', 'authorization-header', 'page-cache']",
+          "concurrency": 6,
+          "optional": true,
+          "method": "GET",
+          "path": "'/wp-site-health/v1/tests/' + item"
+        }
+      ],
+      "output": "cel.bind(cs, r.tests.map(t, {'test': t.item, 'label': text(get(t.body, 'label')), 'status': text(get(t.body, 'status'))}), {'checks': cs, 'good': size(cs.filter(c, c.status == 'good')), 'recommended': size(cs.filter(c, c.status == 'recommended')), 'critical': size(cs.filter(c, c.status == 'critical'))})"
+    }
+  },
+  "tasks": [
+    {
+      "key": "spam_accounts",
+      "title": "Find spam accounts",
+      "request": "In {system}, list the subscribers who signed up in the last 30 days and tell me which look like spam accounts. Don't remove anyone yet.",
+      "actions": [
+        "find_users"
+      ]
+    },
+    {
+      "key": "moderate_comments",
+      "title": "Moderate today's comments",
+      "request": "In {system}, show me today's comments that are waiting for approval. Approve the genuine ones and mark the obvious spam as spam.",
+      "actions": [
+        "list_comments",
+        "approve_comment",
+        "spam_comment"
+      ]
+    },
+    {
+      "key": "plugins_themes",
+      "title": "Check plugins and themes",
+      "request": "In {system}, list my plugins and themes with their versions, and tell me which are turned off and could be removed.",
+      "actions": [
+        "list_plugins",
+        "list_themes"
+      ]
+    },
+    {
+      "key": "site_health",
+      "title": "Check the site's health",
+      "request": "In {system}, run the site health checks and explain in plain words anything that needs my attention.",
+      "actions": [
+        "site_health"
+      ]
+    },
+    {
+      "key": "draft_post",
+      "title": "Draft a post",
+      "request": "In {system}, write a draft post announcing our new opening hours, Monday to Friday from 9 to 5. Leave it as a draft so I can review it.",
+      "actions": [
+        "create_draft"
+      ]
+    },
+    {
+      "key": "make_editor",
+      "title": "Give someone editor rights",
+      "request": "In {system}, make Jordan Example an editor.",
+      "actions": [
+        "find_users",
+        "change_role"
+      ]
+    },
+    {
+      "key": "new_password",
+      "title": "Set a new password for someone",
+      "request": "In {system}, give Jordan Example's account a new temporary password and tell me what it is.",
+      "actions": [
+        "find_users",
+        "reset_password"
+      ]
+    },
+    {
+      "key": "remove_person",
+      "title": "Remove someone who left",
+      "request": "In {system}, remove Sam Example's account and give their posts and pages to me.",
+      "actions": [
+        "find_users",
+        "remove_user"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Add a person, find them, change their role and password, and remove them",
+  "connection": {"base_url": "${WORDPRESS_URL}", "username": "${WORDPRESS_USER}"},
+  "secrets": {"app_password": "${WORDPRESS_APP_PASSWORD}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "username": "${WORDPRESS_USER}"}}},
+    {"action": "create_user", "input": {"username": "ann-${run}", "email": "ann-${run}@example.org", "password": "Example-pass-1234!", "name": "Ann Example"},
+     "expect": {"output": {"created": true, "username": "ann-${run}", "/roles/0": "subscriber"}}, "save": {"ann": "/user_id"}},
+    {"action": "create_user", "input": {"username": "ben-${run}", "email": "ben-${run}@example.org", "password": "Example-pass-1234!", "role": "author"},
+     "expect": {"output": {"created": true}}, "save": {"ben": "/user_id"}},
+    {"action": "find_users", "input": {"search": "ann-${run}"}, "expect": {"output": {"count": 1, "/users/0/name": "Ann Example"}}},
+    {"action": "find_users", "input": {"role": "author", "max": 1}, "expect": {"output": {"count": 1, "/users/0/username": "ben-${run}"}}},
+    {"action": "get_user", "input": {"user_id": "${ann}"}, "expect": {"output": {"found": true, "email": "ann-${run}@example.org"}}},
+    {"action": "change_role", "input": {"user_id": "${ann}", "role": "editor"}, "expect": {"output": {"roles": ["editor"]}}},
+    {"action": "reset_password", "input": {"user_id": "${ann}", "password": "Example-pass-5678!"}, "expect": {"output": {"changed": true}}},
+    {"action": "create_draft", "input": {"title": "Ben's draft ${run}"}, "expect": {"output": {"created": true}}},
+    {"action": "remove_user", "input": {"user_id": "${ann}"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "remove_user", "input": {"user_id": "${ben}", "reassign_to": "${ann}"}, "expect": {"output": {"removed": true}}},
+    {"action": "remove_user", "input": {"user_id": "${ann}", "delete_their_content": true}, "expect": {"output": {"removed": true}}},
+    {"action": "get_user", "input": {"user_id": "${ann}"}, "expect": {"output": {"found": false}}}
+  ],
+  "cleanup": [
+    {"action": "remove_user", "input": {"user_id": "${ben}", "delete_their_content": true}},
+    {"action": "remove_user", "input": {"user_id": "${ann}", "delete_their_content": true}}
+  ]
+}
