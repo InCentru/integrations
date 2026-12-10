@@ -1,6 +1,6 @@
 # ServiceNow
 
-ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts.
+Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ ServiceNow incidents and users: create and update incidents, read and query any 
 
 ## Reference
 
-ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts.
+Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
 
-Key `servicenow`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 

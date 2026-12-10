@@ -1,6 +1,6 @@
 # Slack
 
-Slack: send messages, find people by email, and list, create and manage channel members.
+Send Slack messages, find people by email, and create channels and change who is in them.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Slack: send messages, find people by email, and list, create and manage channel 
 
 ## Reference
 
-Slack: send messages, find people by email, and list, create and manage channel members.
+Send Slack messages, find people by email, and create channels and change who is in them.
 
-Key `slack`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 

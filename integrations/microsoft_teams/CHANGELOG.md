@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Says in one plain sentence what an AI can do with Microsoft Teams.
+
 ## 1.1.1
 
 - The connection form explains each setting in plain words and says where to find it in Microsoft Teams.

@@ -1,6 +1,6 @@
 # Okta
 
-Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.
+Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Okta accounts and groups: find, create, change, suspend and delete users, reset 
 
 ## Reference
 
-Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.
+Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
 
-Key `okta`, declarative module, version 1.0.2, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.0.3, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 

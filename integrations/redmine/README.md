@@ -1,6 +1,6 @@
 # Redmine
 
-Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.
+Create and update Redmine issues, manage users and who is in each project, and list projects.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Redmine issues, users, and project memberships: create and update issues, manage
 
 ## Reference
 
-Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.
+Create and update Redmine issues, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

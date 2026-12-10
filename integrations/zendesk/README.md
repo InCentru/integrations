@@ -1,6 +1,6 @@
 # Zendesk
 
-Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.
+Create, read and update Zendesk tickets, and find, add and suspend users.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Zendesk tickets and users: create, read and update tickets, and find, create and
 
 ## Reference
 
-Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.
+Create, read and update Zendesk tickets, and find, add and suspend users.
 
-Key `zendesk`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

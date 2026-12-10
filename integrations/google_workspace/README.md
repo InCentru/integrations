@@ -1,6 +1,6 @@
 # Google Workspace
 
-Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.
+Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Google Workspace users, groups and organisational units: look up, create, suspen
 
 ## Reference
 
-Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.
+Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.
 
-Key `google_workspace`, declarative module, version 1.1.2, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.1.3, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 

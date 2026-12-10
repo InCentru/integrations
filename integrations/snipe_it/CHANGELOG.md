@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Says in one plain sentence what an AI can do with Snipe-IT.
+
 ## 1.0.1
 
 - The connection form explains each setting in plain words and says where to find it in Snipe-IT, with a link to the page that makes the key.

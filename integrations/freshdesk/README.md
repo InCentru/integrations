@@ -1,6 +1,6 @@
 # Freshdesk
 
-Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets.
+Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Tickets, contacts and knowledge base articles in Freshdesk: search and read them
 
 ## Reference
 
-Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets.
+Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.
 
-Key `freshdesk`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 

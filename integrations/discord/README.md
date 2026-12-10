@@ -1,6 +1,6 @@
 # Discord
 
-Posts messages to a Discord channel through its webhook.
+Post messages to a Discord channel.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Posts messages to a Discord channel through its webhook.
 
 ## Reference
 
-Posts messages to a Discord channel through its webhook.
+Post messages to a Discord channel.
 
-Key `discord`, declarative module, version 1.1.2, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.1.3, published by incentru. Capabilities: test.
 
 **Setup**
 

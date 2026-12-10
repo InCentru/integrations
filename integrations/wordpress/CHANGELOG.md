@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Says in one plain sentence what an AI can do with WordPress.
+
 ## 1.0.1
 
 - The link next to the application password opens WordPress's page that makes one for incentru.

@@ -1,6 +1,6 @@
 # WordPress
 
-People, posts, pages, comments, plugins and themes on a WordPress site: find, change and moderate, and check the site's health.
+Manage people, posts, pages and comments on your WordPress site, see its plugins and themes, and check its health.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ People, posts, pages, comments, plugins and themes on a WordPress site: find, ch
 
 ## Reference
 
-People, posts, pages, comments, plugins and themes on a WordPress site: find, change and moderate, and check the site's health.
+Manage people, posts, pages and comments on your WordPress site, see its plugins and themes, and check its health.
 
-Key `wordpress`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 

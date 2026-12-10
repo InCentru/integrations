@@ -1,6 +1,6 @@
 # BambooHR
 
-Employees in BambooHR: the directory, one employee, and who changed since a date.
+Look up employees and see who joined, left or changed since a date.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Employees in BambooHR: the directory, one employee, and who changed since a date
 
 ## Reference
 
-Employees in BambooHR: the directory, one employee, and who changed since a date.
+Look up employees and see who joined, left or changed since a date.
 
-Key `bamboohr`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 

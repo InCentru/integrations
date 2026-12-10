@@ -1,6 +1,6 @@
 # Microsoft Teams
 
-Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.
+Post messages to a Microsoft Teams channel.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Posts messages to a Microsoft Teams channel through a workflow that accepts webh
 
 ## Reference
 
-Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.
+Post messages to a Microsoft Teams channel.
 
-Key `microsoft_teams`, declarative module, version 1.1.1, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.1.2, published by incentru. Capabilities: none.
 
 **Setup**
 

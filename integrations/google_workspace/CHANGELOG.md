@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Says in one plain sentence what an AI can do with Google Workspace.
+
 ## 1.1.2
 
 - The connection form explains each setting in plain words and says where to find it in Google Workspace, with a link to the page that makes the key.

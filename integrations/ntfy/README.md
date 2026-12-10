@@ -1,6 +1,6 @@
 # ntfy
 
-Sends push notifications to ntfy topics, on ntfy.sh or your own server.
+Send push notifications to phones and computers through ntfy.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Sends push notifications to ntfy topics, on ntfy.sh or your own server.
 
 ## Reference
 
-Sends push notifications to ntfy topics, on ntfy.sh or your own server.
+Send push notifications to phones and computers through ntfy.
 
-Key `ntfy`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

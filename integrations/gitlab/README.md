@@ -1,6 +1,6 @@
 # GitLab
 
-GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.
+Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ GitLab users, groups and issues: find users, manage group members, open issues a
 
 ## Reference
 
-GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.
+Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
 
-Key `gitlab`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 
