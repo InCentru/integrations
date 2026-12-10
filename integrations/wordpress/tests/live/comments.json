@@ -1,0 +1,16 @@
+{
+  "description": "List the comments waiting for approval, approve one, mark one as spam and delete them",
+  "connection": {"base_url": "${WORDPRESS_URL}", "username": "${WORDPRESS_USER}"},
+  "secrets": {"app_password": "${WORDPRESS_APP_PASSWORD}"},
+  "steps": [
+    {"action": "list_comments", "input": {"after": "2000-01-01"}, "expect": {"output": {"count": 2}}, "save": {"first": "/comments/0/comment_id", "second": "/comments/1/comment_id"}},
+    {"action": "get_comment", "input": {"comment_id": "${first}"}, "expect": {"output": {"found": true, "status": "hold"}}},
+    {"action": "approve_comment", "input": {"comment_id": "${first}"}, "expect": {"output": {"status": "approved"}}},
+    {"action": "spam_comment", "input": {"comment_id": "${second}"}, "expect": {"output": {"status": "spam"}}},
+    {"action": "list_comments", "input": {"status": "spam"}, "expect": {"output": {"count": 1}}},
+    {"action": "delete_comment", "input": {"comment_id": "${first}"}, "expect": {"output": {"deleted": true, "permanently": false}}},
+    {"action": "list_comments", "input": {"status": "trash"}, "expect": {"output": {"count": 1}}},
+    {"action": "delete_comment", "input": {"comment_id": "${second}", "permanently": true}, "expect": {"output": {"deleted": true}}},
+    {"action": "get_comment", "input": {"comment_id": "${second}"}, "expect": {"output": {"found": false}}}
+  ]
+}
