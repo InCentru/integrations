@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 3,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.",
@@ -660,7 +660,15 @@
           "json": "compact({'body': input.body.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\\n', '<br>'), 'private': truthy(input.private), 'notify_emails': type(input.notify_emails) == string ? dyn(input.notify_emails.split(',').map(e, e.trim()).filter(e, e != '')) : input.notify_emails})"
         }
       ],
-      "output": "{'ticket_id': input.ticket_id, 'note_id': text(get(r.note.body, 'id', '')), 'private': get(r.note.body, 'private', truthy(input.private)), 'created': true}"
+      "output": "{'ticket_id': input.ticket_id, 'note_id': text(get(r.note.body, 'id', '')), 'private': get(r.note.body, 'private', truthy(input.private)), 'created': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "[{'field': 'Note', 'after': input.private == false ? 'public note' : 'private note'}]"
+      },
+      "undo": false,
+      "undo_note": "Delete the note in Freshdesk to undo it; anyone it notified has already been emailed."
     },
     "reply_to_ticket": {
       "title": "Reply to a ticket",
@@ -699,7 +707,15 @@
           "json": "compact({'body': input.body.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\\n', '<br>'), 'from_email': input.from_email, 'cc_emails': type(input.cc_emails) == string ? dyn(input.cc_emails.split(',').map(e, e.trim()).filter(e, e != '')) : input.cc_emails})"
         }
       ],
-      "output": "{'ticket_id': input.ticket_id, 'reply_id': text(get(r.reply.body, 'id', '')), 'sent': true}"
+      "output": "{'ticket_id': input.ticket_id, 'reply_id': text(get(r.reply.body, 'id', '')), 'sent': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "[{'field': 'Reply', 'after': 'emailed to the requester'}]"
+      },
+      "undo": false,
+      "undo_note": "A reply is emailed to the requester and can't be taken back."
     },
     "update_ticket": {
       "title": "Update a ticket",
@@ -776,7 +792,14 @@
           "json": "cel.bind(sn, {'open': 2, 'pending': 3, 'resolved': 4, 'closed': 5}, cel.bind(pn, {'low': 1, 'medium': 2, 'high': 3, 'urgent': 4}, compact({'status': present(input.status) ? dyn(v.status in sn ? sn[v.status] : int(v.status)) : null, 'priority': present(input.priority) ? dyn(v.priority in pn ? pn[v.priority] : int(v.priority)) : null, 'responder_id': present(input.responder_id) ? dyn(int(text(input.responder_id).trim())) : null, 'group_id': present(input.group_id) ? dyn(int(text(input.group_id).trim())) : null})))"
         }
       ],
-      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(t, obj(r.update.body), {'ticket_id': input.ticket_id, 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'updated': true})))"
+      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(t, obj(r.update.body), {'ticket_id': input.ticket_id, 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'updated': true})))",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "(present(input.status) ? [{'field': 'Status', 'before': text(get(before, 'status')), 'after': text(input.status)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': text(get(before, 'priority')), 'after': text(input.priority)}] : []) + (present(input.responder_id) ? [{'field': 'Agent', 'before': text(get(before, 'responder_id')), 'after': text(input.responder_id)}] : []) + (present(input.group_id) ? [{'field': 'Group', 'before': text(get(before, 'group_id')), 'after': text(input.group_id)}] : [])"
+      },
+      "undo_note": "Change the fields back to undo it."
     }
   },
   "checks": [
