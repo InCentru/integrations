@@ -1,6 +1,6 @@
 # Entra ID
 
-Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.
+Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Microsoft Entra ID users, groups and licences: look up, create, enable, disable,
 
 ## Reference
 
-Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.
+Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.0.1, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.0.2, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 

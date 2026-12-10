@@ -1,6 +1,6 @@
 # Snipe-IT
 
-Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people.
+Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Assets and people in Snipe-IT: find and list assets, check them in and out, and 
 
 ## Reference
 
-Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people.
+Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 

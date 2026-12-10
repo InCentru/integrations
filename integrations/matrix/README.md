@@ -1,6 +1,6 @@
 # Matrix
 
-Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.
+Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Matrix rooms and Synapse users: send messages, invite or remove people, and crea
 
 ## Reference
 
-Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.
+Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

@@ -1,6 +1,6 @@
 # Confluence
 
-Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.
+Search your Confluence pages and read any page as plain text.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Searches Confluence pages and reads one page as text, on Confluence Cloud or Dat
 
 ## Reference
 
-Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.
+Search your Confluence pages and read any page as plain text.
 
-Key `confluence`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

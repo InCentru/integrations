@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- Says in one plain sentence what an AI can do with Nextcloud.
+
 ## 1.0.3
 
 - The connection form explains each setting in plain words and says where to find it in Nextcloud, with a link to the page that makes the key.

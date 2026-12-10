@@ -1,6 +1,6 @@
 # GitHub
 
-GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.
+Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ GitHub organisation members, teams and issues: invite and remove people, manage 
 
 ## Reference
 
-GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.
+Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
 
-Key `github`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

@@ -1,6 +1,6 @@
 # Nextcloud
 
-People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.
+Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ People and groups in Nextcloud: find, create, change, disable and delete account
 
 ## Reference
 
-People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.
+Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.
 
-Key `nextcloud`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 

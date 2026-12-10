@@ -1,6 +1,6 @@
 # Keycloak
 
-Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.
+Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Keycloak users, groups, realm roles and user federation: find, create, change, d
 
 ## Reference
 
-Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.
+Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
-Key `keycloak`, declarative module, version 1.0.3, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.0.4, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 

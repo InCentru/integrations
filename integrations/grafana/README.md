@@ -1,6 +1,6 @@
 # Grafana
 
-People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.
+Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ People and teams in Grafana: find and create users, set roles, disable or remove
 
 ## Reference
 
-People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.
+Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.
 
-Key `grafana`, declarative module, version 1.1.2, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.1.3, published by incentru. Capabilities: test.
 
 **Setup**
 

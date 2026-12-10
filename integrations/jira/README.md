@@ -1,6 +1,6 @@
 # Jira
 
-Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.
+Create, find and read Jira issues, comment on them, assign them and move them along.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Issues in Jira: create, read, search, comment on, assign and move issues through
 
 ## Reference
 
-Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.
+Create, find and read Jira issues, comment on them, assign them and move them along.
 
-Key `jira`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

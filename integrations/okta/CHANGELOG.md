@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- Says in one plain sentence what an AI can do with Okta.
+
 ## 1.0.2
 
 - The connection form explains each setting in plain words and says where to find it in Okta.
