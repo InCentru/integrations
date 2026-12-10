@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Signs in to WooCommerce with the standard sign-in rule for a key and secret; nothing changes for you.
+
 ## 1.0.0
 
 - Orders, customers, products and stock in a WooCommerce shop: find and look at orders, change their
