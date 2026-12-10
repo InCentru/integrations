@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Shows the changes it asks you to approve in Romanian too.
+
 ## 1.4.0
 
 - Connects with a Zendesk OAuth client, using its identifier and secret, instead of an API token: Zendesk stops accepting API tokens on 30 April 2027. Connections made with an email address and API token keep working until then; to move one, add an OAuth client in Zendesk and give its identifier and secret.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Shows the changes it asks you to approve in Romanian too.
+
 ## 1.3.0
 
 - Shows its text in Romanian when the Client is set to Romanian.

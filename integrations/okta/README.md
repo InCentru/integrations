@@ -10,7 +10,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
 
-Key `okta`, declarative module, version 1.3.1, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.3.2, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
