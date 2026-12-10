@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Adds a Sign-ups privacy setting for usernames and email addresses. Choosing "Hidden, with hints" lets your AI see whether a sign-up uses throwaway mail or a random-looking username, without seeing either.
+- The "Find spam accounts" request tells you about that setting when your AI sees only placeholders.
+
 ## 1.1.2
 
 - Shows the changes it asks you to approve in Romanian too.
