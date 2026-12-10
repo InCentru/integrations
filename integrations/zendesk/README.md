@@ -10,23 +10,25 @@ Create, read and update Zendesk tickets, and find, add and suspend users.
 
 Create, read and update Zendesk tickets, and find, add and suspend users.
 
-Key `zendesk`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Zendesk as an administrator and open the Admin Center.
-2. Make a user for incentru. It needs to be an administrator if it should create or suspend users; an agent is enough for tickets.
-3. Open Apps and integrations → APIs → API configuration, tick Allow API token access and click Save.
-4. Open Apps and integrations → APIs → API tokens, click Add API token, give it a description and click Save. Copy the token: it is shown only once.
-5. Paste your account address, the user's email address and the token here.
+1. Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.
+2. Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.
+3. Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.
+4. Click Save and copy the Secret: it is shown only once.
+5. Paste your account address, the client's Identifier and its Secret here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (Account address) | url | required | The address of your Zendesk account, with no path after it. |
-| `email` (Email address) | string |  | The email address that user signs in to Zendesk with. Tickets and changes are made as this user. |
-| `api_token` (API token) | string | secret | A token Zendesk makes for incentru, used with the email address in place of a password. |
+| `client_id` (OAuth client identifier) | string |  | The Identifier of the OAuth client you add in Zendesk for incentru. |
+| `client_secret` (OAuth client secret) | string | secret | The Secret Zendesk shows once when you save the OAuth client. |
+| `email` (Email address) | string | advanced | Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the email address of the user the token belongs to. |
+| `api_token` (API token) | string | secret, advanced | Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the token, used with the email address in place of a password. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
