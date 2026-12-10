@@ -4,7 +4,7 @@
   "language": 4,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Create, read and update Zendesk tickets, and find, add and suspend users.",
@@ -23,20 +23,37 @@
         "placeholder": "https://example.zendesk.com"
       },
       {
+        "key": "client_id",
+        "label": "OAuth client identifier",
+        "type": "string",
+        "group": "simple",
+        "help": "The Identifier of the OAuth client you add in Zendesk for incentru.",
+        "where": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: the Identifier field."
+      },
+      {
+        "key": "client_secret",
+        "label": "OAuth client secret",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "The Secret Zendesk shows once when you save the OAuth client.",
+        "where": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copy the Secret after Save, as it is shown only once."
+      },
+      {
         "key": "email",
         "label": "Email address",
         "type": "string",
-        "group": "simple",
-        "help": "The email address that user signs in to Zendesk with. Tickets and changes are made as this user.",
+        "group": "advanced",
+        "help": "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the email address of the user the token belongs to.",
         "placeholder": "ada@example.org"
       },
       {
         "key": "api_token",
         "label": "API token",
         "type": "string",
-        "group": "simple",
+        "group": "advanced",
         "secret": true,
-        "help": "A token Zendesk makes for incentru, used with the email address in place of a password.",
+        "help": "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the token, used with the email address in place of a password.",
         "where": "Admin Center → Apps and integrations → APIs → API tokens → Add API token: give it a description and click Save."
       },
       {
@@ -51,16 +68,16 @@
       }
     ],
     "setup": [
-      "Sign in to Zendesk as an administrator and open the Admin Center.",
-      "Make a user for incentru. It needs to be an administrator if it should create or suspend users; an agent is enough for tickets.",
-      "Open Apps and integrations → APIs → API configuration, tick Allow API token access and click Save.",
-      "Open Apps and integrations → APIs → API tokens, click Add API token, give it a description and click Save. Copy the token: it is shown only once.",
-      "Paste your account address, the user's email address and the token here."
+      "Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.",
+      "Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.",
+      "Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.",
+      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.",
+      "Paste your account address, the client's Identifier and its Secret here."
     ],
     "problems": {
       "denied": {
-        "title": "Zendesk did not accept the email address and token, or the user may not do this.",
-        "fix": "Check the email address, and that API token access is on under Admin Center → Apps and integrations → APIs → API configuration. Make a new token under API tokens if it was deactivated or deleted. If those are right, the user needs more rights: make it an administrator in the Admin Center."
+        "title": "Zendesk did not accept the OAuth client, or its administrator may not do this.",
+        "fix": "Check the Identifier and Secret under Admin Center → Apps and integrations → APIs → OAuth clients. The client kind must be Confidential, and its Scopes empty or including read and write. The administrator who added the client must still be an active administrator. For a connection made with an API token, check the email address, that API token access is on under APIs → API configuration, and that the token still exists: Zendesk deletes tokens that go unused for 30 days."
       },
       "not_found": {
         "title": "This address does not answer as a Zendesk account.",
@@ -346,13 +363,29 @@
       "error": "'A Zendesk connection needs the address of your account, e.g. https://example.zendesk.com'"
     },
     {
-      "if": "!present(conn.email) || !present(conn.api_token)",
-      "error": "'A Zendesk connection needs the email address of the account and its API token'"
+      "if": "!(present(conn.client_id) && present(conn.client_secret)) && !(present(conn.email) && present(conn.api_token))",
+      "error": "'A Zendesk connection needs the identifier and secret of an OAuth client, from Admin Center → Apps and integrations → APIs → OAuth clients'"
     }
   ],
   "base_url": "trimRight(text(conn.base_url), '/') + '/api/v2'",
   "timeout_s": "first([conn.timeout_s, 30])",
-  "auth": [{"type": "basic", "username": "text(conn.email) + '/token'", "password": "text(conn.api_token)"}],
+  "auth": [
+    {
+      "when": "present(conn.client_id) && present(conn.client_secret)",
+      "type": "oauth2_client_credentials",
+      "token_url": "trimRight(text(conn.base_url), '/') + '/oauth/tokens'",
+      "client_id": "text(conn.client_id)",
+      "client_secret": "text(conn.client_secret)",
+      "scope": "'read write'"
+    },
+    {
+      "when": "present(conn.email) && present(conn.api_token)",
+      "type": "basic",
+      "username": "text(conn.email) + '/token'",
+      "password": "text(conn.api_token)"
+    },
+    {"type": "error", "error": "'A Zendesk connection needs the identifier and secret of an OAuth client'"}
+  ],
   "error_message": "cel.bind(e, get(body, 'error'), type(e) == string ? (type(get(body, 'description')) == string ? e + ': ' + body.description : e) : (type(get(e, 'message')) == string ? e.message : (type(get(body, 'description')) == string ? body.description : '')))",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
@@ -402,20 +435,26 @@
       "The address of your Zendesk account, with no path after it.": "Adresa contului tău Zendesk, fără cale după ea.",
       "https://example.zendesk.com": "https://example.zendesk.com",
       "Email address": "Adresa de e-mail",
-      "The email address that user signs in to Zendesk with. Tickets and changes are made as this user.": "Adresa de e-mail cu care acel utilizator se autentifică în Zendesk. Tichetele și modificările se fac ca acest utilizator.",
       "ada@example.org": "ada@example.org",
       "API token": "Token API",
-      "A token Zendesk makes for incentru, used with the email address in place of a password.": "Un token pe care Zendesk îl creează pentru incentru, folosit împreună cu adresa de e-mail în locul unei parole.",
       "Admin Center → Apps and integrations → APIs → API tokens → Add API token: give it a description and click Save.": "Admin Center → Apps and integrations → APIs → API tokens → Add API token: dă-i o descriere și apasă Save.",
+      "OAuth client identifier": "Identificatorul clientului OAuth",
+      "The Identifier of the OAuth client you add in Zendesk for incentru.": "Identifier-ul clientului OAuth pe care îl adaugi în Zendesk pentru incentru.",
+      "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: the Identifier field.": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: câmpul Identifier.",
+      "OAuth client secret": "Secretul clientului OAuth",
+      "The Secret Zendesk shows once when you save the OAuth client.": "Secret-ul pe care Zendesk îl afișează o singură dată când salvezi clientul OAuth.",
+      "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copy the Secret after Save, as it is shown only once.": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copiază Secret-ul după Save, deoarece este afișat o singură dată.",
+      "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the email address of the user the token belongs to.": "Doar pentru o conexiune făcută cu un token API (Zendesk nu mai acceptă tokenuri API de la 30 aprilie 2027): adresa de e-mail a utilizatorului căruia îi aparține tokenul.",
+      "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the token, used with the email address in place of a password.": "Doar pentru o conexiune făcută cu un token API (Zendesk nu mai acceptă tokenuri API de la 30 aprilie 2027): tokenul, folosit împreună cu adresa de e-mail în locul unei parole.",
+      "Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.": "Autentifică-te în Zendesk ca administratorul în numele căruia trebuie să lucreze incentru și deschide Admin Center. Tichetele și modificările se fac ca acest administrator: ca să deosebești modificările incentru de ale tale, creează întâi un utilizator administrator pentru incentru și autentifică-te ca acel utilizator.",
+      "Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.": "Deschide Apps and integrations → APIs → OAuth clients și apasă Add OAuth client.",
+      "Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.": "Dă-i un nume, de exemplu incentru, și setează Client kind la Confidential. Dacă Zendesk cere un Redirect URL, scrie adresa contului: incentru nu îl folosește. Lasă Scopes gol.",
+      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.": "Apasă Save, copiază Secret-ul (Zendesk îl afișează complet o singură dată), apoi apasă din nou Save.",
+      "Paste your account address, the client's Identifier and its Secret here.": "Lipește aici adresa contului, Identifier-ul clientului și Secret-ul lui.",
+      "Zendesk did not accept the OAuth client, or its administrator may not do this.": "Zendesk nu a acceptat clientul OAuth sau este posibil ca administratorul lui să nu aibă voie să facă asta.",
+      "Check the Identifier and Secret under Admin Center → Apps and integrations → APIs → OAuth clients. The client kind must be Confidential, and its Scopes empty or including read and write. The administrator who added the client must still be an active administrator. For a connection made with an API token, check the email address, that API token access is on under APIs → API configuration, and that the token still exists: Zendesk deletes tokens that go unused for 30 days.": "Verifică Identifier-ul și Secret-ul în Admin Center → Apps and integrations → APIs → OAuth clients. Client kind trebuie să fie Confidential, iar Scopes gol sau să includă read și write. Administratorul care a adăugat clientul trebuie să fie în continuare un administrator activ. Pentru o conexiune făcută cu un token API, verifică adresa de e-mail, că accesul cu token API este activat în APIs → API configuration și că tokenul există încă: Zendesk șterge tokenurile nefolosite timp de 30 de zile.",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to Zendesk as an administrator and open the Admin Center.": "Autentifică-te în Zendesk ca administrator și deschide Admin Center.",
-      "Make a user for incentru. It needs to be an administrator if it should create or suspend users; an agent is enough for tickets.": "Creează un utilizator pentru incentru. Trebuie să fie administrator dacă trebuie să creeze sau să suspende utilizatori; pentru tichete este suficient un agent.",
-      "Open Apps and integrations → APIs → API configuration, tick Allow API token access and click Save.": "Deschide Apps and integrations → APIs → API configuration, bifează Allow API token access și apasă Save.",
-      "Open Apps and integrations → APIs → API tokens, click Add API token, give it a description and click Save. Copy the token: it is shown only once.": "Deschide Apps and integrations → APIs → API tokens, apasă Add API token, dă-i o descriere și apasă Save. Copiază tokenul: este afișat o singură dată.",
-      "Paste your account address, the user's email address and the token here.": "Lipește aici adresa contului, adresa de e-mail a utilizatorului și tokenul.",
-      "Zendesk did not accept the email address and token, or the user may not do this.": "Zendesk nu a acceptat adresa de e-mail și tokenul sau este posibil ca utilizatorul să nu aibă voie să facă asta.",
-      "Check the email address, and that API token access is on under Admin Center → Apps and integrations → APIs → API configuration. Make a new token under API tokens if it was deactivated or deleted. If those are right, the user needs more rights: make it an administrator in the Admin Center.": "Verifică adresa de e-mail și că accesul cu token API este activat în Admin Center → Apps and integrations → APIs → API configuration. Creează un token nou în API tokens dacă a fost dezactivat sau șters. Dacă acestea sunt corecte, utilizatorul are nevoie de mai multe drepturi: fă-l administrator în Admin Center.",
       "The account address is not valid.": "Adresa contului nu este validă.",
       "Give the address starting with https://, such as https://example.zendesk.com.": "Scrie adresa începând cu https://, de exemplu https://example.zendesk.com.",
       "This address does not answer as a Zendesk account.": "Această adresă nu răspunde ca un cont Zendesk.",
