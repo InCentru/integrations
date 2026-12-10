@@ -13,8 +13,7 @@ port=$(free_port)
 
 mapfile -t labels < <(label_args)
 docker rm -f "$name" >/dev/null 2>&1 || true
-# A leading letter keeps the password from starting with '-', which the installer would read as an option.
-password=p$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')
+password=$(random_password)
 docker run -d --name "$name" "${labels[@]}" -p "127.0.0.1:$port:80" \
   -e SQLITE_DATABASE=nextcloud -e NEXTCLOUD_ADMIN_USER=example-admin -e NEXTCLOUD_ADMIN_PASSWORD="$password" \
   -e NEXTCLOUD_TRUSTED_DOMAINS="127.0.0.1 127.0.0.1:$port" \

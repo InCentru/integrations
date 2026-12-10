@@ -31,7 +31,7 @@ if ! wait_for 180 Synapse curl -fsS "$url/health"; then
   exit 1
 fi
 
-password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
+password=$(random_password)
 docker exec "$name" register_new_matrix_user -c /data/homeserver.yaml -u example-admin -p "$password" -a http://localhost:8008 >/dev/null
 token=$(curl -fsS -X POST "$url/_matrix/client/v3/login" \
   -d "$(python3 -c 'import json, sys; print(json.dumps({"type": "m.login.password", "identifier": {"type": "m.id.user", "user": "example-admin"}, "password": sys.argv[1]}))' "$password")" |

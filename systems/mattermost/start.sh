@@ -44,7 +44,7 @@ fi
 mmctl() {
   docker exec "$name" mmctl --local "$@"
 }
-password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')
+password=$(random_password)
 mmctl user create --system-admin --username example-admin --email admin@example.org --password "$password" >/dev/null
 mmctl user create --username example-member --email member@example.org --password "$password" >/dev/null
 mmctl team create --name example-team --display-name 'Example Team' >/dev/null

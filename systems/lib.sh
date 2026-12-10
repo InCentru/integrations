@@ -29,3 +29,9 @@ wait_for() {
     sleep 2
   done
 }
+
+# Prints a random password. It starts with a letter so that a tool given it as a separate argument
+# (--password "$password") never reads it as an option.
+random_password() {
+  python3 -c 'import secrets; print("p" + secrets.token_urlsafe(18))'
+}

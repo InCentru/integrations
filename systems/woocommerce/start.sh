@@ -48,7 +48,7 @@ wp() {
     -e WP_CLI_CACHE_DIR=/tmp/wp-cli-cache -e WORDPRESS_DB_HOST="$db" -e WORDPRESS_DB_USER=wordpress -e WORDPRESS_DB_PASSWORD="$db_password" \
     -e WORDPRESS_DB_NAME=wordpress "$cli_image" wp "$@"
 }
-admin_password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')
+admin_password=$(random_password)
 wp core install --url="$url" --title='Example Shop' --admin_user=example-admin \
   --admin_password="$admin_password" --admin_email=admin@example.org --skip-email >/dev/null
 wp rewrite structure '/%postname%/' >/dev/null
