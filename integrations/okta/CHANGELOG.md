@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Shows the changes it asks you to approve in Romanian too.
+
 ## 1.3.1
 
 - Corrects some of the Romanian wording.

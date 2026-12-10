@@ -10,7 +10,7 @@ Create, find and read Jira issues, comment on them, assign them and move them al
 
 Create, find and read Jira issues, comment on them, assign them and move them along.
 
-Key `jira`, declarative module, version 1.3.1, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.3.2, published by incentru. Capabilities: test.
 
 **Setup**
 
