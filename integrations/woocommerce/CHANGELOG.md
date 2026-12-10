@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Refunding an order always waits for your approval, even when approval of changes is turned off.
+
 ## 1.0.1
 
 - Signs in to WooCommerce with the standard sign-in rule for a key and secret; nothing changes for you.
