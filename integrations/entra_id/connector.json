@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 3,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -213,7 +213,12 @@
           "json": "merge({'accountEnabled': truthy(input.enabled), 'displayName': input.display_name, 'userPrincipalName': input.user_principal_name, 'mailNickname': input.mail_nickname, 'passwordProfile': {'password': input.password, 'forceChangePasswordNextSignIn': truthy(input.force_change_password)}}, obj(input.fields))"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}"
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "preview": {
+        "target": "text(input.user_principal_name)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': text(input.display_name)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
+      },
+      "undo": "delete_user"
     },
     "update_user": {
       "title": "Update a user",
@@ -237,7 +242,14 @@
         }
       ],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "input.changes"}],
-      "output": "{'user_id': input.user_id, 'updated': true}"
+      "output": "{'user_id': input.user_id, 'updated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "input.changes == null ? [] : input.changes.map(k, k).sort().map(k, type(input.changes[k]) == map && !(k == 'passwordProfile') ? input.changes[k].map(s, s).sort().map(s, {'field': k + '.' + s, 'before': s == 'password' ? '' : (type(get(before, 'user.' + k + '.' + s)) == map || (type(get(before, 'user.' + k + '.' + s)) == list && get(before, 'user.' + k + '.' + s).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k + '.' + s)), 'after': s == 'password' ? 'changed' : (type(input.changes[k][s]) == map || (type(input.changes[k][s]) == list && input.changes[k][s].exists(e, type(e) == map)) ? '(several values)' : input.changes[k][s])}) : [{'field': k, 'before': k == 'password' || k == 'passwordProfile' ? '' : (type(get(before, 'user.' + k)) == map || (type(get(before, 'user.' + k)) == list && get(before, 'user.' + k).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k)), 'after': k == 'password' || k == 'passwordProfile' ? 'changed' : (type(input.changes[k]) == map || (type(input.changes[k]) == list && input.changes[k].exists(e, type(e) == map)) ? '(several values)' : input.changes[k])}]).flatten()"
+      },
+      "undo_note": "Update the user again with the earlier values to undo it."
     },
     "enable_user": {
       "title": "Enable a user",
@@ -251,7 +263,14 @@
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': true}"}],
-      "output": "{'user_id': input.user_id, 'enabled': true}"
+      "output": "{'user_id': input.user_id, 'enabled': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Sign-in', 'before': cel.bind(e, get(before, 'user.accountEnabled'), e == true ? 'allowed' : (e == false ? 'blocked' : '')), 'after': 'allowed'}]"
+      },
+      "undo": "disable_user"
     },
     "disable_user": {
       "title": "Disable a user",
@@ -265,7 +284,14 @@
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': false}"}],
-      "output": "{'user_id': input.user_id, 'enabled': false}"
+      "output": "{'user_id': input.user_id, 'enabled': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Sign-in', 'before': cel.bind(e, get(before, 'user.accountEnabled'), e == true ? 'allowed' : (e == false ? 'blocked' : '')), 'after': 'blocked'}]"
+      },
+      "undo": "enable_user"
     },
     "delete_user": {
       "title": "Delete a user",
@@ -279,7 +305,15 @@
       "classes": {"user_id": "identifier", "deleted": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
-      "output": "{'user_id': input.user_id, 'deleted': true}"
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "Entra ID keeps a deleted user for 30 days; an administrator can restore it from Deleted users in that time."
     },
     "set_password": {
       "title": "Set a password",
@@ -310,7 +344,15 @@
           "json": "{'passwordProfile': {'password': input.password, 'forceChangePasswordNextSignIn': truthy(input.force_change_password)}}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'ok': true}"
+      "output": "{'user_id': input.user_id, 'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Password', 'before': '', 'after': 'changed'}] + (input.force_change_password == true ? [{'field': 'New password at next sign-in', 'before': '', 'after': 'asked for'}] : [])"
+      },
+      "undo": false,
+      "undo_note": "The earlier password can't be set back."
     },
     "list_groups": {
       "title": "List groups",
@@ -407,7 +449,14 @@
           "ok_if": "resp.status == 400.0 && text(get(resp, 'body.error.message', '')).lowerAscii().contains('already exist')"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.add.status < 300.0}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.add.status < 300.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.displayName', input.group_id))}]"
+      },
+      "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a group member",
@@ -434,7 +483,14 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.displayName', input.group_id)), 'after': ''}]"
+      },
+      "undo": "group_add_member"
     },
     "list_licenses": {
       "title": "List licences",
@@ -493,7 +549,14 @@
           "json": "{'addLicenses': [{'skuId': input.sku_id, 'disabledPlans': []}], 'removeLicenses': []}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'assigned': true}"
+      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'assigned': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Licence', 'before': '', 'after': text(input.sku_id)}]"
+      },
+      "undo": "remove_license"
     },
     "remove_license": {
       "title": "Remove a licence",
@@ -519,7 +582,14 @@
           "json": "{'addLicenses': [], 'removeLicenses': [input.sku_id]}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'removed': true}"
+      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'removed': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Licence', 'before': text(input.sku_id), 'after': ''}]"
+      },
+      "undo": "assign_license"
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Entra ID connection requires tenant_id'"}],
