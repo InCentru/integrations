@@ -17,7 +17,7 @@ Key `zendesk`, declarative module, version 1.4.0, published by incentru. Capabil
 1. Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.
 2. Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.
 3. Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.
-4. Click Save and copy the Secret: it is shown only once.
+4. Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.
 5. Paste your account address, the client's Identifier and its Secret here.
 
 **Connection fields**
