@@ -10,7 +10,7 @@ Find, add and suspend Gitea users, manage teams and organisation members, and op
 
 Find, add and suspend Gitea users, manage teams and organisation members, and open issues.
 
-Key `gitea`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -52,6 +52,7 @@ Key `gitea`, declarative module, version 1.0.3, published by incentru. Capabilit
 - identifier: `id`, `next_page`, `number`, `team`, `url`, `username`
 - organisational: `added`, `deleted`, `found`, `is_admin`, `permission`, `removed`, `suspended`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 ## Tested with
 

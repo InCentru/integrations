@@ -10,7 +10,7 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.0.2, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.0.3, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -58,6 +58,7 @@ Key `entra_id`, declarative module, version 1.0.2, published by incentru. Capabi
 - personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `user`, `userprincipalname`, `users`
 - identifier: `group_id`, `id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
 - organisational: `accountenabled`, `assigned`, `changed`, `consumed`, `deleted`, `removed`
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

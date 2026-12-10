@@ -10,7 +10,7 @@ Open and update ServiceNow incidents, look up records in any table, and manage u
 
 Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
 
-Key `servicenow`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -50,6 +50,8 @@ Key `servicenow`, declarative module, version 1.0.2, published by incentru. Capa
 - text: `close_notes`, `comments`, `description`, `short_description`, `work_notes`
 - organisational: `found`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
+- recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)
 
 ## Tested with
 

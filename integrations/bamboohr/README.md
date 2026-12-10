@@ -10,7 +10,7 @@ Look up employees and see who joined, left or changed since a date.
 
 Look up employees and see who joined, left or changed since a date.
 
-Key `bamboohr`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,6 +42,7 @@ Key `bamboohr`, declarative module, version 1.0.2, published by incentru. Capabi
 - personal: `display_name`, `employment_status`, `first_name`, `hire_date`, `job_title`, `last_name`, `location`, `mobile_phone`, `preferred_name`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
 - identifier: `employee_id`, `employee_number`, `supervisor_id`
 - organisational: `action`, `found`, `last_changed`, `latest`
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

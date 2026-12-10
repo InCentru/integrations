@@ -10,7 +10,7 @@ Find and read Freshdesk tickets, contacts and help articles, reply to customers 
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.
 
-Key `freshdesk`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -49,8 +49,9 @@ Key `freshdesk`, declarative module, version 1.0.2, published by incentru. Capab
 - text: `article_text`, `article_title`, `article_url`, `body`, `description`, `subject`, `tags`
 - organisational: `due_by`, `found`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `part`, `priority`, `private`, `sent`, `source`, `status`
 - holds text people outside an AI session can write
-- privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real
-- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real
+- privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
+- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real; recommended: summary
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

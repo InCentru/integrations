@@ -10,7 +10,7 @@ Send push notifications to phones and computers through ntfy.
 
 Send push notifications to phones and computers through ntfy.
 
-Key `ntfy`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,6 +42,7 @@ Key `ntfy`, declarative module, version 1.0.3, published by incentru. Capabiliti
 
 - identifier: `message_id`, `topic`
 - organisational: `sent`
+- recommended preset for new connections: `hide-personal`
 
 ## Tested with
 

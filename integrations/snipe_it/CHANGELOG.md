@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- New connections start with the recommended privacy, Hide personal details only: your AI sees logins, ids and what people wrote, with names, email addresses and phone numbers hidden.
+
 ## 1.0.2
 
 - Says in one plain sentence what an AI can do with Snipe-IT.

@@ -10,7 +10,7 @@ Send messages to Matrix rooms, invite or remove people, and add or deactivate us
 
 Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -50,6 +50,7 @@ Key `matrix`, declarative module, version 1.0.3, published by incentru. Capabili
 - identifier: `event_id`, `members`, `next_from`, `room_id`, `user_id`
 - organisational: `added`, `admin`, `deactivated`, `found`, `invited`, `removed`, `sent`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

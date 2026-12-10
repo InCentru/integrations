@@ -10,7 +10,7 @@ Find, add, change and turn off Keycloak users, set passwords, and manage their g
 
 Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
-Key `keycloak`, declarative module, version 1.0.4, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.0.5, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -62,6 +62,7 @@ Key `keycloak`, declarative module, version 1.0.4, published by incentru. Capabi
 - personal: `email`, `federations`, `firstname`, `group`, `groups`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
 - identifier: `federation_id`, `group_id`, `id`, `path`, `providerid`, `user_id`, `username`
 - organisational: `action`, `assigned`, `changed`, `deleted`, `removed`
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

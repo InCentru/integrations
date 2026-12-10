@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- New connections start with the recommended privacy, Hide people: your AI works with placeholders instead of people's names, email addresses, logins and what they wrote.
+- Ticket text reaches your AI as a short summary once you set up a local model for summaries; until then it stays hidden.
+
 ## 1.0.2
 
 - Says in one plain sentence what an AI can do with ServiceNow.

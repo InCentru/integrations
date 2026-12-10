@@ -10,7 +10,7 @@ Post messages in Mattermost, see channels, add or remove channel members, and ma
 
 Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -51,6 +51,7 @@ Key `mattermost`, declarative module, version 1.0.3, published by incentru. Capa
 - text: `purpose`
 - organisational: `added`, `deactivated`, `found`, `next_page`, `posted`, `removed`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 ## Tested with
 

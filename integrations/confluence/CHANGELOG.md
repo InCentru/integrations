@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- New connections start with the recommended privacy, Hide people: your AI works with placeholders instead of people's names, email addresses, logins and what they wrote.
+- Pages reach your AI with names hidden.
+
 ## 1.0.3
 
 - Says in one plain sentence what an AI can do with Confluence.

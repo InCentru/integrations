@@ -10,7 +10,7 @@ Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.
 
 Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.
 
-Key `pagerduty`, declarative module, version 1.0.3, published by incentru. Capabilities: none.
+Key `pagerduty`, declarative module, version 1.0.4, published by incentru. Capabilities: none.
 
 **Setup**
 
@@ -40,6 +40,7 @@ Key `pagerduty`, declarative module, version 1.0.3, published by incentru. Capab
 - identifier: `dedup_key`
 - organisational: `acknowledged`, `resolved`, `triggered`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 ## Tested with
 

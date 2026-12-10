@@ -10,7 +10,7 @@ Find assets in Snipe-IT, check them out to people and back in, and manage people
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -47,6 +47,7 @@ Key `snipe_it`, declarative module, version 1.0.2, published by incentru. Capabi
 - personal: `assigned_to`, `email`, `name`
 - identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `serial`, `user_id`, `username`
 - organisational: `assets_count`, `assigned_type`, `can_sign_in`, `checked_in`, `checked_out`, `found`, `model`, `next_offset`, `was_checked_out`
+- recommended preset for new connections: `hide-personal`
 
 ## Tested with
 
