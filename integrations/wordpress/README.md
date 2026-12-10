@@ -10,7 +10,7 @@ Manage people, posts, pages and comments on your WordPress site, see its plugins
 
 Manage people, posts, pages and comments on your WordPress site, see its plugins and themes, and check its health.
 
-Key `wordpress`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
 
 **Setup**
 

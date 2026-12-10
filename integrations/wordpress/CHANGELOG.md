@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- Signs in to WordPress with the standard sign-in rule for a username and password; nothing changes for you.
+
 ## 1.0.2
 
 - Says in one plain sentence what an AI can do with WordPress.
