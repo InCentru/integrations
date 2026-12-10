@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Offers ready-made requests to start from, such as "Raise an alert" and "Close an alert".
+
 ## 1.0.4
 
 - New connections start with the recommended privacy, Hide personal details only: your AI sees logins, ids and what people wrote, with names, email addresses and phone numbers hidden.

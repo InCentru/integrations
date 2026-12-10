@@ -10,7 +10,7 @@ Send Slack messages, find people by email, and create channels and change who is
 
 Send Slack messages, find people by email, and create channels and change who is in them.
 
-Key `slack`, declarative module, version 1.0.3, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 

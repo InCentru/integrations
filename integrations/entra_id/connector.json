@@ -4,7 +4,7 @@
   "language": 1,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -596,5 +596,45 @@
       }
     ],
     "output": "cel.bind(items, 'users' in r ? objects(get(r.users.body, 'value', [])).filter(u, present(get(u, 'id'))).map(u, cel.bind(name, text(first([get(u, 'displayName'), get(u, 'userPrincipalName'), text(u.id)])), cel.bind(upn, first([get(u, 'userPrincipalName'), get(u, 'mail')]), {'dn': text(u.id), 'label': upn != null ? name + ' <' + text(upn) + '>' : name}))) : [], {'items': items, 'has_more': size(items) >= int(input.limit)})"
-  }
+  },
+  "tasks": [
+    {
+      "key": "disabled_accounts",
+      "title": "Find accounts that are turned off",
+      "request": "In {system}, list the accounts that can't sign in, with their job title. Don't change anything yet.",
+      "actions": [
+        "list_users"
+      ]
+    },
+    {
+      "key": "unused_licences",
+      "title": "Check unused licences",
+      "request": "In {system}, show each licence plan we pay for, how many are in use and how many are free.",
+      "actions": [
+        "list_licenses"
+      ]
+    },
+    {
+      "key": "new_password",
+      "title": "Set a new password for someone",
+      "request": "In {system}, give Jordan Example a new temporary password that they must change when they next sign in, and tell me what it is.",
+      "actions": [
+        "list_users",
+        "set_password"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Turn off the account of someone who left",
+      "request": "In {system}, stop Sam Example from signing in, remove them from their groups and take back their licences.",
+      "actions": [
+        "list_users",
+        "get_user",
+        "disable_user",
+        "list_groups",
+        "group_remove_member",
+        "remove_license"
+      ]
+    }
+  ]
 }

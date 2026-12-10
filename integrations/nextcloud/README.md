@@ -10,7 +10,7 @@ Find, add, change, turn off and delete Nextcloud accounts, and manage who is in 
 
 Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.
 
-Key `nextcloud`, declarative module, version 1.0.5, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 

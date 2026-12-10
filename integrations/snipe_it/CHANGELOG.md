@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Offers ready-made requests to start from, such as "See what someone has" and "Collect equipment from someone who left".
+
 ## 1.0.3
 
 - New connections start with the recommended privacy, Hide personal details only: your AI sees logins, ids and what people wrote, with names, email addresses and phone numbers hidden.

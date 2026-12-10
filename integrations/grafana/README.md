@@ -10,7 +10,7 @@ Find and add people in Grafana, set their roles, turn off or remove accounts, an
 
 Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.
 
-Key `grafana`, declarative module, version 1.1.4, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 

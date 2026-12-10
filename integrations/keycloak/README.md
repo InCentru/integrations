@@ -10,7 +10,7 @@ Find, add, change and turn off Keycloak users, set passwords, and manage their g
 
 Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
-Key `keycloak`, declarative module, version 1.0.5, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 

@@ -43,7 +43,7 @@ fi
 artisan() {
   docker exec -u docker -w /var/www/html "$name" php artisan "$@"
 }
-password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')
+password=$(random_password)
 artisan passport:keys --no-interaction >/dev/null
 artisan passport:client --personal --name=incentru-test --provider=users --no-interaction >/dev/null
 artisan snipeit:create-admin --first_name=Example --last_name=Admin --email=admin@example.org \
