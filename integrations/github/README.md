@@ -10,7 +10,7 @@ Invite and remove people in your GitHub organisation, manage teams, and open and
 
 Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
 
-Key `github`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 

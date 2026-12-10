@@ -10,7 +10,7 @@ Search your Confluence pages and read any page as plain text.
 
 Search your Confluence pages and read any page as plain text.
 
-Key `confluence`, declarative module, version 1.0.4, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Offers ready-made requests to start from, such as "Find accounts nobody uses" and "Set a new password for someone".
+
 ## 1.1.4
 
 - New connections start with the recommended privacy, Hide people: your AI works with placeholders instead of people's names, email addresses, logins and what they wrote.

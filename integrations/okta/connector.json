@@ -4,7 +4,7 @@
   "language": 2,
   "key": "okta",
   "name": "Okta",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.",
@@ -537,5 +537,44 @@
       }
     ],
     "output": "cel.bind(items, 'users' in r ? objects(r.users.body).filter(u, present(get(u, 'id'))).map(u, cel.bind(p, obj(get(u, 'profile')), cel.bind(name, text(first([joinPresent([get(p, 'firstName'), get(p, 'lastName')], ' '), get(p, 'login'), text(u.id)])), cel.bind(email, first([get(p, 'email'), get(p, 'login')]), {'dn': text(u.id), 'label': email != null ? name + ' <' + text(email) + '>' : name})))) : [], {'items': items, 'has_more': size(items) >= int(input.limit)})"
-  }
+  },
+  "tasks": [
+    {
+      "key": "not_activated",
+      "title": "Find accounts never activated",
+      "request": "In {system}, list the users whose account was never activated or is still waiting for them to set it up. Don't change anything yet.",
+      "actions": [
+        "list_users"
+      ]
+    },
+    {
+      "key": "new_password",
+      "title": "Set a new password for someone",
+      "request": "In {system}, give jordan@example.org a new temporary password and tell me what it is.",
+      "actions": [
+        "list_users",
+        "set_password"
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let a suspended person back in",
+      "request": "In {system}, unsuspend jordan@example.org so they can sign in again.",
+      "actions": [
+        "list_users",
+        "unsuspend_user"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Deactivate someone who left",
+      "request": "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.",
+      "actions": [
+        "list_users",
+        "list_groups",
+        "group_remove_member",
+        "deactivate_user"
+      ]
+    }
+  ]
 }

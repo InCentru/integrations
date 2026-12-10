@@ -4,7 +4,7 @@
   "language": 1,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.",
@@ -648,5 +648,44 @@
       }
     ],
     "output": "cel.bind(all, uniqueBy(objects(get(r, 'email.body.users', [])) + objects(get(r, 'given.body.users', [])) + objects(get(r, 'family.body.users', [])), 'primaryEmail'), cel.bind(items, all.slice(0, math.least(size(all), int(input.limit))).map(u, cel.bind(full, get(u, 'name.fullName'), {'dn': u.primaryEmail, 'label': truthy(full) && full != u.primaryEmail ? text(full) + ' <' + u.primaryEmail + '>' : u.primaryEmail})), {'items': items, 'has_more': size(items) >= int(input.limit)}))"
-  }
+  },
+  "tasks": [
+    {
+      "key": "never_signed_in",
+      "title": "Find accounts nobody uses",
+      "request": "In {system}, list the users who have never signed in or haven't signed in for 90 days. Don't change anything yet.",
+      "actions": [
+        "list_users"
+      ]
+    },
+    {
+      "key": "new_password",
+      "title": "Set a new password for someone",
+      "request": "In {system}, give jordan@example.org a new temporary password and tell me what it is.",
+      "actions": [
+        "get_user",
+        "set_password"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Suspend someone who left",
+      "request": "In {system}, suspend sam@example.org, who has left, and remove them from their groups.",
+      "actions": [
+        "get_user",
+        "suspend_user",
+        "list_groups",
+        "group_remove_member"
+      ]
+    },
+    {
+      "key": "org_unit_people",
+      "title": "List the people in a department",
+      "request": "In {system}, list the users in the Sales organisational unit with their email and when they last signed in.",
+      "actions": [
+        "list_org_units",
+        "list_users"
+      ]
+    }
+  ]
 }

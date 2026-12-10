@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Offers ready-made requests to start from, such as "Find an answer in the docs" and "Summarise a page".
+
 ## 1.0.4
 
 - New connections start with the recommended privacy, Hide people: your AI works with placeholders instead of people's names, email addresses, logins and what they wrote.
