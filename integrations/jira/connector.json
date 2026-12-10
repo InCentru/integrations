@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 3,
   "key": "jira",
   "name": "Jira",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create, find and read Jira issues, comment on them, assign them and move them along.",
@@ -113,7 +113,12 @@
           "json": "{'fields': compact({'project': {'key': input.project_key}, 'summary': input.summary, 'issuetype': {'name': text(input.issue_type)}, 'description': input.description, 'labels': input.labels, 'assignee': present(input.assignee_account_id) ? dyn({'accountId': text(input.assignee_account_id)}) : null})}"
         }
       ],
-      "output": "{'key': get(r.create.body, 'key'), 'id': get(r.create.body, 'id'), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.create.body, 'key', '')), 'created': true}"
+      "output": "{'key': get(r.create.body, 'key'), 'id': get(r.create.body, 'id'), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.create.body, 'key', '')), 'created': true}",
+      "preview": {
+        "target": "text(input.project_key) + ': ' + text(input.summary)",
+        "rows": "[{'field': 'Type', 'before': '', 'after': text(input.issue_type)}] + (present(input.assignee_account_id) ? [{'field': 'Assignee', 'before': '', 'after': text(input.assignee_account_id)}] : [])"
+      },
+      "undo_note": "Delete the issue in Jira to undo it."
     },
     "get_issue": {
       "title": "Get an issue",
@@ -187,7 +192,15 @@
           "json": "{'body': input.body}"
         }
       ],
-      "output": "{'issue_key': input.issue_key, 'comment_id': get(r.comment.body, 'id'), 'created': true}"
+      "output": "{'issue_key': input.issue_key, 'comment_id': get(r.comment.body, 'id'), 'created': true}",
+      "preview": {
+        "read": "get_issue",
+        "input": "{'issue_key': input.issue_key}",
+        "target": "before == null ? text(input.issue_key) : text(get(before, 'key', input.issue_key)) + ': ' + text(get(before, 'summary'))",
+        "rows": "[{'field': 'Comment', 'before': '', 'after': 'added'}]"
+      },
+      "undo": false,
+      "undo_note": "You can delete the comment in Jira, but people watching the issue may already have been notified."
     },
     "list_transitions": {
       "title": "List transitions",
@@ -253,7 +266,14 @@
           "json": "{'transition': {'id': text(get(objects(get(r.t.body, 'transitions', [])).filter(t, text(get(t, 'id')) == text(input.transition) || text(get(t, 'name')).lowerAscii() == text(input.transition).lowerAscii())[0], 'id'))}}"
         }
       ],
-      "output": "{'issue_key': input.issue_key, 'transitioned': true}"
+      "output": "{'issue_key': input.issue_key, 'transitioned': true}",
+      "preview": {
+        "read": "get_issue",
+        "input": "{'issue_key': input.issue_key}",
+        "target": "before == null ? text(input.issue_key) : text(get(before, 'key', input.issue_key)) + ': ' + text(get(before, 'summary'))",
+        "rows": "[{'field': 'Status', 'before': text(get(before, 'status')), 'after': cel.bind(t, text(input.transition), t.matches('^[0-9]+$') ? 'transition ' + t : t)}]"
+      },
+      "undo_note": "Move the issue back to its earlier status to undo it, if the workflow allows that move."
     },
     "search_issues": {
       "title": "Search issues",
@@ -332,7 +352,14 @@
           "json": "{'accountId': present(input.account_id) ? dyn(text(input.account_id)) : null}"
         }
       ],
-      "output": "{'issue_key': input.issue_key, 'assigned': present(input.account_id)}"
+      "output": "{'issue_key': input.issue_key, 'assigned': present(input.account_id)}",
+      "preview": {
+        "read": "get_issue",
+        "input": "{'issue_key': input.issue_key}",
+        "target": "before == null ? text(input.issue_key) : text(get(before, 'key', input.issue_key)) + ': ' + text(get(before, 'summary'))",
+        "rows": "[{'field': 'Assignee', 'before': before == null ? '' : text(get(before, 'assignee', 'Unassigned')), 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'}]"
+      },
+      "undo_note": "Assign the issue back to undo it."
     },
     "find_user": {
       "title": "Find a person",

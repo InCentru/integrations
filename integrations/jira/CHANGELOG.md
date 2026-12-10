@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Before a change runs, the Client shows what it changes, before and after, and whether and how it can be undone.
+
 ## 1.1.0
 
 - Offers ready-made requests to start from, such as "Summarise my open issues" and "Summarise today's new issues".
