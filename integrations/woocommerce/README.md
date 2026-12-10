@@ -10,7 +10,7 @@ Look after your WooCommerce shop's orders, customers, products and stock, and re
 
 Look after your WooCommerce shop's orders, customers, products and stock, and refund orders.
 
-Key `woocommerce`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `woocommerce`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
