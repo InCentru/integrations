@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 2,
+  "language": 3,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.",
@@ -258,7 +258,12 @@
           "query": {"username": "v.rep.username", "exact": "true"}
         }
       ],
-      "output": "{'user_id': truthy(get(r.create, 'headers.location')) ? cel.bind(parts, trimRight(r.create.headers.location, '/').split('/'), parts[size(parts) - 1]) : ('lookup' in r && size(objects(r.lookup.body)) > 0 ? text(get(objects(r.lookup.body)[0], 'id', '')) : ''), 'created': true}"
+      "output": "{'user_id': truthy(get(r.create, 'headers.location')) ? cel.bind(parts, trimRight(r.create.headers.location, '/').split('/'), parts[size(parts) - 1]) : ('lookup' in r && size(objects(r.lookup.body)) > 0 ? text(get(objects(r.lookup.body)[0], 'id', '')) : ''), 'created': true}",
+      "preview": {
+        "target": "text(input.username)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
+      },
+      "undo": "delete_user"
     },
     "update_user": {
       "title": "Update a user",
@@ -303,7 +308,14 @@
           "json": "merge(merge(obj(r.get.body), input.changes), type(input.changes.?attributes.orValue(null)) == map && type(obj(r.get.body).?attributes.orValue(null)) == map ? {'attributes': merge(r.get.body.attributes, input.changes.attributes)} : {})"
         }
       ],
-      "output": "{'user_id': input.user_id, 'updated': true}"
+      "output": "{'user_id': input.user_id, 'updated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "input.changes == null ? [] : input.changes.map(k, k).sort().map(k, type(input.changes[k]) == map && !(k == 'credentials') ? input.changes[k].map(s, s).sort().map(s, s == 'password' ? {'field': k + '.' + s, 'after': 'changed'} : {'field': k + '.' + s, 'before': (type(get(before, 'user.' + k + '.' + s)) == map || (type(get(before, 'user.' + k + '.' + s)) == list && get(before, 'user.' + k + '.' + s).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k + '.' + s)), 'after': (type(input.changes[k][s]) == map || (type(input.changes[k][s]) == list && input.changes[k][s].exists(e, type(e) == map)) ? '(several values)' : input.changes[k][s])}) : [k == 'password' || k == 'credentials' ? {'field': k, 'after': 'changed'} : {'field': k, 'before': (type(get(before, 'user.' + k)) == map || (type(get(before, 'user.' + k)) == list && get(before, 'user.' + k).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k)), 'after': (type(input.changes[k]) == map || (type(input.changes[k]) == list && input.changes[k].exists(e, type(e) == map)) ? '(several values)' : input.changes[k])}]).flatten()"
+      },
+      "undo_note": "Update the user again with the earlier values to undo it."
     },
     "enable_user": {
       "title": "Enable a user",
@@ -335,7 +347,14 @@
           "json": "merge(obj(r.get.body), {'enabled': true})"
         }
       ],
-      "output": "{'user_id': input.user_id, 'enabled': true}"
+      "output": "{'user_id': input.user_id, 'enabled': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[cel.bind(e, get(before, 'user.enabled'), e == true || e == false ? {'field': 'Sign-in', 'before': e == true ? 'allowed' : 'blocked', 'after': 'allowed'} : {'field': 'Sign-in', 'after': 'allowed'})]"
+      },
+      "undo": "disable_user"
     },
     "disable_user": {
       "title": "Disable a user",
@@ -367,7 +386,14 @@
           "json": "merge(obj(r.get.body), {'enabled': false})"
         }
       ],
-      "output": "{'user_id': input.user_id, 'enabled': false}"
+      "output": "{'user_id': input.user_id, 'enabled': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[cel.bind(e, get(before, 'user.enabled'), e == true || e == false ? {'field': 'Sign-in', 'before': e == true ? 'allowed' : 'blocked', 'after': 'blocked'} : {'field': 'Sign-in', 'after': 'blocked'})]"
+      },
+      "undo": "enable_user"
     },
     "delete_user": {
       "title": "Delete a user",
@@ -381,7 +407,15 @@
       "classes": {"user_id": "identifier", "deleted": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
-      "output": "{'user_id': input.user_id, 'deleted': true}"
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "Keycloak removes a deleted user for good."
     },
     "set_password": {
       "title": "Set a password",
@@ -415,7 +449,15 @@
           "json": "{'type': 'password', 'value': input.password, 'temporary': truthy(input.temporary)}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'ok': true}"
+      "output": "{'user_id': input.user_id, 'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Password', 'after': input.temporary == true ? 'changed (temporary)' : 'changed'}]"
+      },
+      "undo": false,
+      "undo_note": "The earlier password can't be set back."
     },
     "list_groups": {
       "title": "List groups",
@@ -501,7 +543,14 @@
           "path": "'/users/' + seg(input.user_id) + '/groups/' + seg(input.group_id)"
         }
       ],
-      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'add' in r}"
+      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'add' in r}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.name', input.group_id))}]"
+      },
+      "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a user from a group",
@@ -535,7 +584,14 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'remove' in r && r.remove.status != 404.0}"
+      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'remove' in r && r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.name', input.group_id)), 'after': ''}]"
+      },
+      "undo": "group_add_member"
     },
     "list_realm_roles": {
       "title": "List realm roles",
@@ -596,7 +652,14 @@
           "json": "[{'id': r.role.body.id, 'name': first([get(r.role.body, 'name'), input.role_name])}]"
         }
       ],
-      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'assigned': true}"
+      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'assigned': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Realm role', 'before': '', 'after': text(input.role_name)}]"
+      },
+      "undo": "remove_realm_role"
     },
     "remove_realm_role": {
       "title": "Remove a realm role",
@@ -634,7 +697,14 @@
           "json": "[{'id': r.role.body.id, 'name': first([get(r.role.body, 'name'), input.role_name])}]"
         }
       ],
-      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'removed': true}"
+      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'removed': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Realm role', 'before': text(input.role_name), 'after': ''}]"
+      },
+      "undo": "assign_realm_role"
     },
     "list_user_federations": {
       "title": "List user federations",
@@ -696,7 +766,13 @@
           "query": {"action": "input.action == 'changed' ? 'triggerChangedUsersSync' : 'triggerFullSync'"}
         }
       ],
-      "output": "{'federation_id': input.federation_id, 'action': input.action, 'result': type(r.sync.body) == map ? r.sync.body : {'raw': r.sync.body}}"
+      "output": "{'federation_id': input.federation_id, 'action': input.action, 'result': type(r.sync.body) == map ? r.sync.body : {'raw': r.sync.body}}",
+      "preview": {
+        "target": "text(input.federation_id)",
+        "rows": "[{'field': 'Sync', 'before': '', 'after': input.action == 'changed' ? 'users changed since the last sync' : 'every user'}]"
+      },
+      "undo": false,
+      "undo_note": "A sync can't be undone: the users it imported or updated stay as they are."
     }
   },
   "checks": [
