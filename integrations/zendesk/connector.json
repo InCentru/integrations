@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 3,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Create, read and update Zendesk tickets, and find, add and suspend users.",
@@ -122,7 +122,12 @@
           "json": "{'ticket': compact({'subject': input.subject, 'comment': {'body': input.description}, 'priority': input.priority, 'requester': present(input.requester_email) ? dyn(compact({'email': input.requester_email, 'name': input.requester_name})) : null, 'tags': input.tags})}"
         }
       ],
-      "output": "{'ticket_id': text(get(r.create.body, 'ticket.id', '')), 'status': get(r.create.body, 'ticket.status'), 'created': true}"
+      "output": "{'ticket_id': text(get(r.create.body, 'ticket.id', '')), 'status': get(r.create.body, 'ticket.status'), 'created': true}",
+      "preview": {
+        "target": "text(input.subject)",
+        "rows": "(present(input.requester_email) ? [{'field': 'Requester', 'before': '', 'after': text(input.requester_email)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : [])"
+      },
+      "undo_note": "Delete the ticket in Zendesk to undo it; the requester may already have been emailed."
     },
     "get_ticket": {
       "title": "Get a ticket",
@@ -211,7 +216,14 @@
           "json": "{'ticket': compact({'comment': present(input.comment) ? dyn({'body': input.comment, 'public': truthy(input.public)}) : null, 'status': input.status, 'priority': input.priority})}"
         }
       ],
-      "output": "{'ticket_id': input.ticket_id, 'status': get(r.update.body, 'ticket.status'), 'updated': true}"
+      "output": "{'ticket_id': input.ticket_id, 'status': get(r.update.body, 'ticket.status'), 'updated': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "(present(input.status) ? [{'field': 'Status', 'before': text(get(before, 'status')), 'after': text(input.status)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': text(get(before, 'priority')), 'after': text(input.priority)}] : []) + (present(input.comment) ? [{'field': 'Comment', 'after': input.public == false ? 'internal note' : 'public reply'}] : [])"
+      },
+      "undo_note": "Change the status or priority back to undo it. A comment stays, and a public one has been emailed to the requester."
     },
     "find_user": {
       "title": "Find users",
@@ -282,7 +294,12 @@
           "json": "{'user': {'name': input.name, 'email': input.email, 'role': text(input.role)}}"
         }
       ],
-      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'created': true}"
+      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'created': true}",
+      "preview": {
+        "target": "text(input.name) + ' (' + text(input.email) + ')'",
+        "rows": "[{'field': 'Role', 'before': '', 'after': text(input.role)}]"
+      },
+      "undo_note": "Delete the user in Zendesk to undo it."
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -296,7 +313,12 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': true}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': true}"
+      "output": "{'user_id': input.user_id, 'suspended': true}",
+      "preview": {
+        "target": "'User ' + text(input.user_id)",
+        "rows": "[{'field': 'Account', 'before': '', 'after': 'suspended'}]"
+      },
+      "undo": "unsuspend_user"
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
@@ -310,7 +332,12 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': false}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}"
+      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "preview": {
+        "target": "'User ' + text(input.user_id)",
+        "rows": "[{'field': 'Account', 'before': '', 'after': 'active'}]"
+      },
+      "undo": "suspend_user"
     }
   },
   "checks": [
