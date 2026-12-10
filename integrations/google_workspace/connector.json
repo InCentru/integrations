@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 3,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.",
@@ -231,7 +231,12 @@
           "json": "merge(merge(merge({'primaryEmail': input.primary_email, 'name': {'givenName': input.given_name, 'familyName': input.family_name}}, truthy(input.password) ? {'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)} : {}), truthy(input.org_unit_path) ? {'orgUnitPath': input.org_unit_path} : {}), obj(input.fields))"
         }
       ],
-      "output": "{'user': obj(r.create.body), 'created': true}"
+      "output": "{'user': obj(r.create.body), 'created': true}",
+      "preview": {
+        "target": "text(input.primary_email)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': text(input.given_name) + ' ' + text(input.family_name)}] + (present(input.org_unit_path) ? [{'field': 'Organisational unit', 'before': '', 'after': text(input.org_unit_path)}] : [])"
+      },
+      "undo": "delete_user"
     },
     "update_user": {
       "title": "Update a user",
@@ -262,7 +267,14 @@
           "json": "input.changes"
         }
       ],
-      "output": "{'user': obj(r.patch.body), 'updated': true}"
+      "output": "{'user': obj(r.patch.body), 'updated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "input.changes == null ? [] : input.changes.map(k, k).sort().map(k, type(input.changes[k]) == map ? input.changes[k].map(s, s).sort().map(s, {'field': k + '.' + s, 'before': (type(get(before, 'user.' + k + '.' + s)) == map || (type(get(before, 'user.' + k + '.' + s)) == list && get(before, 'user.' + k + '.' + s).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k + '.' + s)), 'after': (type(input.changes[k][s]) == map || (type(input.changes[k][s]) == list && input.changes[k][s].exists(e, type(e) == map)) ? '(several values)' : input.changes[k][s])}) : [{'field': k, 'before': k == 'password' ? '' : (type(get(before, 'user.' + k)) == map || (type(get(before, 'user.' + k)) == list && get(before, 'user.' + k).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k)), 'after': k == 'password' ? 'changed' : (type(input.changes[k]) == map || (type(input.changes[k]) == list && input.changes[k].exists(e, type(e) == map)) ? '(several values)' : input.changes[k])}]).flatten()"
+      },
+      "undo_note": "Update the user again with the earlier values to undo it."
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -276,7 +288,14 @@
       "classes": {"user_key": "identifier", "suspended": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': true}"}],
-      "output": "{'user_key': input.user_key, 'suspended': true}"
+      "output": "{'user_key': input.user_key, 'suspended': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (get(before, 'user.suspended', false) == true ? 'suspended' : 'active'), 'after': 'suspended'}]"
+      },
+      "undo": "unsuspend_user"
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
@@ -290,7 +309,14 @@
       "classes": {"user_key": "identifier", "suspended": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': false}"}],
-      "output": "{'user_key': input.user_key, 'suspended': false}"
+      "output": "{'user_key': input.user_key, 'suspended': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (get(before, 'user.suspended', false) == true ? 'suspended' : 'active'), 'after': 'active'}]"
+      },
+      "undo": "suspend_user"
     },
     "delete_user": {
       "title": "Delete a user",
@@ -304,7 +330,15 @@
       "classes": {"user_key": "identifier", "deleted": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_key)"}],
-      "output": "{'user_key': input.user_key, 'deleted': true}"
+      "output": "{'user_key': input.user_key, 'deleted': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "Google Workspace keeps a deleted user for 20 days; an administrator can restore it in the Admin console in that time."
     },
     "set_password": {
       "title": "Set a password",
@@ -335,7 +369,15 @@
           "json": "{'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)}"
         }
       ],
-      "output": "{'user_key': input.user_key, 'ok': true}"
+      "output": "{'user_key': input.user_key, 'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Password', 'before': '', 'after': 'changed'}] + (input.change_password_at_next_login == true ? [{'field': 'New password at next sign-in', 'before': '', 'after': 'asked for'}] : [])"
+      },
+      "undo": false,
+      "undo_note": "The earlier password can't be set back."
     },
     "move_user": {
       "title": "Move a user",
@@ -361,7 +403,14 @@
           "json": "{'orgUnitPath': input.org_unit_path}"
         }
       ],
-      "output": "{'user_key': input.user_key, 'org_unit_path': input.org_unit_path, 'moved': true}"
+      "output": "{'user_key': input.user_key, 'org_unit_path': input.org_unit_path, 'moved': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Organisational unit', 'before': text(get(before, 'user.orgUnitPath')), 'after': text(input.org_unit_path)}]"
+      },
+      "undo_note": "Move the user back to their earlier organisational unit to undo it."
     },
     "list_groups": {
       "title": "List groups",
@@ -469,7 +518,14 @@
           "ok_status": [409]
         }
       ],
-      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.add.status != 409.0}"
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.add.status != 409.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_key': input.group_key}",
+        "target": "text(input.member_key)",
+        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.name', input.group_key))}, {'field': 'Role', 'before': '', 'after': text(input.role)}]"
+      },
+      "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a group member",
@@ -496,7 +552,15 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0}"
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_key': input.group_key}",
+        "target": "text(input.member_key)",
+        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.name', input.group_key)), 'after': ''}]"
+      },
+      "undo": "group_add_member",
+      "undo_note": "Add them to the group again, with the role they had, to undo it."
     },
     "list_org_units": {
       "title": "List organisational units",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Before a change runs, the Client shows what it changes, before and after, and whether and how it can be undone.
+
 ## 1.2.0
 
 - Offers ready-made requests to start from, such as "Find accounts nobody uses" and "Set a new password for someone".
