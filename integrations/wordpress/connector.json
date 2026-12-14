@@ -4,10 +4,10 @@
   "language": 4,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "website",
-  "description": "Manage people, posts, pages and comments on your WordPress site, see its plugins and themes, and check its health.",
+  "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
   "logo": "logo.svg",
   "connection": {
     "fields": [
@@ -142,7 +142,14 @@
       "good": "organisational",
       "recommended": "organisational",
       "critical": "organisational",
-      "ok": "organisational"
+      "ok": "organisational",
+      "media_id": "organisational",
+      "file_url": "organisational",
+      "mime_type": "organisational",
+      "size_mb": "organisational",
+      "attached_to": "organisational",
+      "scheduled": "organisational",
+      "note": "text"
     },
     "kinds": {
       "name": "name",
@@ -215,7 +222,7 @@
       "error": "'Give an application password, made under Users → Profile in WordPress.'"
     }
   ],
-  "base_url": "trimRight(text(conn.base_url), '/') + '/wp-json'",
+  "base_url": "trimRight(text(conn.base_url), '/') + (get(v, 'site', false) == true ? '' : '/wp-json')",
   "timeout_s": "first([conn.timeout_s, 30])",
   "verify_tls": "conn.verify_tls != false",
   "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
@@ -1643,6 +1650,422 @@
         }
       ],
       "output": "cel.bind(cs, r.tests.map(t, {'test': t.item, 'label': text(get(t.body, 'label')), 'status': text(get(t.body, 'status'))}), {'checks': cs, 'good': size(cs.filter(c, c.status == 'good')), 'recommended': size(cs.filter(c, c.status == 'recommended')), 'critical': size(cs.filter(c, c.status == 'critical'))})"
+    },
+    "schedule_post": {
+      "title": "Schedule a post or page",
+      "description": "Sets a post or page to go live by itself at a date and time, in the site's time zone. A date in the past publishes it now.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "post_id": {
+            "type": "integer",
+            "description": "the post or page id, from List posts or pages"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "post",
+              "page"
+            ],
+            "description": "post or page; post when empty"
+          },
+          "date": {
+            "type": "string",
+            "description": "when it goes live, a date and time such as 2026-12-20T09:00:00, in the site's time zone"
+          }
+        },
+        "required": [
+          "post_id",
+          "date"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "scheduled": {
+            "type": "boolean"
+          },
+          "post_id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "post_id",
+        "date"
+      ],
+      "defaults": {
+        "type": "post"
+      },
+      "checks": [
+        {
+          "if": "!text(input.date).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?$')",
+          "error": "'Give the date and time as 2026-12-20T09:00:00.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "POST",
+          "path": "'/wp/v2/' + (input.type == 'page' ? 'pages' : 'posts') + '/' + seg(string(int(input.post_id)))",
+          "query": {
+            "context": "'edit'"
+          },
+          "json": "{'status': 'future', 'date': text(input.date)}"
+        }
+      ],
+      "output": "cel.bind(p, r.update.body, {'scheduled': get(p, 'status') == 'future', 'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'link': get(p, 'link')})",
+      "preview": {
+        "read": "get_post",
+        "input": "{'post_id': input.post_id, 'type': input.type}",
+        "target": "before == null ? string(input.post_id) : text(before.title)",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : text(before.status), 'after': 'scheduled'}, {'field': 'Date', 'before': before == null ? '' : text(before.date), 'after': text(input.date)}]"
+      },
+      "undo_note": "To stop it, use Change a post or page and set it back to a draft."
+    },
+    "list_media": {
+      "title": "List media files",
+      "description": "Lists the files in the media library, newest first, with their size and the post or page each is attached to (0 when none). Not being attached does not prove a file is unused: a page can show a file it is not attached to. The size is null for files uploaded before WordPress 6.0.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "unattached_only": {
+            "type": "boolean",
+            "description": "true lists only files not attached to any post or page"
+          },
+          "media_type": {
+            "type": "string",
+            "enum": [
+              "",
+              "image",
+              "video",
+              "audio",
+              "application"
+            ],
+            "description": "image, video, audio or application (documents and other files); all when empty"
+          },
+          "min_size_mb": {
+            "type": "number",
+            "description": "list only files at least this many megabytes; all when empty",
+            "minimum": 0
+          },
+          "max": {
+            "type": "integer",
+            "description": "how many of the newest files to look at; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "media_id": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "file_url": {
+                  "type": "string"
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "size_mb": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "attached_to": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "unattached_only": false,
+        "media_type": "",
+        "min_size_mb": 0,
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wp/v2/media'",
+          "query": {
+            "parent": "input.unattached_only == true ? '0' : ''",
+            "media_type": "text(input.media_type)",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(ms, r.list.items.map(m, {'media_id': m.id, 'title': htmlText(text(get(m, 'title.rendered'))), 'file_url': get(m, 'source_url'), 'mime_type': get(m, 'mime_type'), 'size_mb': type(get(m, 'media_details.filesize')) == int || type(get(m, 'media_details.filesize')) == double ? dyn(math.round(double(get(m, 'media_details.filesize')) / 10485.76) / 100.0) : null, 'attached_to': int(first([get(m, 'post'), 0])), 'date': get(m, 'date')}).filter(m, double(input.min_size_mb) <= 0.0 || (m.size_mb != null && double(m.size_mb) >= double(input.min_size_mb))), {'media': ms, 'count': size(ms), 'more': r.list.more})"
+    },
+    "get_media": {
+      "title": "Read a media file",
+      "description": "Gives one file of the media library with its size and the post or page it is attached to (0 when none).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": "integer",
+            "description": "the file's id, from List media files"
+          }
+        },
+        "required": [
+          "media_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "media_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "file_url": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "size_mb": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "attached_to": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "media_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wp/v2/media/' + seg(string(int(input.media_id)))",
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'media_id': int(input.media_id)} : cel.bind(m, r.get.body, merge({'found': true}, {'media_id': m.id, 'title': htmlText(text(get(m, 'title.rendered'))), 'file_url': get(m, 'source_url'), 'mime_type': get(m, 'mime_type'), 'size_mb': type(get(m, 'media_details.filesize')) == int || type(get(m, 'media_details.filesize')) == double ? dyn(math.round(double(get(m, 'media_details.filesize')) / 10485.76) / 100.0) : null, 'attached_to': int(first([get(m, 'post'), 0])), 'date': get(m, 'date')}))"
+    },
+    "delete_media": {
+      "title": "Delete a media file",
+      "description": "Deletes a file from the media library for good, with its resized copies; WordPress keeps no trash for media. Pages that still show it will show a broken image or link.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": "integer",
+            "description": "the file's id, from List media files"
+          }
+        },
+        "required": [
+          "media_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": "integer"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "media_id"
+      ],
+      "requests": [
+        {
+          "name": "delete",
+          "method": "DELETE",
+          "path": "'/wp/v2/media/' + seg(string(int(input.media_id)))",
+          "query": {
+            "force": "'true'"
+          }
+        }
+      ],
+      "output": "{'media_id': int(input.media_id), 'deleted': get(r.delete.body, 'deleted') == true}",
+      "preview": {
+        "read": "get_media",
+        "input": "{'media_id': input.media_id}",
+        "target": "before == null ? string(input.media_id) : text(before.title)",
+        "rows": "[{'field': 'File', 'before': before == null ? '' : text(before.file_url), 'after': 'deleted for good'}]"
+      },
+      "undo": false,
+      "undo_note": "It can't be brought back: upload the file again if it is still needed.",
+      "always_approve": true
+    },
+    "set_plugin_status": {
+      "title": "Turn a plugin on or off",
+      "description": "Turns an installed plugin on (active) or off (inactive). Turning one off keeps its settings.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "description": "the plugin, as List plugins gives it, such as akismet/akismet"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "description": "active turns it on, inactive turns it off"
+          }
+        },
+        "required": [
+          "plugin",
+          "status"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string"
+          },
+          "plugin_title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "plugin",
+        "status"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.plugin).matches('^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?$')",
+          "error": "'Give the plugin as List plugins gives it, such as akismet/akismet.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "POST",
+          "path": "'/wp/v2/plugins/' + text(input.plugin)",
+          "json": "{'status': text(input.status)}"
+        }
+      ],
+      "output": "cel.bind(p, r.update.body, {'plugin': get(p, 'plugin'), 'plugin_title': get(p, 'name'), 'status': get(p, 'status'), 'version': get(p, 'version')})",
+      "preview": {
+        "read": "list_plugins",
+        "input": "{}",
+        "target": "cel.bind(f, before == null ? [] : before.plugins.filter(p, p.plugin == input.plugin), size(f) > 0 ? text(f[0].plugin_title) : text(input.plugin))",
+        "rows": "cel.bind(f, before == null ? [] : before.plugins.filter(p, p.plugin == input.plugin), [{'field': 'Plugin', 'before': size(f) == 0 ? '' : (f[0].status == 'active' ? 'on' : 'off'), 'after': input.status == 'active' ? 'on' : 'off'}])"
+      },
+      "undo_note": "To undo it, turn the plugin back the other way."
+    },
+    "core_version": {
+      "title": "Check the WordPress version",
+      "description": "Gives the WordPress version the site runs, read from its news feed. It is null when the site hides it, which some security plugins do; compare it with the latest release listed at wordpress.org/download/releases.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "vars": [
+        {
+          "name": "site",
+          "expr": "true"
+        }
+      ],
+      "requests": [
+        {
+          "name": "feed",
+          "method": "GET",
+          "path": "'/'",
+          "query": {
+            "feed": "'rss2'"
+          },
+          "response": "text",
+          "ok_if": "true"
+        }
+      ],
+      "output": "cel.bind(b, type(r.feed.body) == string ? r.feed.body : '', cel.bind(i, b.indexOf('wordpress.org/?v='), i < 0 ? {'version': null, 'note': 'The site does not show its WordPress version: a security plugin may hide it, or its feed is turned off.'} : {'version': b.substring(i + 17).split('<')[0].trim(), 'note': ''}))"
     }
   },
   "tasks": [
@@ -1719,7 +2142,7 @@
   ],
   "translations": {
     "ro": {
-      "Manage people, posts, pages and comments on your WordPress site, see its plugins and themes, and check its health.": "Administrează persoanele, articolele, paginile și comentariile de pe site-ul tău WordPress, vezi pluginurile și temele lui și verifică-i starea de sănătate.",
+      "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.": "Administrează persoanele, articolele, paginile, comentariile, fișierele media și pluginurile de pe site-ul tău WordPress și verifică-i versiunea și starea de sănătate.",
       "Site address": "Adresa site-ului",
       "The address of your site, as visitors see it.": "Adresa site-ului tău, așa cum o văd vizitatorii.",
       "Settings → General → Site Address (URL)": "Settings → General → Site Address (URL)",
@@ -1816,7 +2239,22 @@
       "spam": "spam",
       "Title": "Titlu",
       "Text": "Text",
-      "Summary": "Rezumat"
+      "Summary": "Rezumat",
+      "Schedule a post or page": "Programează un articol sau o pagină",
+      "To stop it, use Change a post or page and set it back to a draft.": "Ca să-l oprești, folosește Schimbă un articol sau o pagină și pune-l înapoi pe ciornă.",
+      "List media files": "Listează fișierele media",
+      "Read a media file": "Citește un fișier media",
+      "Delete a media file": "Șterge un fișier media",
+      "It can't be brought back: upload the file again if it is still needed.": "Nu mai poate fi readus: încarcă fișierul din nou dacă mai este necesar.",
+      "Turn a plugin on or off": "Pornește sau oprește un plugin",
+      "To undo it, turn the plugin back the other way.": "Ca să anulezi modificarea, pune plugin-ul înapoi în starea de dinainte.",
+      "Check the WordPress version": "Verifică versiunea WordPress",
+      "Date": "Dată",
+      "File": "Fișier",
+      "Plugin": "Plugin",
+      "scheduled": "programat",
+      "on": "pornit",
+      "off": "oprit"
     }
   }
 }
