@@ -2042,15 +2042,15 @@
           },
           "amount": {
             "type": "string",
-            "description": "the discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00"
+            "description": "the new discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00; unchanged when empty"
           },
           "expires": {
             "type": "string",
-            "description": "the last day it can be used, a date such as 2026-12-31; never expires when empty"
+            "description": "the new last day it can be used, a date such as 2026-12-31; unchanged when empty, and no_expiry removes it"
           },
           "usage_limit": {
             "type": "integer",
-            "description": "how many times it can be used in all; no limit when 0 or empty",
+            "description": "how many times it can be used in all; 0 removes the limit, and it is unchanged when empty",
             "minimum": 0
           },
           "no_expiry": {
@@ -2669,18 +2669,18 @@
         {
           "name": "notes",
           "when": "text(input.note) != ''",
-          "for_each": "objects(r.get.body).filter(o, o.status == 'processing').map(o, o.id)",
+          "for_each": "('batch' in r ? objects(get(r.batch.body, 'update', [])).filter(x, !('error' in x)).map(x, int(x.id)) : [])",
           "max_items": 100,
           "method": "POST",
           "path": "'/wc/v3/orders/' + seg(string(int(item))) + '/notes'",
           "json": "{'note': text(input.note), 'customer_note': false}"
         }
       ],
-      "output": "cel.bind(os, objects(r.get.body), cel.bind(done, os.filter(o, o.status == 'processing'), {'shipped': done.map(o, {'order_id': o.id, 'number': text(o.number)}), 'skipped': os.filter(o, o.status != 'processing').map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status}) + v.ids.filter(i, !os.exists(o, int(o.id) == i)).map(i, {'order_id': i, 'number': '', 'status': 'not found'}), 'count': size(done)}))",
+      "output": "cel.bind(os, objects(r.get.body), cel.bind(res, 'batch' in r ? objects(get(r.batch.body, 'update', [])) : [], cel.bind(ok, res.filter(x, !('error' in x)).map(x, int(x.id)), cel.bind(done, os.filter(o, int(o.id) in ok), {'shipped': done.map(o, {'order_id': o.id, 'number': text(o.number)}), 'skipped': os.filter(o, !(int(o.id) in ok)).map(o, {'order_id': o.id, 'number': text(o.number), 'status': cel.bind(e, res.filter(x, 'error' in x && int(get(x, 'id', 0)) == int(o.id)), size(e) > 0 ? 'not completed: ' + text(get(e[0], 'error.message')) : o.status)}) + v.ids.filter(i, !os.exists(o, int(o.id) == i)).map(i, {'order_id': i, 'number': '', 'status': 'not found'}), 'count': size(done)}))))",
       "preview": {
         "read": "orders_to_ship",
         "input": "{'order_ids': input.order_ids}",
-        "target": "string(size(input.order_ids)) + ' orders'",
+        "target": "string(before == null ? size(input.order_ids) : size(before.orders)) + ' orders'",
         "rows": "before == null ? [] : before.orders.map(o, {'field': text(o.number) + ' ' + text(o.shipping_name), 'before': 'Processing', 'after': 'Completed'})"
       },
       "undo_note": "To undo it, use Change an order's status to move each order back to processing. The emails WooCommerce sent to the customers can't be taken back."
