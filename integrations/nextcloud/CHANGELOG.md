@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Checks the server: version, whether an update is out, free space, accounts and active people, files, shares and public links, and apps with updates.
+- Lists apps and turns them on or off.
+- Shows how much storage each person uses against their quota.
+- Lists, reads, makes and removes the connection account's shares and public links, and changes when a share ends.
+- Lists a folder of the connection account with file and folder sizes.
+
 ## 1.2.1
 
 - Corrects some of the Romanian wording.

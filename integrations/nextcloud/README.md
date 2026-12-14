@@ -1,6 +1,8 @@
 # Nextcloud
 
-Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.
+Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
+
+What it can't do: Nextcloud's API has no way to install app updates, so incentru tells you which apps have updates and you install them under Apps. Nextcloud shows each account only its own shares, even to an administrator: incentru lists and changes the shares of the account it connects with, and counts everyone's shares and public links.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +10,9 @@ Find, add, change, turn off and delete Nextcloud accounts, and manage who is in 
 
 ## Reference
 
-Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.
+Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.2.1, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,22 +38,34 @@ Key `nextcloud`, declarative module, version 1.2.1, published by incentru. Capab
 |---|---|---|
 | `add_to_group` (Add a person to a group) | changes | Adds an account to a group. |
 | `create_group` (Create a group) | changes | Creates a group. |
+| `create_share_link` (Make a public link) | changes | Makes a read-only public link to a file or folder of the connection's account, optionally with a password and a last day. Anyone with the link can open it. |
 | `create_user` (Create a person) | changes | Creates an account. Give a password, or an email address for Nextcloud to send a link to set one. |
 | `delete_user` (Delete a person) | changes | Deletes an account and its files. |
+| `disable_app` (Turn an app off) | changes | Turns an app off for everyone; its data and settings stay. |
 | `disable_user` (Disable a person) | changes | Disables an account so the person cannot sign in. Their files are kept. |
+| `enable_app` (Turn an app on) | changes | Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first. |
 | `enable_user` (Enable a person) | changes | Enables a disabled account. |
 | `find_users` (Find people) | reads | Lists the accounts matching a search text, a page at a time. |
+| `get_share` (Read a share) | reads | Gives one share of the connection's account. |
 | `get_user` (Get a person) | reads | Reads one person's account: name, email, state, groups and last login. |
+| `list_apps` (List apps) | reads | Lists the installed apps and whether each is turned on. Updating apps is not in Nextcloud's API: Check the server says which have updates, and an administrator installs them under Apps. |
+| `list_folder` (List a folder) | reads | Lists the files and folders in a folder of the connection's account, with their sizes (a folder's size includes everything in it). |
 | `list_group_members` (List the members of a group) | reads | Lists the account ids in a group. |
 | `list_groups` (List groups) | reads | Lists the groups matching a search text, a page at a time. |
+| `list_shares` (List my shares) | reads | Lists what the connection's account shares, or what is shared with it: with people, groups, by email or as public links. Nextcloud shows nobody else's shares, even to an administrator; Check the server counts everyone's shares and public links. |
+| `quota_usage` (Check storage per person) | reads | Gives how much storage each person uses and their quota (null when they have none), largest first. |
 | `remove_from_group` (Remove a person from a group) | changes | Removes an account from a group. |
+| `remove_share` (Stop sharing) | changes | Removes a share: the people or the link lose access. The file or folder itself stays. |
+| `server_status` (Check the server) | reads | Gives the Nextcloud version and whether an update is out, free disk space, how many people have accounts and were active, how many files and shares there are (public links included, for everyone), and which apps have updates. Needs the Monitoring app (serverinfo), which Nextcloud turns on by default. |
+| `set_share_expiry` (Change when a share ends) | changes | Sets the last day a share works, or removes it when never is true. Nextcloud's sharing settings may require a last day for public links. |
 | `update_user` (Change a person) | changes | Changes an account's display name, email address or storage quota. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `email`, `last_login`
-- identifier: `group_id`, `groups`, `members`, `user_id`
-- organisational: `added`, `deleted`, `found`, `next_offset`, `removed`
+- personal: `display_name`, `email`, `last_login`, `shared_with_name`
+- identifier: `group_id`, `groups`, `link`, `members`, `owner`, `share_id`, `shared_with`, `user_id`
+- text: `name`, `path`
+- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
