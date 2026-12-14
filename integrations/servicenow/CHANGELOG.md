@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Assigns up to 100 records of one table at a time, or changes their state or priority, or adds a work note to each.
+- Lists the SLAs that are breached and still running, with the record each belongs to and who has it.
+- Lists answers to surveys, such as the customer satisfaction survey.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
