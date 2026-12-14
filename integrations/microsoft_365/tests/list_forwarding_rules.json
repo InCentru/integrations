@@ -1,0 +1,83 @@
+{
+  "action": "list_forwarding_rules",
+  "input": {
+    "user": "ada@example.org"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/ada@example.org/mailFolders/inbox/messageRules",
+      "body": {
+        "value": [
+          {
+            "id": "r-1",
+            "displayName": "Forward to Sam",
+            "isEnabled": true,
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "sam@example.net"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "r-2",
+            "displayName": "Redirect to partner",
+            "isEnabled": true,
+            "actions": {
+              "redirectTo": [
+                {
+                  "emailAddress": {
+                    "address": "partner@example.com"
+                  }
+                }
+              ],
+              "stopProcessingRules": true
+            }
+          },
+          {
+            "id": "r-3",
+            "displayName": "File invoices",
+            "isEnabled": true,
+            "actions": {
+              "moveToFolder": "folder-1"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "user": "ada@example.org",
+      "count": 2,
+      "all_rules": 3,
+      "/rules/0/rule_id": "r-1",
+      "/rules/0/forwards/0/kind": "forward",
+      "/rules/0/forwards/0/address": "sam@example.net",
+      "/rules/1/forwards/0/kind": "redirect",
+      "/rules/1/forwards/0/address": "partner@example.com"
+    }
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "action": "find_forwarding",
+  "input": {},
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users",
+      "body": {
+        "value": [
+          {
+            "id": "u-1",
+            "displayName": "Ada Example",
+            "userPrincipalName": "ada@example.org"
+          },
+          {
+            "id": "u-2",
+            "displayName": "Sam Example",
+            "userPrincipalName": "sam@example.org"
+          }
+        ],
+        "@odata.nextLink": "/v1.0/users-page2?$skiptoken=page2"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users-page2",
+      "body": {
+        "value": [
+          {
+            "id": "u-3",
+            "displayName": "Grace Sample",
+            "userPrincipalName": "grace@example.org"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/u-1/mailFolders/inbox/messageRules",
+      "body": {
+        "value": [
+          {
+            "id": "r-1",
+            "displayName": "Copy to home",
+            "isEnabled": true,
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "ada@example.com"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "r-2",
+            "displayName": "Colleague",
+            "isEnabled": true,
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "sam@example.org"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/u-2/mailFolders/inbox/messageRules",
+      "status": 404,
+      "body": {
+        "error": {
+          "code": "MailboxNotEnabledForRESTAPI",
+          "message": "The mailbox is either inactive, soft-deleted, or is hosted on-premise."
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/u-3/mailFolders/inbox/messageRules",
+      "body": {
+        "value": [
+          {
+            "id": "r-9",
+            "displayName": "Boss",
+            "isEnabled": true,
+            "actions": {
+              "redirectTo": [
+                {
+                  "emailAddress": {
+                    "address": "Ada@Example.org"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "r-10",
+            "displayName": "Other",
+            "isEnabled": true,
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "grace@example.org"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "count": 1,
+      "checked": 2,
+      "without_mailbox": 1,
+      "more_people": false,
+      "/forwarding/0/user": "ada@example.org",
+      "/forwarding/0/address": "ada@example.com",
+      "/forwarding/0/outside": true
+    }
+  }
+}
