@@ -1,0 +1,21 @@
+{
+  "description": "Check the server, list apps and turn one off and on, check storage, list a folder, and make, change and remove a public link",
+  "connection": {"base_url": "${NEXTCLOUD_URL}", "username": "${NEXTCLOUD_USER}"},
+  "secrets": {"password": "${NEXTCLOUD_PASSWORD}"},
+  "steps": [
+    {"action": "server_status", "expect": {"output": {"update_available": false}}},
+    {"action": "list_apps", "expect": {"output": {"/apps/0/enabled": true}}},
+    {"action": "disable_app", "input": {"app": "weather_status"}, "expect": {"output": {"enabled": false}}},
+    {"action": "enable_app", "input": {"app": "weather_status"}, "expect": {"output": {"enabled": true}}},
+    {"action": "quota_usage", "expect": {"output": {"/people/0/quota_gb": null}}},
+    {"action": "list_folder"},
+    {"action": "create_share_link", "input": {"path": "/Nextcloud.png", "expires": "2036-01-31"},
+     "expect": {"output": {"created": true, "kind": "public link", "expires": "2036-01-31", "link_protected": false, "can_edit": false}}, "save": {"share": "/share_id"}},
+    {"action": "list_shares", "input": {"path": "/Nextcloud.png"}, "expect": {"output": {"count": 1, "public_links": 1}}},
+    {"action": "set_share_expiry", "input": {"share_id": "${share}", "expires": "2036-02-28"}, "expect": {"output": {"expires": "2036-02-28"}}},
+    {"action": "get_share", "input": {"share_id": "${share}"}, "expect": {"output": {"found": true, "path": "/Nextcloud.png", "expires": "2036-02-28"}}},
+    {"action": "remove_share", "input": {"share_id": "${share}"}, "expect": {"output": {"removed": true}}},
+    {"action": "get_share", "input": {"share_id": "${share}"}, "expect": {"output": {"found": false}}}
+  ],
+  "cleanup": [{"action": "enable_app", "input": {"app": "weather_status"}}]
+}
