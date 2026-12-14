@@ -501,7 +501,7 @@
           "method": "GET",
           "path": "'/search'",
           "query": {
-            "query": "joinPresent(['type:ticket', text(input.status) == 'unsolved' ? 'status<solved' : (text(input.status) != '' ? 'status:' + text(input.status) : ''), text(input.assignee) != '' ? 'assignee:\"' + text(input.assignee) + '\"' : '', text(input.group) != '' ? 'group:\"' + text(input.group) + '\"' : '', text(input.tag) != '' ? 'tags:\"' + text(input.tag) + '\"' : '', int(input.not_updated_days) > 0 ? 'updated<' + string(int(input.not_updated_days)) + 'days' : '', text(input.text)], ' ')",
+            "query": "joinPresent(['type:ticket', text(input.status) == 'unsolved' ? 'status<solved' : (text(input.status) != '' ? 'status:' + text(input.status) : ''), text(input.assignee) == 'none' ? 'assignee:none' : (text(input.assignee) != '' ? 'assignee:\"' + text(input.assignee) + '\"' : ''), text(input.group) != '' ? 'group:\"' + text(input.group) + '\"' : '', text(input.tag) != '' ? 'tags:\"' + text(input.tag) + '\"' : '', int(input.not_updated_days) > 0 ? 'updated<' + string(int(input.not_updated_days)) + 'days' : '', text(input.text)], ' ')",
             "sort_by": "'updated_at'",
             "sort_order": "'desc'",
             "per_page": "'100'"
@@ -876,9 +876,9 @@
           },
           "after": [
             {
-              "if": "size(objects(get(r.user.body, 'users', []))) == 0",
+              "if": "size(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])) == 0",
               "code": "not_found",
-              "error": "'There is no Zendesk user with the email ' + text(input.assignee) + '.'"
+              "error": "'There is no Zendesk agent with the email ' + text(input.assignee) + '.'"
             }
           ]
         },
@@ -905,7 +905,7 @@
           "query": {
             "ids": "input.ticket_ids.map(i, string(int(i))).join(',')"
           },
-          "json": "{'ticket': compact({'assignee_id': text(input.assignee) != '' ? dyn(objects(get(r.user.body, 'users', []))[0].id) : null, 'group_id': text(input.group) != '' ? dyn(objects(get(r.groups.body, 'groups', [])).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())[0].id) : null})}"
+          "json": "{'ticket': compact({'assignee_id': text(input.assignee) != '' ? dyn(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])[0].id) : null, 'group_id': text(input.group) != '' ? dyn(objects(get(r.groups.body, 'groups', [])).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())[0].id) : null})}"
         }
       ],
       "output": "cel.bind(j, obj(get(r.update.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
@@ -1085,7 +1085,8 @@
         "target": "string(size(input.ticket_ids)) + ' tickets'",
         "rows": "[{'field': 'Tags', 'before': '', 'after': input.tags.map(t, text(t)).join(', ')}]"
       },
-      "undo": "untag_tickets"
+      "undo": "untag_tickets",
+      "undo_note": "Undoing it removes these tags from every ticket, also from tickets that had them before."
     },
     "untag_tickets": {
       "title": "Remove tags from tickets",
@@ -1179,7 +1180,8 @@
         "target": "string(size(input.ticket_ids)) + ' tickets'",
         "rows": "[{'field': 'Tags', 'before': input.tags.map(t, text(t)).join(', '), 'after': ''}]"
       },
-      "undo": "tag_tickets"
+      "undo": "tag_tickets",
+      "undo_note": "Undoing it adds these tags back to every ticket, also to tickets that did not have them."
     },
     "merge_tickets": {
       "title": "Merge tickets",
@@ -2103,7 +2105,9 @@
       "Tag tickets": "Etichetează tichete",
       "Tags": "Etichete",
       "Remove tags from tickets": "Elimină etichete de pe tichete",
-      "List a view's tickets": "Listează tichetele unei vizualizări"
+      "List a view's tickets": "Listează tichetele unei vizualizări",
+      "Undoing it removes these tags from every ticket, also from tickets that had them before.": "Anularea șterge aceste etichete de pe fiecare tichet, chiar și de pe tichetele care le aveau dinainte.",
+      "Undoing it adds these tags back to every ticket, also to tickets that did not have them.": "Anularea adaugă din nou aceste etichete pe fiecare tichet, chiar și pe tichetele care nu le aveau."
     }
   }
 }
