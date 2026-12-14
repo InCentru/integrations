@@ -708,7 +708,7 @@
     },
     "quota_usage": {
       "title": "Check storage per person",
-      "description": "Gives how much storage each person uses and their quota (null when they have none), largest first.",
+      "description": "Gives how much storage each person uses and their quota (null when they have none), largest first. It looks at the first max accounts in Nextcloud's order; more is true when there are others it did not look at.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -761,6 +761,9 @@
           },
           "count": {
             "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
           }
         }
       },
@@ -771,7 +774,8 @@
         "used_gb": "organisational",
         "quota_gb": "organisational",
         "percent": "organisational",
-        "count": "organisational"
+        "count": "organisational",
+        "more": "organisational"
       },
       "defaults": {
         "min_percent": 0,
@@ -796,7 +800,7 @@
           "optional": true
         }
       ],
-      "output": "cel.bind(ps, r.users.filter(x, type(get(x.body, 'ocs.data')) == map).map(x, cel.bind(u, obj(get(x.body, 'ocs.data')), cel.bind(q, obj(get(u, 'quota')), {'user_id': text(get(u, 'id', x.item)), 'display_name': text(get(u, 'displayname')), 'used_gb': math.round(double(first([get(q, 'used'), 0])) / 10737418.24) / 100.0, 'quota_gb': double(first([get(q, 'quota'), -3])) > 0.0 ? dyn(math.round(double(get(q, 'quota')) / 10737418.24) / 100.0) : null, 'percent': double(first([get(q, 'quota'), -3])) > 0.0 ? dyn(double(first([get(q, 'relative'), 0]))) : null}))).filter(p, int(input.min_percent) == 0 || (p.percent != null && double(p.percent) >= double(input.min_percent))).sortBy(p, -double(p.used_gb)), {'people': ps, 'count': size(ps)})"
+      "output": "cel.bind(ps, r.users.filter(x, type(get(x.body, 'ocs.data')) == map).map(x, cel.bind(u, obj(get(x.body, 'ocs.data')), cel.bind(q, obj(get(u, 'quota')), {'user_id': text(get(u, 'id', x.item)), 'display_name': text(get(u, 'displayname')), 'used_gb': math.round(double(first([get(q, 'used'), 0])) / 10737418.24) / 100.0, 'quota_gb': double(first([get(q, 'quota'), -3])) > 0.0 ? dyn(math.round(double(get(q, 'quota')) / 10737418.24) / 100.0) : null, 'percent': double(first([get(q, 'quota'), -3])) > 0.0 ? dyn(double(first([get(q, 'relative'), 0]))) : null}))).filter(p, int(input.min_percent) == 0 || (p.percent != null && double(p.percent) >= double(input.min_percent))).sortBy(p, -double(p.used_gb)), {'people': ps, 'count': size(ps), 'more': size(get(r.list.body, 'ocs.data.users', [])) >= int(input.max)})"
     },
     "list_shares": {
       "title": "List my shares",
@@ -1375,6 +1379,7 @@
         "rows": "[{'field': 'Share', 'before': before == null ? '' : text(before.kind), 'after': 'removed'}]"
       },
       "undo": false,
+      "always_approve": true,
       "undo_note": "A link can't be brought back: a new one has a new address. Share the file again to give access back."
     },
     "list_folder": {

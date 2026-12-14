@@ -53,7 +53,7 @@ Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capab
 | `list_group_members` (List the members of a group) | reads | Lists the account ids in a group. |
 | `list_groups` (List groups) | reads | Lists the groups matching a search text, a page at a time. |
 | `list_shares` (List my shares) | reads | Lists what the connection's account shares, or what is shared with it: with people, groups, by email or as public links. Nextcloud shows nobody else's shares, even to an administrator; Check the server counts everyone's shares and public links. |
-| `quota_usage` (Check storage per person) | reads | Gives how much storage each person uses and their quota (null when they have none), largest first. |
+| `quota_usage` (Check storage per person) | reads | Gives how much storage each person uses and their quota (null when they have none), largest first. It looks at the first max accounts in Nextcloud's order; more is true when there are others it did not look at. |
 | `remove_from_group` (Remove a person from a group) | changes | Removes an account from a group. |
 | `remove_share` (Stop sharing) | changes | Removes a share: the people or the link lose access. The file or folder itself stays. |
 | `server_status` (Check the server) | reads | Gives the Nextcloud version and whether an update is out, free disk space, how many people have accounts and were active, how many files and shares there are (public links included, for everyone), and which apps have updates. Needs the Monitoring app (serverinfo), which Nextcloud turns on by default. |
@@ -65,7 +65,7 @@ Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capab
 - personal: `display_name`, `email`, `last_login`, `shared_with_name`
 - identifier: `group_id`, `groups`, `link`, `members`, `owner`, `share_id`, `shared_with`, `user_id`
 - text: `name`, `path`
-- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
+- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
