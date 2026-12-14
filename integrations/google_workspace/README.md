@@ -28,7 +28,7 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.5.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.6.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -74,6 +74,7 @@ Key `google_workspace`, declarative module, version 1.5.0, published by incentru
 | `group_add_member` (Add a group member) | changes | Adds a user to a group; does nothing if they are already a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
 | `list_file_shares` (Show who can open a file) | reads | Shows a Drive file's name and owner and everyone it is shared with: people, groups, the whole domain, or anyone with the link. Opens the file as owner. Needs the drive scope delegated. |
+| `list_group_members` (List who is in a group) | reads | Lists the members of a group with their role (owner, manager or member). Long lists come in pages: pass next_page_token as page_token to get the next page. |
 | `list_groups` (List groups) | reads | Lists the groups of the account or domain, or the groups one user belongs to. |
 | `list_org_units` (List organisational units) | reads | Lists the organisational units of the account. |
 | `list_rooms` (List rooms and other bookable resources) | reads | Lists the rooms and other calendar resources people can book, with their capacity, building and floor. Needs the admin.directory.resource.calendar scope delegated. |
@@ -98,10 +99,10 @@ Key `google_workspace`, declarative module, version 1.5.0, published by incentru
 **Privacy defaults** on this connector's connections
 
 - credential: `next_page_token`
-- personal: `changed_by`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
+- personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
 - identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
 - text: `description`, `file_name`, `message`, `out_of_office`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_name`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `gmail_mb`, `hidden`, `isadmin`, `keep`, `member_count`, `more`, `moved`, `on`, `only_domain`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_name`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_name`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `gmail_mb`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `more`, `moved`, `on`, `only_domain`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_name`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
