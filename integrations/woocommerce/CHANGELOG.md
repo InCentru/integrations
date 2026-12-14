@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Lists, creates, changes and deletes coupons.
+- Lists product reviews and approves them, holds them, marks them as spam or moves them to the trash.
+- Lists the orders waiting to be shipped with a packing list that adds up each product, and marks up to 100 of them as shipped, with an optional note such as a tracking number.
+- Reports sales between two dates: totals, each day's sales and the best-selling products.
+
 ## 1.1.1
 
 - Shows the changes it asks you to approve in Romanian too.

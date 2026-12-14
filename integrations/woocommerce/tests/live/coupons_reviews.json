@@ -1,0 +1,20 @@
+{
+  "description": "Create, list, change and delete a coupon, and hold and approve a review",
+  "connection": {"base_url": "${WOOCOMMERCE_URL}"},
+  "secrets": {"consumer_key": "${WOOCOMMERCE_KEY}", "consumer_secret": "${WOOCOMMERCE_SECRET}"},
+  "steps": [
+    {"action": "create_coupon", "input": {"code": "spring${run}", "amount": "10", "expires": "2036-04-30", "usage_limit": 50},
+     "expect": {"output": {"created": true, "discount_type": "percent", "amount": "10.00", "usage_limit": 50}}, "save": {"coupon": "/coupon_id"}},
+    {"action": "list_coupons", "input": {"search": "spring${run}"}, "expect": {"output": {"count": 1, "/coupons/0/used": 0}}},
+    {"action": "update_coupon", "input": {"coupon_id": "${coupon}", "amount": "15", "usage_limit": 0},
+     "expect": {"output": {"updated": true, "amount": "15.00", "usage_limit": null}}},
+    {"action": "get_coupon", "input": {"coupon_id": "${coupon}"}, "expect": {"output": {"found": true, "amount": "15.00"}}},
+    {"action": "delete_coupon", "input": {"coupon_id": "${coupon}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "get_coupon", "input": {"coupon_id": "${coupon}"}, "expect": {"output": {"found": false}}},
+    {"action": "list_reviews", "input": {"product_id": "${WOOCOMMERCE_MUG}"}, "expect": {"output": {"count": 1, "/reviews/0/rating": 5, "/reviews/0/status": "approved"}}},
+    {"action": "set_review_status", "input": {"review_id": "${WOOCOMMERCE_REVIEW}", "status": "hold"}, "expect": {"output": {"status": "hold"}}},
+    {"action": "get_review", "input": {"review_id": "${WOOCOMMERCE_REVIEW}"}, "expect": {"output": {"found": true, "status": "hold", "reviewer": "Sam Example"}}},
+    {"action": "set_review_status", "input": {"review_id": "${WOOCOMMERCE_REVIEW}", "status": "approved"}, "expect": {"output": {"status": "approved"}}}
+  ],
+  "cleanup": [{"action": "set_review_status", "input": {"review_id": "${WOOCOMMERCE_REVIEW}", "status": "approved"}}]
+}

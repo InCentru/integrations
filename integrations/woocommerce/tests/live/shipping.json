@@ -1,0 +1,14 @@
+{
+  "description": "List the orders to ship with a packing list, mark one shipped and move it back, and report sales",
+  "connection": {"base_url": "${WOOCOMMERCE_URL}"},
+  "secrets": {"consumer_key": "${WOOCOMMERCE_KEY}", "consumer_secret": "${WOOCOMMERCE_SECRET}"},
+  "steps": [
+    {"action": "orders_to_ship", "expect": {"output": {"count": 2, "/orders/0/number": "${WOOCOMMERCE_ORDER}", "/orders/0/shipping_name": "Sam Example", "/packing_list/1/product": "Example Poster", "/packing_list/1/quantity": 3, "/packing_list/1/orders_count": 2}}},
+    {"action": "mark_orders_shipped", "input": {"order_ids": ["${WOOCOMMERCE_ORDER}", 999999], "note": "Sent with Example Post ${run}"},
+     "expect": {"output": {"count": 1, "/shipped/0/number": "${WOOCOMMERCE_ORDER}", "/skipped/0/status": "not found"}}},
+    {"action": "get_order", "input": {"order_id": "${WOOCOMMERCE_ORDER}"}, "expect": {"output": {"status": "completed", "/notes/0/note": "Sent with Example Post ${run}"}}},
+    {"action": "change_order_status", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "status": "processing"}, "expect": {"output": {"status": "processing"}}},
+    {"action": "sales_report", "input": {"from": "${WOOCOMMERCE_THREE_DAYS_AGO}", "to": "${WOOCOMMERCE_TODAY}"}, "expect": {"output": {"orders": 3}}}
+  ],
+  "cleanup": [{"action": "change_order_status", "input": {"order_id": "${WOOCOMMERCE_ORDER}", "status": "processing"}}]
+}
