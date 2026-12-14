@@ -40,7 +40,7 @@ Key `freshdesk`, declarative module, version 1.4.0, published by incentru. Capab
 | `list_agents` (List agents) | reads | Lists the helpdesk's agents with their id, email and whether they are available, to assign tickets to. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_tickets` (List tickets) | reads | Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time. |
-| `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, was due before a date. Give today's date to see what is overdue now. Freshdesk search finds at most 300 tickets. |
+| `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets. |
 | `reply_to_ticket` (Reply to a ticket) | changes | Sends a reply on a ticket, which the requester receives by email. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the satisfaction survey answers customers gave, newest first, with their feedback. Needs a Freshdesk plan with satisfaction surveys. |
 | `search_articles` (Search articles) | reads | Searches the knowledge base for articles; drafts are left out unless asked for. |

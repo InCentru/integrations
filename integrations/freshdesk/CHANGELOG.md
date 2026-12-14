@@ -4,7 +4,7 @@
 
 - Lists agents and groups.
 - Assigns up to 100 tickets at a time, or changes their status or priority, and checks the background job Freshdesk runs for it.
-- Lists open and pending tickets that were due before a date.
+- Lists open and pending tickets that are due on or before a date.
 - Lists satisfaction survey ratings with their feedback.
 
 ## 1.3.1
