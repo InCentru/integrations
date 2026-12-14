@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- incentru can now list your Okta people and groups, with each group's members, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- New action to list the members of a group.
+
 ## 1.3.2
 
 - Shows the changes it asks you to approve in Romanian too.

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "okta",
   "name": "Okta",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.",
@@ -503,6 +503,110 @@
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
     },
+    "list_group_members": {
+      "title": "List the members of a group",
+      "description": "Lists the people in one Okta group. Returns a page and a cursor for the next one.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "description": "the Okta group id, as list_groups gives it"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many members to return, up to 1000; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "the cursor from next_after of the previous page"
+          }
+        },
+        "required": [
+          "group_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "login": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_after": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "users": "personal",
+        "id": "identifier",
+        "login": "identifier",
+        "email": "personal",
+        "firstName": "personal",
+        "lastName": "personal",
+        "next_after": "identifier"
+      },
+      "defaults": {
+        "limit": 100,
+        "after": null
+      },
+      "require": [
+        "group_id"
+      ],
+      "vars": [],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/users'",
+          "query": {
+            "limit": "page.size",
+            "after": "page.index == 0 ? input.after : page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "math.least(int(input.limit), 200)",
+            "limit": "math.least(int(input.limit), 1000)"
+          }
+        }
+      ],
+      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': r.list.next, 'count': size(users)})"
+    },
     "group_add_member": {
       "title": "Add a group member",
       "description": "Adds a user to a group.",
@@ -718,7 +822,74 @@
       "Group": "Grup",
       "Password": "Parolă",
       "changed": "schimbată",
-      "(several values)": "(mai multe valori)"
+      "(several values)": "(mai multe valori)",
+      "People": "Persoane",
+      "Groups": "Grupuri",
+      "List the members of a group": "Listează membrii unui grup"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "limit": "1000"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "joinPresent([get(row, 'profile.firstName'), get(row, 'profile.lastName')], ' ')",
+          "email": "get(row, 'profile.email')",
+          "login": "get(row, 'profile.login')",
+          "state": "row.status",
+          "off": "row.status in ['SUSPENDED', 'DEPROVISIONED', 'LOCKED_OUT']",
+          "created": "get(row, 'created')",
+          "updated": "get(row, 'lastUpdated')",
+          "last_sign_in": "get(row, 'lastLogin')"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {
+          "limit": "200"
+        },
+        "rows": "out.groups",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "text(first([get(row, 'profile.name'), row.id]))"
+        },
+        "members": {
+          "action": "list_group_members",
+          "input": {
+            "group_id": "group.id",
+            "limit": "1000"
+          },
+          "rows": "out.rows",
+          "next": {
+            "input": "after",
+            "value": "out.next_after"
+          },
+          "member": "text(first([row.email, row.login, row.id]))"
+        }
+      }
+    ]
   }
 }
