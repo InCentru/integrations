@@ -124,6 +124,8 @@ order "$alex" "$alex_address" on-hold false "[{\"product_id\":$mug,\"quantity\":
 # REST can't set when an order was placed, so the order waiting in processing is moved back here.
 wp eval "\$o = wc_get_order($stuck); \$o->set_date_created(strtotime('-5 days')); \$o->save();" \
   >/dev/null
+review=$(api POST products/reviews "{\"product_id\":$mug,\"review\":\"A lovely mug, it keeps tea warm.\",
+  \"reviewer\":\"Sam Example\",\"reviewer_email\":\"sam@example.org\",\"rating\":5}")
 # Paying for the orders took stock; put the counts back to the ones the scenarios expect.
 api PUT "products/$mug" '{"stock_quantity":3}' >/dev/null
 api PUT "products/$poster" '{"stock_quantity":50}' >/dev/null
@@ -136,4 +138,5 @@ api PUT "products/$shirt/variations/$shirt_s" '{"stock_quantity":0}' >/dev/null
   printf 'WOOCOMMERCE_POSTER=%s\nWOOCOMMERCE_SHIRT=%s\nWOOCOMMERCE_SHIRT_S=%s\n' "$poster" "$shirt" "$shirt_s"
   # Three days ago: the order moved back five days was placed before it, the others after it.
   printf 'WOOCOMMERCE_THREE_DAYS_AGO=%s\n' "$(date -u -d '-3 days' +%F)"
+  printf 'WOOCOMMERCE_TODAY=%s\nWOOCOMMERCE_REVIEW=%s\n' "$(date -u +%F)" "$review"
 } > "$env_out"
