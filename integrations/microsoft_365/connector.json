@@ -1,0 +1,1592 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 4,
+  "key": "microsoft_365",
+  "name": "Microsoft 365",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "directory",
+  "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#microsoft_365",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "tenant_id",
+        "label": "Directory (tenant) ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered.",
+        "placeholder": "00000000-0000-0000-0000-000000000000",
+        "where": "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Directory (tenant) ID"
+      },
+      {
+        "key": "client_id",
+        "label": "Application (client) ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The ID of the app you registered for incentru to sign in as.",
+        "placeholder": "00000000-0000-0000-0000-000000000000",
+        "where": "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Application (client) ID"
+      },
+      {
+        "key": "client_secret",
+        "label": "Client secret",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose.",
+        "where": "App registrations → your app → Certificates & secrets → Client secrets → New client secret: add a description, choose when it expires, click Add, then copy the Value."
+      },
+      {
+        "key": "authority_host",
+        "label": "Sign-in address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://login.microsoftonline.com",
+        "pattern": "^https://",
+        "help": "Only for a national or sovereign cloud. Leave as it is for the public cloud.",
+        "placeholder": "https://login.microsoftonline.com"
+      },
+      {
+        "key": "graph_base",
+        "label": "Microsoft Graph address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://graph.microsoft.com/v1.0",
+        "pattern": "^https://",
+        "help": "Only for a national or sovereign cloud. Leave as it is for the public cloud.",
+        "placeholder": "https://graph.microsoft.com/v1.0"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "min": 1,
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
+      }
+    ],
+    "setup": [
+      "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
+      "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
+      "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.Read.All, MailboxSettings.ReadWrite, Reports.Read.All, Files.ReadWrite.All, Sites.Read.All, Group.Read.All, TeamMember.ReadWrite.All, TeamSettings.ReadWrite.All, Channel.ReadBasic.All, ChannelSettings.ReadWrite.All and DeviceManagementManagedDevices.Read.All. Leave out the ones for parts you do not want an AI to reach.",
+      "Click Grant admin consent for your organisation.",
+      "To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off \"Display concealed user, group, and site names in all reports\".",
+      "Paste the tenant ID, the client ID and the secret value here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Microsoft did not accept the sign-in, or the app is not allowed to do this.",
+        "fix": "Check that the client secret has not expired, and that you pasted its Value and not its Secret ID (App registrations → your app → Certificates & secrets). Then open API permissions and click Grant admin consent for your organisation; every permission should show Granted."
+      },
+      "not_found": {
+        "title": "Microsoft does not know this directory or app.",
+        "fix": "Check the Directory (tenant) ID and the Application (client) ID on the Overview page of the app registration."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give the Directory (tenant) ID, the Application (client) ID and the client secret. The two IDs look like 00000000-0000-0000-0000-000000000000."
+      }
+    }
+  },
+  "capabilities": ["test"],
+  "privacy": {"preset": "hide-people"},
+  "actions": {
+    "list_forwarding_rules": {
+      "title": "List a person's mail forwarding rules",
+      "description": "Lists the inbox rules of one mailbox that forward or redirect mail, with the addresses they send it to. Rules that only move or flag mail are left out. Mailbox-level forwarding set by an administrator in Exchange is not visible here.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": {"type": "string"},
+                "rule_name": {"type": "string"},
+                "enabled": {"type": "boolean"},
+                "forwards": {
+                  "type": "array",
+                  "items": {"type": "object", "properties": {"kind": {"type": "string"}, "address": {"type": "string"}}}
+                }
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "all_rules": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "rules": "personal",
+        "rule_id": "identifier",
+        "rule_name": "text",
+        "enabled": "organisational",
+        "forwards": "personal",
+        "kind": "organisational",
+        "address": "personal",
+        "count": "organisational",
+        "all_rules": "organisational"
+      },
+      "require": ["user"],
+      "requests": [
+        {
+          "name": "rules",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.rules.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the inbox rules: the app needs the MailboxSettings.ReadWrite application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(all, objects(get(r.rules.body, 'value', [])), cel.bind(rules, all.map(ru, {'rule_id': get(ru, 'id'), 'rule_name': get(ru, 'displayName'), 'enabled': get(ru, 'isEnabled', false) == true, 'forwards': objects(get(ru, 'actions.forwardTo', [])).map(x, {'kind': 'forward', 'address': text(get(x, 'emailAddress.address'))}) + objects(get(ru, 'actions.redirectTo', [])).map(x, {'kind': 'redirect', 'address': text(get(x, 'emailAddress.address'))}) + objects(get(ru, 'actions.forwardAsAttachmentTo', [])).map(x, {'kind': 'forward as attachment', 'address': text(get(x, 'emailAddress.address'))})}).filter(ru, size(ru.forwards) > 0), {'user': input.user, 'rules': rules, 'count': size(rules), 'all_rules': size(all)}))"
+    },
+    "find_forwarding": {
+      "title": "Find mail forwarded outside the organisation",
+      "description": "Goes through people's mailboxes and lists every inbox rule that forwards or redirects mail, marking addresses outside the organisation. An address is inside when its domain is the person's own domain or one of internal_domains. Reads one mailbox per person, up to max_people (200 by default, at most 1000); people without a mailbox are counted and skipped. Mailbox-level forwarding set by an administrator in Exchange is not visible here.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "internal_domains": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "more domains that count as inside, such as [\"example.org\", \"example.net\"]"
+          },
+          "max_people": {"type": "integer", "description": "how many people to check at most; 200 by default, at most 1000"},
+          "only_outside": {"type": "boolean", "description": "true (the default) to list only rules that send mail outside"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "forwarding": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user": {"type": "string"},
+                "name": {"type": "string"},
+                "rule_id": {"type": "string"},
+                "rule_name": {"type": "string"},
+                "enabled": {"type": "boolean"},
+                "kind": {"type": "string"},
+                "address": {"type": "string"},
+                "outside": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "checked": {"type": "integer"},
+          "without_mailbox": {"type": "integer"},
+          "more_people": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "forwarding": "personal",
+        "user": "personal",
+        "name": "personal",
+        "rule_id": "identifier",
+        "rule_name": "text",
+        "enabled": "organisational",
+        "kind": "organisational",
+        "address": "personal",
+        "outside": "organisational",
+        "count": "organisational",
+        "checked": "organisational",
+        "without_mailbox": "organisational",
+        "more_people": "organisational"
+      },
+      "defaults": {"internal_domains": [], "max_people": 200, "only_outside": true},
+      "checks": [
+        {
+          "if": "int(input.max_people) < 1 || int(input.max_people) > 1000",
+          "error": "'max_people must be between 1 and 1000'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "users",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {"$select": "'id,displayName,userPrincipalName'", "$top": "'100'"},
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.max_people)"
+          },
+          "after": [
+            {
+              "if": "r.users.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list people: the app needs the User.Read.All application permission, with admin consent'"
+            }
+          ]
+        },
+        {
+          "name": "rules",
+          "for_each": "r.users.items",
+          "max_items": 1000,
+          "concurrency": 8,
+          "method": "GET",
+          "path": "'/users/' + seg(item.id) + '/mailFolders/inbox/messageRules'",
+          "ok_status": [400, 403, 404],
+          "after": [
+            {
+              "if": "r.rules.exists(x, x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the inbox rules: the app needs the MailboxSettings.ReadWrite application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(inside_extra, asList(input.internal_domains).map(d, text(d).lowerAscii()), cel.bind(found, r.rules.filter(x, x.status == 200).map(x, cel.bind(upn, text(get(x.item, 'userPrincipalName')), cel.bind(own, upn.lowerAscii().split('@')[size(upn.split('@')) - 1], objects(get(x.body, 'value', [])).map(ru, (objects(get(ru, 'actions.forwardTo', [])).map(a, {'kind': 'forward', 'address': text(get(a, 'emailAddress.address'))}) + objects(get(ru, 'actions.redirectTo', [])).map(a, {'kind': 'redirect', 'address': text(get(a, 'emailAddress.address'))}) + objects(get(ru, 'actions.forwardAsAttachmentTo', [])).map(a, {'kind': 'forward as attachment', 'address': text(get(a, 'emailAddress.address'))})).map(a, cel.bind(dom, a.address.lowerAscii().split('@')[size(a.address.split('@')) - 1], {'user': upn, 'name': get(x.item, 'displayName'), 'rule_id': get(ru, 'id'), 'rule_name': get(ru, 'displayName'), 'enabled': get(ru, 'isEnabled', false) == true, 'kind': a.kind, 'address': a.address, 'outside': !(dom == own || dom in inside_extra)}))).flatten()))).flatten().filter(f, input.only_outside != true || f.outside), {'forwarding': found, 'count': size(found), 'checked': size(r.rules.filter(x, x.status == 200)), 'without_mailbox': size(r.rules.filter(x, x.status != 200)), 'more_people': r.users.more}))"
+    },
+    "remove_forwarding_rule": {
+      "title": "Delete a mail forwarding rule",
+      "description": "Deletes one inbox rule from a person's mailbox, such as a rule that forwards mail outside. Take the rule_id from list_forwarding_rules or find_forwarding.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"},
+          "rule_id": {"type": "string", "description": "the rule's rule_id"}
+        },
+        "required": ["user", "rule_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string"}, "rule_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"user": "personal", "rule_id": "identifier", "removed": "organisational"},
+      "require": ["user", "rule_id"],
+      "requests": [
+        {
+          "name": "drop",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules/' + seg(input.rule_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.drop.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to delete the rule: the app needs the MailboxSettings.ReadWrite application permission, with admin consent'"
+            },
+            {
+              "if": "r.drop.status == 404",
+              "code": "not_found",
+              "error": "'This mailbox has no rule ' + text(input.rule_id)"
+            }
+          ]
+        }
+      ],
+      "output": "{'user': input.user, 'rule_id': input.rule_id, 'removed': true}",
+      "preview": {
+        "read": "list_forwarding_rules",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(m, objects(get(before, 'rules', [])).filter(ru, get(ru, 'rule_id') == input.rule_id), [{'field': size(m) == 0 ? text(input.rule_id) : text(get(m[0], 'rule_name')), 'before': size(m) == 0 ? 'rule' : 'forwards to ' + objects(get(m[0], 'forwards', [])).map(a, text(get(a, 'address'))).join(', '), 'after': 'deleted'}])"
+      },
+      "undo": false,
+      "undo_note": "The rule is deleted. To undo it, create the rule again in Outlook for that mailbox."
+    },
+    "get_out_of_office": {
+      "title": "Show a person's out-of-office reply",
+      "description": "Reads a person's automatic replies: off, on, or on between two times, with the messages for people inside and outside the organisation.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "mode": {"type": "string"},
+          "internal_message": {"type": "string"},
+          "external_message": {"type": "string"},
+          "external_audience": {"type": "string"},
+          "start": {"type": "string"},
+          "end": {"type": "string"},
+          "time_zone": {"type": "string"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "mode": "organisational",
+        "internal_message": "text",
+        "external_message": "text",
+        "external_audience": "organisational",
+        "start": "organisational",
+        "end": "organisational",
+        "time_zone": "organisational"
+      },
+      "require": ["user"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailboxSettings/automaticRepliesSetting'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.get.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the mailbox settings: the app needs the MailboxSettings.ReadWrite application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(s, obj(r.get.body), {'user': input.user, 'mode': text(get({'disabled': 'off', 'alwaysEnabled': 'on', 'scheduled': 'scheduled'}, text(get(s, 'status')), get(s, 'status'))), 'internal_message': get(s, 'internalReplyMessage'), 'external_message': get(s, 'externalReplyMessage'), 'external_audience': get(s, 'externalAudience'), 'start': get(s, 'scheduledStartDateTime.dateTime'), 'end': get(s, 'scheduledEndDateTime.dateTime'), 'time_zone': get(s, 'scheduledStartDateTime.timeZone')})"
+    },
+    "set_out_of_office": {
+      "title": "Set a person's out-of-office reply",
+      "description": "Turns a person's automatic replies off, on, or on between two times (scheduled), with a message for people inside the organisation and one for people outside.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"},
+          "mode": {"type": "string", "description": "off, on, or scheduled"},
+          "internal_message": {"type": "string", "description": "the reply to people inside the organisation"},
+          "external_message": {"type": "string", "description": "the reply to people outside; the internal message when empty"},
+          "external_audience": {
+            "type": "string",
+            "description": "who outside gets a reply: all (the default), contactsOnly or none"
+          },
+          "start": {"type": "string", "description": "for scheduled: when replies start, such as 2026-12-22T09:00:00"},
+          "end": {"type": "string", "description": "for scheduled: when replies stop, such as 2027-01-05T09:00:00"},
+          "time_zone": {"type": "string", "description": "the time zone of start and end, such as Europe/Bucharest; UTC by default"}
+        },
+        "required": ["user", "mode"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "string"}, "mode": {"type": "string"}}},
+      "classes": {"user": "personal", "mode": "organisational"},
+      "defaults": {
+        "internal_message": null,
+        "external_message": null,
+        "external_audience": "all",
+        "start": null,
+        "end": null,
+        "time_zone": "UTC"
+      },
+      "require": ["user", "mode"],
+      "checks": [
+        {"if": "!(input.mode in ['off', 'on', 'scheduled'])", "error": "'mode must be off, on or scheduled'"},
+        {
+          "if": "input.mode != 'off' && !truthy(input.internal_message)",
+          "error": "'Give the message of the reply'"
+        },
+        {
+          "if": "input.mode == 'scheduled' && (!matches(text(input.start), '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?$') || !matches(text(input.end), '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?$'))",
+          "error": "'A scheduled reply needs start and end, such as 2026-12-22T09:00:00'"
+        },
+        {
+          "if": "!(input.external_audience in ['all', 'contactsOnly', 'none'])",
+          "error": "'external_audience must be all, contactsOnly or none'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/users/' + seg(input.user) + '/mailboxSettings'",
+          "json": "{'automaticRepliesSetting': input.mode == 'off' ? {'status': 'disabled'} : compact({'status': input.mode == 'on' ? 'alwaysEnabled' : 'scheduled', 'internalReplyMessage': input.internal_message, 'externalReplyMessage': truthy(input.external_message) ? input.external_message : input.internal_message, 'externalAudience': input.external_audience, 'scheduledStartDateTime': input.mode == 'scheduled' ? dyn({'dateTime': input.start, 'timeZone': input.time_zone}) : null, 'scheduledEndDateTime': input.mode == 'scheduled' ? dyn({'dateTime': input.end, 'timeZone': input.time_zone}) : null})}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.set.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to change the mailbox settings: the app needs the MailboxSettings.ReadWrite application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "{'user': input.user, 'mode': input.mode}",
+      "preview": {
+        "read": "get_out_of_office",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "[{'field': 'Automatic replies', 'before': get(before, 'mode') == 'on' ? 'on' : (get(before, 'mode') == 'scheduled' ? 'scheduled' : 'off'), 'after': input.mode == 'on' ? 'on' : (input.mode == 'scheduled' ? 'scheduled' : 'off')}] + (input.mode != 'off' ? [{'field': 'Message', 'before': text(get(before, 'internal_message')), 'after': text(input.internal_message)}] : []) + (input.mode == 'scheduled' ? [{'field': 'From', 'before': text(get(before, 'start')), 'after': text(input.start) + ' ' + text(input.time_zone)}, {'field': 'Until', 'before': text(get(before, 'end')), 'after': text(input.end) + ' ' + text(input.time_zone)}] : [])"
+      },
+      "undo_note": "Set the replies again as they were, or turn them off, to undo it."
+    },
+    "mailbox_sizes": {
+      "title": "Show how full each mailbox is",
+      "description": "Lists every mailbox with the space it uses, its item count, its quota and when it was last used, from the Microsoft 365 usage report of the last period (uses the Microsoft Graph beta reports endpoint). Microsoft fills the report a day or two late. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"},
+          "min_percent": {"type": "integer", "description": "only mailboxes at least this full, in percent of their quota"},
+          "limit": {"type": "integer", "description": "how many mailboxes to return at most; 1000 by default, at most 10000"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "mailboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user": {"type": "string"},
+                "name": {"type": "string"},
+                "type": {"type": "string"},
+                "used_bytes": {"type": "number"},
+                "quota_bytes": {"type": "number"},
+                "percent_used": {"type": "integer"},
+                "items": {"type": "number"},
+                "has_archive": {"type": "boolean"},
+                "last_activity": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "mailboxes": "personal",
+        "user": "personal",
+        "name": "personal",
+        "type": "organisational",
+        "used_bytes": "organisational",
+        "quota_bytes": "organisational",
+        "percent_used": "organisational",
+        "items": "organisational",
+        "has_archive": "organisational",
+        "last_activity": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"period": "D7", "min_percent": 0, "limit": 1000},
+      "checks": [
+        {"if": "!(input.period in ['D7', 'D30', 'D90', 'D180'])", "error": "'period must be D7, D30, D90 or D180'"},
+        {"if": "int(input.limit) < 1 || int(input.limit) > 10000", "error": "'limit must be between 1 and 10000'"}
+      ],
+      "vars": [{"name": "beta", "expr": "true"}],
+      "requests": [
+        {
+          "name": "report",
+          "method": "GET",
+          "path": "\"/reports/getMailboxUsageDetail(period='\" + input.period + \"')\"",
+          "query": {"$format": "'application/json'"},
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.limit)"
+          },
+          "after": [
+            {
+              "if": "r.report.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the usage reports: the app needs the Reports.Read.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, r.report.items.filter(m, get(m, 'isDeleted', false) != true).map(m, cel.bind(used, double(get(m, 'storageUsedInBytes', 0)), cel.bind(quota, double(get(m, 'prohibitSendReceiveQuotaInBytes', 0)), {'user': get(m, 'userPrincipalName'), 'name': get(m, 'displayName'), 'type': get(m, 'recipientType'), 'used_bytes': used, 'quota_bytes': quota, 'percent_used': quota > 0.0 ? int(used * 100.0 / quota) : 0, 'items': get(m, 'itemCount'), 'has_archive': get(m, 'hasArchive'), 'last_activity': get(m, 'lastActivityDate')}))).filter(m, m.percent_used >= int(input.min_percent)), {'mailboxes': rows, 'count': size(rows), 'more': r.report.more})"
+    },
+    "list_shared_mailboxes": {
+      "title": "List shared mailboxes",
+      "description": "Lists the shared mailboxes, with the space each uses and when it was last used, from the Microsoft 365 usage report (uses the Microsoft Graph beta reports endpoint). Who has access to a shared mailbox is not available through Microsoft Graph. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"}}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "mailboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {"type": "string"},
+                "name": {"type": "string"},
+                "used_bytes": {"type": "number"},
+                "items": {"type": "number"},
+                "last_activity": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "mailboxes": "organisational",
+        "address": "organisational",
+        "name": "organisational",
+        "used_bytes": "organisational",
+        "items": "organisational",
+        "last_activity": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"period": "D7"},
+      "checks": [
+        {"if": "!(input.period in ['D7', 'D30', 'D90', 'D180'])", "error": "'period must be D7, D30, D90 or D180'"}
+      ],
+      "vars": [{"name": "beta", "expr": "true"}],
+      "requests": [
+        {
+          "name": "report",
+          "method": "GET",
+          "path": "\"/reports/getMailboxUsageDetail(period='\" + input.period + \"')\"",
+          "query": {"$format": "'application/json'"},
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.report.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the usage reports: the app needs the Reports.Read.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, r.report.items.filter(m, get(m, 'recipientType') == 'Shared' && get(m, 'isDeleted', false) != true).map(m, {'address': get(m, 'userPrincipalName'), 'name': get(m, 'displayName'), 'used_bytes': get(m, 'storageUsedInBytes'), 'items': get(m, 'itemCount'), 'last_activity': get(m, 'lastActivityDate')}), {'mailboxes': rows, 'count': size(rows), 'more': r.report.more})"
+    },
+    "onedrive_usage": {
+      "title": "Show how much OneDrive space each person uses",
+      "description": "Lists every OneDrive with its owner, the space used and allotted, its file counts and when it was last used, from the Microsoft 365 usage report (uses the Microsoft Graph beta reports endpoint). Microsoft fills the report a day or two late. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"},
+          "limit": {"type": "integer", "description": "how many to return at most; 1000 by default, at most 10000"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "drives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "owner": {"type": "string"},
+                "name": {"type": "string"},
+                "used_bytes": {"type": "number"},
+                "allocated_bytes": {"type": "number"},
+                "files": {"type": "number"},
+                "active_files": {"type": "number"},
+                "last_activity": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "drives": "personal",
+        "owner": "personal",
+        "name": "personal",
+        "used_bytes": "organisational",
+        "allocated_bytes": "organisational",
+        "files": "organisational",
+        "active_files": "organisational",
+        "last_activity": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"period": "D7", "limit": 1000},
+      "checks": [
+        {"if": "!(input.period in ['D7', 'D30', 'D90', 'D180'])", "error": "'period must be D7, D30, D90 or D180'"},
+        {"if": "int(input.limit) < 1 || int(input.limit) > 10000", "error": "'limit must be between 1 and 10000'"}
+      ],
+      "vars": [{"name": "beta", "expr": "true"}],
+      "requests": [
+        {
+          "name": "report",
+          "method": "GET",
+          "path": "\"/reports/getOneDriveUsageAccountDetail(period='\" + input.period + \"')\"",
+          "query": {"$format": "'application/json'"},
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.limit)"
+          },
+          "after": [
+            {
+              "if": "r.report.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the usage reports: the app needs the Reports.Read.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, r.report.items.filter(d, get(d, 'isDeleted', false) != true).map(d, {'owner': get(d, 'ownerPrincipalName'), 'name': get(d, 'ownerDisplayName'), 'used_bytes': get(d, 'storageUsedInBytes'), 'allocated_bytes': get(d, 'storageAllocatedInBytes'), 'files': get(d, 'fileCount'), 'active_files': get(d, 'activeFileCount'), 'last_activity': get(d, 'lastActivityDate')}), {'drives': rows, 'count': size(rows), 'more': r.report.more})"
+    },
+    "list_sharing_links": {
+      "title": "Find files shared by link",
+      "description": "Lists the sharing links on the files and folders of a person's OneDrive or a SharePoint site's document library that anyone, or anyone in the organisation, can open. It looks one folder level deep: the top of the library, or the folder given; give a folder to look further down. Or give drive_id and item_id to see the links of one file. Checks up to max_items files (200 by default, at most 1000), one request each.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the OneDrive owner's user principal name, such as ada@example.org, or object ID"},
+          "site_id": {"type": "string", "description": "a SharePoint site's site_id from list_sites, instead of user"},
+          "folder": {"type": "string", "description": "a folder path inside the library, such as Projects/2026; the top when empty"},
+          "drive_id": {"type": "string", "description": "with item_id: the drive of one file"},
+          "item_id": {"type": "string", "description": "with drive_id: one file or folder"},
+          "all_links": {"type": "boolean", "description": "true to list links for specific people too, not only links anyone or anyone in the organisation can open"},
+          "max_items": {"type": "integer", "description": "how many files and folders to check at most; 200 by default, at most 1000"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "drive_id": {"type": "string"},
+                "item_id": {"type": "string"},
+                "item_name": {"type": "string"},
+                "folder": {"type": "boolean"},
+                "permission_id": {"type": "string"},
+                "scope": {"type": "string"},
+                "access": {"type": "string"},
+                "expires": {"type": "string"},
+                "link_protected": {"type": "boolean"},
+                "link": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "checked": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "links": "organisational",
+        "drive_id": "identifier",
+        "item_id": "identifier",
+        "item_name": "text",
+        "folder": "organisational",
+        "permission_id": "identifier",
+        "scope": "organisational",
+        "access": "organisational",
+        "expires": "organisational",
+        "link_protected": "organisational",
+        "link": "credential",
+        "count": "organisational",
+        "checked": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {
+        "user": null,
+        "site_id": null,
+        "folder": null,
+        "drive_id": null,
+        "item_id": null,
+        "all_links": false,
+        "max_items": 200
+      },
+      "checks": [
+        {
+          "if": "!truthy(input.user) && !truthy(input.site_id) && !(truthy(input.drive_id) && truthy(input.item_id))",
+          "error": "'Give user, site_id, or drive_id with item_id'"
+        },
+        {
+          "if": "int(input.max_items) < 1 || int(input.max_items) > 1000",
+          "error": "'max_items must be between 1 and 1000'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "one",
+          "when": "truthy(input.drive_id) && truthy(input.item_id)",
+          "method": "GET",
+          "path": "'/drives/' + seg(input.drive_id) + '/items/' + seg(input.item_id)",
+          "query": {"$select": "'id,name,folder,parentReference'"}
+        },
+        {
+          "name": "children",
+          "when": "!(truthy(input.drive_id) && truthy(input.item_id))",
+          "method": "GET",
+          "path": "(truthy(input.site_id) ? '/sites/' + seg(input.site_id) : '/users/' + seg(input.user)) + '/drive/root' + (truthy(input.folder) ? ':/' + text(input.folder).split('/').filter(s, s != '').map(s, seg(s)).join('/') + ':' : '') + '/children'",
+          "query": {"$select": "'id,name,folder,parentReference'", "$top": "'200'"},
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.max_items)"
+          },
+          "after": [
+            {
+              "if": "r.children.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the files: the app needs the Files.ReadWrite.All application permission, with admin consent'"
+            }
+          ]
+        },
+        {
+          "name": "perms",
+          "for_each": "truthy(input.drive_id) && truthy(input.item_id) ? [obj(r.one.body)] : r.children.items",
+          "max_items": 1000,
+          "concurrency": 8,
+          "method": "GET",
+          "path": "'/drives/' + seg(text(get(item, 'parentReference.driveId'))) + '/items/' + seg(item.id) + '/permissions'"
+        }
+      ],
+      "output": "cel.bind(links, r.perms.map(p, objects(get(p.body, 'value', [])).filter(x, present(get(x, 'link')) && (input.all_links == true || get(x, 'link.scope') in ['anonymous', 'organization'])).map(x, {'drive_id': get(p.item, 'parentReference.driveId'), 'item_id': get(p.item, 'id'), 'item_name': get(p.item, 'name'), 'folder': present(get(p.item, 'folder')), 'permission_id': get(x, 'id'), 'scope': text(get({'anonymous': 'anyone with the link', 'organization': 'anyone in the organisation', 'users': 'specific people'}, text(get(x, 'link.scope')), get(x, 'link.scope'))), 'access': get(x, 'link.type'), 'expires': get(x, 'expirationDateTime'), 'link_protected': get(x, 'hasPassword', false) == true, 'link': get(x, 'link.webUrl')})).flatten(), {'links': links, 'count': size(links), 'checked': size(r.perms), 'more': !(truthy(input.drive_id) && truthy(input.item_id)) && r.children.more})"
+    },
+    "remove_sharing_link": {
+      "title": "Stop a file being shared by link",
+      "description": "Deletes one sharing link from a file or folder, so the link stops working. People given access by name keep it. Take drive_id, item_id and permission_id from list_sharing_links.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string", "description": "the file's drive_id"},
+          "item_id": {"type": "string", "description": "the file's item_id"},
+          "permission_id": {"type": "string", "description": "the link's permission_id"}
+        },
+        "required": ["drive_id", "item_id", "permission_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string"},
+          "item_id": {"type": "string"},
+          "permission_id": {"type": "string"},
+          "removed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "drive_id": "identifier",
+        "item_id": "identifier",
+        "permission_id": "identifier",
+        "removed": "organisational"
+      },
+      "require": ["drive_id", "item_id", "permission_id"],
+      "requests": [
+        {
+          "name": "drop",
+          "method": "DELETE",
+          "path": "'/drives/' + seg(input.drive_id) + '/items/' + seg(input.item_id) + '/permissions/' + seg(input.permission_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.drop.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to change the sharing: the app needs the Files.ReadWrite.All application permission, with admin consent'"
+            },
+            {
+              "if": "r.drop.status == 404",
+              "code": "not_found",
+              "error": "'This file has no sharing link ' + text(input.permission_id)"
+            }
+          ]
+        }
+      ],
+      "output": "{'drive_id': input.drive_id, 'item_id': input.item_id, 'permission_id': input.permission_id, 'removed': true}",
+      "preview": {
+        "read": "list_sharing_links",
+        "input": "{'drive_id': input.drive_id, 'item_id': input.item_id, 'all_links': true}",
+        "target": "cel.bind(m, objects(get(before, 'links', [])), size(m) == 0 ? text(input.item_id) : text(get(m[0], 'item_name')))",
+        "rows": "cel.bind(m, objects(get(before, 'links', [])).filter(l, get(l, 'permission_id') == input.permission_id), [{'field': 'Sharing link', 'before': size(m) == 0 ? text(input.permission_id) : text(get(m[0], 'scope')) + (get(m[0], 'access') == 'edit' ? ', can edit' : ', can view'), 'after': 'removed'}])"
+      },
+      "undo": false,
+      "undo_note": "The link stops working for good. To undo it, share the file again; the new link has a different address."
+    },
+    "list_sites": {
+      "title": "List SharePoint sites",
+      "description": "Lists SharePoint sites, optionally those whose name matches a search text, with their address.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {"type": "string", "description": "a word in the site's name; every site when empty"},
+          "limit": {"type": "integer", "description": "how many to return at most; 500 by default, at most 5000"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "site_id": {"type": "string"},
+                "site_name": {"type": "string"},
+                "url": {"type": "string"},
+                "created": {"type": "string"},
+                "modified": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "sites": "organisational",
+        "site_id": "identifier",
+        "site_name": "organisational",
+        "url": "organisational",
+        "created": "organisational",
+        "modified": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"search": null, "limit": 500},
+      "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 5000", "error": "'limit must be between 1 and 5000'"}],
+      "requests": [
+        {
+          "name": "sites",
+          "method": "GET",
+          "path": "'/sites'",
+          "query": {
+            "search": "truthy(input.search) ? text(input.search) : '*'",
+            "$select": "'id,displayName,name,webUrl,createdDateTime,lastModifiedDateTime'"
+          },
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.limit)"
+          },
+          "after": [
+            {
+              "if": "r.sites.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the sites: the app needs the Sites.Read.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, r.sites.items.map(s, {'site_id': get(s, 'id'), 'site_name': first([get(s, 'displayName'), get(s, 'name')]), 'url': get(s, 'webUrl'), 'created': get(s, 'createdDateTime'), 'modified': get(s, 'lastModifiedDateTime')}), {'sites': rows, 'count': size(rows), 'more': r.sites.more})"
+    },
+    "list_teams": {
+      "title": "List teams and how many owners each has",
+      "description": "Lists the teams in Microsoft Teams with their privacy and number of owners, and marks teams that have no owner. Counting owners takes one request per team, so it checks up to max_items teams (200 by default, at most 1000).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_items": {"type": "integer", "description": "how many teams to return at most; 200 by default, at most 1000"},
+          "only_without_owner": {"type": "boolean", "description": "true to list only teams that have no owner"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "team_id": {"type": "string"},
+                "team_name": {"type": "string"},
+                "description": {"type": "string"},
+                "visibility": {"type": "string"},
+                "created": {"type": "string"},
+                "owner_count": {"type": "integer"},
+                "no_owner": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "teams": "organisational",
+        "team_id": "identifier",
+        "team_name": "organisational",
+        "description": "text",
+        "visibility": "organisational",
+        "created": "organisational",
+        "owner_count": "organisational",
+        "no_owner": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"max_items": 200, "only_without_owner": false},
+      "checks": [
+        {
+          "if": "int(input.max_items) < 1 || int(input.max_items) > 1000",
+          "error": "'max_items must be between 1 and 1000'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "teams",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "$filter": "\"resourceProvisioningOptions/Any(x:x eq 'Team')\"",
+            "$select": "'id,displayName,description,visibility,createdDateTime'",
+            "$top": "'100'"
+          },
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.max_items)"
+          },
+          "after": [
+            {
+              "if": "r.teams.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the teams: the app needs the Group.Read.All application permission, with admin consent'"
+            }
+          ]
+        },
+        {
+          "name": "owners",
+          "for_each": "r.teams.items",
+          "max_items": 1000,
+          "concurrency": 8,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/owners'",
+          "query": {"$select": "'id'", "$top": "'100'"}
+        }
+      ],
+      "output": "cel.bind(rows, r.owners.map(o, cel.bind(n, size(objects(get(o.body, 'value', []))), {'team_id': get(o.item, 'id'), 'team_name': get(o.item, 'displayName'), 'description': get(o.item, 'description'), 'visibility': get(o.item, 'visibility'), 'created': get(o.item, 'createdDateTime'), 'owner_count': n, 'no_owner': n == 0})).filter(t, input.only_without_owner != true || t.no_owner), {'teams': rows, 'count': size(rows), 'more': r.teams.more})"
+    },
+    "list_team_members": {
+      "title": "List a team's members and owners",
+      "description": "Lists the members of a team with their role: owner, member or guest.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"team_id": {"type": "string", "description": "the team's team_id, from list_teams"}},
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team_name": {"type": "string"},
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "membership_id": {"type": "string"},
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string"},
+                "role": {"type": "string"},
+                "owner": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "owner_count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team_name": "organisational",
+        "members": "personal",
+        "membership_id": "identifier",
+        "user_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "owner": "organisational",
+        "count": "organisational",
+        "owner_count": "organisational"
+      },
+      "require": ["team_id"],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id)",
+          "query": {"$select": "'id,displayName'"},
+          "optional": true
+        },
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the team members: the app needs the TeamMember.ReadWrite.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, r.members.items.map(m, cel.bind(roles, asList(get(m, 'roles', [])), {'membership_id': get(m, 'id'), 'user_id': get(m, 'userId'), 'name': get(m, 'displayName'), 'email': get(m, 'email'), 'role': 'owner' in roles ? 'owner' : ('guest' in roles ? 'guest' : 'member'), 'owner': 'owner' in roles})), {'team_id': input.team_id, 'team_name': 'team' in r ? get(r.team.body, 'displayName') : null, 'members': rows, 'count': size(rows), 'owner_count': size(rows.filter(m, m.owner))})"
+    },
+    "add_team_owner": {
+      "title": "Make someone an owner of a team",
+      "description": "Makes a person an owner of a team. A member becomes an owner; a person not in the team is added as an owner.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
+          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+        },
+        "required": ["team_id", "user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "user": {"type": "string"},
+          "owner": {"type": "boolean"},
+          "added_to_team": {"type": "boolean"}
+        }
+      },
+      "classes": {"team_id": "identifier", "user": "personal", "owner": "organisational", "added_to_team": "organisational"},
+      "require": ["team_id", "user"],
+      "requests": [
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to change the team members: the app needs the TeamMember.ReadWrite.All application permission, with admin consent'"
+            },
+            {
+              "if": "r.members.items.exists(m, (text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii()) && 'owner' in asList(get(m, 'roles', [])))",
+              "code": "conflict",
+              "error": "text(input.user) + ' is already an owner of this team'"
+            }
+          ]
+        },
+        {
+          "name": "promote",
+          "when": "r.members.items.exists(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())",
+          "method": "PATCH",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())[0].id)",
+          "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': ['owner']}"
+        },
+        {
+          "name": "add",
+          "when": "!r.members.items.exists(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())",
+          "method": "POST",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': ['owner'], 'user@odata.bind': trimRight(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])), '/') + \"/users('\" + odataQuote(text(input.user)) + \"')\"}"
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'user': input.user, 'owner': true, 'added_to_team': 'add' in r}",
+      "preview": {
+        "read": "list_team_members",
+        "input": "{'team_id': input.team_id}",
+        "target": "text(first([get(before, 'team_name'), input.team_id]))",
+        "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(x, text(get(x, 'user_id')).lowerAscii() == text(input.user).lowerAscii() || text(get(x, 'email')).lowerAscii() == text(input.user).lowerAscii()), [{'field': text(input.user), 'before': size(m) == 0 ? 'not in the team' : (get(m[0], 'owner', false) == true ? 'owner' : 'member'), 'after': 'owner'}])"
+      },
+      "undo": "remove_team_owner"
+    },
+    "remove_team_owner": {
+      "title": "Stop someone being an owner of a team",
+      "description": "Takes away a person's owner role in a team. They stay in the team as a member. Microsoft refuses to remove a team's last owner.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
+          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+        },
+        "required": ["team_id", "user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"team_id": {"type": "string"}, "user": {"type": "string"}, "owner": {"type": "boolean"}}
+      },
+      "classes": {"team_id": "identifier", "user": "personal", "owner": "organisational"},
+      "require": ["team_id", "user"],
+      "requests": [
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to change the team members: the app needs the TeamMember.ReadWrite.All application permission, with admin consent'"
+            },
+            {
+              "if": "!r.members.items.exists(m, (text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii()) && 'owner' in asList(get(m, 'roles', [])))",
+              "code": "not_found",
+              "error": "text(input.user) + ' is not an owner of this team'"
+            }
+          ]
+        },
+        {
+          "name": "demote",
+          "method": "PATCH",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())[0].id)",
+          "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': []}"
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'user': input.user, 'owner': false}",
+      "preview": {
+        "read": "list_team_members",
+        "input": "{'team_id': input.team_id}",
+        "target": "text(first([get(before, 'team_name'), input.team_id]))",
+        "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(x, text(get(x, 'user_id')).lowerAscii() == text(input.user).lowerAscii() || text(get(x, 'email')).lowerAscii() == text(input.user).lowerAscii()), [{'field': text(input.user), 'before': size(m) == 0 ? 'not in the team' : (get(m[0], 'owner', false) == true ? 'owner' : 'member'), 'after': 'member'}])"
+      },
+      "undo": "add_team_owner"
+    },
+    "archive_team": {
+      "title": "Archive a team",
+      "description": "Archives a team: its channels become read-only and it moves to the archived teams list. Nothing is deleted, and it can be brought back with unarchive_team.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
+          "site_read_only": {"type": "boolean", "description": "true to make the team's SharePoint site read-only for members too"}
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"team_id": {"type": "string"}, "archived": {"type": "boolean"}}},
+      "classes": {"team_id": "identifier", "archived": "organisational"},
+      "defaults": {"site_read_only": false},
+      "require": ["team_id"],
+      "requests": [
+        {
+          "name": "archive",
+          "method": "POST",
+          "path": "'/teams/' + seg(input.team_id) + '/archive'",
+          "json": "{'shouldSetSpoSiteReadOnlyForMembers': input.site_read_only == true}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.archive.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to archive the team: the app needs the TeamSettings.ReadWrite.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'archived': true}",
+      "preview": {
+        "read": "list_channels",
+        "input": "{'team_id': input.team_id}",
+        "target": "text(first([get(before, 'team_name'), input.team_id]))",
+        "rows": "[{'field': 'Archived', 'before': get(before, 'archived', false) == true ? 'yes' : 'no', 'after': 'yes'}]"
+      },
+      "undo": "unarchive_team"
+    },
+    "unarchive_team": {
+      "title": "Bring back an archived team",
+      "description": "Restores an archived team so its members can post again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"team_id": {"type": "string", "description": "the team's team_id, from list_teams"}},
+        "required": ["team_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"team_id": {"type": "string"}, "archived": {"type": "boolean"}}},
+      "classes": {"team_id": "identifier", "archived": "organisational"},
+      "require": ["team_id"],
+      "requests": [
+        {
+          "name": "unarchive",
+          "method": "POST",
+          "path": "'/teams/' + seg(input.team_id) + '/unarchive'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.unarchive.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to restore the team: the app needs the TeamSettings.ReadWrite.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'archived': false}",
+      "preview": {
+        "read": "list_channels",
+        "input": "{'team_id': input.team_id}",
+        "target": "text(first([get(before, 'team_name'), input.team_id]))",
+        "rows": "[{'field': 'Archived', 'before': get(before, 'archived', false) == true ? 'yes' : 'no', 'after': 'no'}]"
+      },
+      "undo": "archive_team"
+    },
+    "list_channels": {
+      "title": "List a team's channels",
+      "description": "Lists the channels of a team with their description and kind (standard, private or shared), and says whether the team is archived.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"team_id": {"type": "string", "description": "the team's team_id, from list_teams"}},
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team_name": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "channel_id": {"type": "string"},
+                "channel_name": {"type": "string"},
+                "description": {"type": "string"},
+                "kind": {"type": "string"},
+                "created": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team_name": "organisational",
+        "archived": "organisational",
+        "channels": "organisational",
+        "channel_id": "identifier",
+        "channel_name": "organisational",
+        "description": "text",
+        "kind": "organisational",
+        "created": "organisational",
+        "count": "organisational"
+      },
+      "require": ["team_id"],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id)",
+          "query": {"$select": "'id,displayName,isArchived'"},
+          "optional": true
+        },
+        {
+          "name": "channels",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/channels'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.channels.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the channels: the app needs the Channel.ReadBasic.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, objects(get(r.channels.body, 'value', [])).map(c, {'channel_id': get(c, 'id'), 'channel_name': get(c, 'displayName'), 'description': get(c, 'description'), 'kind': get(c, 'membershipType'), 'created': get(c, 'createdDateTime')}), {'team_id': input.team_id, 'team_name': 'team' in r ? get(r.team.body, 'displayName') : null, 'archived': 'team' in r ? dyn(get(r.team.body, 'isArchived', false) == true) : null, 'channels': rows, 'count': size(rows)})"
+    },
+    "set_channel_description": {
+      "title": "Change a channel's description",
+      "description": "Sets the description of a channel in a team.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
+          "channel_id": {"type": "string", "description": "the channel's channel_id, from list_channels"},
+          "description": {"type": "string", "description": "the new description; empty clears it"}
+        },
+        "required": ["team_id", "channel_id", "description"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"team_id": {"type": "string"}, "channel_id": {"type": "string"}, "description": {"type": "string"}}
+      },
+      "classes": {"team_id": "identifier", "channel_id": "identifier", "description": "text"},
+      "require": ["team_id", "channel_id", "description"],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/teams/' + seg(input.team_id) + '/channels/' + seg(input.channel_id)",
+          "json": "{'description': text(input.description)}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.set.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to change the channel: the app needs the ChannelSettings.ReadWrite.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'channel_id': input.channel_id, 'description': text(input.description)}",
+      "preview": {
+        "read": "list_channels",
+        "input": "{'team_id': input.team_id}",
+        "target": "cel.bind(m, objects(get(before, 'channels', [])).filter(c, get(c, 'channel_id') == input.channel_id), size(m) == 0 ? text(input.channel_id) : text(get(m[0], 'channel_name')))",
+        "rows": "cel.bind(m, objects(get(before, 'channels', [])).filter(c, get(c, 'channel_id') == input.channel_id), [{'field': 'Description', 'before': size(m) == 0 ? '' : text(get(m[0], 'description')), 'after': text(input.description)}])"
+      },
+      "undo_note": "Set the description again as it was to undo it."
+    },
+    "list_devices": {
+      "title": "List managed devices",
+      "description": "Lists the phones, tablets and computers managed by Intune with their owner, operating system, compliance and when they last checked in. Can be limited to one person's devices or to devices that are not compliant.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "only this person's devices: their user principal name, such as ada@example.org"},
+          "compliance": {
+            "type": "string",
+            "description": "only devices in this state: compliant, noncompliant, inGracePeriod, conflict, error or unknown"
+          },
+          "limit": {"type": "integer", "description": "how many to return at most; 500 by default, at most 5000"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "device_id": {"type": "string"},
+                "device_name": {"type": "string"},
+                "user": {"type": "string"},
+                "owner_name": {"type": "string"},
+                "ownership": {"type": "string"},
+                "os": {"type": "string"},
+                "os_version": {"type": "string"},
+                "model": {"type": "string"},
+                "manufacturer": {"type": "string"},
+                "compliance": {"type": "string"},
+                "encrypted": {"type": "boolean"},
+                "last_sync": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "devices": "personal",
+        "device_id": "identifier",
+        "device_name": "personal",
+        "user": "personal",
+        "owner_name": "personal",
+        "ownership": "organisational",
+        "os": "organisational",
+        "os_version": "organisational",
+        "model": "organisational",
+        "manufacturer": "organisational",
+        "compliance": "organisational",
+        "encrypted": "organisational",
+        "last_sync": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"user": null, "compliance": null, "limit": 500},
+      "checks": [
+        {
+          "if": "truthy(input.compliance) && !(input.compliance in ['compliant', 'noncompliant', 'inGracePeriod', 'conflict', 'error', 'unknown'])",
+          "error": "'compliance must be compliant, noncompliant, inGracePeriod, conflict, error or unknown'"
+        },
+        {"if": "int(input.limit) < 1 || int(input.limit) > 5000", "error": "'limit must be between 1 and 5000'"}
+      ],
+      "requests": [
+        {
+          "name": "devices",
+          "method": "GET",
+          "path": "'/deviceManagement/managedDevices'",
+          "query": {
+            "$select": "'id,deviceName,userPrincipalName,userDisplayName,managedDeviceOwnerType,operatingSystem,osVersion,model,manufacturer,complianceState,isEncrypted,lastSyncDateTime'",
+            "$filter": "[truthy(input.user) ? \"userPrincipalName eq '\" + odataQuote(text(input.user)) + \"'\" : '', truthy(input.compliance) ? \"complianceState eq '\" + text(input.compliance) + \"'\" : ''].filter(s, s != '').join(' and ')"
+          },
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.limit)"
+          },
+          "after": [
+            {
+              "if": "r.devices.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the devices: the app needs the DeviceManagementManagedDevices.Read.All application permission, with admin consent, and an Intune licence'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, r.devices.items.map(d, {'device_id': get(d, 'id'), 'device_name': get(d, 'deviceName'), 'user': get(d, 'userPrincipalName'), 'owner_name': get(d, 'userDisplayName'), 'ownership': get(d, 'managedDeviceOwnerType'), 'os': get(d, 'operatingSystem'), 'os_version': get(d, 'osVersion'), 'model': get(d, 'model'), 'manufacturer': get(d, 'manufacturer'), 'compliance': get(d, 'complianceState'), 'encrypted': get(d, 'isEncrypted'), 'last_sync': get(d, 'lastSyncDateTime')}), {'devices': rows, 'count': size(rows), 'more': r.devices.more})"
+    }
+  },
+  "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Microsoft 365 connection requires tenant_id'"}],
+  "base_url": "cel.bind(b, trimRight(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])), '/'), get(v, 'beta', false) == true ? regexReplace(b, '/v1[.]0$', '/beta') : b)",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "when": "truthy(conn.client_id) && truthy(conn.client_secret)",
+      "type": "oauth2_client_credentials",
+      "token_url": "trimRight(text(first([conn.authority_host, 'https://login.microsoftonline.com'])), '/') + '/' + seg(conn.tenant_id).replace('@', '%40') + '/oauth2/v2.0/token'",
+      "client_id": "text(conn.client_id)",
+      "client_secret": "text(conn.client_secret)",
+      "scope": "origin(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0']))) + '/.default'"
+    },
+    {"type": "error", "error": "'Microsoft 365 connection requires tenant_id, client_id, and client_secret'"}
+  ],
+  "error_message": "type(get(body, 'error.message')) == string ? body.error.message : (type(get(body, 'error')) == string ? body.error : '')",
+  "test": {
+    "requests": [{"method": "GET", "path": "'/users'", "query": {"$top": "1", "$select": "'id'"}}],
+    "output": "cel.bind(roles, 'roles' in token ? token.roles : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + ('app_displayname' in token ? text(token.app_displayname) : 'the app ' + text(conn.client_id)), 'detail': 'Tenant ' + text(conn.tenant_id)}] + ('roles' in token ? [probe('allow.mail', roles.exists(p, p in ['MailboxSettings.ReadWrite']), 'Can read and change mail forwarding and out-of-office replies', \"Can't read or change mail forwarding and out-of-office replies\", 'Grant the app the \"MailboxSettings.ReadWrite\" application permission in Microsoft Entra and give admin consent.', ['list_forwarding_rules', 'find_forwarding', 'remove_forwarding_rule', 'get_out_of_office', 'set_out_of_office']), probe('allow.reports', roles.exists(p, p in ['Reports.Read.All']), 'Can read mailbox and OneDrive usage', \"Can't read mailbox and OneDrive usage\", 'Grant the app the \"Reports.Read.All\" application permission in Microsoft Entra and give admin consent.', ['mailbox_sizes', 'list_shared_mailboxes', 'onedrive_usage']), probe('allow.files', roles.exists(p, p in ['Files.ReadWrite.All', 'Sites.ReadWrite.All']), 'Can find and remove sharing links', \"Can't find or remove sharing links\", 'Grant the app the \"Files.ReadWrite.All\" application permission in Microsoft Entra and give admin consent.', ['list_sharing_links', 'remove_sharing_link']), probe('allow.sites', roles.exists(p, p in ['Sites.Read.All', 'Sites.ReadWrite.All']), 'Can list SharePoint sites', \"Can't list SharePoint sites\", 'Grant the app the \"Sites.Read.All\" application permission in Microsoft Entra and give admin consent.', ['list_sites']), probe('allow.teams', roles.exists(p, p in ['Group.Read.All', 'Group.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list teams', \"Can't list teams\", 'Grant the app the \"Group.Read.All\" application permission in Microsoft Entra and give admin consent.', ['list_teams']), probe('allow.team_members', roles.exists(p, p in ['TeamMember.ReadWrite.All']), 'Can change team owners', \"Can't change team owners\", 'Grant the app the \"TeamMember.ReadWrite.All\" application permission in Microsoft Entra and give admin consent.', ['list_team_members', 'add_team_owner', 'remove_team_owner']), probe('allow.team_settings', roles.exists(p, p in ['TeamSettings.ReadWrite.All']), 'Can archive teams', \"Can't archive teams\", 'Grant the app the \"TeamSettings.ReadWrite.All\" application permission in Microsoft Entra and give admin consent.', ['archive_team', 'unarchive_team']), probe('allow.channels', roles.exists(p, p in ['ChannelSettings.ReadWrite.All']), 'Can change channel descriptions', \"Can't change channel descriptions\", 'Grant the app the \"ChannelSettings.ReadWrite.All\" application permission in Microsoft Entra and give admin consent.', ['list_channels', 'set_channel_description']), probe('allow.devices', roles.exists(p, p in ['DeviceManagementManagedDevices.Read.All', 'DeviceManagementManagedDevices.ReadWrite.All']), 'Can list managed devices', \"Can't list managed devices\", 'Grant the app the \"DeviceManagementManagedDevices.Read.All\" application permission in Microsoft Entra and give admin consent.', ['list_devices'])] : [])})"
+  },
+  "tasks": [
+    {
+      "key": "outside_forwarding",
+      "title": "Find mail forwarded outside the organisation",
+      "request": "In {system}, find the inbox rules that forward or redirect mail to addresses outside our organisation, with the person and the address for each. Don't change anything yet.",
+      "actions": ["find_forwarding", "list_forwarding_rules"]
+    },
+    {
+      "key": "teams_without_owner",
+      "title": "Find teams without an owner",
+      "request": "In {system}, list the teams that have no owner, with their members, so we can pick someone to own each one.",
+      "actions": ["list_teams", "list_team_members", "add_team_owner"]
+    }
+  ],
+  "translations": {
+    "ro": {
+      "Client secret": "Client secret",
+      "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.": "Verifică redirecționarea e-mailurilor, răspunsurile automate în afara biroului, utilizarea căsuțelor poștale și a OneDrive, linkurile partajate, echipele și proprietarii lor, precum și dispozitivele din Microsoft 365.",
+      "Directory (tenant) ID": "Directory (tenant) ID",
+      "The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered.": "ID-ul directorului tău Microsoft Entra. Îl găsești pe pagina Overview a aplicației pe care ai înregistrat-o.",
+      "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Directory (tenant) ID": "Microsoft Entra admin center → Entra ID → App registrations → aplicația ta → Overview → Directory (tenant) ID",
+      "00000000-0000-0000-0000-000000000000": "00000000-0000-0000-0000-000000000000",
+      "Application (client) ID": "Application (client) ID",
+      "The ID of the app you registered for incentru to sign in as.": "ID-ul aplicației înregistrate de tine, ca incentru să se autentifice cu ea.",
+      "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Application (client) ID": "Microsoft Entra admin center → Entra ID → App registrations → aplicația ta → Overview → Application (client) ID",
+      "A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose.": "Un secret creat pentru acea aplicație. Copiază Value, nu Secret ID. Valoarea se arată o singură dată, iar secretul expiră la data aleasă de tine.",
+      "App registrations → your app → Certificates & secrets → Client secrets → New client secret: add a description, choose when it expires, click Add, then copy the Value.": "App registrations → aplicația ta → Certificates & secrets → Client secrets → New client secret: adaugă o descriere, alege când expiră, apasă Add, apoi copiază Value.",
+      "Sign-in address": "Adresa de autentificare",
+      "Only for a national or sovereign cloud. Leave as it is for the public cloud.": "Doar pentru un cloud național sau suveran. Lasă-o așa cum este pentru cloudul public.",
+      "https://login.microsoftonline.com": "https://login.microsoftonline.com",
+      "Microsoft Graph address": "Adresa Microsoft Graph",
+      "https://graph.microsoft.com/v1.0": "https://graph.microsoft.com/v1.0",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to the Microsoft Entra admin center as an administrator who can register applications.": "Conectează-te în Microsoft Entra admin center ca administrator care poate înregistra aplicații.",
+      "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.": "Deschide Entra ID → App registrations → New registration, dă-i numele incentru și apasă Register. Copiază Application (client) ID și Directory (tenant) ID de pe pagina Overview.",
+      "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.": "Deschide Certificates & secrets → Client secrets → New client secret, apasă Add și copiază Value.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.Read.All, MailboxSettings.ReadWrite, Reports.Read.All, Files.ReadWrite.All, Sites.Read.All, Group.Read.All, TeamMember.ReadWrite.All, TeamSettings.ReadWrite.All, Channel.ReadBasic.All, ChannelSettings.ReadWrite.All and DeviceManagementManagedDevices.Read.All. Leave out the ones for parts you do not want an AI to reach.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.Read.All, MailboxSettings.ReadWrite, Reports.Read.All, Files.ReadWrite.All, Sites.Read.All, Group.Read.All, TeamMember.ReadWrite.All, TeamSettings.ReadWrite.All, Channel.ReadBasic.All, ChannelSettings.ReadWrite.All și DeviceManagementManagedDevices.Read.All. Omite-le pe cele pentru părțile la care nu vrei ca o inteligență artificială să aibă acces.",
+      "Click Grant admin consent for your organisation.": "Apasă Grant admin consent for your organisation.",
+      "To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off \"Display concealed user, group, and site names in all reports\".": "Ca să vezi numele persoanelor în rapoartele despre căsuțele poștale și OneDrive, deschide Microsoft 365 admin center → Settings → Org settings → Reports și dezactivează „Display concealed user, group, and site names in all reports”.",
+      "Paste the tenant ID, the client ID and the secret value here.": "Lipește aici ID-ul tenantului, ID-ul clientului și valoarea secretului.",
+      "Microsoft did not accept the sign-in, or the app is not allowed to do this.": "Microsoft nu a acceptat autentificarea sau aplicația nu are voie să facă asta.",
+      "Check that the client secret has not expired, and that you pasted its Value and not its Secret ID (App registrations → your app → Certificates & secrets). Then open API permissions and click Grant admin consent for your organisation; every permission should show Granted.": "Verifică dacă secretul clientului nu a expirat și dacă ai lipit Value, nu Secret ID (App registrations → aplicația ta → Certificates & secrets). Apoi deschide API permissions și apasă Grant admin consent for your organisation; fiecare permisiune trebuie să arate Granted.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give the Directory (tenant) ID, the Application (client) ID and the client secret. The two IDs look like 00000000-0000-0000-0000-000000000000.": "Scrie Directory (tenant) ID, Application (client) ID și secretul clientului. Cele două ID-uri arată ca 00000000-0000-0000-0000-000000000000.",
+      "Microsoft does not know this directory or app.": "Microsoft nu cunoaște acest director sau această aplicație.",
+      "Check the Directory (tenant) ID and the Application (client) ID on the Overview page of the app registration.": "Verifică Directory (tenant) ID și Application (client) ID pe pagina Overview a aplicației înregistrate.",
+      "Find mail forwarded outside the organisation": "Găsește e-mailurile redirecționate în afara organizației",
+      "In {system}, find the inbox rules that forward or redirect mail to addresses outside our organisation, with the person and the address for each. Don't change anything yet.": "În {system}, găsește regulile din inbox care redirecționează e-mailuri către adrese din afara organizației noastre, cu persoana și adresa pentru fiecare. Nu schimba nimic deocamdată.",
+      "Find teams without an owner": "Găsește echipele fără proprietar",
+      "In {system}, list the teams that have no owner, with their members, so we can pick someone to own each one.": "În {system}, listează echipele care nu au niciun proprietar, cu membrii lor, ca să alegem pe cineva care să fie proprietarul fiecăreia.",
+      "Make someone an owner of a team": "Fă pe cineva proprietar al unei echipe",
+      "not in the team": "nu e în echipă",
+      "owner": "proprietar",
+      "member": "membru",
+      "Archive a team": "Arhivează o echipă",
+      "Archived": "Arhivată",
+      "yes": "da",
+      "no": "nu",
+      "Show a person's out-of-office reply": "Arată răspunsul automat în afara biroului al unei persoane",
+      "List a team's channels": "Listează canalele unei echipe",
+      "List managed devices": "Listează dispozitivele gestionate",
+      "List a person's mail forwarding rules": "Listează regulile de redirecționare a e-mailurilor ale unei persoane",
+      "List shared mailboxes": "Listează căsuțele poștale partajate",
+      "Find files shared by link": "Găsește fișierele partajate prin link",
+      "List SharePoint sites": "Listează site-urile SharePoint",
+      "List a team's members and owners": "Listează membrii și proprietarii unei echipe",
+      "List teams and how many owners each has": "Listează echipele și câți proprietari are fiecare",
+      "Show how full each mailbox is": "Arată cât de plină este fiecare căsuță poștală",
+      "Show how much OneDrive space each person uses": "Arată cât spațiu OneDrive folosește fiecare persoană",
+      "Delete a mail forwarding rule": "Șterge o regulă de redirecționare a e-mailurilor",
+      "The rule is deleted. To undo it, create the rule again in Outlook for that mailbox.": "Regula este ștearsă. Ca să anulezi, creează regula din nou în Outlook pentru acea căsuță poștală.",
+      "rule": "regulă",
+      "deleted": "ștearsă",
+      "Stop a file being shared by link": "Oprește partajarea unui fișier prin link",
+      "The link stops working for good. To undo it, share the file again; the new link has a different address.": "Linkul nu mai funcționează definitiv. Ca să anulezi, partajează din nou fișierul; noul link are o altă adresă.",
+      "Sharing link": "Link de partajare",
+      "removed": "eliminat",
+      "Stop someone being an owner of a team": "Nu mai fă pe cineva proprietar al unei echipe",
+      "Change a channel's description": "Schimbă descrierea unui canal",
+      "Set the description again as it was to undo it.": "Setează din nou descrierea cum era ca să anulezi.",
+      "Description": "Descriere",
+      "Set a person's out-of-office reply": "Setează răspunsul automat în afara biroului al unei persoane",
+      "Set the replies again as they were, or turn them off, to undo it.": "Setează răspunsurile din nou cum erau, sau oprește-le, ca să anulezi.",
+      "Automatic replies": "Răspunsuri automate",
+      "on": "pornite",
+      "scheduled": "programate",
+      "off": "oprite",
+      "Message": "Mesaj",
+      "From": "De la",
+      "Until": "Până la",
+      "Bring back an archived team": "Readu o echipă arhivată"
+    }
+  }
+}
