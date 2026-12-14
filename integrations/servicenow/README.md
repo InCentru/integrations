@@ -1,6 +1,6 @@
 # ServiceNow
 
-Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
+Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Open and update ServiceNow incidents, look up records in any table, and manage u
 
 ## Reference
 
-Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
+Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -35,20 +35,23 @@ Key `servicenow`, declarative module, version 1.2.0, published by incentru. Capa
 
 | Action | | What it does |
 |---|---|---|
+| `breached_slas` (List breached SLAs) | reads | Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to and how far past its deadline it is. |
 | `create_incident` (Create an incident) | changes | Opens a new incident. |
 | `create_user` (Create a user) | changes | Creates an active user account. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
 | `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
 | `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time. |
+| `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
+| `update_records` (Update several records) | changes | Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `email`, `first_name`, `last_name`, `record`, `records`, `title`
-- identifier: `next_offset`, `number`, `sys_id`, `user_name`
-- text: `close_notes`, `comments`, `description`, `short_description`, `work_notes`
-- organisational: `found`
+- personal: `assigned_to`, `email`, `first_name`, `last_name`, `record`, `records`, `title`
+- identifier: `about`, `next_offset`, `number`, `sys_id`, `user_name`
+- text: `answer`, `close_notes`, `comments`, `description`, `error`, `short_description`, `work_notes`
+- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `priority`, `question`, `sla`, `slas`, `state`, `survey`, `table`, `taken`, `updated`, `value`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 - recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)
