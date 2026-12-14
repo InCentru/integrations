@@ -416,7 +416,7 @@
     },
     "update_records": {
       "title": "Update several records",
-      "description": "Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk.",
+      "description": "Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -471,6 +471,15 @@
                 },
                 "state": {
                   "type": "string"
+                },
+                "assigned_to": {
+                  "type": "string"
+                },
+                "assignment_group": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
                 }
               }
             }
@@ -500,6 +509,9 @@
         "sys_id": "identifier",
         "number": "identifier",
         "state": "organisational",
+        "assigned_to": "personal",
+        "assignment_group": "organisational",
+        "priority": "organisational",
         "error": "text",
         "count": "organisational"
       },
@@ -541,23 +553,23 @@
             "sysparm_input_display_value": "'true'",
             "sysparm_display_value": "'true'",
             "sysparm_exclude_reference_link": "'true'",
-            "sysparm_fields": "'sys_id,number,state'"
+            "sysparm_fields": "'sys_id,number,state,assigned_to,assignment_group,priority'"
           },
           "json": "compact({'assigned_to': text(input.assigned_to) != '' ? dyn(text(input.assigned_to)) : null, 'assignment_group': text(input.assignment_group) != '' ? dyn(text(input.assignment_group)) : null, 'state': text(input.state) != '' ? dyn(text(input.state)) : null, 'priority': text(input.priority) != '' ? dyn(text(input.priority)) : null, 'work_notes': text(input.work_notes) != '' ? dyn(text(input.work_notes)) : null})",
           "ok_if": "true",
           "optional": true
         }
       ],
-      "output": "cel.bind(ok, r.update.filter(x, type(get(x.body, 'result')) == map), {'updated': ok.map(x, {'sys_id': text(get(x.body, 'result.sys_id')), 'number': text(get(x.body, 'result.number')), 'state': text(get(x.body, 'result.state'))}), 'failed': r.update.filter(x, type(get(x.body, 'result')) != map).map(x, {'sys_id': text(x.item), 'error': text(first([get(x.body, 'error.message'), get(x.body, 'error.detail'), 'status ' + string(x.status)]))}) + input.sys_ids.filter(i, !r.update.exists(x, text(x.item) == text(i))).map(i, {'sys_id': text(i), 'error': 'no answer from ServiceNow'}), 'count': size(ok)})",
+      "output": "cel.bind(ok, r.update.filter(x, type(get(x.body, 'result')) == map), {'updated': ok.map(x, {'sys_id': text(get(x.body, 'result.sys_id')), 'number': text(get(x.body, 'result.number')), 'state': text(get(x.body, 'result.state')), 'assigned_to': text(get(x.body, 'result.assigned_to')), 'assignment_group': text(get(x.body, 'result.assignment_group')), 'priority': text(get(x.body, 'result.priority'))}), 'failed': r.update.filter(x, type(get(x.body, 'result')) != map).map(x, {'sys_id': text(x.item), 'error': text(first([get(x.body, 'error.message'), get(x.body, 'error.detail'), 'status ' + string(x.status)]))}) + input.sys_ids.filter(i, !r.update.exists(x, text(x.item) == text(i))).map(i, {'sys_id': text(i), 'error': 'no answer from ServiceNow'}), 'count': size(ok)})",
       "preview": {
         "target": "string(size(input.sys_ids)) + ' records'",
         "rows": "[text(input.assigned_to) != '' ? [{'field': 'Assigned to', 'before': '', 'after': text(input.assigned_to)}] : [], text(input.assignment_group) != '' ? [{'field': 'Assignment group', 'before': '', 'after': text(input.assignment_group)}] : [], text(input.state) != '' ? [{'field': 'State', 'before': '', 'after': text(input.state)}] : [], text(input.priority) != '' ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : [], text(input.work_notes) != '' ? [{'field': 'Work note', 'before': '', 'after': text(input.work_notes)}] : []].flatten()"
       },
-      "undo_note": "To undo it, change the records back; ServiceNow keeps each record's earlier values in its history. A work note stays."
+      "undo_note": "To undo it, change the records back; a record's history shows its earlier values when its table is audited, as incidents are by default. A work note stays."
     },
     "breached_slas": {
       "title": "List breached SLAs",
-      "description": "Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to and how far past its deadline it is.",
+      "description": "Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to, the deadline in UTC and how much of the SLA's time has been used, over 100 percent once breached.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -659,7 +671,7 @@
           "method": "GET",
           "path": "'/table/task_sla'",
           "query": {
-            "sysparm_display_value": "'true'",
+            "sysparm_display_value": "'all'",
             "sysparm_exclude_reference_link": "'true'",
             "sysparm_query": "joinPresent(['has_breached=true', 'stage=in_progress', text(input.table) != '' ? 'task.sys_class_name=' + text(input.table) : '', text(input.assignment_group) != '' ? 'task.assignment_group.name=' + regexReplace(text(input.assignment_group), '[\\\\^=]', '') : '', 'ORDERBYplanned_end_time'], '^')",
             "sysparm_fields": "'task.sys_id,task.number,task.sys_class_name,task.short_description,task.assigned_to,task.assignment_group,task.priority,sla,planned_end_time,business_percentage'",
@@ -674,7 +686,7 @@
           }
         }
       ],
-      "output": "{'slas': r.list.items.map(x, {'sys_id': text(('task.sys_id' in x ? x['task.sys_id'] : null)), 'number': text(('task.number' in x ? x['task.number'] : null)), 'table': text(('task.sys_class_name' in x ? x['task.sys_class_name'] : null)), 'short_description': text(('task.short_description' in x ? x['task.short_description'] : null)), 'assigned_to': text(('task.assigned_to' in x ? x['task.assigned_to'] : null)), 'assignment_group': text(('task.assignment_group' in x ? x['task.assignment_group'] : null)), 'priority': text(('task.priority' in x ? x['task.priority'] : null)), 'sla': text(get(x, 'sla')), 'deadline': text(get(x, 'planned_end_time')), 'elapsed_percent': text(get(x, 'business_percentage'))}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'slas': r.list.items.map(x, {'sys_id': text(('task.sys_id' in x ? get(x['task.sys_id'], 'value') : null)), 'number': text(('task.number' in x ? get(x['task.number'], 'display_value') : null)), 'table': text(('task.sys_class_name' in x ? get(x['task.sys_class_name'], 'value') : null)), 'short_description': text(('task.short_description' in x ? get(x['task.short_description'], 'display_value') : null)), 'assigned_to': text(('task.assigned_to' in x ? get(x['task.assigned_to'], 'display_value') : null)), 'assignment_group': text(('task.assignment_group' in x ? get(x['task.assignment_group'], 'display_value') : null)), 'priority': text(('task.priority' in x ? get(x['task.priority'], 'display_value') : null)), 'sla': text(get(x, 'sla.display_value')), 'deadline': text(get(x, 'planned_end_time.value')), 'elapsed_percent': text(get(x, 'business_percentage.value'))}), 'count': size(r.list.items), 'more': r.list.more}"
     },
     "survey_results": {
       "title": "List survey answers",
@@ -913,7 +925,7 @@
       "List breached SLAs": "Listează SLA-urile depășite",
       "List survey answers": "Listează răspunsurile la sondaje",
       "Update several records": "Actualizează mai multe înregistrări",
-      "To undo it, change the records back; ServiceNow keeps each record's earlier values in its history. A work note stays.": "Ca să anulezi, schimbă înregistrările înapoi; ServiceNow păstrează în istoric valorile anterioare ale fiecărei înregistrări. Nota de lucru rămâne.",
+      "To undo it, change the records back; a record's history shows its earlier values when its table is audited, as incidents are by default. A work note stays.": "Ca să anulezi, schimbă înregistrările înapoi; istoricul unei înregistrări arată valorile anterioare când tabelul ei este auditat, cum sunt incidentele în mod implicit. Nota de lucru rămâne.",
       "Assigned to": "Alocat lui",
       "Assignment group": "Grup de alocare",
       "State": "Stare",
