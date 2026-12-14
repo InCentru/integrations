@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+- Finds files shared with anyone who has the link or with people outside the organisation, shows who can open a file, and changes or removes a share.
+- Gives a person's Drive files to someone else, for example when they leave, and shows how far the hand-over has got.
+- Lists shared drives and their members, and adds or removes members.
+- Shows how much storage each person uses in Drive and Gmail.
+- Shows and turns off a person's mail forwarding, gives or takes away access to their mailbox, and turns their out-of-office reply on or off.
+- Lists, adds, changes and deletes rooms and other bookable resources.
+- Shows and changes who can post to and join a group, and finds group members from outside the organisation.
+- These need more scopes in the domain-wide delegation; the setup steps list them. People and groups work as before without them.
+
 ## 1.4.1
 
 - Shows the changes it asks you to approve in Romanian too.
