@@ -56,7 +56,7 @@ Key `wordpress`, declarative module, version 1.3.0, published by incentru. Capab
 | `list_themes` (List themes) | reads | Lists the installed themes with their versions, which one is in use, and the WordPress and PHP versions each needs. |
 | `remove_user` (Remove a person) | changes | Deletes a person's account. Their posts and pages go to another person (reassign_to), or are deleted with the account when delete_their_content is true; one of the two is needed. |
 | `reset_password` (Set a new password) | changes | Gives a person's account a new password. Their old password stops working; application passwords keep working. |
-| `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live by itself at a date and time, in the site's time zone. A date in the past publishes it now. |
+| `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live by itself at a date and time, in the site's time zone. One already published goes offline until then; a date in the past publishes it now. |
 | `set_plugin_status` (Turn a plugin on or off) | changes | Turns an installed plugin on (active) or off (inactive). Turning one off keeps its settings. |
 | `site_health` (Check the site's health) | reads | Runs WordPress's site health checks (automatic updates, HTTPS, reaching WordPress.org, page cache and more) and gives each result: good, recommended or critical. |
 | `spam_comment` (Mark a comment as spam) | changes | Marks a comment as spam, which takes it off the site and helps spot similar ones. |
