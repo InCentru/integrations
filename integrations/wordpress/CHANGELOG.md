@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Schedules a post or page to go live at a date and time.
+- Lists the files in the media library with their sizes, can show only large files or files not attached to any post or page, and deletes a file for good after you approve it.
+- Turns a plugin on or off.
+- Tells you which WordPress version the site runs, unless the site hides it.
+
 ## 1.2.0
 
 - Adds a Sign-ups privacy setting for usernames and email addresses. Choosing "Hidden, with hints" lets your AI see whether a sign-up uses throwaway mail or a random-looking username, without seeing either.
