@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0
+
+- Searches tickets by status, assignee, group, tag, how long since they changed or words in them, and lists views, a view's tickets and the agent groups.
+- Assigns, tags and untags up to 100 tickets at a time, and checks the background job Zendesk runs for it.
+- Merges tickets and closes solved tickets for good, after you approve each time.
+- Lists macros and applies one to a ticket.
+- Lists satisfaction ratings, and searches, reads and archives help center articles.
+- Two new requests: "Follow up stale tickets" and "Look at bad ratings".
+
 ## 1.4.1
 
 - Shows the changes it asks you to approve in Romanian too.
