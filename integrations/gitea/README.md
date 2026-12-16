@@ -10,7 +10,7 @@ Find, add and suspend Gitea users, manage teams and organisation members, and op
 
 Find, add and suspend Gitea users, manage teams and organisation members, and open issues.
 
-Key `gitea`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -39,7 +39,11 @@ Key `gitea`, declarative module, version 1.2.0, published by incentru. Capabilit
 | `create_user` (Create a user) | changes | Creates a user. Needs a token of a site administrator. |
 | `delete_user` (Delete a user) | changes | Deletes a user. Needs a token of a site administrator. |
 | `find_user` (Find a user) | reads | Finds a user by username. |
+| `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests, open and closed, in the repositories of the organisation, or of the account when no organisation is set, a page at a time. |
 | `list_org_members` (List organisation members) | reads | Lists the members of an organisation, a page at a time. |
+| `list_people` (List people) | reads | Lists the people of the organisation; with no organisation set, every user when the account is a site administrator, otherwise only the account itself. A page at a time. |
+| `list_repositories` (List repositories) | reads | Lists the repositories of the organisation, or of the account when no organisation is set, a page at a time. |
+| `list_team_members` (List a team's members) | reads | Lists the members of a team, a page at a time. |
 | `list_teams` (List teams) | reads | Lists the teams of an organisation, a page at a time. |
 | `remove_from_team` (Remove a user from a team) | changes | Removes a user from a team of an organisation. Nothing changes if they are not a member. |
 | `search_users` (Search users) | reads | Searches users by name, username or email, a page at a time. |
@@ -49,8 +53,9 @@ Key `gitea`, declarative module, version 1.2.0, published by incentru. Capabilit
 **Privacy defaults** on this connector's connections
 
 - personal: `email`, `full_name`, `name`
-- identifier: `id`, `next_page`, `number`, `team`, `url`, `username`
-- organisational: `added`, `deleted`, `found`, `is_admin`, `permission`, `removed`, `suspended`
+- identifier: `assignees`, `author`, `id`, `next_page`, `number`, `repository`, `team`, `url`, `username`
+- text: `title`
+- organisational: `added`, `archived`, `created`, `deleted`, `found`, `is_admin`, `permission`, `removed`, `state`, `suspended`, `type`, `updated`, `visibility`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
