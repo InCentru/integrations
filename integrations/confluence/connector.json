@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "confluence",
   "name": "Confluence",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Search your Confluence pages and read any page as plain text.",
@@ -171,6 +171,59 @@
       ],
       "output": "cel.bind(base, trimRight(text(conn.base_url), '/'), cel.bind(rs, objects(get(r.search.body, 'results', [])), {'articles': rs.map(x, {'article_id': text(get(x, 'content.id', '')), 'article_title': first([get(x, 'content.title'), get(x, 'title')]), 'article_url': base + text(first([get(x, 'content._links.webui'), get(x, 'url'), ''])), 'space': get(x, 'content.space.key'), 'updated_at': get(x, 'lastModified')}), 'count': size(rs)}))"
     },
+    "list_pages": {
+      "title": "List pages",
+      "description": "Lists the pages of the site, a batch at a time, with their titles, spaces, dates and addresses. Use next_cursor to ask for the next batch.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "the most pages to return in one batch, 1 to 250; 100 by default"},
+          "cursor": {"type": "string", "description": "where to continue, the next_cursor of the previous batch; leave empty to start from the first page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "article_id": {"type": "string"},
+                "article_title": {"type": "string"},
+                "article_url": {"type": "string"},
+                "status": {"type": "string"},
+                "space": {"type": "string", "description": "the space key, or the space id on Confluence Cloud"},
+                "created_at": {"type": "string"},
+                "updated_at": {"type": "string"}
+              }
+            }
+          },
+          "next_cursor": {"type": ["string", "null"], "description": "where the next batch starts; empty when there are no more pages"}
+        }
+      },
+      "classes": {"article_id": "identifier", "space": "identifier", "next_cursor": "organisational"},
+      "defaults": {"limit": 100, "cursor": null},
+      "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 250", "error": "'limit is between 1 and 250'"}],
+      "requests": [
+        {
+          "name": "cloud",
+          "when": "!present(conn.token)",
+          "method": "GET",
+          "path": "'/api/v2/pages'",
+          "query": {"limit": "int(input.limit)", "cursor": "present(input.cursor) ? dyn(text(input.cursor)) : null"}
+        },
+        {
+          "name": "dc",
+          "when": "present(conn.token)",
+          "method": "GET",
+          "path": "'/rest/api/content'",
+          "query": {"type": "'page'", "limit": "int(input.limit)", "start": "present(input.cursor) ? int(input.cursor) : 0", "expand": "'version,history,space'"}
+        }
+      ],
+      "output": "cel.bind(base, trimRight(text(conn.base_url), '/'), 'cloud' in r ? {'articles': objects(get(r.cloud.body, 'results', [])).map(x, {'article_id': text(get(x, 'id', '')), 'article_title': get(x, 'title'), 'article_url': base + text(get(x, '_links.webui', '')), 'status': get(x, 'status'), 'space': text(get(x, '_links.webui', '')).contains('/spaces/') ? dyn(text(get(x, '_links.webui')).split('/spaces/')[1].split('/')[0]) : get(x, 'spaceId'), 'created_at': get(x, 'createdAt'), 'updated_at': get(x, 'version.createdAt')}), 'next_cursor': cel.bind(n, text(get(r.cloud.body, '_links.next', '')), n.contains('cursor=') ? dyn(regexReplace(regexReplace(regexReplace(n.split('cursor=')[1].split('&')[0], '%3D', '='), '%2B', '+'), '%2F', '/')) : null)} : {'articles': objects(get(r.dc.body, 'results', [])).map(x, {'article_id': text(get(x, 'id', '')), 'article_title': get(x, 'title'), 'article_url': base + text(get(x, '_links.webui', '')), 'status': get(x, 'status'), 'space': get(x, 'space.key'), 'created_at': get(x, 'history.createdDate'), 'updated_at': get(x, 'version.when')}), 'next_cursor': present(get(r.dc.body, '_links.next')) ? dyn(text(int(get(r.dc.body, 'start', 0)) + size(objects(get(r.dc.body, 'results', []))))) : null})"
+    },
     "get_article": {
       "title": "Read a page",
       "description": "Reads one page as plain text, in parts when it is long.",
@@ -273,6 +326,18 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "page", "label": "Pages", "action": "list_pages",
+        "input": {"limit": "100"},
+        "rows": "out.articles",
+        "next": {"input": "cursor", "value": "out.next_cursor"},
+        "fields": {"id": "row.article_id", "title": "row.article_title", "state": "row.status", "open": "row.status == 'draft'", "created": "row.created_at", "updated": "row.updated_at", "url": "row.article_url"},
+        "facts": [{"label": "Space", "value": "row.space"}]
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Search your Confluence pages and read any page as plain text.": "Caută în paginile tale Confluence și citește orice pagină ca text simplu.",
@@ -313,7 +378,10 @@
       "Summarise a page": "Rezumă o pagină",
       "In {system}, find the onboarding checklist page and summarise it in five short points.": "În {system}, găsește pagina cu lista de verificare pentru primirea noilor angajați și rezum-o în cinci puncte scurte.",
       "Read a page": "Citește o pagină",
-      "Search pages": "Caută pagini"
+      "Search pages": "Caută pagini",
+      "List pages": "Listează paginile",
+      "Pages": "Pagini",
+      "Space": "Spațiu"
     }
   }
 }
