@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -128,7 +128,13 @@
   "timeout_s": "first([conn.timeout_s, 30])",
   "verify_tls": "conn.verify_tls != false",
   "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
-  "auth": [{"type": "basic", "username": "text(conn.consumer_key).trim()", "password": "text(conn.consumer_secret).trim()"}],
+  "auth": [
+    {
+      "type": "basic",
+      "username": "text(conn.consumer_key).trim()",
+      "password": "text(conn.consumer_secret).trim()"
+    }
+  ],
   "error_message": "cel.bind(m, get(body, 'message'), type(m) != string ? '' : (text(get(body, 'code')) == 'woocommerce_rest_authentication_error' && m.contains('write permission') ? 'This key can only read. Make a key with Read/Write permission under WooCommerce → Settings → Advanced → REST API.' : htmlText(m)))",
   "test": {
     "requests": [
@@ -230,6 +236,15 @@
             "description": "the most to list; 50 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
           }
         }
       },
@@ -276,6 +291,12 @@
                 },
                 "payment_method": {
                   "type": "string"
+                },
+                "placed_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
                 }
               }
             }
@@ -285,6 +306,13 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
@@ -295,7 +323,9 @@
         "placed_after": "",
         "placed_before": "",
         "oldest_first": false,
-        "max": 50
+        "max": 50,
+        "page": 0,
+        "modified_after": ""
       },
       "checks": [
         {
@@ -321,18 +351,20 @@
             "orderby": "'date'",
             "order": "input.oldest_first == true ? 'asc' : 'desc'",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "{'orders': r.list.items.map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'paid': get(o, 'date_paid'), 'total': get(o, 'total'), 'currency': get(o, 'currency'), 'customer_id': get(o, 'customer_id'), 'customer_name': first([joinPresent([get(o.billing, 'first_name'), get(o.billing, 'last_name')], ' ')]), 'email': first([get(o, 'billing.email')]), 'items_count': size(get(o, 'line_items', [])), 'payment_method': get(o, 'payment_method_title')}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'orders': r.list.items.map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'placed_gmt': get(o, 'date_created_gmt'), 'modified_gmt': get(o, 'date_modified_gmt'), 'paid': get(o, 'date_paid'), 'total': get(o, 'total'), 'currency': get(o, 'currency'), 'customer_id': get(o, 'customer_id'), 'customer_name': first([joinPresent([get(o.billing, 'first_name'), get(o.billing, 'last_name')], ' ')]), 'email': first([get(o, 'billing.email')]), 'items_count': size(get(o, 'line_items', [])), 'payment_method': get(o, 'payment_method_title')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_order": {
       "title": "Look at an order",
@@ -817,6 +849,11 @@
             "description": "the most to list; 50 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
           }
         }
       },
@@ -851,6 +888,9 @@
                 },
                 "paying": {
                   "type": "boolean"
+                },
+                "registered_gmt": {
+                  "type": "string"
                 }
               }
             }
@@ -860,13 +900,21 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
       "defaults": {
         "search": "",
         "email": "",
-        "max": 50
+        "max": 50,
+        "page": 0
       },
       "requests": [
         {
@@ -880,18 +928,18 @@
             "orderby": "'registered_date'",
             "order": "'desc'",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'paying': get(c, 'is_paying_customer') == true}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'registered_gmt': get(c, 'date_created_gmt'), 'paying': get(c, 'is_paying_customer') == true}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_customer": {
       "title": "Look at a customer",
@@ -1048,6 +1096,15 @@
             "description": "the most to list; 50 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
           }
         }
       },
@@ -1100,6 +1157,12 @@
                 },
                 "link": {
                   "type": "string"
+                },
+                "created_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
                 }
               }
             }
@@ -1109,6 +1172,13 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
@@ -1117,7 +1187,9 @@
         "sku": "",
         "status": "",
         "stock_status": "",
-        "max": 50
+        "max": 50,
+        "page": 0,
+        "modified_after": ""
       },
       "requests": [
         {
@@ -1132,18 +1204,20 @@
             "orderby": "'title'",
             "order": "'asc'",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "{'products': r.list.items.map(p, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'products': r.list.items.map(p, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink'), 'created_gmt': get(p, 'date_created_gmt'), 'modified_gmt': get(p, 'date_modified_gmt')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_product": {
       "title": "Look at a product",
@@ -1701,6 +1775,15 @@
             "description": "the most to list; 50 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
           }
         }
       },
@@ -1756,6 +1839,12 @@
                 },
                 "description": {
                   "type": "string"
+                },
+                "created_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
                 }
               }
             }
@@ -1765,12 +1854,21 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
       "defaults": {
         "search": "",
-        "max": 50
+        "max": 50,
+        "page": 0,
+        "modified_after": ""
       },
       "requests": [
         {
@@ -1780,18 +1878,20 @@
           "query": {
             "search": "text(input.search)",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "{'coupons': r.list.items.map(c, {'coupon_id': c.id, 'code': text(get(c, 'code')), 'discount_type': get(c, 'discount_type'), 'amount': get(c, 'amount'), 'expires': get(c, 'date_expires'), 'used': get(c, 'usage_count'), 'usage_limit': get(c, 'usage_limit'), 'usage_limit_per_person': get(c, 'usage_limit_per_user'), 'minimum_spend': get(c, 'minimum_amount'), 'free_shipping': get(c, 'free_shipping') == true, 'individual_use': get(c, 'individual_use') == true, 'description': text(get(c, 'description'))}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'coupons': r.list.items.map(c, {'coupon_id': c.id, 'code': text(get(c, 'code')), 'discount_type': get(c, 'discount_type'), 'amount': get(c, 'amount'), 'expires': get(c, 'date_expires'), 'created_gmt': get(c, 'date_created_gmt'), 'modified_gmt': get(c, 'date_modified_gmt'), 'used': get(c, 'usage_count'), 'usage_limit': get(c, 'usage_limit'), 'usage_limit_per_person': get(c, 'usage_limit_per_user'), 'minimum_spend': get(c, 'minimum_amount'), 'free_shipping': get(c, 'free_shipping') == true, 'individual_use': get(c, 'individual_use') == true, 'description': text(get(c, 'description'))}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_coupon": {
       "title": "Read a coupon",
@@ -2876,7 +2976,12 @@
       "top_products": "organisational",
       "packing_list": "organisational",
       "coupons": "organisational",
-      "reviews": "organisational"
+      "reviews": "organisational",
+      "placed_gmt": "organisational",
+      "modified_gmt": "organisational",
+      "created_gmt": "organisational",
+      "registered_gmt": "organisational",
+      "next_page": "organisational"
     },
     "kinds": {
       "customer_name": "name",
@@ -3065,10 +3170,8 @@
       "recorded only, no money is sent": "doar se înregistrează, nu se trimit bani",
       "Reason": "Motiv",
       "In stock": "În stoc",
-      "not tracked": "nu se urmărește",
       "Regular price": "Preț obișnuit",
       "Sale price": "Preț redus",
-      "no sale": "fără reducere",
       "Published": "Publicat",
       "Private": "Privat",
       "Pending review": "În așteptarea revizuirii",
@@ -3101,7 +3204,161 @@
       "Change a coupon": "Schimbă un cupon",
       "To undo it, change the coupon back to its earlier values.": "Ca să anulezi, schimbă cuponul înapoi la valorile de dinainte.",
       "never": "niciodată",
+      "Customers": "Clienți",
+      "Orders": "Comenzi",
+      "Products": "Produse",
+      "Coupons": "Cupoane",
+      "Total": "Total",
+      "Price": "Preț",
+      "Stock status": "Stare stoc",
+      "Stock quantity": "Cantitate în stoc",
+      "Customer": "Client",
+      "Times used": "Utilizări",
+      "no sale": "fără reducere",
+      "not tracked": "nu se urmărește",
       "none": "nicio limită"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Customers",
+        "action": "find_customers",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.customers",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "string(row.customer_id)",
+          "title": "row.customer_name != '' ? row.customer_name : (row.email != '' ? row.email : row.username)",
+          "email": "row.email",
+          "login": "row.username",
+          "created": "row.registered_gmt + 'Z'"
+        }
+      },
+      {
+        "kind": "order",
+        "label": "Orders",
+        "action": "find_orders",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.orders",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.order_id)",
+          "title": "'Order ' + row.number",
+          "state": "row.status",
+          "open": "row.status in ['pending', 'processing', 'on-hold']",
+          "created": "row.placed_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Total",
+            "value": "row.total + ' ' + row.currency"
+          }
+        ],
+        "links": [
+          {
+            "label": "Customer",
+            "kind": "person",
+            "value": "row.email"
+          }
+        ]
+      },
+      {
+        "kind": "product",
+        "label": "Products",
+        "action": "find_products",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.products",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.product_id)",
+          "title": "row.product != '' ? row.product : '(no name)'",
+          "state": "row.status",
+          "created": "row.created_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'",
+          "url": "row.link"
+        },
+        "facts": [
+          {
+            "label": "Price",
+            "value": "row.price"
+          },
+          {
+            "label": "Stock status",
+            "value": "row.stock_status"
+          },
+          {
+            "label": "Stock quantity",
+            "value": "row.manages_stock ? string(row.stock) : 'not tracked'"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Coupons",
+        "action": "list_coupons",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.coupons",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.coupon_id)",
+          "title": "row.code",
+          "created": "row.created_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'"
+        },
+        "facts": [
+          {
+            "label": "Discount",
+            "value": "row.amount + ' (' + row.discount_type + ')'"
+          },
+          {
+            "label": "Times used",
+            "value": "string(row.used)"
+          },
+          {
+            "label": "Expires",
+            "value": "row.expires != null ? row.expires : 'never'"
+          }
+        ]
+      }
+    ]
   }
 }

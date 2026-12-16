@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- incentru can now list your WooCommerce customers, orders, products and coupons on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- Find customers, Find orders, Find products and List coupons can read a long list one page of 100 at a time, and the last three can list only what changed after a date.
+
 ## 1.2.0
 
 - Lists, creates, changes and deletes coupons.
