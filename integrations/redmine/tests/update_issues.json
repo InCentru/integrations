@@ -1,0 +1,66 @@
+{
+  "action": "update_issues",
+  "input": {
+    "issue_ids": ["41", "42", "43"],
+    "status": "closed",
+    "assigned_to_id": "5",
+    "project": "operations",
+    "version_id": "7"
+  },
+  "connection": {"base_url": "{{target}}"},
+  "secrets": {"api_key": "test-key"},
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/issue_statuses.json",
+      "body": {"issue_statuses": [{"id": 1, "name": "New"}, {"id": 5, "name": "Closed", "is_closed": true}]}
+    },
+    {
+      "method": "GET",
+      "path": "/projects/operations.json",
+      "body": {"project": {"id": 2, "name": "Example Operations", "identifier": "operations"}}
+    },
+    {"method": "PUT", "path": "/issues/41.json", "status": 204},
+    {"method": "PUT", "path": "/issues/42.json", "status": 204},
+    {"method": "PUT", "path": "/issues/43.json", "status": 422, "body": {"errors": ["Assignee is invalid"]}},
+    {
+      "method": "GET",
+      "path": "/issues/41.json",
+      "body": {
+        "issue": {
+          "id": 41,
+          "project": {"id": 2, "name": "Example Operations"},
+          "status": {"id": 5, "name": "Closed"},
+          "assigned_to": {"id": 5, "name": "Ada Example"},
+          "fixed_version": {"id": 7, "name": "2.4"}
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/issues/42.json",
+      "body": {
+        "issue": {
+          "id": 42,
+          "project": {"id": 2, "name": "Example Operations"},
+          "status": {"id": 1, "name": "New"},
+          "assigned_to": {"id": 5, "name": "Ada Example"},
+          "fixed_version": {"id": 7, "name": "2.4"}
+        }
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "count": 1,
+      "/updated/0/issue_id": "41",
+      "/updated/0/status": "Closed",
+      "/updated/0/project": "Example Operations",
+      "/updated/0/version": "2.4",
+      "/failed/0/issue_id": "43",
+      "/failed/0/error": "Assignee is invalid",
+      "/failed/1/issue_id": "42",
+      "/failed/1/error": "Redmine did not change: status; the workflow, the role or the project does not allow it"
+    }
+  }
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- List, read, create and update a project's versions.
+- Change up to 100 issues at once: assign them, set their status, move them to another project, plan them for a version or add a note. Redmine quietly ignores changes it does not allow, so incentru reads each issue again and lists those that stayed as they were.
+- "List issues" can now list only open or closed issues, one project, one person, one version, or the issues nobody has changed since a date. It also says who has each issue and which version it is planned for.
+- Two new ready-made requests: find issues nobody has touched, and see what is left in a version.
+
 ## 1.3.0
 
 - incentru can now list your Redmine issues and projects on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
