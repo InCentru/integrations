@@ -10,7 +10,7 @@ Post messages in Mattermost, see channels, add or remove channel members, and ma
 
 Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -41,15 +41,17 @@ Key `mattermost`, declarative module, version 1.2.0, published by incentru. Capa
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so they cannot sign in. Their posts stay. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the user with the email address given. |
 | `list_channels` (List channels) | reads | Lists a team's public channels, a page at a time. |
+| `list_team_channels` (List channels of every team) | reads | Lists the public channels of every team the account belongs to, all pages. |
+| `list_users` (List users) | reads | Lists the users on the server, a page at a time. |
 | `post_message` (Post a message) | changes | Posts a message to a channel, or as a reply in a thread. |
 | `remove_from_channel` (Remove a user from a channel) | changes | Removes a user from a channel. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `display_name`, `email`, `first_name`, `last_name`, `name`
-- identifier: `channel_id`, `id`, `post_id`, `user_id`, `username`
+- identifier: `channel_id`, `id`, `post_id`, `team_id`, `user_id`, `username`
 - text: `purpose`
-- organisational: `added`, `deactivated`, `found`, `next_page`, `posted`, `removed`
+- organisational: `added`, `create_at`, `deactivated`, `delete_at`, `found`, `next_page`, `posted`, `removed`, `roles`, `team`, `type`, `update_at`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
