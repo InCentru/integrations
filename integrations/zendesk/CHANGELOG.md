@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- incentru can now list your Zendesk tickets, customers and agents, and help center articles on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- Three new requests, "List all tickets", "List all users" and "List all help articles", read the whole account page by page.
+
 ## 1.5.0
 
 - Searches tickets by status, assignee, group, tag, how long since they changed or words in them, and lists views, a view's tickets and the agent groups.
