@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Your AI can now list the open merge requests of a project or group, including those nobody has touched for a while, and the pipelines that failed since a day.
+- It can make a project public or private, after showing you what it is now. Making one public always waits for your approval.
+- It can show, add and remove the protection of a branch. Removing it always waits for your approval.
+- It can list a project's releases and publish a new one.
+- Listing projects can be limited to the public, internal or private ones.
+
 ## 1.3.0
 
 - incentru can now list the users, groups with their members, issues and projects of the groups and projects your account belongs to on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
