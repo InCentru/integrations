@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -1918,7 +1918,308 @@
         "archived": "organisational",
         "article_id": "organisational"
       }
-    }
+    },
+      "list_tickets": {
+        "title": "List all tickets",
+        "description": "Lists tickets one page at a time, oldest first, with the status, priority, requester and assignee of each. Use next_after to continue.",
+        "read_only": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "description": "the most tickets to list; 100 when empty",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "after": {
+              "type": "string",
+              "description": "to continue a list, the next_after of the previous answer"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "tickets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ticket_id": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "requester_id": {
+                    "type": "string"
+                  },
+                  "assignee_id": {
+                    "type": "string"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "created": {
+                    "type": "string"
+                  },
+                  "updated": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "count": {
+              "type": "integer"
+            },
+            "next_after": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "classes": {
+          "ticket_id": "identifier",
+          "subject": "text",
+          "status": "organisational",
+          "priority": "organisational",
+          "type": "organisational",
+          "requester_id": "identifier",
+          "assignee_id": "identifier",
+          "link": "organisational",
+          "next_after": "organisational"
+        },
+        "defaults": {
+          "max": 100,
+          "after": null
+        },
+        "requests": [
+          {
+            "name": "list",
+            "method": "GET",
+            "path": "'/tickets'",
+            "query": {
+              "page[size]": "page.size",
+              "page[after]": "page.index == 0 ? input.after : page.cursor"
+            },
+            "paginate": {
+              "type": "cursor",
+              "items": "objects(get(resp.body, 'tickets', []))",
+              "next": "get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+              "size": "math.least(int(input.max), 100)",
+              "limit": "math.least(int(input.max), 10000)"
+            }
+          }
+        ],
+        "output": "{'tickets': r.list.items.map(t, {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': get(t, 'status'), 'priority': get(t, 'priority'), 'type': get(t, 'type'), 'requester_id': text(get(t, 'requester_id', '')), 'assignee_id': present(get(t, 'assignee_id')) ? dyn(text(t.assignee_id)) : null, 'link': trimRight(text(conn.base_url), '/') + '/agent/tickets/' + text(get(t, 'id', '')), 'created': get(t, 'created_at'), 'updated': get(t, 'updated_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+      },
+      "list_users": {
+        "title": "List all users",
+        "description": "Lists the people in the account, agents and customers, one page at a time, with their role and whether they are suspended. Use next_after to continue.",
+        "read_only": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "description": "the most users to list; 100 when empty",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "after": {
+              "type": "string",
+              "description": "to continue a list, the next_after of the previous answer"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "users": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  },
+                  "suspended": {
+                    "type": "boolean"
+                  },
+                  "created": {
+                    "type": "string"
+                  },
+                  "updated": {
+                    "type": "string"
+                  },
+                  "last_active": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "count": {
+              "type": "integer"
+            },
+            "next_after": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "classes": {
+          "user_id": "identifier",
+          "name": "personal",
+          "email": "personal",
+          "last_active": "organisational",
+        "role": "organisational",
+          "suspended": "organisational",
+          "next_after": "organisational"
+        },
+        "defaults": {
+          "max": 100,
+          "after": null
+        },
+        "requests": [
+          {
+            "name": "list",
+            "method": "GET",
+            "path": "'/users'",
+            "query": {
+              "page[size]": "page.size",
+              "page[after]": "page.index == 0 ? input.after : page.cursor"
+            },
+            "paginate": {
+              "type": "cursor",
+              "items": "objects(get(resp.body, 'users', []))",
+              "next": "get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+              "size": "math.least(int(input.max), 100)",
+              "limit": "math.least(int(input.max), 10000)"
+            }
+          }
+        ],
+        "output": "{'users': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': get(u, 'name'), 'email': get(u, 'email'), 'role': get(u, 'role'), 'suspended': get(u, 'suspended', false), 'created': get(u, 'created_at'), 'updated': get(u, 'updated_at'), 'last_active': get(u, 'last_login_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+      },
+      "list_articles": {
+        "title": "List all help articles",
+        "description": "Lists the help center articles one page at a time, with whether each is a draft and when it last changed. Use next_after to continue.",
+        "read_only": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "description": "the most help articles to list; 100 when empty",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "after": {
+              "type": "string",
+              "description": "to continue a list, the next_after of the previous answer"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "articles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "article_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "author_id": {
+                    "type": "string"
+                  },
+                  "draft": {
+                    "type": "boolean"
+                  },
+                  "created": {
+                    "type": "string"
+                  },
+                  "updated": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "count": {
+              "type": "integer"
+            },
+            "next_after": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "classes": {
+          "article_id": "organisational",
+          "title": "text",
+          "link": "organisational",
+          "author_id": "identifier",
+          "draft": "organisational",
+          "next_after": "organisational"
+        },
+        "defaults": {
+          "max": 100,
+          "after": null
+        },
+        "requests": [
+          {
+            "name": "list",
+            "method": "GET",
+            "path": "'/help_center/articles'",
+            "query": {
+              "page[size]": "page.size",
+              "page[after]": "page.index == 0 ? input.after : page.cursor"
+            },
+            "paginate": {
+              "type": "cursor",
+              "items": "resp.status == 404 ? [] : objects(get(resp.body, 'articles', []))",
+              "next": "resp.status == 404 ? null : get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+              "size": "math.least(int(input.max), 100)",
+              "limit": "math.least(int(input.max), 10000)"
+            },
+            "ok_status": [
+              404
+            ]
+          }
+        ],
+        "output": "{'articles': r.list.items.map(a, {'article_id': text(get(a, 'id', '')), 'title': get(a, 'title'), 'link': get(a, 'html_url'), 'author_id': present(get(a, 'author_id')) ? dyn(text(a.author_id)) : null, 'draft': get(a, 'draft') == true, 'created': get(a, 'created_at'), 'updated': get(a, 'updated_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+      }
   },
   "checks": [
     {
@@ -2107,7 +2408,117 @@
       "Remove tags from tickets": "Elimină etichete de pe tichete",
       "List a view's tickets": "Listează tichetele unei vizualizări",
       "Undoing it removes these tags from every ticket, also from tickets that had them before.": "Anularea șterge aceste etichete de pe fiecare tichet, chiar și de pe tichetele care le aveau dinainte.",
-      "Undoing it adds these tags back to every ticket, also to tickets that did not have them.": "Anularea adaugă din nou aceste etichete pe fiecare tichet, chiar și pe tichetele care nu le aveau."
+      "Undoing it adds these tags back to every ticket, also to tickets that did not have them.": "Anularea adaugă din nou aceste etichete pe fiecare tichet, chiar și pe tichetele care nu le aveau.",
+      "List all tickets": "Listează toate tichetele",
+      "List all users": "Listează toți utilizatorii",
+      "List all help articles": "Listează toate articolele de ajutor",
+      "Customers and agents": "Clienți și agenți",
+      "Tickets": "Tichete",
+      "Articles": "Articole",
+      "Type": "Tip",
+      "Assigned to": "Atribuit lui",
+      "Author": "Autor"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Customers and agents",
+        "action": "list_users",
+        "input": {
+          "max": "10000"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.user_id",
+          "title": "row.name",
+          "email": "row.email",
+          "off": "row.suspended",
+          "admin": "row.role == 'admin'",
+          "roles": "[row.role]",
+          "created": "row.created",
+          "updated": "row.updated",
+          "last_sign_in": "row.last_active"
+        }
+      },
+      {
+        "kind": "ticket",
+        "label": "Tickets",
+        "action": "list_tickets",
+        "input": {
+          "max": "10000"
+        },
+        "rows": "out.tickets",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.ticket_id",
+          "title": "row.subject",
+          "state": "row.status",
+          "open": "!(row.status in ['solved', 'closed'])",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.link"
+        },
+        "facts": [
+          {
+            "label": "Priority",
+            "value": "row.priority"
+          },
+          {
+            "label": "Type",
+            "value": "row.type"
+          }
+        ],
+        "links": [
+          {
+            "label": "Requester",
+            "kind": "person",
+            "value": "row.requester_id"
+          },
+          {
+            "label": "Assigned to",
+            "kind": "person",
+            "value": "row.assignee_id"
+          }
+        ]
+      },
+      {
+        "kind": "page",
+        "label": "Articles",
+        "action": "list_articles",
+        "input": {
+          "max": "10000"
+        },
+        "rows": "out.articles",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.article_id",
+          "title": "row.title",
+          "state": "row.draft ? 'draft' : 'published'",
+          "open": "row.draft",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.link"
+        },
+        "links": [
+          {
+            "label": "Author",
+            "kind": "person",
+            "value": "row.author_id"
+          }
+        ]
+      }
+    ]
   }
 }

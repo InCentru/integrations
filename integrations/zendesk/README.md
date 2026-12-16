@@ -10,7 +10,7 @@ Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -45,8 +45,11 @@ Key `zendesk`, declarative module, version 1.5.0, published by incentru. Capabil
 | `get_article` (Read a help article) | reads | Gives one help center article with its text. |
 | `get_job` (Check a background job) | reads | Says whether a job Zendesk runs in the background, such as assigning, tagging or merging tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and assignee. |
+| `list_articles` (List all help articles) | reads | Lists the help center articles one page at a time, with whether each is a draft and when it last changed. Use next_after to continue. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_macros` (List macros) | reads | Lists the active macros: saved sets of changes and replies agents apply to tickets. |
+| `list_tickets` (List all tickets) | reads | Lists tickets one page at a time, oldest first, with the status, priority, requester and assignee of each. Use next_after to continue. |
+| `list_users` (List all users) | reads | Lists the people in the account, agents and customers, one page at a time, with their role and whether they are suspended. Use next_after to continue. |
 | `list_views` (List views) | reads | Lists the active ticket views the connection's account can see, such as Your unsolved tickets. |
 | `merge_tickets` (Merge tickets) | changes | Merges up to 5 tickets into another ticket: their comments are copied to it as a private note and they are closed. Merging can't be undone. The result is a job; Check a background job says when it is done. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the ratings requesters gave solved tickets, newest first, with their comment and reason. Needs customer satisfaction turned on in Zendesk. |
@@ -62,9 +65,9 @@ Key `zendesk`, declarative module, version 1.5.0, published by incentru. Capabil
 **Privacy defaults** on this connector's connections
 
 - personal: `assignee_email`, `assignee_name`, `email`, `name`, `requester_email`, `requester_name`
-- identifier: `assignee_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
+- identifier: `assignee_id`, `author_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
 - text: `body`, `changes`, `comment`, `description`, `error`, `message`, `reason`, `snippet`, `subject`, `tags`, `title`
-- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `link`, `locale`, `macro_id`, `more`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `suspended`, `view_id`
+- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `status`, `suspended`, `type`, `view_id`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`
