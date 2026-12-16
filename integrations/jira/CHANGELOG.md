@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- Change up to 100 issues at once: assign them, move them to another status, or set their fix version. The result lists every issue Jira refused, with the reason.
+- Move issues to another project, and check how far the move is. The account needs Jira's global permission Make bulk changes for it.
+- List, read, create and release a project's versions.
+- Searching issues now also gives their fix versions.
+- Two new ready-made requests: find issues nobody has touched, and write release notes for a version.
+
 ## 1.4.0
 
 - incentru can now list your Jira issues and projects on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.

@@ -1,0 +1,53 @@
+{
+  "action": "transition_issues",
+  "input": {"issue_keys": ["EX-1", "EX-2", "EX-3", "EX-4"], "transition": "done"},
+  "connection": {"base_url": "{{target}}", "email": "incentru@example.org"},
+  "secrets": {"api_token": "test-token"},
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/rest/api/2/issue/EX-1/transitions",
+      "body": {
+        "transitions": [
+          {"id": "21", "name": "Finish", "to": {"name": "Done"}},
+          {"id": "11", "name": "Start", "to": {"name": "In Progress"}}
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/api/2/issue/EX-2/transitions",
+      "body": {"transitions": [{"id": "31", "name": "Reopen", "to": {"name": "To Do"}}]}
+    },
+    {
+      "method": "GET",
+      "path": "/rest/api/2/issue/EX-3/transitions",
+      "body": {"transitions": [{"id": "41", "name": "Done", "to": {"name": "Closed"}}]}
+    },
+    {
+      "method": "GET",
+      "path": "/rest/api/2/issue/EX-4/transitions",
+      "status": 404,
+      "body": {"errorMessages": ["Issue does not exist or you do not have permission to see it."], "errors": {}}
+    },
+    {"method": "POST", "path": "/rest/api/2/issue/EX-1/transitions", "status": 204},
+    {
+      "method": "POST",
+      "path": "/rest/api/2/issue/EX-3/transitions",
+      "status": 400,
+      "body": {"errorMessages": [], "errors": {"resolution": "Resolution is required."}}
+    }
+  ],
+  "expect": {
+    "output": {
+      "count": 1,
+      "/moved/0/issue_key": "EX-1",
+      "/moved/0/status": "Done",
+      "/failed/0/issue_key": "EX-4",
+      "/failed/1/issue_key": "EX-2",
+      "/failed/1/error": "the issue does not offer done now; it offers: Reopen",
+      "/failed/2/issue_key": "EX-3",
+      "/failed/2/error": "resolution: Resolution is required."
+    }
+  }
+}

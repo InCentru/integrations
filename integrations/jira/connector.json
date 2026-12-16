@@ -4,10 +4,10 @@
   "language": 5,
   "key": "jira",
   "name": "Jira",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "issues",
-  "description": "Create, find and read Jira issues, comment on them, assign them and move them along.",
+  "description": "Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#jira",
   "logo": "logo.svg",
   "connection": {
@@ -56,6 +56,7 @@
     ],
     "setup": [
       "Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.",
+      "To move issues to another project, also give the account the global permission Make bulk changes (Jira settings → System → Global permissions). To create or release versions, it needs the permission Administer projects in the project.",
       "Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).",
       "Click Create API token, type incentru as the name, choose when it expires and click Create.",
       "Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site."
@@ -277,7 +278,7 @@
     },
     "search_issues": {
       "title": "Search issues",
-      "description": "Finds issues with a JQL query, a page at a time.",
+      "description": "Finds issues with a JQL query, a page at a time. Relative dates work, such as updated <= -30d AND statusCategory != Done ORDER BY updated ASC for open issues nobody has touched for 30 days.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -310,7 +311,8 @@
                 "project": {"type": "string"},
                 "status_category": {"type": "string"},
                 "created": {"type": "string"},
-                "updated": {"type": "string"}
+                "updated": {"type": "string"},
+                "fix_versions": {"type": "array", "items": {"type": "string"}}
               }
             }
           },
@@ -318,7 +320,7 @@
           "count": {"type": "integer"}
         }
       },
-      "classes": {"key": "identifier", "id": "identifier", "issue_type": "organisational", "assignee": "personal", "assignee_email": "personal", "assignee_account_id": "identifier", "reporter": "personal", "reporter_email": "personal", "reporter_account_id": "identifier", "project": "identifier", "status_category": "organisational", "created": "organisational", "updated": "organisational"},
+      "classes": {"key": "identifier", "id": "identifier", "issue_type": "organisational", "assignee": "personal", "assignee_email": "personal", "assignee_account_id": "identifier", "reporter": "personal", "reporter_email": "personal", "reporter_account_id": "identifier", "project": "identifier", "status_category": "organisational", "created": "organisational", "updated": "organisational", "fix_versions": "organisational"},
       "defaults": {"max_results": 50, "next_page_token": null},
       "require": ["jql"],
       "requests": [
@@ -330,11 +332,11 @@
             "jql": "input.jql",
             "maxResults": "int(input.max_results)",
             "nextPageToken": "input.next_page_token",
-            "fields": "'summary,status,assignee,issuetype,reporter,project,created,updated'"
+            "fields": "'summary,status,assignee,issuetype,reporter,project,created,updated,fixVersions'"
           }
         }
       ],
-      "output": "cel.bind(iss, objects(get(r.search.body, 'issues', [])), {'issues': iss.map(i, {'key': get(i, 'key'), 'id': get(i, 'id'), 'summary': get(i, 'fields.summary'), 'status': get(i, 'fields.status.name'), 'issue_type': get(i, 'fields.issuetype.name'), 'assignee': get(i, 'fields.assignee.displayName'), 'assignee_email': get(i, 'fields.assignee.emailAddress'), 'assignee_account_id': get(i, 'fields.assignee.accountId'), 'reporter': get(i, 'fields.reporter.displayName'), 'reporter_email': get(i, 'fields.reporter.emailAddress'), 'reporter_account_id': get(i, 'fields.reporter.accountId'), 'project': get(i, 'fields.project.key'), 'status_category': get(i, 'fields.status.statusCategory.key'), 'created': get(i, 'fields.created'), 'updated': get(i, 'fields.updated')}), 'next_page_token': get(r.search.body, 'nextPageToken'), 'count': size(iss)})"
+      "output": "cel.bind(iss, objects(get(r.search.body, 'issues', [])), {'issues': iss.map(i, {'key': get(i, 'key'), 'id': get(i, 'id'), 'summary': get(i, 'fields.summary'), 'status': get(i, 'fields.status.name'), 'issue_type': get(i, 'fields.issuetype.name'), 'assignee': get(i, 'fields.assignee.displayName'), 'assignee_email': get(i, 'fields.assignee.emailAddress'), 'assignee_account_id': get(i, 'fields.assignee.accountId'), 'reporter': get(i, 'fields.reporter.displayName'), 'reporter_email': get(i, 'fields.reporter.emailAddress'), 'reporter_account_id': get(i, 'fields.reporter.accountId'), 'project': get(i, 'fields.project.key'), 'status_category': get(i, 'fields.status.statusCategory.key'), 'created': get(i, 'fields.created'), 'updated': get(i, 'fields.updated'), 'fix_versions': objects(get(i, 'fields.fixVersions', [])).map(x, text(get(x, 'name')))}), 'next_page_token': get(r.search.body, 'nextPageToken'), 'count': size(iss)})"
     },
     "list_projects": {
       "title": "List projects",
@@ -456,6 +458,626 @@
         }
       ],
       "output": "cel.bind(us, objects(r.find.body), {'users': us.map(u, {'account_id': get(u, 'accountId'), 'display_name': get(u, 'displayName'), 'email': get(u, 'emailAddress'), 'active': get(u, 'active')}), 'found': size(us) > 0, 'count': size(us)})"
+    },
+    "assign_issues": {
+      "title": "Assign several issues",
+      "description": "Assigns up to 100 issues to one person, or removes their assignee when no account is given. The result lists the issues Jira refused, with the reason.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_keys": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the issue keys, such as EX-123, at most 100; search_issues finds them"
+          },
+          "account_id": {
+            "type": "string",
+            "description": "the account id of the assignee, as find_user gives it; empty to unassign"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "done": {"type": "array", "items": {"type": "string"}},
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"issue_key": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "done": "identifier",
+        "failed": "organisational",
+        "issue_key": "identifier",
+        "error": "text",
+        "count": "organisational"
+      },
+      "defaults": {"issue_keys": null, "account_id": null},
+      "checks": [
+        {
+          "if": "type(input.issue_keys) != list || size(input.issue_keys) == 0 || size(input.issue_keys) > 100",
+          "error": "'Give between 1 and 100 issue keys.'"
+        },
+        {
+          "if": "input.issue_keys.exists(k, !text(k).matches('^([A-Za-z][A-Za-z0-9_]*-[0-9]+|[0-9]+)$'))",
+          "error": "'An issue key looks like EX-123.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "assign",
+          "for_each": "input.issue_keys",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "PUT",
+          "path": "'/issue/' + seg(text(item)) + '/assignee'",
+          "json": "{'accountId': present(input.account_id) ? dyn(text(input.account_id)) : null}",
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.assign) > 0 && r.assign.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Jira refused every issue. Check the email and token, and that the account may assign issues in their projects. ' + cel.bind(e, joinPresent(asList(get(r.assign[0].body, 'errorMessages', [])) + obj(get(r.assign[0].body, 'errors')).map(k, k + ': ' + text(r.assign[0].body.errors[k])), '; '), e != '' ? e : 'status ' + string(r.assign[0].status))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ok, r.assign.filter(x, x.status >= 200 && x.status < 300), {'done': ok.map(x, text(x.item)), 'failed': r.assign.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_key': text(x.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errorMessages', [])) + obj(get(x.body, 'errors')).map(k, k + ': ' + text(x.body.errors[k])), '; '), e != '' ? e : 'status ' + string(x.status))}) + input.issue_keys.filter(k, !r.assign.exists(x, text(x.item) == text(k))).map(k, {'issue_key': text(k), 'error': 'no answer from Jira'}), 'count': size(ok)})",
+      "preview": {
+        "read": "search_issues",
+        "input": "{'jql': 'key in (' + joinPresent(input.issue_keys.map(k, text(k)), ', ') + ')', 'max_results': 100}",
+        "target": "size(input.issue_keys) == 1 ? text(input.issue_keys[0]) : string(size(input.issue_keys)) + ' issues'",
+        "rows": "before == null ? [{'field': 'Assignee', 'before': '', 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'}] : objects(get(before, 'issues', [])).map(i, {'field': text(get(i, 'key')), 'before': text(get(i, 'assignee', 'Unassigned')), 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'})"
+      },
+      "undo_note": "Assign the issues back to undo it. Each issue's history in Jira shows who had it before."
+    },
+    "transition_issues": {
+      "title": "Move several issues to another status",
+      "description": "Moves up to 100 issues through a workflow step, given by the step's name or by the name of the status it leads to, such as Done. Ids are not accepted, because each workflow has its own. An issue that does not offer the step, or whose step asks for more fields, is listed under failed with the reason.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_keys": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the issue keys, such as EX-123, at most 100; search_issues finds them"
+          },
+          "transition": {
+            "type": "string",
+            "description": "the step's name or the status to reach, such as Done; list_transitions shows an issue's choices"
+          }
+        },
+        "required": ["transition"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"issue_key": {"type": "string"}, "status": {"type": "string"}}}
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"issue_key": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "failed": "organisational",
+        "issue_key": "identifier",
+        "error": "text",
+        "count": "organisational",
+        "moved": "organisational",
+        "status": "organisational"
+      },
+      "defaults": {"issue_keys": null},
+      "require": ["transition"],
+      "checks": [
+        {
+          "if": "type(input.issue_keys) != list || size(input.issue_keys) == 0 || size(input.issue_keys) > 100",
+          "error": "'Give between 1 and 100 issue keys.'"
+        },
+        {
+          "if": "input.issue_keys.exists(k, !text(k).matches('^([A-Za-z][A-Za-z0-9_]*-[0-9]+|[0-9]+)$'))",
+          "error": "'An issue key looks like EX-123.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "t",
+          "for_each": "input.issue_keys",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/issue/' + seg(text(item)) + '/transitions'",
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.t) > 0 && r.t.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Jira refused every issue. Check the email and token, and that the account can open these issues. ' + cel.bind(e, joinPresent(asList(get(r.t[0].body, 'errorMessages', [])) + obj(get(r.t[0].body, 'errors')).map(k, k + ': ' + text(r.t[0].body.errors[k])), '; '), e != '' ? e : 'status ' + string(r.t[0].status))"
+            }
+          ]
+        },
+        {
+          "name": "go",
+          "for_each": "r.t.filter(x, size((objects(get(x.body, 'transitions', [])).filter(t, text(get(t, 'name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()) + objects(get(x.body, 'transitions', [])).filter(t, text(get(t, 'to.name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()))) > 0)",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "POST",
+          "path": "'/issue/' + seg(text(item.item)) + '/transitions'",
+          "json": "{'transition': {'id': text(get((objects(get(item.body, 'transitions', [])).filter(t, text(get(t, 'name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()) + objects(get(item.body, 'transitions', [])).filter(t, text(get(t, 'to.name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()))[0], 'id'))}}",
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.go) > 0 && r.go.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Jira refused every issue. Check the email and token, and that the account may transition issues in their projects. ' + cel.bind(e, joinPresent(asList(get(r.go[0].body, 'errorMessages', [])) + obj(get(r.go[0].body, 'errors')).map(k, k + ': ' + text(r.go[0].body.errors[k])), '; '), e != '' ? e : 'status ' + string(r.go[0].status))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ok, r.go.filter(x, x.status >= 200 && x.status < 300), {'moved': ok.map(x, {'issue_key': text(x.item.item), 'status': text(get((objects(get(x.item.body, 'transitions', [])).filter(t, text(get(t, 'name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()) + objects(get(x.item.body, 'transitions', [])).filter(t, text(get(t, 'to.name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()))[0], 'to.name'))}), 'failed': r.t.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_key': text(x.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errorMessages', [])) + obj(get(x.body, 'errors')).map(k, k + ': ' + text(x.body.errors[k])), '; '), e != '' ? e : 'status ' + string(x.status))}) + r.t.filter(x, x.status >= 200 && x.status < 300 && size((objects(get(x.body, 'transitions', [])).filter(t, text(get(t, 'name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()) + objects(get(x.body, 'transitions', [])).filter(t, text(get(t, 'to.name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()))) == 0).map(x, {'issue_key': text(x.item), 'error': 'the issue does not offer ' + text(input.transition) + ' now; it offers: ' + joinPresent(objects(get(x.body, 'transitions', [])).map(t, get(t, 'name')), ', ')}) + r.go.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_key': text(x.item.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errorMessages', [])) + obj(get(x.body, 'errors')).map(k, k + ': ' + text(x.body.errors[k])), '; '), e != '' ? e : 'status ' + string(x.status))}) + input.issue_keys.filter(k, !r.t.exists(x, text(x.item) == text(k)) || (r.t.exists(x, text(x.item) == text(k) && size((objects(get(x.body, 'transitions', [])).filter(t, text(get(t, 'name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()) + objects(get(x.body, 'transitions', [])).filter(t, text(get(t, 'to.name')).trim().lowerAscii() == text(input.transition).trim().lowerAscii()))) > 0) && !r.go.exists(x, text(x.item.item) == text(k)))).map(k, {'issue_key': text(k), 'error': 'no answer from Jira'}), 'count': size(ok)})",
+      "preview": {
+        "read": "search_issues",
+        "input": "{'jql': 'key in (' + joinPresent(input.issue_keys.map(k, text(k)), ', ') + ')', 'max_results': 100}",
+        "target": "size(input.issue_keys) == 1 ? text(input.issue_keys[0]) : string(size(input.issue_keys)) + ' issues'",
+        "rows": "before == null ? [{'field': 'Status', 'before': '', 'after': text(input.transition)}] : objects(get(before, 'issues', [])).map(i, {'field': text(get(i, 'key')), 'before': text(get(i, 'status')), 'after': text(input.transition)})"
+      },
+      "undo_note": "Move the issues back to their earlier status to undo it, if the workflow allows that move. Each issue's history in Jira shows the status it had."
+    },
+    "move_issues": {
+      "title": "Move issues to another project",
+      "description": "Starts moving up to 100 issues to another project. All of them get the one issue type given, their subtasks move along, their keys change, and a status the new project does not have becomes its first status. Fields the new project requires keep the value each issue already has; an issue without one is not moved. This only starts the move: get_bulk_task, with the task_id returned, says when it is done and which issues failed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_keys": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the issue keys, such as EX-123, at most 100; search_issues finds them"
+          },
+          "project_key": {"type": "string", "description": "the key of the project to move them to, such as OPS"},
+          "issue_type": {
+            "type": "string",
+            "description": "the issue type they get there, such as Task; a subtask type is not accepted"
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "send Jira's notification about the move to the people following the issues; true when empty"
+          }
+        },
+        "required": ["project_key", "issue_type"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {"type": "string"},
+          "started": {"type": "boolean"},
+          "project_key": {"type": "string"},
+          "issue_type": {"type": "string"}
+        }
+      },
+      "classes": {
+        "task_id": "identifier",
+        "started": "organisational",
+        "project_key": "identifier",
+        "issue_type": "organisational"
+      },
+      "defaults": {"issue_keys": null, "notify": true},
+      "require": ["project_key", "issue_type"],
+      "checks": [
+        {
+          "if": "type(input.issue_keys) != list || size(input.issue_keys) == 0 || size(input.issue_keys) > 100",
+          "error": "'Give between 1 and 100 issue keys.'"
+        },
+        {
+          "if": "input.issue_keys.exists(k, !text(k).matches('^([A-Za-z][A-Za-z0-9_]*-[0-9]+|[0-9]+)$'))",
+          "error": "'An issue key looks like EX-123.'"
+        }
+      ],
+      "vars": [{"name": "v3", "expr": "true"}],
+      "requests": [
+        {
+          "name": "p",
+          "method": "GET",
+          "path": "'/project/' + seg(input.project_key)",
+          "after": [
+            {
+              "if": "!objects(get(r.p.body, 'issueTypes', [])).exists(t, text(get(t, 'name')).lowerAscii() == text(input.issue_type).lowerAscii() && get(t, 'subtask') != true)",
+              "code": "not_found",
+              "error": "'the project has no issue type called ' + text(input.issue_type) + ' that issues can move to: it has ' + joinPresent(objects(get(r.p.body, 'issueTypes', [])).filter(t, get(t, 'subtask') != true).map(t, get(t, 'name')), ', ')"
+            }
+          ]
+        },
+        {
+          "name": "move",
+          "method": "POST",
+          "path": "'/bulk/issues/move'",
+          "json": "{'sendBulkNotification': input.notify != false, 'targetToSourcesMapping': {text(get(r.p.body, 'key')) + ',' + text(get(objects(get(r.p.body, 'issueTypes', [])).filter(t, text(get(t, 'name')).lowerAscii() == text(input.issue_type).lowerAscii() && get(t, 'subtask') != true)[0], 'id')): {'issueIdsOrKeys': input.issue_keys.map(k, text(k)), 'inferFieldDefaults': true, 'inferStatusDefaults': true, 'inferSubtaskTypeDefault': true, 'inferClassificationDefaults': true}}}",
+          "ok_status": [400, 401, 403],
+          "after": [
+            {
+              "if": "r.move.status == 401 || r.move.status == 403",
+              "code": "permission_denied",
+              "error": "'The account may not move these issues. It needs the global permission Make bulk changes, Move issues in the project they leave and Create issues in the project they go to. ' + cel.bind(e, joinPresent(asList(get(r.move.body, 'errorMessages', [])) + obj(get(r.move.body, 'errors')).map(k, k + ': ' + text(r.move.body.errors[k])), '; '), e != '' ? e : 'status ' + string(r.move.status))"
+            },
+            {
+              "if": "r.move.status == 400",
+              "error": "'Jira did not start the move. Check that the issues exist and that the account has the global permission Make bulk changes, Move issues in the project they leave and Create issues in the project they go to. ' + cel.bind(e, joinPresent(asList(get(r.move.body, 'errorMessages', [])) + obj(get(r.move.body, 'errors')).map(k, k + ': ' + text(r.move.body.errors[k])), '; '), e != '' ? e : 'status ' + string(r.move.status))"
+            }
+          ]
+        }
+      ],
+      "output": "{'task_id': text(get(r.move.body, 'taskId')), 'started': true, 'project_key': get(r.p.body, 'key'), 'issue_type': text(input.issue_type)}",
+      "preview": {
+        "read": "search_issues",
+        "input": "{'jql': 'key in (' + joinPresent(input.issue_keys.map(k, text(k)), ', ') + ')', 'max_results': 100}",
+        "target": "size(input.issue_keys) == 1 ? text(input.issue_keys[0]) : string(size(input.issue_keys)) + ' issues'",
+        "rows": "(before == null ? [{'field': 'Project', 'before': '', 'after': text(input.project_key)}] : objects(get(before, 'issues', [])).map(i, {'field': text(get(i, 'key')), 'before': text(get(i, 'project')), 'after': text(input.project_key)})) + [{'field': 'Type', 'before': '', 'after': text(input.issue_type)}, {'field': 'Notification', 'before': '', 'after': input.notify == false ? 'not sent' : 'sent'}]"
+      },
+      "undo_note": "You can move the issues back, but they get new keys, and their earlier type, status and field values may not come back."
+    },
+    "get_bulk_task": {
+      "title": "Check a move between projects",
+      "description": "Says how far a move started by move_issues is: its status (ENQUEUED, RUNNING, COMPLETE, FAILED, CANCEL_REQUESTED, CANCELLED or DEAD), the ids of the issues done and those that failed, with the reasons. COMPLETE only means it has finished: look at failed and inaccessible too. Jira keeps this for 14 days.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"task_id": {"type": "string", "description": "the task_id move_issues returned"}},
+        "required": ["task_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {"type": "string"},
+          "status": {"type": "string"},
+          "progress": {"type": "integer"},
+          "total": {"type": "integer"},
+          "processed": {"type": "array", "items": {"type": "string"}},
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"issue_id": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "inaccessible": {
+            "type": "integer",
+            "description": "how many of the issues do not exist or cannot be seen by the account"
+          }
+        }
+      },
+      "classes": {
+        "task_id": "identifier",
+        "status": "organisational",
+        "progress": "organisational",
+        "total": "organisational",
+        "processed": "identifier",
+        "failed": "organisational",
+        "issue_id": "identifier",
+        "error": "text",
+        "inaccessible": "organisational"
+      },
+      "require": ["task_id"],
+      "vars": [{"name": "v3", "expr": "true"}],
+      "requests": [{"name": "q", "method": "GET", "path": "'/bulk/queue/' + seg(input.task_id)"}],
+      "output": "cel.bind(f, obj(get(r.q.body, 'failedAccessibleIssues')), {'task_id': text(get(r.q.body, 'taskId', input.task_id)), 'status': get(r.q.body, 'status'), 'progress': get(r.q.body, 'progressPercent'), 'total': get(r.q.body, 'totalIssueCount'), 'processed': asList(get(r.q.body, 'processedAccessibleIssues')).map(i, text(i)), 'failed': f.map(k, {'issue_id': k, 'error': joinPresent(asList(f[k]), '; ')}), 'inaccessible': get(r.q.body, 'invalidOrInaccessibleIssueCount', 0)})"
+    },
+    "list_versions": {
+      "title": "List a project's versions",
+      "description": "Lists a project's versions (releases) with their dates and whether they are released, archived or overdue, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_key": {"type": "string", "description": "the project key, such as EX"},
+          "status": {"type": "string", "description": "released, unreleased or archived; all when empty"},
+          "query": {"type": "string", "description": "only versions whose name or description contains this text"},
+          "max_results": {"type": "integer", "description": "how many versions to return; 50 when empty"},
+          "start_at": {"type": "integer", "description": "the next_start of the previous page; 0 when empty"}
+        },
+        "required": ["project_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version_id": {"type": "string"},
+                "version_name": {"type": "string"},
+                "description": {"type": "string"},
+                "released": {"type": "boolean"},
+                "archived": {"type": "boolean"},
+                "start_date": {"type": "string"},
+                "release_date": {"type": "string"},
+                "overdue": {"type": "boolean"}
+              }
+            }
+          },
+          "next_start": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "version_id": "identifier",
+        "version_name": "organisational",
+        "description": "text",
+        "released": "organisational",
+        "archived": "organisational",
+        "start_date": "organisational",
+        "release_date": "organisational",
+        "overdue": "organisational",
+        "next_start": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"status": null, "query": null, "max_results": 50, "start_at": 0},
+      "require": ["project_key"],
+      "checks": [
+        {
+          "if": "present(input.status) && !(text(input.status) in ['released', 'unreleased', 'archived'])",
+          "error": "'The status is released, unreleased or archived.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/project/' + seg(input.project_key) + '/version'",
+          "query": {
+            "startAt": "int(input.start_at)",
+            "maxResults": "int(input.max_results)",
+            "status": "input.status",
+            "query": "input.query"
+          }
+        }
+      ],
+      "output": "cel.bind(vs, objects(get(r.list.body, 'values', [])), {'versions': vs.map(x, {'version_id': text(get(x, 'id')), 'version_name': get(x, 'name'), 'description': get(x, 'description'), 'released': get(x, 'released', false), 'archived': get(x, 'archived', false), 'start_date': get(x, 'startDate'), 'release_date': get(x, 'releaseDate'), 'overdue': get(x, 'overdue', false)}), 'next_start': get(r.list.body, 'isLast', true) == true ? null : dyn(int(input.start_at) + size(vs)), 'count': size(vs)})"
+    },
+    "get_version": {
+      "title": "Get a version",
+      "description": "Reads a version (release) of a project, with how many issues have it as fix version and how many of those are not resolved yet.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"version_id": {"type": "string", "description": "the version's id, from list_versions"}},
+        "required": ["version_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "version_id": {"type": "string"},
+          "version_name": {"type": "string"},
+          "description": {"type": "string"},
+          "released": {"type": "boolean"},
+          "archived": {"type": "boolean"},
+          "start_date": {"type": "string"},
+          "release_date": {"type": "string"},
+          "overdue": {"type": "boolean"},
+          "issues": {"type": "integer"},
+          "unresolved": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "version_id": "identifier",
+        "version_name": "organisational",
+        "description": "text",
+        "released": "organisational",
+        "archived": "organisational",
+        "start_date": "organisational",
+        "release_date": "organisational",
+        "overdue": "organisational",
+        "issues": "organisational",
+        "unresolved": "organisational"
+      },
+      "require": ["version_id"],
+      "requests": [
+        {"name": "get", "method": "GET", "path": "'/version/' + seg(input.version_id)"},
+        {"name": "left", "method": "GET", "path": "'/version/' + seg(input.version_id) + '/unresolvedIssueCount'"}
+      ],
+      "output": "{'version_id': text(get(r.get.body, 'id')), 'version_name': get(r.get.body, 'name'), 'description': get(r.get.body, 'description'), 'released': get(r.get.body, 'released', false), 'archived': get(r.get.body, 'archived', false), 'start_date': get(r.get.body, 'startDate'), 'release_date': get(r.get.body, 'releaseDate'), 'overdue': get(r.get.body, 'overdue', false), 'issues': get(r.left.body, 'issuesCount'), 'unresolved': get(r.left.body, 'issuesUnresolvedCount')}"
+    },
+    "create_version": {
+      "title": "Create a version",
+      "description": "Creates an unreleased version (release) in a project, which issues can then have as fix version.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_key": {"type": "string", "description": "the project key, such as EX"},
+          "name": {"type": "string", "description": "the version's name, such as 2.4"},
+          "description": {"type": "string", "description": "what the version is about"},
+          "start_date": {"type": "string", "description": "when work on it starts, such as 2026-12-01"},
+          "release_date": {"type": "string", "description": "when it is planned to be released, such as 2026-12-31"}
+        },
+        "required": ["project_key", "name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "version_id": {"type": "string"},
+          "version_name": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"version_id": "identifier", "version_name": "organisational", "created": "organisational"},
+      "defaults": {"description": null, "start_date": null, "release_date": null},
+      "require": ["project_key", "name"],
+      "checks": [
+        {
+          "if": "present(input.start_date) && !text(input.start_date).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the start date as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "present(input.release_date) && !text(input.release_date).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the release date as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {"name": "p", "method": "GET", "path": "'/project/' + seg(input.project_key)"},
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/version'",
+          "json": "compact({'projectId': int(text(get(r.p.body, 'id'))), 'name': input.name, 'description': present(input.description) ? input.description : null, 'startDate': present(input.start_date) ? input.start_date : null, 'releaseDate': present(input.release_date) ? input.release_date : null})"
+        }
+      ],
+      "output": "{'version_id': text(get(r.create.body, 'id')), 'version_name': get(r.create.body, 'name'), 'created': true}",
+      "preview": {
+        "target": "text(input.project_key) + ': ' + text(input.name)",
+        "rows": "(present(input.start_date) ? [{'field': 'Start date', 'before': '', 'after': text(input.start_date)}] : []) + (present(input.release_date) ? [{'field': 'Release date', 'before': '', 'after': text(input.release_date)}] : [])"
+      },
+      "undo_note": "Delete the version in Jira, under the project's Releases, to undo it."
+    },
+    "release_version": {
+      "title": "Release a version",
+      "description": "Marks a version as released, or as not released again when released is false. Its issues do not change, not even the unresolved ones; get_version says how many are left.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "version_id": {"type": "string", "description": "the version's id, from list_versions"},
+          "release_date": {
+            "type": "string",
+            "description": "the release date, such as 2026-12-31; keeps the version's date when empty"
+          },
+          "released": {"type": "boolean", "description": "false to mark it as not released; true when empty"}
+        },
+        "required": ["version_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "version_id": {"type": "string"},
+          "version_name": {"type": "string"},
+          "released": {"type": "boolean"},
+          "release_date": {"type": "string"}
+        }
+      },
+      "classes": {
+        "version_id": "identifier",
+        "version_name": "organisational",
+        "released": "organisational",
+        "release_date": "organisational"
+      },
+      "defaults": {"release_date": null, "released": true},
+      "require": ["version_id"],
+      "checks": [
+        {
+          "if": "present(input.release_date) && !text(input.release_date).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the release date as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "put",
+          "method": "PUT",
+          "path": "'/version/' + seg(input.version_id)",
+          "json": "compact({'released': input.released != false, 'releaseDate': present(input.release_date) ? input.release_date : null})"
+        }
+      ],
+      "output": "{'version_id': text(get(r.put.body, 'id')), 'version_name': get(r.put.body, 'name'), 'released': get(r.put.body, 'released'), 'release_date': get(r.put.body, 'releaseDate')}",
+      "preview": {
+        "read": "get_version",
+        "input": "{'version_id': input.version_id}",
+        "target": "before == null ? text(input.version_id) : text(get(before, 'version_name', input.version_id))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : (get(before, 'released') == true ? 'released' : 'not released'), 'after': input.released == false ? 'not released' : 'released'}] + (present(input.release_date) ? [{'field': 'Release date', 'before': text(get(before, 'release_date')), 'after': text(input.release_date)}] : []) + (before == null ? [] : [{'field': 'Unresolved issues', 'before': text(get(before, 'unresolved')), 'after': text(get(before, 'unresolved'))}])"
+      },
+      "undo_note": "Run it again with released off to undo it. A release date you changed stays until you set the earlier one."
+    },
+    "set_fix_version": {
+      "title": "Set the fix version of several issues",
+      "description": "Adds a version to the fix versions of up to 100 issues, takes it off, or makes it their only fix version. The version must exist in each issue's project. The result lists the issues Jira refused, with the reason.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_keys": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the issue keys, such as EX-123, at most 100; search_issues finds them"
+          },
+          "version": {"type": "string", "description": "the version's name, such as 2.4"},
+          "mode": {
+            "type": "string",
+            "description": "add keeps the fix versions an issue has, replace leaves only this one, remove takes this one off; add when empty"
+          }
+        },
+        "required": ["version"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "done": {"type": "array", "items": {"type": "string"}},
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"issue_key": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "done": "identifier",
+        "failed": "organisational",
+        "issue_key": "identifier",
+        "error": "text",
+        "count": "organisational"
+      },
+      "defaults": {"issue_keys": null, "mode": "add"},
+      "require": ["version"],
+      "checks": [
+        {
+          "if": "type(input.issue_keys) != list || size(input.issue_keys) == 0 || size(input.issue_keys) > 100",
+          "error": "'Give between 1 and 100 issue keys.'"
+        },
+        {
+          "if": "input.issue_keys.exists(k, !text(k).matches('^([A-Za-z][A-Za-z0-9_]*-[0-9]+|[0-9]+)$'))",
+          "error": "'An issue key looks like EX-123.'"
+        },
+        {
+          "if": "!(text(input.mode) in ['add', 'replace', 'remove'])",
+          "error": "'The mode is add, replace or remove.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "put",
+          "for_each": "input.issue_keys",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "PUT",
+          "path": "'/issue/' + seg(text(item))",
+          "json": "{'update': {'fixVersions': [input.mode == 'replace' ? dyn({'set': [{'name': text(input.version)}]}) : input.mode == 'remove' ? dyn({'remove': {'name': text(input.version)}}) : dyn({'add': {'name': text(input.version)}})]}}",
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.put) > 0 && r.put.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Jira refused every issue. Check the email and token, and that the account may edit issues in their projects. ' + cel.bind(e, joinPresent(asList(get(r.put[0].body, 'errorMessages', [])) + obj(get(r.put[0].body, 'errors')).map(k, k + ': ' + text(r.put[0].body.errors[k])), '; '), e != '' ? e : 'status ' + string(r.put[0].status))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ok, r.put.filter(x, x.status >= 200 && x.status < 300), {'done': ok.map(x, text(x.item)), 'failed': r.put.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_key': text(x.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errorMessages', [])) + obj(get(x.body, 'errors')).map(k, k + ': ' + text(x.body.errors[k])), '; '), e != '' ? e : 'status ' + string(x.status))}) + input.issue_keys.filter(k, !r.put.exists(x, text(x.item) == text(k))).map(k, {'issue_key': text(k), 'error': 'no answer from Jira'}), 'count': size(ok)})",
+      "preview": {
+        "read": "search_issues",
+        "input": "{'jql': 'key in (' + joinPresent(input.issue_keys.map(k, text(k)), ', ') + ')', 'max_results': 100}",
+        "target": "size(input.issue_keys) == 1 ? text(input.issue_keys[0]) : string(size(input.issue_keys)) + ' issues'",
+        "rows": "cel.bind(n, text(input.version), before == null ? [{'field': 'Fix version', 'before': input.mode == 'remove' ? n : '', 'after': input.mode == 'remove' ? '' : n}] : objects(get(before, 'issues', [])).map(i, cel.bind(had, asList(get(i, 'fix_versions')), {'field': text(get(i, 'key')), 'before': joinPresent(had, ', '), 'after': joinPresent(input.mode == 'replace' ? [dyn(n)] : input.mode == 'remove' ? had.filter(x, text(x) != n) : had.filter(x, text(x) != n) + [dyn(n)], ', ')})))"
+      },
+      "undo_note": "Run it again with the opposite mode to undo adding or removing; that also changes issues that already had, or never had, the version. After a replace, each issue's history in Jira shows the fix versions it had."
     }
   },
   "index": {
@@ -493,7 +1115,7 @@
       "error": "'A Jira connection needs the email address of the account and its API token'"
     }
   ],
-  "base_url": "trimRight(text(conn.base_url), '/') + '/rest/api/2'",
+  "base_url": "trimRight(text(conn.base_url), '/') + (get(v, 'v3', false) == true ? '/rest/api/3' : '/rest/api/2')",
   "timeout_s": "first([conn.timeout_s, 30])",
   "auth": [{"type": "basic", "username": "text(conn.email)", "password": "text(conn.api_token)"}],
   "error_message": "cel.bind(a, joinPresent(get(body, 'errorMessages', []), '; '), cel.bind(b, size(obj(get(body, 'errors'))) > 0 ? toJSON(body.errors) : '', joinPresent([a, b], '; ')))",
@@ -527,11 +1149,29 @@
         "search_issues",
         "find_user"
       ]
+    },
+    {
+      "key": "stale_issues",
+      "title": "Find issues nobody has touched",
+      "request": "In {system}, list the open issues in the EX project that nobody has updated for 30 days, with who has them. Suggest what to do with each, but don't change anything yet.",
+      "actions": [
+        "search_issues",
+        "assign_issues"
+      ]
+    },
+    {
+      "key": "release_notes",
+      "title": "Write release notes for a version",
+      "request": "In {system}, find the next unreleased version of the EX project and write short release notes from the issues that are done in it.",
+      "actions": [
+        "list_versions",
+        "search_issues"
+      ]
     }
   ],
   "translations": {
     "ro": {
-      "Create, find and read Jira issues, comment on them, assign them and move them along.": "Creează, caută și citește tichete Jira, comentează-le, atribuie-le și mută-le mai departe.",
+      "Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions.": "Creează, caută și citește tichete Jira, comentează-le, atribuie-le, mută-le mai departe sau în alt proiect și gestionează versiunile.",
       "Site address": "Adresa site-ului",
       "The address you open your Jira site at.": "Adresa la care deschizi site-ul tău Jira.",
       "https://example.atlassian.net": "https://example.atlassian.net",
@@ -584,7 +1224,36 @@
       "Lead": "Responsabil de proiect",
       "Reporter": "Raportor",
       "Project": "Proiect",
-      "List projects": "Listează proiectele"
+      "List projects": "Listează proiectele",
+      "To move issues to another project, also give the account the global permission Make bulk changes (Jira settings → System → Global permissions). To create or release versions, it needs the permission Administer projects in the project.": "Ca să muți tichete în alt proiect, dă-i contului și permisiunea globală Make bulk changes (Jira settings → System → Global permissions). Ca să creeze sau să lanseze versiuni, are nevoie în proiect de permisiunea Administer projects.",
+      "Assign several issues": "Atribuie mai multe tichete",
+      "Assign the issues back to undo it. Each issue's history in Jira shows who had it before.": "Atribuie tichetele înapoi ca să anulezi acțiunea. Istoricul fiecărui tichet din Jira arată cine îl avea înainte.",
+      "Move several issues to another status": "Mută mai multe tichete în altă stare",
+      "Move the issues back to their earlier status to undo it, if the workflow allows that move. Each issue's history in Jira shows the status it had.": "Mută tichetele înapoi în starea de dinainte ca să anulezi acțiunea, dacă fluxul de lucru permite această mutare. Istoricul fiecărui tichet din Jira arată starea pe care o avea.",
+      "Move issues to another project": "Mută tichete în alt proiect",
+      "You can move the issues back, but they get new keys, and their earlier type, status and field values may not come back.": "Poți muta tichetele înapoi, dar primesc chei noi, iar tipul, starea și valorile câmpurilor de dinainte s-ar putea să nu revină.",
+      "Check a move between projects": "Verifică o mutare între proiecte",
+      "List a project's versions": "Listează versiunile unui proiect",
+      "Get a version": "Obține o versiune",
+      "Create a version": "Creează o versiune",
+      "Delete the version in Jira, under the project's Releases, to undo it.": "Șterge versiunea în Jira, la Releases în proiect, ca să anulezi acțiunea.",
+      "Release a version": "Lansează o versiune",
+      "Run it again with released off to undo it. A release date you changed stays until you set the earlier one.": "Rulează din nou acțiunea cu released dezactivat ca să o anulezi. O dată de lansare pe care ai schimbat-o rămâne până o pui pe cea de dinainte.",
+      "Set the fix version of several issues": "Setează versiunea de remediere a mai multor tichete",
+      "Run it again with the opposite mode to undo adding or removing; that also changes issues that already had, or never had, the version. After a replace, each issue's history in Jira shows the fix versions it had.": "Rulează din nou acțiunea cu modul opus ca să anulezi adăugarea sau eliminarea; se schimbă și tichetele care aveau deja versiunea sau nu au avut-o niciodată. După o înlocuire, istoricul fiecărui tichet din Jira arată versiunile de remediere pe care le avea.",
+      "Notification": "Notificare",
+      "sent": "trimisă",
+      "not sent": "netrimisă",
+      "Start date": "Data de început",
+      "Release date": "Data lansării",
+      "released": "lansată",
+      "not released": "nelansată",
+      "Unresolved issues": "Tichete nerezolvate",
+      "Fix version": "Versiune de remediere",
+      "Find issues nobody has touched": "Găsește tichetele pe care nu le-a atins nimeni",
+      "In {system}, list the open issues in the EX project that nobody has updated for 30 days, with who has them. Suggest what to do with each, but don't change anything yet.": "În {system}, listează tichetele deschise din proiectul EX pe care nu le-a actualizat nimeni de 30 de zile și cine le are. Propune ce să facem cu fiecare, dar nu schimba nimic încă.",
+      "Write release notes for a version": "Scrie notele de lansare pentru o versiune",
+      "In {system}, find the next unreleased version of the EX project and write short release notes from the issues that are done in it.": "În {system}, găsește următoarea versiune nelansată a proiectului EX și scrie note de lansare scurte din tichetele terminate în ea."
     }
   }
 }
