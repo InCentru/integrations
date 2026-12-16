@@ -4,10 +4,10 @@
   "language": 5,
   "key": "confluence",
   "name": "Confluence",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "documents",
-  "description": "Search your Confluence pages and read any page as plain text.",
+  "description": "Search and read your Confluence pages, find the ones nobody has changed in a long time, archive them, and see or limit who can open a page.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#confluence",
   "logo": "logo.svg",
   "connection": {
@@ -81,6 +81,7 @@
     ],
     "setup": [
       "Use an account for incentru that can view the spaces whose pages it should read.",
+      "To limit who can open a page or archive pages, which works on Confluence Cloud only, the account must be able to edit those pages and needs the Archive permission in their space.",
       "On Confluence Cloud, open https://id.atlassian.com/manage-profile/security/api-tokens, click Create API token, type incentru as the name and click Create. Copy the token and paste it here with the account email.",
       "On Confluence Data Center, open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name and click Create. Copy the token and paste it as the personal access token.",
       "Give the address of your site. On Confluence Cloud it ends in /wiki, like https://example.atlassian.net/wiki."
@@ -179,7 +180,12 @@
         "type": "object",
         "properties": {
           "limit": {"type": "integer", "description": "the most pages to return in one batch, 1 to 250; 100 by default"},
-          "cursor": {"type": "string", "description": "where to continue, the next_cursor of the previous batch; leave empty to start from the first page"}
+          "cursor": {"type": "string", "description": "where to continue, the next_cursor of the previous batch; leave empty to start from the first page"},
+          "article_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "only the pages with these ids, at most 250; on Confluence Cloud only"
+          }
         }
       },
       "output_schema": {
@@ -204,15 +210,29 @@
         }
       },
       "classes": {"article_id": "identifier", "space": "identifier", "next_cursor": "organisational"},
-      "defaults": {"limit": 100, "cursor": null},
-      "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 250", "error": "'limit is between 1 and 250'"}],
+      "defaults": {"limit": 100, "cursor": null, "article_ids": null},
+      "checks": [
+        {"if": "int(input.limit) < 1 || int(input.limit) > 250", "error": "'limit is between 1 and 250'"},
+        {
+          "if": "present(conn.token) && size(asList(input.article_ids)) > 0",
+          "error": "'Listing pages by id works only on Confluence Cloud.'"
+        },
+        {
+          "if": "size(asList(input.article_ids)) > 250 || asList(input.article_ids).exists(i, !text(i).matches('^[0-9]+$'))",
+          "error": "'Give at most 250 page ids; a Confluence page id is a number, e.g. 65601'"
+        }
+      ],
       "requests": [
         {
           "name": "cloud",
           "when": "!present(conn.token)",
           "method": "GET",
           "path": "'/api/v2/pages'",
-          "query": {"limit": "int(input.limit)", "cursor": "present(input.cursor) ? dyn(text(input.cursor)) : null"}
+          "query": {
+            "limit": "int(input.limit)",
+            "cursor": "present(input.cursor) ? dyn(text(input.cursor)) : null",
+            "id": "joinPresent(asList(input.article_ids), ',')"
+          }
         },
         {
           "name": "dc",
@@ -276,6 +296,560 @@
         }
       ],
       "output": "cel.bind(c, obj('cloud' in r ? r.cloud.body : r.dc.body), cel.bind(p, textPart(htmlText(text(get(c, 'body.view.value', ''))), int(input.part), 6000), {'article_id': text(get(c, 'id', '')), 'article_title': get(c, 'title'), 'article_text': p.text, 'part': p.part, 'more_parts': p.more, 'article_url': trimRight(text(conn.base_url), '/') + text(get(c, '_links.webui', '')), 'status': get(c, 'status'), 'updated_at': first([get(c, 'version.createdAt'), get(c, 'version.when')])}))"
+    },
+    "list_spaces": {
+      "title": "List spaces",
+      "description": "Lists the spaces the account can see, with their key, name and type, a batch at a time. A person's own space has the type personal and is usually named after them.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "the most spaces to return in one batch, 1 to 250; 100 by default"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "where to continue, the next_cursor of the previous batch; leave empty to start from the first space"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "spaces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "space": {"type": "string", "description": "the space key, such as DOCS"},
+                "space_name": {"type": "string"},
+                "type": {"type": "string"},
+                "status": {"type": "string"},
+                "space_url": {"type": "string"}
+              }
+            }
+          },
+          "next_cursor": {
+            "type": ["string", "null"],
+            "description": "where the next batch starts; empty when there is no more"
+          }
+        }
+      },
+      "classes": {
+        "space": "identifier",
+        "space_name": "text",
+        "type": "organisational",
+        "status": "organisational",
+        "space_url": "identifier",
+        "next_cursor": "organisational"
+      },
+      "defaults": {"limit": 100, "cursor": null},
+      "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 250", "error": "'limit is between 1 and 250'"}],
+      "requests": [
+        {
+          "name": "cloud",
+          "when": "!present(conn.token)",
+          "method": "GET",
+          "path": "'/api/v2/spaces'",
+          "query": {"limit": "int(input.limit)", "cursor": "present(input.cursor) ? dyn(text(input.cursor)) : null"}
+        },
+        {
+          "name": "dc",
+          "when": "present(conn.token)",
+          "method": "GET",
+          "path": "'/rest/api/space'",
+          "query": {"limit": "int(input.limit)", "start": "present(input.cursor) ? int(input.cursor) : 0"}
+        }
+      ],
+      "output": "cel.bind(b, obj('cloud' in r ? r.cloud.body : r.dc.body), {'spaces': objects(get(b, 'results', [])).map(x, {'space': get(x, 'key'), 'space_name': get(x, 'name'), 'type': get(x, 'type'), 'status': get(x, 'status'), 'space_url': trimRight(text(conn.base_url), '/') + text(get(x, '_links.webui', ''))}), 'next_cursor': 'cloud' in r ? cel.bind(n, text(get(b, '_links.next', '')), n.contains('cursor=') ? dyn(regexReplace(regexReplace(regexReplace(n.split('cursor=')[1].split('&')[0], '%3D', '='), '%2B', '+'), '%2F', '/')) : null) : (present(get(b, '_links.next')) ? dyn(text(int(get(b, 'start', 0)) + size(objects(get(b, 'results', []))))) : null)})"
+    },
+    "stale_pages": {
+      "title": "Find pages nobody has changed",
+      "description": "Lists the pages last changed more than a number of days ago, the oldest first, with who changed them last. It only knows when a page was changed, not whether people still read it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "days": {"type": "integer", "description": "how many days without a change; 180 by default"},
+          "space": {"type": "string", "description": "only pages of this space, by its key, such as DOCS"},
+          "limit": {
+            "type": "integer",
+            "description": "the most pages to return in one batch, 1 to 100; 25 by default"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "where to continue, the next_cursor of the previous batch; leave empty to start from the oldest page"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "article_id": {"type": "string"},
+                "article_title": {"type": "string"},
+                "article_url": {"type": "string"},
+                "space": {"type": "string"},
+                "updated_at": {"type": "string"},
+                "updated_by": {"type": "string"}
+              }
+            }
+          },
+          "next_cursor": {
+            "type": ["string", "null"],
+            "description": "where the next batch starts; empty when there is no more"
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "article_id": "identifier",
+        "space": "identifier",
+        "updated_at": "organisational",
+        "updated_by": "personal",
+        "next_cursor": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"days": 180, "space": null, "limit": 25, "cursor": null},
+      "checks": [
+        {"if": "int(input.days) < 1 || int(input.days) > 10000", "error": "'days is between 1 and 10000'"},
+        {"if": "int(input.limit) < 1 || int(input.limit) > 100", "error": "'limit is between 1 and 100'"}
+      ],
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/rest/api/search'",
+          "query": {
+            "cql": "'type = page AND lastmodified < now(\"-' + string(int(input.days)) + 'd\")' + (present(input.space) ? ' AND space = \"' + text(input.space).replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"') + '\"' : '') + ' ORDER BY lastmodified ASC'",
+            "limit": "int(input.limit)",
+            "cursor": "!present(conn.token) && present(input.cursor) ? dyn(text(input.cursor)) : null",
+            "start": "present(conn.token) && present(input.cursor) ? dyn(int(input.cursor)) : null",
+            "expand": "'content.space,content.version'"
+          }
+        }
+      ],
+      "output": "cel.bind(rs, objects(get(r.search.body, 'results', [])), {'articles': rs.map(x, {'article_id': text(get(x, 'content.id', '')), 'article_title': first([get(x, 'content.title'), get(x, 'title')]), 'article_url': trimRight(text(conn.base_url), '/') + text(first([get(x, 'content._links.webui'), get(x, 'url'), ''])), 'space': get(x, 'content.space.key'), 'updated_at': first([get(x, 'content.version.when'), get(x, 'lastModified')]), 'updated_by': first([get(x, 'content.version.by.displayName'), get(x, 'content.version.by.publicName')])}), 'next_cursor': present(conn.token) ? (present(get(r.search.body, '_links.next')) ? dyn(text(int(get(r.search.body, 'start', 0)) + size(objects(get(r.search.body, 'results', []))))) : null) : cel.bind(n, text(get(r.search.body, '_links.next', '')), n.contains('cursor=') ? dyn(regexReplace(regexReplace(regexReplace(n.split('cursor=')[1].split('&')[0], '%3D', '='), '%2B', '+'), '%2F', '/')) : null), 'count': size(rs)})"
+    },
+    "find_person": {
+      "title": "Find a person",
+      "description": "Finds people of the site by their name and gives their account id, which restrict_page needs. The email is often empty, because each person decides whether it is shown. Confluence Cloud only.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"name": {"type": "string", "description": "the person's name or part of it, such as Ada"}},
+        "required": ["name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "account_id": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string"},
+                "guest": {"type": "boolean", "description": "a guest, who sees only the spaces they were invited to"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "account_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "guest": "organisational",
+        "count": "organisational"
+      },
+      "require": ["name"],
+      "checks": [
+        {
+          "if": "present(conn.token)",
+          "error": "'This works only on Confluence Cloud, not on Confluence Data Center.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/rest/api/search/user'",
+          "query": {
+            "cql": "'user.fullname ~ \"' + input.name.replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"') + '\"'",
+            "limit": "25"
+          }
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.find.body, 'results', [])).map(x, obj(get(x, 'user'))).filter(u, present(get(u, 'accountId')) && get(u, 'accountType') != 'app'), {'people': us.map(u, {'account_id': get(u, 'accountId'), 'name': first([get(u, 'displayName'), get(u, 'publicName')]), 'email': get(u, 'email'), 'guest': first([get(u, 'isGuest'), get(u, 'isExternalCollaborator'), false])}), 'count': size(us)})"
+    },
+    "get_page_access": {
+      "title": "Show who can open a page",
+      "description": "Shows whether a page is restricted and, if so, the people and groups allowed to view or edit it. restricted is none, edit (anyone who can see the space can view it, only those listed can edit it) or view (only those listed can open it). This covers the page's own restriction: a page that is not restricted itself can still be closed by one of the pages above it. Confluence Cloud only.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"article_id": {"type": "string", "description": "the page id, a number such as 65601"}},
+        "required": ["article_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {"type": "string"},
+          "article_title": {"type": "string"},
+          "restricted": {"type": "string"},
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "account_id": {"type": "string"},
+                "name": {"type": "string"},
+                "access": {"type": "string", "description": "view or edit"}
+              }
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"group": {"type": "string"}, "access": {"type": "string", "description": "view or edit"}}
+            }
+          },
+          "more": {"type": "boolean", "description": "there are more people and groups than listed"}
+        }
+      },
+      "classes": {
+        "article_id": "identifier",
+        "restricted": "organisational",
+        "people": "organisational",
+        "groups": "organisational",
+        "account_id": "identifier",
+        "name": "personal",
+        "access": "organisational",
+        "group": "organisational",
+        "more": "organisational"
+      },
+      "require": ["article_id"],
+      "checks": [
+        {
+          "if": "present(conn.token)",
+          "error": "'This works only on Confluence Cloud, not on Confluence Data Center.'"
+        },
+        {"if": "!input.article_id.matches('^[0-9]+$')", "error": "'a Confluence page id is a number, e.g. 65601'"}
+      ],
+      "requests": [
+        {"name": "page", "method": "GET", "path": "'/api/v2/pages/' + seg(input.article_id)"},
+        {"name": "state", "method": "GET", "path": "'/api/v2/pages/' + seg(input.article_id) + '/restriction-state'"},
+        {
+          "name": "perms",
+          "method": "GET",
+          "path": "'/api/v2/pages/' + seg(input.article_id) + '/permissions'",
+          "query": {"limit": "250"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'results', []))",
+            "next": "get(resp.body, '_links.next')",
+            "limit": "250"
+          }
+        },
+        {
+          "name": "users",
+          "when": "r.perms.items.exists(x, get(x, 'principal.principalType') == 'user')",
+          "method": "POST",
+          "path": "'/api/v2/users-bulk'",
+          "json": "{'accountIds': r.perms.items.filter(x, get(x, 'principal.principalType') == 'user').map(x, text(get(x, 'principal.principalId')))}",
+          "optional": true,
+          "ok_if": "true"
+        },
+        {
+          "name": "groups",
+          "for_each": "r.perms.items.filter(x, get(x, 'principal.principalType') == 'group').map(x, text(get(x, 'principal.principalId')))",
+          "method": "GET",
+          "path": "'/rest/api/group/by-id'",
+          "query": {"id": "item"},
+          "optional": true,
+          "ok_if": "true"
+        }
+      ],
+      "output": "cel.bind(us, 'users' in r ? objects(get(r.users.body, 'results', [])) : [], {'article_id': input.article_id, 'article_title': get(r.page.body, 'title'), 'restricted': get(r.state.body, 'state') == 'VIEW_RESTRICTED' ? 'view' : get(r.state.body, 'state') == 'EDIT_RESTRICTED' ? 'edit' : 'none', 'people': r.perms.items.filter(x, get(x, 'principal.principalType') == 'user').map(x, {'account_id': get(x, 'principal.principalId'), 'name': first(us.filter(u, get(u, 'accountId') == get(x, 'principal.principalId')).map(u, first([get(u, 'displayName'), get(u, 'publicName')]))), 'access': get(x, 'operation') == 'update' ? 'edit' : 'view'}), 'groups': r.perms.items.filter(x, get(x, 'principal.principalType') == 'group').map(x, {'group': first(r.groups.filter(g, g.item == text(get(x, 'principal.principalId'))).map(g, get(g.body, 'name')) + [get(x, 'principal.principalId')]), 'access': get(x, 'operation') == 'update' ? 'edit' : 'view'}), 'more': r.perms.more})"
+    },
+    "restrict_page": {
+      "title": "Restrict a page",
+      "description": "Limits a page to the people and groups given: with restrict set to view only they can open it, with edit everyone who can see the space can still read it but only they can change it. Those listed can view and edit it, and the account incentru uses always keeps access. It works only on a page that is not restricted yet, so it never replaces an existing list; get_page_access shows the state. Pages below a page restricted for viewing are closed too. Confluence Cloud only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {"type": "string", "description": "the page id, a number such as 65601"},
+          "restrict": {
+            "type": "string",
+            "description": "view, so only those listed can open the page, or edit, so only they can change it"
+          },
+          "account_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the account ids of the people to allow, from find_person; at most 100"
+          },
+          "groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the names of the groups to allow, written as in Confluence; at most 20"
+          }
+        },
+        "required": ["article_id", "restrict"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {"type": "string"},
+          "restricted": {"type": "string"},
+          "people": {"type": "integer"},
+          "groups": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "article_id": "identifier",
+        "restricted": "organisational",
+        "people": "organisational",
+        "groups": "organisational"
+      },
+      "defaults": {"account_ids": [], "groups": []},
+      "require": ["article_id", "restrict"],
+      "checks": [
+        {
+          "if": "present(conn.token)",
+          "error": "'This works only on Confluence Cloud, not on Confluence Data Center.'"
+        },
+        {"if": "!input.article_id.matches('^[0-9]+$')", "error": "'a Confluence page id is a number, e.g. 65601'"},
+        {"if": "!(input.restrict in ['view', 'edit'])", "error": "'restrict is view or edit'"},
+        {
+          "if": "size(asList(input.account_ids)) + size(asList(input.groups)) == 0",
+          "error": "'Say which people or groups keep access.'"
+        },
+        {
+          "if": "size(asList(input.account_ids)) > 100 || size(asList(input.groups)) > 20",
+          "error": "'Give at most 100 people and 20 groups.'"
+        },
+        {
+          "if": "asList(input.account_ids).exists(a, !text(a).matches('^[A-Za-z0-9:_-]+$'))",
+          "error": "'Give people by their account id, from Find a person.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "state",
+          "method": "GET",
+          "path": "'/api/v2/pages/' + seg(input.article_id) + '/restriction-state'",
+          "after": [
+            {
+              "if": "get(r.state.body, 'state') != 'OPEN'",
+              "code": "conflict",
+              "error": "'the page is already restricted. See who can open it with Show who can open a page; to change the list, run Remove a page\\'s restriction first'"
+            }
+          ]
+        },
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/rest/api/user/current'",
+          "after": [
+            {
+              "if": "!present(get(r.me.body, 'accountId'))",
+              "code": "permanent",
+              "error": "'Confluence did not say which account incentru uses, so the page could become closed to it'"
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "for_each": "asList(input.groups)",
+          "max_items": 20,
+          "method": "GET",
+          "path": "'/rest/api/group/picker'",
+          "query": {"query": "text(item)", "limit": "200"},
+          "after": [
+            {
+              "if": "r.groups.exists(g, !objects(get(g.body, 'results', [])).exists(x, text(get(x, 'name')).lowerAscii() == text(g.item).lowerAscii()))",
+              "code": "not_found",
+              "error": "'there is no group called ' + joinPresent(r.groups.filter(g, !objects(get(g.body, 'results', [])).exists(x, text(get(x, 'name')).lowerAscii() == text(g.item).lowerAscii())).map(g, g.item), ', ')"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "PUT",
+          "path": "'/api/v2/pages/' + seg(input.article_id) + '/permissions'",
+          "json": "{'permissions': [{'operation': 'update', 'principals': ([text(r.me.body.accountId)] + asList(input.account_ids).map(a, text(a)).filter(a, a != text(r.me.body.accountId))).distinct().map(a, {'principalType': 'user', 'principalId': a}) + r.groups.map(g, text(objects(get(g.body, 'results', [])).filter(x, text(get(x, 'name')).lowerAscii() == text(g.item).lowerAscii())[0].id)).distinct().map(g, {'principalType': 'group', 'principalId': g})}]}"
+        },
+        {
+          "name": "close",
+          "method": "PUT",
+          "path": "'/api/v2/pages/' + seg(input.article_id) + '/restriction-state'",
+          "json": "{'state': input.restrict == 'view' ? 'VIEW_RESTRICTED' : 'EDIT_RESTRICTED'}",
+          "ok_if": "true",
+          "after": [
+            {
+              "if": "r.close.status >= 300",
+              "code": "permanent",
+              "error": "'the people and groups were added to the page, but Confluence did not restrict it (status ' + string(r.close.status) + '), so the page is still open to everyone who can see the space'"
+            }
+          ]
+        }
+      ],
+      "output": "{'article_id': input.article_id, 'restricted': input.restrict, 'people': size(([text(r.me.body.accountId)] + asList(input.account_ids).map(a, text(a))).distinct()), 'groups': size(r.groups)}",
+      "preview": {
+        "read": "get_page_access",
+        "input": "{'article_id': input.article_id}",
+        "target": "before == null ? text(input.article_id) : text(get(before, 'article_title', input.article_id))",
+        "rows": "[{'field': input.restrict == 'edit' ? 'Who can edit' : 'Who can open and edit', 'before': before == null ? '' : (get(before, 'restricted') == 'none' ? 'everyone the space allows' : joinPresent(asList(get(before, 'people')).map(p, first([get(p, 'name'), get(p, 'account_id')])) + asList(get(before, 'groups')).map(g, get(g, 'group')), ', ')), 'after': joinPresent(asList(input.account_ids) + asList(input.groups), ', ')}]"
+      },
+      "undo_note": "Run \"Remove a page's restriction\" to open the page again to everyone the space allows."
+    },
+    "unrestrict_page": {
+      "title": "Remove a page's restriction",
+      "description": "Opens a page to everyone who can see its space, with the space's own rules for who can edit. get_page_access shows who had access before. A page above it that is restricted for viewing still keeps it closed. Confluence Cloud only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"article_id": {"type": "string", "description": "the page id, a number such as 65601"}},
+        "required": ["article_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"article_id": {"type": "string"}, "restricted": {"type": "string"}}
+      },
+      "classes": {"article_id": "identifier", "restricted": "organisational"},
+      "require": ["article_id"],
+      "checks": [
+        {
+          "if": "present(conn.token)",
+          "error": "'This works only on Confluence Cloud, not on Confluence Data Center.'"
+        },
+        {"if": "!input.article_id.matches('^[0-9]+$')", "error": "'a Confluence page id is a number, e.g. 65601'"}
+      ],
+      "requests": [
+        {
+          "name": "open",
+          "method": "PUT",
+          "path": "'/api/v2/pages/' + seg(input.article_id) + '/restriction-state'",
+          "json": "{'state': 'OPEN'}"
+        }
+      ],
+      "output": "{'article_id': input.article_id, 'restricted': 'none'}",
+      "preview": {
+        "read": "get_page_access",
+        "input": "{'article_id': input.article_id}",
+        "target": "before == null ? text(input.article_id) : text(get(before, 'article_title', input.article_id))",
+        "rows": "[{'field': get(before, 'restricted') == 'edit' ? 'Who can edit' : 'Who can open and edit', 'before': before == null ? '' : (get(before, 'restricted') == 'none' ? 'everyone the space allows' : joinPresent(asList(get(before, 'people')).map(p, first([get(p, 'name'), get(p, 'account_id')])) + asList(get(before, 'groups')).map(g, get(g, 'group')), ', ')), 'after': 'everyone the space allows'}]"
+      },
+      "always_approve": true,
+      "undo_note": "Restrict the page again with the people and groups shown here. Anyone who opened it in between may have read or copied it."
+    },
+    "archive_pages": {
+      "title": "Archive pages",
+      "description": "Starts archiving up to 100 pages. Archived pages leave the page tree and the normal search, and can be restored. Archiving is not part of the Free plan, more than one page at a time needs the Premium plan, and only one archive job can run at a time. If one of the pages is already archived, none is. This only starts the job: get_archive_task, with the task_id returned, says when it is done. Confluence Cloud only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "article_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the page ids, numbers such as 65601, at most 100; stale_pages finds pages nobody has changed"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"task_id": {"type": "string"}, "started": {"type": "boolean"}, "count": {"type": "integer"}}
+      },
+      "classes": {"task_id": "identifier", "started": "organisational", "count": "organisational"},
+      "defaults": {"article_ids": null},
+      "checks": [
+        {
+          "if": "present(conn.token)",
+          "error": "'This works only on Confluence Cloud, not on Confluence Data Center.'"
+        },
+        {
+          "if": "type(input.article_ids) != list || size(input.article_ids) == 0 || size(input.article_ids) > 100",
+          "error": "'Give between 1 and 100 page ids.'"
+        },
+        {
+          "if": "input.article_ids.exists(i, !text(i).matches('^[0-9]+$'))",
+          "error": "'a Confluence page id is a number, e.g. 65601'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "archive",
+          "method": "POST",
+          "path": "'/rest/api/content/archive'",
+          "json": "{'pages': input.article_ids.map(i, text(i)).distinct().map(i, {'id': int(i)})}",
+          "ok_status": [400, 401, 402, 403],
+          "after": [
+            {
+              "if": "r.archive.status in [401, 402, 403]",
+              "code": "permission_denied",
+              "error": "'Confluence did not accept the request. The account needs the Archive permission in the space of each page. Archiving is not part of the Free plan, more than one page at a time needs the Premium plan, and only one archive job can run at a time. ' + text(get(r.archive.body, 'message'))"
+            },
+            {
+              "if": "r.archive.status == 400",
+              "error": "'Confluence did not start archiving. Check that every id is a page that is not archived yet and that no other archive job is running. Archiving is not part of the Free plan, more than one page at a time needs the Premium plan, and only one archive job can run at a time. ' + text(get(r.archive.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'task_id': text(get(r.archive.body, 'id')), 'started': true, 'count': size(input.article_ids.map(i, text(i)).distinct())}",
+      "preview": {
+        "read": "list_pages",
+        "input": "{'article_ids': input.article_ids}",
+        "target": "size(input.article_ids) == 1 ? text(input.article_ids[0]) : string(size(input.article_ids)) + ' pages'",
+        "rows": "before == null ? [{'field': 'Status', 'before': '', 'after': 'archived'}] : objects(get(before, 'articles', [])).map(p, {'field': text(get(p, 'article_title')), 'before': get(p, 'status') == 'archived' ? 'archived' : 'current', 'after': 'archived'})"
+      },
+      "undo_note": "Restore the pages in Confluence, from the space's archived pages, to undo it."
+    },
+    "get_archive_task": {
+      "title": "Check an archive job",
+      "description": "Says how far a job started by archive_pages is, whether it is finished, whether it succeeded and which errors it met. Confluence Cloud only.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"task_id": {"type": "string", "description": "the task_id archive_pages returned"}},
+        "required": ["task_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {"type": "string"},
+          "finished": {"type": "boolean"},
+          "successful": {"type": "boolean", "description": "only means something once finished is true"},
+          "progress": {"type": "integer", "description": "how much is done, in percent"},
+          "errors": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "classes": {
+        "task_id": "identifier",
+        "finished": "organisational",
+        "successful": "organisational",
+        "progress": "organisational",
+        "errors": "text"
+      },
+      "require": ["task_id"],
+      "checks": [
+        {
+          "if": "present(conn.token)",
+          "error": "'This works only on Confluence Cloud, not on Confluence Data Center.'"
+        }
+      ],
+      "requests": [{"name": "t", "method": "GET", "path": "'/rest/api/longtask/' + seg(input.task_id)"}],
+      "output": "{'task_id': text(get(r.t.body, 'id', input.task_id)), 'finished': get(r.t.body, 'finished', false), 'successful': get(r.t.body, 'successful', false), 'progress': get(r.t.body, 'percentageComplete'), 'errors': objects(get(r.t.body, 'errors', [])).map(e, text(get(e, 'translation')))}"
     }
   },
   "checks": [
@@ -324,6 +898,15 @@
         "search_articles",
         "get_article"
       ]
+    },
+    {
+      "key": "stale_pages",
+      "title": "Find pages that may be out of date",
+      "request": "In {system}, list the pages of the DOCS space that nobody has changed for a year, with who changed them last. Suggest which to archive, but don't archive anything yet.",
+      "actions": [
+        "stale_pages",
+        "archive_pages"
+      ]
     }
   ],
   "index": {
@@ -340,7 +923,6 @@
   },
   "translations": {
     "ro": {
-      "Search your Confluence pages and read any page as plain text.": "Caută în paginile tale Confluence și citește orice pagină ca text simplu.",
       "Site address": "Adresa site-ului",
       "The address of your Confluence site. On Confluence Cloud it is the address you open it at plus /wiki.": "Adresa site-ului tău Confluence. În Confluence Cloud este adresa la care îl deschizi plus /wiki.",
       "https://example.atlassian.net/wiki": "https://example.atlassian.net/wiki",
@@ -381,7 +963,28 @@
       "Search pages": "Caută pagini",
       "List pages": "Listează paginile",
       "Pages": "Pagini",
-      "Space": "Spațiu"
+      "Space": "Spațiu",
+      "Search and read your Confluence pages, find the ones nobody has changed in a long time, archive them, and see or limit who can open a page.": "Caută și citește paginile tale Confluence, găsește-le pe cele pe care nu le-a modificat nimeni de mult timp, arhivează-le și vezi sau limitează cine poate deschide o pagină.",
+      "To limit who can open a page or archive pages, which works on Confluence Cloud only, the account must be able to edit those pages and needs the Archive permission in their space.": "Ca să limitezi cine poate deschide o pagină sau să arhivezi pagini, ceea ce merge doar pe Confluence Cloud, contul trebuie să poată edita paginile respective și are nevoie de permisiunea Archive în spațiul lor.",
+      "List spaces": "Listează spațiile",
+      "Find pages nobody has changed": "Găsește paginile pe care nu le-a modificat nimeni",
+      "Find a person": "Găsește o persoană",
+      "Show who can open a page": "Arată cine poate deschide o pagină",
+      "Restrict a page": "Restricționează o pagină",
+      "Remove a page's restriction": "Elimină restricția unei pagini",
+      "Archive pages": "Arhivează pagini",
+      "Check an archive job": "Verifică o arhivare",
+      "Run \"Remove a page's restriction\" to open the page again to everyone the space allows.": "Rulează „Elimină restricția unei pagini” ca să deschizi din nou pagina pentru toți cei cărora le permite spațiul.",
+      "Restrict the page again with the people and groups shown here. Anyone who opened it in between may have read or copied it.": "Restricționează pagina din nou, cu persoanele și grupurile arătate aici. Cine a deschis-o între timp poate să o fi citit sau copiat.",
+      "Restore the pages in Confluence, from the space's archived pages, to undo it.": "Restaurează paginile în Confluence, din paginile arhivate ale spațiului, ca să anulezi acțiunea.",
+      "Who can edit": "Cine poate edita",
+      "Who can open and edit": "Cine poate deschide și edita",
+      "everyone the space allows": "toți cei cărora le permite spațiul",
+      "Status": "Stare",
+      "archived": "arhivată",
+      "current": "curentă",
+      "Find pages that may be out of date": "Găsește paginile care pot fi depășite",
+      "In {system}, list the pages of the DOCS space that nobody has changed for a year, with who changed them last. Suggest which to archive, but don't archive anything yet.": "În {system}, listează paginile din spațiul DOCS pe care nu le-a modificat nimeni de un an și cine le-a modificat ultima dată. Propune pe care să le arhivăm, dar nu arhiva nimic încă."
     }
   }
 }

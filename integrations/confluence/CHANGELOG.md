@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- List the spaces, and find the pages nobody has changed for a number of days, with who changed them last.
+- On Confluence Cloud: see who can open a page, limit a page to some people and groups, open it again (which always waits for your approval), find people by name, and archive up to 100 pages at once and check how far that is.
+- A new ready-made request: find pages that may be out of date.
+
 ## 1.3.0
 
 - incentru can now list your Confluence pages on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
