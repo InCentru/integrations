@@ -4,10 +4,10 @@
   "language": 5,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "issues",
-  "description": "Create and update Redmine issues, manage users and who is in each project, and list projects.",
+  "description": "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#redmine",
   "logo": "logo.svg",
   "connection": {
@@ -66,6 +66,7 @@
     "setup": [
       "Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.",
       "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.",
+      "To let incentru create and change versions, give its role in the project the permission Manage versions under Administration → Roles and permissions.",
       "Sign in as that user and open My account.",
       "In the right-hand column, under API access key, click Show and copy the key.",
       "Paste the key here with your server's address."
@@ -471,7 +472,7 @@
     },
     "list_issues": {
       "title": "List issues",
-      "description": "Lists the issues of every project the key can see, open and closed, a page at a time.",
+      "description": "Lists the issues of every project the key can see, open and closed, a page at a time. It can list only those that are open or closed, in one project, assigned to one person, planned for one version, or not changed since a date, for issues nobody has touched.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -481,6 +482,22 @@
           "updated_since": {
             "type": "string",
             "description": "only issues changed at or after this time, such as 2024-01-01T00:00:00Z; every issue when not given"
+          },
+          "updated_before": {
+            "type": "string",
+            "description": "only issues last changed on or before this day, such as 2026-11-01; not together with updated_since"
+          },
+          "status": {"type": "string", "description": "open, closed or all; all when not given"},
+          "project": {
+            "type": "string",
+            "description": "only issues of this project, by identifier or number; Redmine usually includes its subprojects"
+          },
+          "assigned_to_id": {"type": "string", "description": "only issues assigned to the user with this id"},
+          "version_id": {"type": "string", "description": "only issues planned for the version with this id"},
+          "issue_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "only the issues with these numbers"
           }
         }
       },
@@ -500,7 +517,10 @@
                 "priority": {"type": "string"},
                 "project": {"type": "string"},
                 "created_on": {"type": "string"},
-                "updated_on": {"type": "string"}
+                "updated_on": {"type": "string"},
+                "assigned_to": {"type": "string"},
+                "assigned_to_id": {"type": "string"},
+                "version": {"type": "string"}
               }
             }
           },
@@ -518,24 +538,394 @@
         "project": "identifier",
         "created_on": "organisational",
         "updated_on": "organisational",
+        "assigned_to": "personal",
+        "assigned_to_id": "identifier",
+        "version": "organisational",
         "next_offset": "identifier"
       },
-      "defaults": {"limit": 100, "offset": 0},
+      "defaults": {
+        "limit": 100,
+        "offset": 0,
+        "updated_before": null,
+        "status": null,
+        "project": null,
+        "assigned_to_id": null,
+        "version_id": null,
+        "issue_ids": null
+      },
+      "checks": [
+        {
+          "if": "present(get(input, 'updated_since')) && present(input.updated_before)",
+          "error": "'Give updated_since or updated_before, not both.'"
+        },
+        {
+          "if": "present(input.updated_before) && !text(input.updated_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give updated_before as year-month-day, such as 2026-11-01.'"
+        },
+        {
+          "if": "present(input.status) && !(text(input.status) in ['open', 'closed', 'all'])",
+          "error": "'The status is open, closed or all.'"
+        }
+      ],
       "requests": [
         {
           "name": "list",
           "method": "GET",
           "path": "'/issues.json'",
           "query": {
-            "status_id": "'*'",
+            "status_id": "text(input.status) == 'open' ? 'o' : text(input.status) == 'closed' ? 'c' : '*'",
             "sort": "'id'",
             "limit": "math.least(int(input.limit), 100)",
             "offset": "int(input.offset)",
-            "updated_on": "present(get(input, 'updated_since')) ? dyn('>=' + text(input.updated_since)) : null"
+            "updated_on": "present(get(input, 'updated_since')) ? dyn('>=' + text(input.updated_since)) : present(input.updated_before) ? dyn('<=' + text(input.updated_before)) : null",
+            "project_id": "input.project",
+            "assigned_to_id": "input.assigned_to_id",
+            "fixed_version_id": "input.version_id",
+            "issue_id": "joinPresent(asList(input.issue_ids), ',')"
           }
         }
       ],
-      "output": "cel.bind(is, objects(get(r.list.body, 'issues')), {'issues': is.map(i, {'id': text(get(i, 'id', '')), 'subject': get(i, 'subject'), 'status': get(i, 'status.name'), 'closed': get(i, 'status.is_closed') != null ? get(i, 'status.is_closed') == true : present(get(i, 'closed_on')), 'tracker': get(i, 'tracker.name'), 'priority': get(i, 'priority.name'), 'project': get(i, 'project.name'), 'created_on': get(i, 'created_on'), 'updated_on': get(i, 'updated_on')}), 'next_offset': int(input.offset) + math.least(int(input.limit), 100) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + math.least(int(input.limit), 100)) : null, 'count': size(is)})"
+      "output": "cel.bind(is, objects(get(r.list.body, 'issues')), {'issues': is.map(i, {'id': text(get(i, 'id', '')), 'subject': get(i, 'subject'), 'status': get(i, 'status.name'), 'closed': get(i, 'status.is_closed') != null ? get(i, 'status.is_closed') == true : present(get(i, 'closed_on')), 'tracker': get(i, 'tracker.name'), 'priority': get(i, 'priority.name'), 'project': get(i, 'project.name'), 'created_on': get(i, 'created_on'), 'updated_on': get(i, 'updated_on'), 'assigned_to': get(i, 'assigned_to.name'), 'assigned_to_id': text(get(i, 'assigned_to.id')), 'version': get(i, 'fixed_version.name')}), 'next_offset': int(input.offset) + math.least(int(input.limit), 100) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + math.least(int(input.limit), 100)) : null, 'count': size(is)})"
+    },
+    "list_versions": {
+      "title": "List a project's versions",
+      "description": "Lists the versions (milestones) issues of a project can be planned for, with their status and due date. Versions that another project shares with it are listed too, with the project they belong to.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "the project's identifier or number, as list_projects gives it"
+          }
+        },
+        "required": ["project"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version_id": {"type": "string"},
+                "version": {"type": "string"},
+                "project": {"type": "string", "description": "the project the version belongs to"},
+                "description": {"type": "string"},
+                "status": {"type": "string"},
+                "due_date": {"type": "string"},
+                "sharing": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "version_id": "identifier",
+        "version": "organisational",
+        "project": "identifier",
+        "description": "text",
+        "status": "organisational",
+        "due_date": "organisational",
+        "sharing": "organisational",
+        "count": "organisational"
+      },
+      "require": ["project"],
+      "requests": [{"name": "list", "method": "GET", "path": "'/projects/' + seg(input.project) + '/versions.json'"}],
+      "output": "cel.bind(vs, objects(get(r.list.body, 'versions')), {'versions': vs.map(x, {'version_id': text(get(x, 'id', '')), 'version': get(x, 'name'), 'project': get(x, 'project.name'), 'description': get(x, 'description'), 'status': get(x, 'status'), 'due_date': get(x, 'due_date'), 'sharing': get(x, 'sharing')}), 'count': size(vs)})"
+    },
+    "get_version": {
+      "title": "Get a version",
+      "description": "Reads one version (milestone): its name, project, status and due date.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"version_id": {"type": "string", "description": "the version's id, from list_versions"}},
+        "required": ["version_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "version_id": {"type": "string"},
+          "version": {"type": "string"},
+          "project": {"type": "string", "description": "the project the version belongs to"},
+          "description": {"type": "string"},
+          "status": {"type": "string"},
+          "due_date": {"type": "string"},
+          "sharing": {"type": "string"}
+        }
+      },
+      "classes": {
+        "version_id": "identifier",
+        "version": "organisational",
+        "project": "identifier",
+        "description": "text",
+        "status": "organisational",
+        "due_date": "organisational",
+        "sharing": "organisational"
+      },
+      "require": ["version_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/versions/' + seg(input.version_id) + '.json'"}],
+      "output": "cel.bind(x, obj(get(r.get.body, 'version')), {'version_id': text(get(x, 'id', '')), 'version': get(x, 'name'), 'project': get(x, 'project.name'), 'description': get(x, 'description'), 'status': get(x, 'status'), 'due_date': get(x, 'due_date'), 'sharing': get(x, 'sharing')})"
+    },
+    "create_version": {
+      "title": "Create a version",
+      "description": "Creates a version (milestone) in a project, which its issues can then be planned for.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "the project's identifier or number, as list_projects gives it"
+          },
+          "name": {"type": "string", "description": "the version's name, such as 2.4"},
+          "description": {"type": "string", "description": "what the version is about"},
+          "due_date": {"type": "string", "description": "when it is due, such as 2026-12-31"},
+          "status": {
+            "type": "string",
+            "description": "open, locked (no new issues can be planned for it) or closed; open when empty"
+          }
+        },
+        "required": ["project", "name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "version_id": {"type": "string"},
+          "version": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"version_id": "identifier", "version": "organisational", "created": "organisational"},
+      "defaults": {"description": null, "due_date": null, "status": null},
+      "require": ["project", "name"],
+      "checks": [
+        {
+          "if": "present(input.due_date) && !text(input.due_date).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the due date as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "present(input.status) && !(text(input.status) in ['open', 'locked', 'closed'])",
+          "error": "'A version is open, locked or closed.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project) + '/versions.json'",
+          "json": "{'version': compact({'name': input.name, 'description': present(input.description) ? input.description : null, 'due_date': present(input.due_date) ? input.due_date : null, 'status': present(input.status) ? input.status : null})}"
+        }
+      ],
+      "output": "{'version_id': text(get(r.create.body, 'version.id')), 'version': get(r.create.body, 'version.name'), 'created': true}",
+      "preview": {
+        "target": "text(input.project) + ': ' + text(input.name)",
+        "rows": "(present(input.due_date) ? [{'field': 'Due date', 'before': '', 'after': text(input.due_date)}] : []) + (present(input.status) ? [{'field': 'Status', 'before': '', 'after': text(input.status) == 'closed' ? 'closed' : text(input.status) == 'locked' ? 'locked' : 'open'}] : [])"
+      },
+      "undo_note": "Delete the version in Redmine, in the project's settings under Versions, to undo it."
+    },
+    "update_version": {
+      "title": "Update a version",
+      "description": "Renames a version (milestone), or changes its description, due date or status. Closing a version does not close its issues: list_issues with its version_id and status open shows those left.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "version_id": {"type": "string", "description": "the version's id, from list_versions"},
+          "name": {"type": "string", "description": "the new name; unchanged when empty"},
+          "description": {"type": "string", "description": "the new description; unchanged when empty"},
+          "due_date": {"type": "string", "description": "the new due date, such as 2026-12-31; unchanged when empty"},
+          "status": {
+            "type": "string",
+            "description": "open, locked (no new issues can be planned for it) or closed; unchanged when empty"
+          }
+        },
+        "required": ["version_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"version_id": {"type": "string"}, "updated": {"type": "boolean"}}
+      },
+      "classes": {"version_id": "identifier", "updated": "organisational"},
+      "defaults": {"name": null, "description": null, "due_date": null, "status": null},
+      "require": ["version_id"],
+      "checks": [
+        {
+          "if": "[input.name, input.description, input.due_date, input.status].all(x, !present(x))",
+          "error": "'Say what to change: the name, the description, the due date or the status.'"
+        },
+        {
+          "if": "present(input.due_date) && !text(input.due_date).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the due date as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "present(input.status) && !(text(input.status) in ['open', 'locked', 'closed'])",
+          "error": "'A version is open, locked or closed.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "put",
+          "method": "PUT",
+          "path": "'/versions/' + seg(input.version_id) + '.json'",
+          "json": "{'version': compact({'name': present(input.name) ? input.name : null, 'description': present(input.description) ? input.description : null, 'due_date': present(input.due_date) ? input.due_date : null, 'status': present(input.status) ? input.status : null})}"
+        }
+      ],
+      "output": "{'version_id': input.version_id, 'updated': true}",
+      "preview": {
+        "read": "get_version",
+        "input": "{'version_id': input.version_id}",
+        "target": "before == null ? text(input.version_id) : text(get(before, 'project')) + ': ' + text(get(before, 'version'))",
+        "rows": "(present(input.name) ? [{'field': 'Name', 'before': text(get(before, 'version')), 'after': text(input.name)}] : []) + (present(input.description) ? [{'field': 'Description', 'before': text(get(before, 'description')), 'after': text(input.description)}] : []) + (present(input.due_date) ? [{'field': 'Due date', 'before': text(get(before, 'due_date')), 'after': text(input.due_date)}] : []) + (present(input.status) ? [{'field': 'Status', 'before': get(before, 'status') == 'closed' ? 'closed' : get(before, 'status') == 'locked' ? 'locked' : get(before, 'status') == 'open' ? 'open' : '', 'after': text(input.status) == 'closed' ? 'closed' : text(input.status) == 'locked' ? 'locked' : 'open'}] : [])"
+      },
+      "undo_note": "Set the earlier values again to undo it. A description or due date that was empty can only be emptied in Redmine."
+    },
+    "update_issues": {
+      "title": "Update several issues",
+      "description": "Changes up to 100 issues at once: assigns them to a person, sets their status, moves them to another project, plans them for a version or adds the same note to each. Redmine ignores a change the workflow or the account's role does not allow, so each issue is read again afterwards and those that did not take every change are listed under failed, with what stayed as it was. Whether a note was added is not checked.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the issue numbers, at most 100; list_issues finds them"
+          },
+          "assigned_to_id": {
+            "type": "string",
+            "description": "the id of the user to assign them to, as find_user gives it; unchanged when empty"
+          },
+          "status": {"type": "string", "description": "the new status name, such as Closed; unchanged when empty"},
+          "project": {
+            "type": "string",
+            "description": "the identifier or number of the project to move them to; unchanged when empty"
+          },
+          "version_id": {
+            "type": "string",
+            "description": "the id of the version to plan them for, from list_versions; unchanged when empty"
+          },
+          "notes": {"type": "string", "description": "a note to add to each issue"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "issue_id": {"type": "string"},
+                "status": {"type": "string"},
+                "assigned_to": {"type": "string"},
+                "project": {"type": "string"},
+                "version": {"type": "string"}
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"issue_id": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "updated": "organisational",
+        "issue_id": "identifier",
+        "status": "organisational",
+        "assigned_to": "personal",
+        "project": "identifier",
+        "version": "organisational",
+        "failed": "organisational",
+        "error": "text",
+        "count": "organisational"
+      },
+      "defaults": {
+        "issue_ids": null,
+        "assigned_to_id": null,
+        "status": null,
+        "project": null,
+        "version_id": null,
+        "notes": null
+      },
+      "checks": [
+        {
+          "if": "type(input.issue_ids) != list || size(input.issue_ids) == 0 || size(input.issue_ids) > 100",
+          "error": "'Give between 1 and 100 issue numbers.'"
+        },
+        {
+          "if": "input.issue_ids.exists(i, !text(i).matches('^[0-9]+$'))",
+          "error": "'An issue number has only digits, such as 42.'"
+        },
+        {
+          "if": "[input.assigned_to_id, input.status, input.project, input.version_id, input.notes].all(x, !present(x))",
+          "error": "'Say what to change: the person, the status, the project, the version or a note.'"
+        },
+        {
+          "if": "[input.assigned_to_id, input.version_id].exists(x, present(x) && !text(x).matches('^[0-9]+$'))",
+          "error": "'Give the person and the version by their id, from find_user and list_versions.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "statuses",
+          "when": "present(input.status)",
+          "method": "GET",
+          "path": "'/issue_statuses.json'",
+          "after": [
+            {
+              "if": "!objects(get(r.statuses.body, 'issue_statuses')).exists(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())",
+              "error": "'there is no status ' + text(input.status)"
+            }
+          ]
+        },
+        {
+          "name": "project",
+          "when": "present(input.project)",
+          "method": "GET",
+          "path": "'/projects/' + seg(text(input.project)) + '.json'"
+        },
+        {
+          "name": "put",
+          "for_each": "input.issue_ids",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "PUT",
+          "path": "'/issues/' + seg(text(item)) + '.json'",
+          "json": "{'issue': compact({'notes': present(input.notes) ? input.notes : null, 'status_id': 'statuses' in r ? dyn(int(text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id))) : null, 'project_id': 'project' in r ? dyn(int(text(get(r.project.body, 'project.id')))) : null, 'assigned_to_id': present(input.assigned_to_id) ? dyn(int(text(input.assigned_to_id))) : null, 'fixed_version_id': present(input.version_id) ? dyn(int(text(input.version_id))) : null})}",
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.put) > 0 && r.put.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'The account may not change any of these issues. Its role in their project needs the permission Edit issues.'"
+            }
+          ]
+        },
+        {
+          "name": "now",
+          "for_each": "r.put.filter(x, x.status >= 200 && x.status < 300).map(x, text(x.item))",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/issues/' + seg(item) + '.json'",
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ok, r.now.filter(x, x.status >= 200 && x.status < 300 && joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != text(input.assigned_to_id) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') == ''), {'updated': ok.map(x, {'issue_id': text(x.item), 'status': get(x.body, 'issue.status.name'), 'assigned_to': get(x.body, 'issue.assigned_to.name'), 'project': get(x.body, 'issue.project.name'), 'version': get(x.body, 'issue.fixed_version.name')}), 'failed': r.put.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_id': text(x.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errors')), '; '), e != '' ? e : x.status == 404 ? 'the issue does not exist or the key cannot see it' : x.status == 403 ? 'the account may not change this issue' : 'status ' + string(x.status))}) + r.now.filter(x, x.status >= 200 && x.status < 300 && joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != text(input.assigned_to_id) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') != '').map(x, {'issue_id': text(x.item), 'error': 'Redmine did not change: ' + joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != text(input.assigned_to_id) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') + '; the workflow, the role or the project does not allow it'}) + r.put.filter(p, p.status >= 200 && p.status < 300 && !r.now.exists(x, text(x.item) == text(p.item) && x.status >= 200 && x.status < 300)).map(p, {'issue_id': text(p.item), 'error': 'the change was sent, but the issue could not be read again to check it'}) + input.issue_ids.filter(i, !r.put.exists(x, text(x.item) == text(i))).map(i, {'issue_id': text(i), 'error': 'no answer from Redmine'}), 'count': size(ok)})",
+      "preview": {
+        "read": "list_issues",
+        "input": "{'issue_ids': input.issue_ids}",
+        "target": "size(input.issue_ids) == 1 ? '#' + text(input.issue_ids[0]) : string(size(input.issue_ids)) + ' issues'",
+        "rows": "(present(input.assigned_to_id) ? (before == null ? [{'field': 'Assignee', 'before': '', 'after': text(input.assigned_to_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'assigned_to')), 'after': text(input.assigned_to_id)})) : []) + (present(input.status) ? (before == null ? [{'field': 'Status', 'before': '', 'after': text(input.status)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'status')), 'after': text(input.status)})) : []) + (present(input.project) ? (before == null ? [{'field': 'Project', 'before': '', 'after': text(input.project)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'project')), 'after': text(input.project)})) : []) + (present(input.version_id) ? (before == null ? [{'field': 'Version', 'before': '', 'after': text(input.version_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'version')), 'after': text(input.version_id)})) : []) + (present(input.notes) ? [{'field': 'Note', 'before': '', 'after': text(input.notes)}] : [])"
+      },
+      "undo_note": "Change the issues back to undo it. Each issue's history in Redmine shows its earlier values; a note stays unless you delete it there, and people following the issue may already have been notified."
     }
   },
   "checks": [
@@ -590,6 +980,24 @@
         "find_user",
         "unlock_user"
       ]
+    },
+    {
+      "key": "stale_issues",
+      "title": "Find issues nobody has touched",
+      "request": "In {system}, list the open issues in the Website project that nobody has changed in the last month, with who has them. Suggest what to do with each, but don't change anything yet.",
+      "actions": [
+        "list_projects",
+        "list_issues"
+      ]
+    },
+    {
+      "key": "version_left",
+      "title": "See what is left in a version",
+      "request": "In {system}, find the next open version of the Website project and list the open issues still planned for it, with who has each.",
+      "actions": [
+        "list_versions",
+        "list_issues"
+      ]
     }
   ],
   "index": {
@@ -634,7 +1042,6 @@
   },
   "translations": {
     "ro": {
-      "Create and update Redmine issues, manage users and who is in each project, and list projects.": "Creează și actualizează tichete Redmine, gestionează utilizatorii și cine face parte din fiecare proiect și listează proiectele.",
       "Server address": "Adresa serverului",
       "The address of your Redmine server, without a path after the host name.": "Adresa serverului tău Redmine, fără cale după numele gazdei.",
       "https://redmine.example.org": "https://redmine.example.org",
@@ -684,7 +1091,30 @@
       "Lock a user": "Blochează un utilizator",
       "Remove a project member": "Elimină un membru dintr-un proiect",
       "Unlock a user": "Deblochează un utilizator",
-      "Update an issue": "Actualizează un tichet"
+      "Update an issue": "Actualizează un tichet",
+      "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.": "Creează și actualizează tichete Redmine, câte unul sau mai multe odată, planifică-le în versiuni, gestionează utilizatorii și cine face parte din fiecare proiect și listează proiectele.",
+      "To let incentru create and change versions, give its role in the project the permission Manage versions under Administration → Roles and permissions.": "Ca incentru să poată crea și modifica versiuni, dă-i rolului său din proiect permisiunea Manage versions, la Administration → Roles and permissions.",
+      "List a project's versions": "Listează versiunile unui proiect",
+      "Get a version": "Obține o versiune",
+      "Create a version": "Creează o versiune",
+      "Update a version": "Actualizează o versiune",
+      "Update several issues": "Actualizează mai multe tichete",
+      "Delete the version in Redmine, in the project's settings under Versions, to undo it.": "Șterge versiunea în Redmine, în setările proiectului, la Versions, ca să anulezi acțiunea.",
+      "Set the earlier values again to undo it. A description or due date that was empty can only be emptied in Redmine.": "Pune din nou valorile de dinainte ca să anulezi acțiunea. O descriere sau un termen care era gol se poate goli doar în Redmine.",
+      "Change the issues back to undo it. Each issue's history in Redmine shows its earlier values; a note stays unless you delete it there, and people following the issue may already have been notified.": "Schimbă tichetele înapoi ca să anulezi acțiunea. Istoricul fiecărui tichet din Redmine arată valorile de dinainte; o notă rămâne dacă nu o ștergi acolo, iar persoanele care urmăresc tichetul pot fi deja notificate.",
+      "Due date": "Termen",
+      "open": "deschisă",
+      "locked": "blocată",
+      "closed": "închisă",
+      "Name": "Nume",
+      "Description": "Descriere",
+      "Assignee": "Responsabil",
+      "Version": "Versiune",
+      "Note": "Notă",
+      "Find issues nobody has touched": "Găsește tichetele pe care nu le-a atins nimeni",
+      "In {system}, list the open issues in the Website project that nobody has changed in the last month, with who has them. Suggest what to do with each, but don't change anything yet.": "În {system}, listează tichetele deschise din proiectul Website pe care nu le-a schimbat nimeni în ultima lună și cine le are. Propune ce să facem cu fiecare, dar nu schimba nimic încă.",
+      "See what is left in a version": "Vezi ce a mai rămas într-o versiune",
+      "In {system}, find the next open version of the Website project and list the open issues still planned for it, with who has each.": "În {system}, găsește următoarea versiune deschisă a proiectului Website și listează tichetele deschise planificate încă pentru ea, cu persoana care îl are pe fiecare."
     }
   }
 }

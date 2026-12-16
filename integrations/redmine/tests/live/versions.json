@@ -1,0 +1,82 @@
+{
+  "description": "Plan issues in a version and change several at once",
+  "connection": {"base_url": "${REDMINE_URL}"},
+  "secrets": {"api_key": "${REDMINE_TOKEN}"},
+  "steps": [
+    {
+      "action": "create_version",
+      "input": {"project": "${REDMINE_PROJECT}", "name": "Release ${run}", "due_date": "2026-12-31"},
+      "save": {"version": "/version_id"},
+      "expect": {"output": {"version": "Release ${run}", "created": true}}
+    },
+    {
+      "action": "list_versions",
+      "input": {"project": "${REDMINE_PROJECT}"},
+      "expect": {"output": {"/versions/0/project": "Example Project", "/versions/0/status": "open"}}
+    },
+    {
+      "action": "create_issue",
+      "input": {"project": "${REDMINE_PROJECT}", "subject": "First planned issue ${run}", "tracker": "Bug"},
+      "save": {"one": "/issue_id"}
+    },
+    {
+      "action": "create_issue",
+      "input": {"project": "${REDMINE_PROJECT}", "subject": "Second planned issue ${run}", "tracker": "Bug"},
+      "save": {"two": "/issue_id"}
+    },
+    {
+      "action": "update_issues",
+      "input": {
+        "issue_ids": ["${one}", "${two}", "999999"],
+        "version_id": "${version}",
+        "status": "in progress",
+        "notes": "Planned."
+      },
+      "expect": {
+        "output": {
+          "count": 2,
+          "/updated/0/version": "Release ${run}",
+          "/updated/0/status": "In Progress",
+          "/updated/1/issue_id": "${two}",
+          "/failed/0/issue_id": "999999"
+        }
+      }
+    },
+    {
+      "action": "list_issues",
+      "input": {"version_id": "${version}", "project": "${REDMINE_PROJECT}", "status": "open"},
+      "expect": {"output": {"count": 2, "/issues/0/id": "${one}", "/issues/0/version": "Release ${run}"}}
+    },
+    {"action": "list_issues", "input": {"issue_ids": ["${one}", "${two}"]}, "expect": {"output": {"count": 2}}},
+    {
+      "action": "list_issues",
+      "input": {"version_id": "${version}", "updated_before": "2020-01-01"},
+      "expect": {"output": {"count": 0}}
+    },
+    {
+      "action": "list_issues",
+      "input": {"version_id": "${version}", "updated_before": "2100-01-01"},
+      "expect": {"output": {"count": 2}}
+    },
+    {
+      "action": "update_version",
+      "input": {"version_id": "${version}", "status": "closed", "description": "Done."},
+      "expect": {"output": {"updated": true}}
+    },
+    {
+      "action": "get_version",
+      "input": {"version_id": "${version}"},
+      "expect": {"output": {"status": "closed", "description": "Done.", "due_date": "2026-12-31"}}
+    },
+    {
+      "action": "update_issues",
+      "input": {"issue_ids": ["${one}"], "version_id": "999999"},
+      "expect": {"output": {"count": 0, "/failed/0/issue_id": "${one}"}}
+    },
+    {
+      "action": "update_issues",
+      "input": {"issue_ids": ["${one}", "${two}"], "status": "Closed"},
+      "expect": {"output": {"count": 2}}
+    }
+  ]
+}
