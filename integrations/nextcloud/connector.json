@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -147,7 +147,8 @@
                 "display_name": {"type": "string"},
                 "email": {"type": "string"},
                 "enabled": {"type": "boolean"},
-                "groups": {"type": "array", "items": {"type": "string"}}
+                "groups": {"type": "array", "items": {"type": "string"}},
+                "last_login": {"type": "integer"}
               }
             }
           },
@@ -172,7 +173,7 @@
           "query": {"search": "text(input.query)", "limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, k).sort().map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', [])})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
+      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, k).sort().map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', []), 'last_login': get(u, 'lastLogin')})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
     },
     "create_user": {
       "title": "Create a person",
@@ -1530,6 +1531,39 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person", "label": "People", "action": "find_users",
+        "input": {"limit": "100"},
+        "rows": "out.users",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row.user_id", "title": "first([row.display_name, row.user_id])", "email": "row.email",
+                   "login": "row.user_id", "off": "!row.enabled", "admin": "'admin' in row.groups",
+                   "groups": "row.groups", "last_sign_in": "row.last_login > 0 ? row.last_login : null"}
+      },
+      {
+        "kind": "group", "label": "Groups", "action": "list_groups",
+        "input": {"limit": "100"},
+        "rows": "out.groups",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row", "title": "row"},
+        "members": {"action": "list_group_members", "input": {"group_id": "group.id"}, "rows": "out.members", "member": "row"}
+      },
+      {
+        "kind": "file", "label": "Shared files", "action": "list_shares",
+        "rows": "out.shares",
+        "fields": {"id": "row.share_id", "title": "first([row.path, row.share_id])", "created": "row.created", "url": "row.link"},
+        "facts": [
+          {"label": "Shared with", "value": "first([row.shared_with_name, row.shared_with, 'anyone with the link'])"},
+          {"label": "Share type", "value": "row.kind"},
+          {"label": "Permissions", "value": "row.can_edit ? 'can edit' : 'read only'"},
+          {"label": "Expires", "value": "first([row.expires, 'never'])"}
+        ],
+        "links": [{"label": "Owner", "kind": "person", "value": "row.owner"}]
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.": "Administrează conturile, grupurile, aplicațiile și partajările tale din Nextcloud și verifică serverul, spațiul folosit de fiecare persoană și dimensiunile dosarelor.",
@@ -1600,7 +1634,15 @@
       "Check the server": "Verifică serverul",
       "Change when a share ends": "Schimbă când se încheie o partajare",
       "To undo it, set the share's last day back to what it was.": "Pentru a anula, pune la loc ultima zi a partajării, cea de dinainte.",
-      "never": "niciodată"
+      "never": "niciodată",
+      "People": "Persoane",
+      "Groups": "Grupuri",
+      "Shared files": "Fișiere partajate",
+      "Shared with": "Partajat cu",
+      "Share type": "Tipul partajării",
+      "Permissions": "Permisiuni",
+      "Expires": "Expiră",
+      "Owner": "Proprietar"
     }
   }
 }
