@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- incentru can now list your WordPress pages, posts, comments, media, plugins and people on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- Lists of people, posts, pages, comments and media can be read a page at a time, 100 at a time, so a long list can be read to its end.
+- Posts, pages and media can be listed by when they last changed. Comments can be listed whatever their status.
+
 ## 1.3.0
 
 - Schedules a post or page to go live at a date and time.
