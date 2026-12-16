@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -520,7 +520,11 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"}}
+        "properties": {
+          "period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"},
+          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next mailboxes; leave empty for the first"},
+          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"}
+        }
       },
       "output_schema": {
         "type": "object",
@@ -539,7 +543,8 @@
             }
           },
           "count": {"type": "integer"},
-          "more": {"type": "boolean"}
+          "more": {"type": "boolean"},
+          "next_link": {"type": "string"}
         }
       },
       "classes": {
@@ -550,25 +555,27 @@
         "items": "organisational",
         "last_activity": "organisational",
         "count": "organisational",
-        "more": "organisational"
+        "more": "organisational",
+        "next_link": "credential"
       },
-      "defaults": {"period": "D7"},
+      "defaults": {"period": "D7", "next_link": null, "one_page": false},
       "checks": [
         {"if": "!(input.period in ['D7', 'D30', 'D90', 'D180'])", "error": "'period must be D7, D30, D90 or D180'"}
       ],
-      "vars": [{"name": "beta", "expr": "true"}],
+      "vars": [{"name": "beta", "expr": "true"}, {"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "requests": [
         {
           "name": "report",
           "method": "GET",
           "path": "\"/reports/getMailboxUsageDetail(period='\" + input.period + \"')\"",
-          "query": {"$format": "'application/json'"},
+          "query": {"$format": "'application/json'", "$skiptoken": "v.skip"},
           "ok_status": [403],
           "paginate": {
             "type": "next_url",
             "items": "objects(get(resp.body, 'value', []))",
             "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
-            "limit": "10000"
+            "limit": "10000",
+            "stop_if": "input.one_page == true"
           },
           "after": [
             {
@@ -579,7 +586,7 @@
           ]
         }
       ],
-      "output": "cel.bind(rows, r.report.items.filter(m, get(m, 'recipientType') == 'Shared' && get(m, 'isDeleted', false) != true).map(m, {'address': get(m, 'userPrincipalName'), 'name': get(m, 'displayName'), 'used_bytes': get(m, 'storageUsedInBytes'), 'items': get(m, 'itemCount'), 'last_activity': get(m, 'lastActivityDate')}), {'mailboxes': rows, 'count': size(rows), 'more': r.report.more})"
+      "output": "cel.bind(rows, r.report.items.filter(m, get(m, 'recipientType') == 'Shared' && get(m, 'isDeleted', false) != true).map(m, {'address': get(m, 'userPrincipalName'), 'name': get(m, 'displayName'), 'used_bytes': get(m, 'storageUsedInBytes'), 'items': get(m, 'itemCount'), 'last_activity': get(m, 'lastActivityDate')}), {'mailboxes': rows, 'count': size(rows), 'more': r.report.more, 'next_link': obj(r.report.body)[?'@odata.nextLink'].orValue(null)})"
     },
     "onedrive_usage": {
       "title": "Show how much OneDrive space each person uses",
@@ -839,7 +846,9 @@
         "type": "object",
         "properties": {
           "search": {"type": "string", "description": "a word in the site's name; every site when empty"},
-          "limit": {"type": "integer", "description": "how many to return at most; 500 by default, at most 5000"}
+          "limit": {"type": "integer", "description": "how many to return at most; 500 by default, at most 5000"},
+          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next sites; leave empty for the first"},
+          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"}
         }
       },
       "output_schema": {
@@ -859,7 +868,8 @@
             }
           },
           "count": {"type": "integer"},
-          "more": {"type": "boolean"}
+          "more": {"type": "boolean"},
+          "next_link": {"type": "string"}
         }
       },
       "classes": {
@@ -870,9 +880,11 @@
         "created": "organisational",
         "modified": "organisational",
         "count": "organisational",
-        "more": "organisational"
+        "more": "organisational",
+        "next_link": "credential"
       },
-      "defaults": {"search": null, "limit": 500},
+      "defaults": {"search": null, "limit": 500, "next_link": null, "one_page": false},
+      "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 5000", "error": "'limit must be between 1 and 5000'"}],
       "requests": [
         {
@@ -881,6 +893,7 @@
           "path": "'/sites'",
           "query": {
             "search": "truthy(input.search) ? text(input.search) : '*'",
+            "$skiptoken": "v.skip",
             "$select": "'id,displayName,name,webUrl,createdDateTime,lastModifiedDateTime'"
           },
           "ok_status": [403],
@@ -888,7 +901,8 @@
             "type": "next_url",
             "items": "objects(get(resp.body, 'value', []))",
             "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
-            "limit": "int(input.limit)"
+            "limit": "int(input.limit)",
+            "stop_if": "input.one_page == true"
           },
           "after": [
             {
@@ -899,7 +913,7 @@
           ]
         }
       ],
-      "output": "cel.bind(rows, r.sites.items.map(s, {'site_id': get(s, 'id'), 'site_name': first([get(s, 'displayName'), get(s, 'name')]), 'url': get(s, 'webUrl'), 'created': get(s, 'createdDateTime'), 'modified': get(s, 'lastModifiedDateTime')}), {'sites': rows, 'count': size(rows), 'more': r.sites.more})"
+      "output": "cel.bind(rows, r.sites.items.map(s, {'site_id': get(s, 'id'), 'site_name': first([get(s, 'displayName'), get(s, 'name')]), 'url': get(s, 'webUrl'), 'created': get(s, 'createdDateTime'), 'modified': get(s, 'lastModifiedDateTime')}), {'sites': rows, 'count': size(rows), 'more': r.sites.more, 'next_link': obj(r.sites.body)[?'@odata.nextLink'].orValue(null)})"
     },
     "list_teams": {
       "title": "List teams and how many owners each has",
@@ -909,6 +923,8 @@
         "type": "object",
         "properties": {
           "max_items": {"type": "integer", "description": "how many teams to return at most; 200 by default, at most 1000"},
+          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next teams; leave empty for the first"},
+          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"},
           "only_without_owner": {"type": "boolean", "description": "true to list only teams that have no owner"}
         }
       },
@@ -931,7 +947,8 @@
             }
           },
           "count": {"type": "integer"},
-          "more": {"type": "boolean"}
+          "more": {"type": "boolean"},
+          "next_link": {"type": "string"}
         }
       },
       "classes": {
@@ -944,9 +961,11 @@
         "owner_count": "organisational",
         "no_owner": "organisational",
         "count": "organisational",
-        "more": "organisational"
+        "more": "organisational",
+        "next_link": "credential"
       },
-      "defaults": {"max_items": 200, "only_without_owner": false},
+      "defaults": {"max_items": 200, "only_without_owner": false, "next_link": null, "one_page": false},
+      "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "checks": [
         {
           "if": "int(input.max_items) < 1 || int(input.max_items) > 1000",
@@ -961,14 +980,16 @@
           "query": {
             "$filter": "\"resourceProvisioningOptions/Any(x:x eq 'Team')\"",
             "$select": "'id,displayName,description,visibility,createdDateTime'",
-            "$top": "'100'"
+            "$top": "'100'",
+            "$skiptoken": "v.skip"
           },
           "ok_status": [403],
           "paginate": {
             "type": "next_url",
             "items": "objects(get(resp.body, 'value', []))",
             "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
-            "limit": "int(input.max_items)"
+            "limit": "int(input.max_items)",
+            "stop_if": "input.one_page == true"
           },
           "after": [
             {
@@ -988,7 +1009,7 @@
           "query": {"$select": "'id'", "$top": "'100'"}
         }
       ],
-      "output": "cel.bind(rows, r.owners.map(o, cel.bind(n, size(objects(get(o.body, 'value', []))), {'team_id': get(o.item, 'id'), 'team_name': get(o.item, 'displayName'), 'description': get(o.item, 'description'), 'visibility': get(o.item, 'visibility'), 'created': get(o.item, 'createdDateTime'), 'owner_count': n, 'no_owner': n == 0})).filter(t, input.only_without_owner != true || t.no_owner), {'teams': rows, 'count': size(rows), 'more': r.teams.more})"
+      "output": "cel.bind(rows, r.owners.map(o, cel.bind(n, size(objects(get(o.body, 'value', []))), {'team_id': get(o.item, 'id'), 'team_name': get(o.item, 'displayName'), 'description': get(o.item, 'description'), 'visibility': get(o.item, 'visibility'), 'created': get(o.item, 'createdDateTime'), 'owner_count': n, 'no_owner': n == 0})).filter(t, input.only_without_owner != true || t.no_owner), {'teams': rows, 'count': size(rows), 'more': r.teams.more, 'next_link': obj(r.teams.body)[?'@odata.nextLink'].orValue(null)})"
     },
     "list_team_members": {
       "title": "List a team's members and owners",
@@ -996,7 +1017,11 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"team_id": {"type": "string", "description": "the team's team_id, from list_teams"}},
+        "properties": {
+          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
+          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next members; leave empty for the first"},
+          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"}
+        },
         "required": ["team_id"]
       },
       "output_schema": {
@@ -1019,7 +1044,8 @@
             }
           },
           "count": {"type": "integer"},
-          "owner_count": {"type": "integer"}
+          "owner_count": {"type": "integer"},
+          "next_link": {"type": "string"}
         }
       },
       "classes": {
@@ -1033,9 +1059,12 @@
         "role": "organisational",
         "owner": "organisational",
         "count": "organisational",
-        "owner_count": "organisational"
+        "owner_count": "organisational",
+        "next_link": "credential"
       },
       "require": ["team_id"],
+      "defaults": {"next_link": null, "one_page": false},
+      "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "requests": [
         {
           "name": "team",
@@ -1048,12 +1077,14 @@
           "name": "members",
           "method": "GET",
           "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "query": {"$skiptoken": "v.skip"},
           "ok_status": [403],
           "paginate": {
             "type": "next_url",
             "items": "objects(get(resp.body, 'value', []))",
             "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
-            "limit": "10000"
+            "limit": "10000",
+            "stop_if": "input.one_page == true"
           },
           "after": [
             {
@@ -1064,7 +1095,7 @@
           ]
         }
       ],
-      "output": "cel.bind(rows, r.members.items.map(m, cel.bind(roles, asList(get(m, 'roles', [])), {'membership_id': get(m, 'id'), 'user_id': get(m, 'userId'), 'name': get(m, 'displayName'), 'email': get(m, 'email'), 'role': 'owner' in roles ? 'owner' : ('guest' in roles ? 'guest' : 'member'), 'owner': 'owner' in roles})), {'team_id': input.team_id, 'team_name': 'team' in r ? get(r.team.body, 'displayName') : null, 'members': rows, 'count': size(rows), 'owner_count': size(rows.filter(m, m.owner))})"
+      "output": "cel.bind(rows, r.members.items.map(m, cel.bind(roles, asList(get(m, 'roles', [])), {'membership_id': get(m, 'id'), 'user_id': get(m, 'userId'), 'name': get(m, 'displayName'), 'email': get(m, 'email'), 'role': 'owner' in roles ? 'owner' : ('guest' in roles ? 'guest' : 'member'), 'owner': 'owner' in roles})), {'team_id': input.team_id, 'team_name': 'team' in r ? get(r.team.body, 'displayName') : null, 'members': rows, 'count': size(rows), 'owner_count': size(rows.filter(m, m.owner)), 'next_link': obj(r.members.body)[?'@odata.nextLink'].orValue(null)})"
     },
     "add_team_owner": {
       "title": "Make someone an owner of a team",
@@ -1588,7 +1619,70 @@
       "Message": "Mesaj",
       "From": "De la",
       "Until": "Până la",
-      "Bring back an archived team": "Readu o echipă arhivată"
+      "Bring back an archived team": "Readu o echipă arhivată",
+      "Shared mailboxes": "Căsuțe poștale partajate",
+      "Sites": "Site-uri",
+      "Teams": "Echipe",
+      "Visibility": "Vizibilitate",
+      "Owners": "Proprietari",
+      "Space used": "Spațiu folosit"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "other",
+        "label": "Shared mailboxes",
+        "action": "list_shared_mailboxes",
+        "rows": "out.mailboxes",
+        "next": {"input": "next_link", "value": "out.next_link"},
+        "fields": {
+          "id": "row.address",
+          "title": "first([row.name, row.address])"
+        },
+        "facts": [
+          {"label": "Space used", "value": "string(math.round(double(row.used_bytes) / 1000000000.0)) + ' GB'"}
+        ]
+      },
+      {
+        "kind": "site",
+        "label": "Sites",
+        "action": "list_sites",
+        "input": {"limit": "5000", "one_page": "true"},
+        "rows": "out.sites",
+        "next": {"input": "next_link", "value": "out.next_link"},
+        "fields": {
+          "id": "row.site_id",
+          "title": "row.site_name",
+          "url": "row.url",
+          "created": "row.created",
+          "updated": "row.modified"
+        }
+      },
+      {
+        "kind": "group",
+        "label": "Teams",
+        "action": "list_teams",
+        "input": {"max_items": "1000", "one_page": "true"},
+        "rows": "out.teams",
+        "next": {"input": "next_link", "value": "out.next_link"},
+        "fields": {
+          "id": "row.team_id",
+          "title": "row.team_name",
+          "created": "row.created"
+        },
+        "facts": [
+          {"label": "Visibility", "value": "get(row, 'visibility')"},
+          {"label": "Owners", "value": "string(row.owner_count)"}
+        ],
+        "members": {
+          "action": "list_team_members",
+          "input": {"team_id": "group.id", "one_page": "true"},
+          "rows": "out.members",
+          "next": {"input": "next_link", "value": "out.next_link"},
+          "member": "first([row.email, row.user_id])"
+        }
+      }
+    ]
   }
 }
