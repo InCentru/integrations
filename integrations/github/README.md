@@ -10,7 +10,7 @@ Invite and remove people in your GitHub organisation, manage teams, and open and
 
 Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
 
-Key `github`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -37,7 +37,10 @@ Key `github`, declarative module, version 1.2.0, published by incentru. Capabili
 | `comment_on_issue` (Comment on an issue) | changes | Adds a comment to an issue or pull request. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a repository. |
 | `invite_member` (Invite a member) | changes | Invites a person to the organisation, by GitHub username or by email. |
+| `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time. |
 | `list_members` (List members) | reads | Lists the members of the organisation, a page at a time. |
+| `list_repositories` (List repositories) | reads | Lists the repositories of the organisation, a page at a time. |
+| `list_team_members` (List a team's members) | reads | Lists the members of a team, a page at a time. |
 | `list_teams` (List teams) | reads | Lists the teams of the organisation, a page at a time. |
 | `remove_from_team` (Remove from a team) | changes | Removes a person from a team. |
 | `remove_member` (Remove a member) | changes | Removes a person from the organisation, with their access to its repositories. |
@@ -45,8 +48,9 @@ Key `github`, declarative module, version 1.2.0, published by incentru. Capabili
 **Privacy defaults** on this connector's connections
 
 - personal: `name`
-- identifier: `comment_id`, `id`, `login`, `next_page`, `number`, `slug`, `team_slug`, `url`, `username`
-- organisational: `invited`, `privacy`, `removed`, `role`
+- identifier: `assignees`, `author`, `comment_id`, `id`, `login`, `next_page`, `number`, `repository`, `slug`, `team_slug`, `url`, `username`
+- text: `title`
+- organisational: `archived`, `created`, `invited`, `privacy`, `removed`, `role`, `state`, `type`, `updated`, `visibility`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
