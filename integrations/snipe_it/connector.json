@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -64,7 +64,7 @@
       }
     ],
     "setup": [
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.",
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.",
       "Sign in as that user, click the name at the top right and choose Manage API Keys.",
       "Click Create New Token, type incentru as the name and click Create.",
       "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address."
@@ -155,7 +155,12 @@
                 "serial": {"type": "string"},
                 "model": {"type": "string"},
                 "status": {"type": "string"},
-                "assigned_to": {"type": "string"}
+                "assigned_to": {"type": "string"},
+                "assigned_type": {"type": "string"},
+                "assigned_username": {"type": "string"},
+                "warranty_expires": {"type": "string"},
+                "created_at": {"type": "string"},
+                "updated_at": {"type": "string"}
               }
             }
           },
@@ -171,6 +176,11 @@
         "serial": "identifier",
         "model": "organisational",
         "assigned_to": "personal",
+        "assigned_type": "organisational",
+        "assigned_username": "personal",
+        "warranty_expires": "organisational",
+        "created_at": "organisational",
+        "updated_at": "organisational",
         "next_offset": "organisational"
       },
       "defaults": {"query": null, "limit": 100, "offset": 0},
@@ -182,7 +192,7 @@
           "query": {"search": "input.query", "limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to': get(a, 'assigned_to.name')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to': get(a, 'assigned_to.name'), 'assigned_type': get(a, 'assigned_to.type'), 'assigned_username': get(a, 'assigned_to.username'), 'warranty_expires': get(a, 'warranty_expires.date'), 'created_at': get(a, 'created_at.datetime'), 'updated_at': get(a, 'updated_at.datetime')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "find_user": {
       "title": "Find a person",
@@ -414,6 +424,59 @@
       ],
       "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'checked_in': true, 'was_checked_out': 'checkin' in r}"
     },
+    "list_users": {
+      "title": "List people",
+      "description": "Lists the people in Snipe-IT, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many people to return; 100 when empty"},
+          "offset": {"type": "integer", "description": "how many people to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "username": {"type": "string"},
+                "email": {"type": "string"},
+                "name": {"type": "string"},
+                "can_sign_in": {"type": "boolean"},
+                "created_at": {"type": "string"}
+              }
+            }
+          },
+          "total": {"type": "integer"},
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "name": "personal",
+        "can_sign_in": "organisational",
+        "created_at": "organisational",
+        "next_offset": "organisational"
+      },
+      "defaults": {"limit": 100, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'created_at': get(u, 'created_at.datetime')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
     "list_user_assets": {
       "title": "List the assets of a person",
       "description": "Lists the assets checked out to one person.",
@@ -473,6 +536,34 @@
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
     "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
   },
+  "index": {
+    "kinds": [
+      {
+        "kind": "device", "label": "Assets", "action": "list_assets",
+        "input": {"limit": "500"},
+        "rows": "out.assets",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row.asset_id", "title": "text(row.name) != '' ? row.name : row.asset_tag", "state": "row.status",
+                   "created": "row.created_at", "updated": "row.updated_at",
+                   "url": "trimRight(text(conn.base_url), '/') + '/hardware/' + row.asset_id"},
+        "facts": [
+          {"label": "Model", "value": "row.model"},
+          {"label": "Status", "value": "row.status"},
+          {"label": "Serial", "value": "row.serial"},
+          {"label": "Warranty ends", "value": "row.warranty_expires"}
+        ],
+        "links": [{"label": "Assigned to", "kind": "person", "value": "row.assigned_type == 'user' ? row.assigned_username : ''"}]
+      },
+      {
+        "kind": "person", "label": "People", "action": "list_users",
+        "input": {"limit": "500"},
+        "rows": "out.users",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row.user_id", "title": "row.name", "email": "row.email", "login": "row.username",
+                   "off": "!row.can_sign_in", "created": "row.created_at"}
+      }
+    ]
+  },
   "tasks": [
     {
       "key": "whose_assets",
@@ -522,7 +613,7 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.": "Autentifică-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People. Dă-i permisiunea de a vedea și de a preda active și, dacă incentru trebuie să facă asta, de a crea și edita utilizatori.",
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.": "Autentifică-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People. Dă-i permisiunea de a vedea și de a preda active, de a vedea utilizatorii și, dacă incentru trebuie să facă asta, de a crea și edita utilizatori.",
       "Sign in as that user, click the name at the top right and choose Manage API Keys.": "Autentifică-te cu acel utilizator, apasă numele din dreapta sus și alege Manage API Keys.",
       "Click Create New Token, type incentru as the name and click Create.": "Apasă Create New Token, scrie incentru ca nume și apasă Create.",
       "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Snipe-IT îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
@@ -542,6 +633,14 @@
       "Find an asset": "Găsește un activ",
       "Find a person": "Găsește o persoană",
       "List assets": "Listează activele",
+      "List people": "Listează persoanele",
+      "Assets": "Active",
+      "People": "Persoane",
+      "Model": "Model",
+      "Status": "Stare",
+      "Serial": "Serie",
+      "Warranty ends": "Garanția expiră",
+      "Assigned to": "Predat lui",
       "List the assets of a person": "Listează activele unei persoane",
       "Allow or block sign-in": "Permite sau blochează autentificarea"
     }
