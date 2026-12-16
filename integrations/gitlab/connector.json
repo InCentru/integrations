@@ -4,10 +4,10 @@
   "language": 5,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.",
+  "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitlab",
   "logo": "logo.svg",
   "connection": {
@@ -67,12 +67,13 @@
       "Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.",
       "Type incentru as the name, tick the api scope and click Generate token.",
       "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.",
-      "Blocking users and changing group members need an account that is an administrator or an owner of the group."
+      "Blocking users and changing group members need an account that is an administrator or an owner of the group.",
+      "Making a project public or private needs an owner of the project, and protecting branches a maintainer."
     ],
     "problems": {
       "denied": {
         "title": "GitLab did not accept the token, or the account lacks the rights.",
-        "fix": "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group."
+        "fix": "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group. Making a project public or private needs an owner of the project, and protecting branches a maintainer."
       },
       "not_found": {
         "title": "This address does not answer as a GitLab server.",
@@ -497,6 +498,11 @@
           "page": {
             "type": "integer",
             "description": "the page number, from 1; 1 when not given"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["public", "internal", "private"],
+            "description": "only projects with this visibility; all when empty"
           }
         }
       },
@@ -548,8 +554,15 @@
       },
       "defaults": {
         "limit": 100,
-        "page": 1
+        "page": 1,
+        "visibility": null
       },
+      "checks": [
+        {
+          "if": "present(input.visibility) && !(text(input.visibility) in ['public', 'internal', 'private'])",
+          "error": "\"'visibility' must be public, internal or private\""
+        }
+      ],
       "requests": [
         {
           "name": "list",
@@ -557,6 +570,7 @@
           "path": "'/projects'",
           "query": {
             "membership": "true",
+            "visibility": "present(input.visibility) ? input.visibility : null",
             "per_page": "int(input.limit)",
             "page": "int(input.page)"
           }
@@ -721,6 +735,620 @@
       "require": ["user_id"],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/unblock'"}],
       "output": "{'user_id': input.user_id, 'blocked': false}"
+    },
+    "get_project": {
+      "title": "Get a project",
+      "description": "Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"}
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "project": {"type": "string"},
+          "visibility": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "default_branch": {"type": "string"},
+          "stars": {"type": "integer"},
+          "url": {"type": "string"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "project": "identifier",
+        "default_branch": "identifier",
+        "url": "identifier",
+        "visibility": "organisational",
+        "archived": "organisational",
+        "stars": "organisational"
+      },
+      "require": ["project_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/projects/' + seg(input.project_id)"}],
+      "output": "cel.bind(x, r.get.body, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility'), 'archived': get(x, 'archived', false), 'default_branch': get(x, 'default_branch'), 'stars': get(x, 'star_count'), 'url': get(x, 'web_url')})"
+    },
+    "list_merge_requests": {
+      "title": "List open merge requests",
+      "description": "Lists the open merge requests of one project, or of a group with its subgroups, the ones untouched for longest first. Give either project_id or group_id. With not_updated_since it lists only those last changed before that day (UTC). For a group, archived projects are left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "only this project: its id or full path, such as example-org/app"
+          },
+          "group_id": {
+            "type": "string",
+            "description": "this group and its subgroups: its id or full path, such as example-org"
+          },
+          "not_updated_since": {
+            "type": "string",
+            "description": "only those with no change since the start of this day, such as 2026-11-01"
+          },
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "merge_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reference": {"type": "string"},
+                "iid": {"type": "integer"},
+                "project_id": {"type": "string"},
+                "title": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "reference": "identifier",
+        "iid": "identifier",
+        "project_id": "identifier",
+        "url": "identifier",
+        "author": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "created": "organisational",
+        "updated": "organisational"
+      },
+      "defaults": {"project_id": null, "group_id": null, "not_updated_since": null, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.project_id) == present(input.group_id)",
+          "error": "'Give either project_id or group_id.'"
+        },
+        {
+          "if": "present(input.not_updated_since) && !text(input.not_updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give not_updated_since as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "(present(input.project_id) ? '/projects/' + seg(input.project_id) : '/groups/' + seg(input.group_id)) + '/merge_requests'",
+          "query": {
+            "state": "'opened'",
+            "order_by": "'updated_at'",
+            "sort": "'asc'",
+            "updated_before": "present(input.not_updated_since) ? dyn(input.not_updated_since + 'T00:00:00Z') : null",
+            "non_archived": "present(input.group_id) ? dyn('true') : null",
+            "per_page": "100",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'merge_requests': xs.map(x, {'reference': get(x, 'references.full'), 'iid': get(x, 'iid'), 'project_id': get(x, 'project_id'), 'title': get(x, 'title'), 'url': get(x, 'web_url'), 'author': get(x, 'author.username'), 'draft': get(x, 'draft', false), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'next_page': size(xs) >= 100 ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
+    },
+    "failed_pipelines": {
+      "title": "List failed pipelines",
+      "description": "Lists the CI/CD pipelines that failed and last changed since a day (UTC), up to the 20 newest of each project. Without project_ids it looks at the 50 projects of the account that were active most recently. Child pipelines are not listed, only the pipeline that started them. more says that projects or pipelines were left out; projects it could not read are listed under failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {"type": "string", "description": "the first day to look at, such as 2026-12-01"},
+          "project_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "maxItems": 50,
+            "description": "only these projects, at most 50: ids or full paths"
+          }
+        },
+        "required": ["since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project": {"type": "string"},
+                "pipeline_id": {"type": "integer"},
+                "branch": {"type": "string"},
+                "source": {"type": "string"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"project": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "checked": {"type": "integer", "description": "how many projects it read"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "pipelines": "organisational",
+        "source": "organisational",
+        "created": "organisational",
+        "updated": "organisational",
+        "failed": "organisational",
+        "checked": "organisational",
+        "more": "organisational",
+        "project": "identifier",
+        "pipeline_id": "identifier",
+        "branch": "identifier",
+        "url": "identifier",
+        "error": "text"
+      },
+      "defaults": {"project_ids": []},
+      "require": ["since"],
+      "checks": [
+        {
+          "if": "!text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as year-month-day, such as 2026-12-01.'"
+        },
+        {"if": "size(asList(input.project_ids)) > 50", "error": "'Give at most 50 projects.'"}
+      ],
+      "requests": [
+        {
+          "name": "projects",
+          "when": "size(asList(input.project_ids)) == 0",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "'true'",
+            "archived": "'false'",
+            "order_by": "'last_activity_at'",
+            "sort": "'desc'",
+            "per_page": "50"
+          }
+        },
+        {
+          "name": "pipelines",
+          "for_each": "('projects' in r ? objects(r.projects.body).filter(x, get(x, 'builds_access_level') != 'disabled').map(x, {'id': text(get(x, 'id')), 'project': text(get(x, 'path_with_namespace'))}) : asList(input.project_ids).map(x, {'id': text(x), 'project': text(x)}))",
+          "max_items": 50,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/projects/' + seg(item.id) + '/pipelines'",
+          "query": {
+            "status": "'failed'",
+            "updated_after": "input.since + 'T00:00:00Z'",
+            "order_by": "'updated_at'",
+            "sort": "'desc'",
+            "per_page": "20"
+          },
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.pipelines) > 0 && r.pipelines.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'GitLab did not let the account read the pipelines. ' + text(get(r.pipelines[0].body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ps, r.pipelines.filter(x, x.status >= 200 && x.status < 300).map(x, objects(x.body).map(p, {'project': x.item.project, 'pipeline_id': get(p, 'id'), 'branch': get(p, 'ref'), 'source': get(p, 'source'), 'created': get(p, 'created_at'), 'updated': get(p, 'updated_at'), 'url': get(p, 'web_url')})).flatten(), {'pipelines': ps, 'failed': r.pipelines.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'project': x.item.project, 'error': first([get(x.body, 'message'), get(x.body, 'error'), 'status ' + string(x.status)])}) + ('projects' in r ? objects(r.projects.body).filter(x, get(x, 'builds_access_level') != 'disabled').map(x, {'id': text(get(x, 'id')), 'project': text(get(x, 'path_with_namespace'))}) : asList(input.project_ids).map(x, {'id': text(x), 'project': text(x)})).filter(n, !r.pipelines.exists(x, x.item.id == n.id)).map(n, {'project': n.project, 'error': 'no answer from GitLab'}), 'checked': size(r.pipelines.filter(x, x.status >= 200 && x.status < 300)), 'more': ('projects' in r && linkNext(r.projects, 'page') != null) || r.pipelines.exists(x, x.status >= 200 && x.status < 300 && linkNext(x, 'page') != null), 'count': size(ps)})"
+    },
+    "make_project_public": {
+      "title": "Make a project public",
+      "description": "Makes a project public: anyone who can reach the GitLab server can then read its code, its whole history and its issues without signing in, except for features limited to project members. On gitlab.com that is everyone on the internet. Check first that no passwords, keys or private information are in them, in older versions too. A project in a private or internal group cannot be public until the group is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"}
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"id": "identifier", "project": "identifier", "visibility": "organisational"},
+      "require": ["project_id"],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/projects/' + seg(input.project_id)",
+          "json": "{'visibility': 'public'}",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.set.status == 400 && toJSON(get(r.set.body, 'message')).contains('namespace')",
+              "code": "conflict",
+              "error": "'A project cannot be more visible than the group it is in. Change the visibility of the group first, in GitLab under the group\\'s Settings → General, then try again.'"
+            },
+            {
+              "if": "r.set.status == 400",
+              "code": "invalid_input",
+              "error": "'GitLab refused the change. ' + toJSON(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility')})",
+      "preview": {
+        "read": "get_project",
+        "input": "{'project_id': input.project_id}",
+        "target": "before == null ? text(input.project_id) : text(get(before, 'project', input.project_id))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'internal' ? 'internal' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'public'}]"
+      },
+      "always_approve": true,
+      "undo_note": "You can make the project private again, but anyone may have copied it while it was public."
+    },
+    "make_project_private": {
+      "title": "Make a project private",
+      "description": "Makes a project private: only its members, and the members of its group, can then see it. People who could read it because it was public or internal lose access.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"}
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"id": "identifier", "project": "identifier", "visibility": "organisational"},
+      "require": ["project_id"],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/projects/' + seg(input.project_id)",
+          "json": "{'visibility': 'private'}",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.set.status == 400",
+              "code": "invalid_input",
+              "error": "'GitLab refused the change. ' + toJSON(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility')})",
+      "preview": {
+        "read": "get_project",
+        "input": "{'project_id': input.project_id}",
+        "target": "before == null ? text(input.project_id) : text(get(before, 'project', input.project_id))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'internal' ? 'internal' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'private'}]"
+      },
+      "undo_note": "You can make the project public or internal again in GitLab, under the project's Settings → General → Visibility."
+    },
+    "get_branch_protection": {
+      "title": "Show a branch's protection",
+      "description": "Shows whether a branch is protected, who can push to it and merge into it, and whether force pushes are allowed. by_wildcard means a rule for several branches, such as release/*, protects it; that rule's settings are not shown.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"},
+          "branch": {"type": "string", "description": "the branch, such as main"}
+        },
+        "required": ["project_id", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "by_wildcard": {"type": "boolean"},
+          "who_can_push": {"type": "array", "items": {"type": "string"}},
+          "who_can_merge": {"type": "array", "items": {"type": "string"}},
+          "force_pushes_allowed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "project_id": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "by_wildcard": "organisational",
+        "who_can_push": "organisational",
+        "who_can_merge": "organisational",
+        "force_pushes_allowed": "organisational"
+      },
+      "require": ["project_id", "branch"],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/repository/branches/' + seg(input.branch)"
+        },
+        {
+          "name": "rule",
+          "when": "get(r.branch.body, 'protected') == true",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/protected_branches/' + seg(input.branch)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(x, 'rule' in r && r.rule.status != 404 ? obj(r.rule.body) : {}, cel.bind(on, get(r.branch.body, 'protected') == true, {'project_id': input.project_id, 'branch': input.branch, 'protected': on, 'by_wildcard': 'rule' in r && r.rule.status == 404, 'who_can_push': objects(get(x, 'push_access_levels', [])).map(l, get(l, 'access_level_description')), 'who_can_merge': objects(get(x, 'merge_access_levels', [])).map(l, get(l, 'access_level_description')), 'force_pushes_allowed': !on ? dyn(true) : ('rule' in r && r.rule.status == 404) ? null : dyn(get(x, 'allow_force_push', false))}))"
+    },
+    "protect_branch": {
+      "title": "Protect a branch",
+      "description": "Protects a branch that is not protected yet: it sets who can push to it and who can merge into it, and nobody can force push to it or delete it with git. By default nobody pushes directly and maintainers merge. It refuses a branch that is already protected, also by a wildcard rule, because GitLab applies the most permissive rule. It does not require approvals: GitLab offers that only in its paid plans.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"},
+          "branch": {"type": "string", "description": "the branch, such as main"},
+          "push": {
+            "type": "string",
+            "enum": ["nobody", "maintainers", "developers"],
+            "description": "who can push directly; developers includes maintainers; nobody when empty"
+          },
+          "merge": {
+            "type": "string",
+            "enum": ["maintainers", "developers"],
+            "description": "who can merge merge requests into it; developers includes maintainers; maintainers when empty"
+          }
+        },
+        "required": ["project_id", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "who_can_push": {"type": "array", "items": {"type": "string"}},
+          "who_can_merge": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "classes": {
+        "project_id": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "who_can_push": "organisational",
+        "who_can_merge": "organisational"
+      },
+      "defaults": {"push": "nobody", "merge": "maintainers"},
+      "require": ["project_id", "branch"],
+      "checks": [
+        {
+          "if": "!(text(input.push) in ['nobody', 'maintainers', 'developers'])",
+          "error": "\"'push' must be nobody, maintainers or developers\""
+        },
+        {
+          "if": "!(text(input.merge) in ['maintainers', 'developers'])",
+          "error": "\"'merge' must be maintainers or developers\""
+        },
+        {"if": "text(input.branch).contains('*')", "error": "'Give the name of one branch, without *.'"}
+      ],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/repository/branches/' + seg(input.branch)",
+          "after": [
+            {
+              "if": "get(r.branch.body, 'protected') == true",
+              "code": "conflict",
+              "error": "'the branch is already protected, by its own rule or by one with a wildcard. Change the rule in GitLab, under Settings → Repository → Protected branches'"
+            }
+          ]
+        },
+        {
+          "name": "protect",
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project_id) + '/protected_branches'",
+          "json": "{'name': input.branch, 'push_access_level': {'nobody': 0, 'developers': 30, 'maintainers': 40}[text(input.push)], 'merge_access_level': {'developers': 30, 'maintainers': 40}[text(input.merge)], 'allow_force_push': false}"
+        }
+      ],
+      "output": "{'project_id': input.project_id, 'branch': input.branch, 'protected': true, 'who_can_push': objects(get(r.protect.body, 'push_access_levels', [])).map(l, get(l, 'access_level_description')), 'who_can_merge': objects(get(r.protect.body, 'merge_access_levels', [])).map(l, get(l, 'access_level_description'))}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'project_id': input.project_id, 'branch': input.branch}",
+        "target": "text(input.project_id) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'on'}, {'field': 'Who can push', 'before': '', 'after': input.push == 'developers' ? 'developers and maintainers' : input.push == 'nobody' ? 'nobody' : 'maintainers'}, {'field': 'Who can merge', 'before': '', 'after': input.merge == 'developers' ? 'developers and maintainers' : input.merge == 'nobody' ? 'nobody' : 'maintainers'}]"
+      },
+      "undo": "unprotect_branch"
+    },
+    "unprotect_branch": {
+      "title": "Remove a branch's protection",
+      "description": "Removes the protection rule of a branch, so every developer of the project can push to it, force push or delete it. It removes only the rule with exactly this name: a wildcard rule, such as release/*, stays, and the branch remains protected when one covers it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"},
+          "branch": {"type": "string", "description": "the branch, such as main"}
+        },
+        "required": ["project_id", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string"},
+          "branch": {"type": "string"},
+          "rule_removed": {"type": "boolean"}
+        }
+      },
+      "classes": {"project_id": "identifier", "branch": "identifier", "rule_removed": "organisational"},
+      "require": ["project_id", "branch"],
+      "checks": [{"if": "text(input.branch).contains('*')", "error": "'Give the name of one branch, without *.'"}],
+      "requests": [
+        {
+          "name": "del",
+          "method": "DELETE",
+          "path": "'/projects/' + seg(input.project_id) + '/protected_branches/' + seg(input.branch)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.del.status == 404",
+              "code": "not_found",
+              "error": "'GitLab has no protection rule with exactly this name in this project. If the branch is protected, a rule with a wildcard covers it: change that rule in GitLab, under Settings → Repository → Protected branches. ' + text(get(r.del.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'project_id': input.project_id, 'branch': input.branch, 'rule_removed': true}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'project_id': input.project_id, 'branch': input.branch}",
+        "target": "text(input.project_id) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'off'}] + (size(asList(get(before, 'who_can_push'))) > 0 ? [{'field': 'Who can push', 'before': joinPresent(asList(get(before, 'who_can_push')), ', '), 'after': ''}] : []) + (size(asList(get(before, 'who_can_merge'))) > 0 ? [{'field': 'Who can merge', 'before': joinPresent(asList(get(before, 'who_can_merge')), ', '), 'after': ''}] : [])"
+      },
+      "undo": false,
+      "always_approve": true,
+      "undo_note": "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in GitLab, under Settings → Repository → Protected branches."
+    },
+    "list_releases": {
+      "title": "List releases",
+      "description": "Lists the releases of a project, newest first, a page at a time. upcoming means the release date is still ahead.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"},
+          "per_page": {"type": "integer", "description": "how many results per page, at most 100; 20 when empty"},
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tag": {"type": "string"},
+                "title": {"type": "string"},
+                "author": {"type": "string"},
+                "created": {"type": "string"},
+                "released": {"type": "string"},
+                "upcoming": {"type": "boolean"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "tag": "identifier",
+        "author": "identifier",
+        "url": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "created": "organisational",
+        "released": "organisational",
+        "upcoming": "organisational"
+      },
+      "defaults": {"per_page": 20, "page": 1},
+      "require": ["project_id"],
+      "checks": [
+        {"if": "int(input.per_page) < 1 || int(input.per_page) > 100", "error": "'Give per_page between 1 and 100.'"}
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/releases'",
+          "query": {"per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'releases': rs.map(x, {'tag': get(x, 'tag_name'), 'title': get(x, 'name'), 'author': get(x, 'author.username'), 'created': get(x, 'created_at'), 'released': get(x, 'released_at'), 'upcoming': get(x, 'upcoming_release', false), 'url': get(x, '_links.self')}), 'next_page': size(rs) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(rs)})"
+    },
+    "create_release": {
+      "title": "Create a release",
+      "description": "Publishes a release of a project at once: GitLab has no draft releases. Everyone who can see the project's releases sees it, and people who follow its releases are notified. It creates the tag from ref when the tag does not exist yet.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"},
+          "tag": {"type": "string", "description": "the tag of the release, such as v2.4.0"},
+          "ref": {
+            "type": "string",
+            "description": "the branch or commit to create the tag from; needed only when the tag does not exist"
+          },
+          "name": {"type": "string", "description": "the title of the release; the tag when empty"},
+          "notes": {"type": "string", "description": "the release notes, in Markdown"}
+        },
+        "required": ["project_id", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"tag": {"type": "string"}, "url": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"tag": "identifier", "url": "identifier"},
+      "defaults": {"ref": null, "name": null, "notes": null},
+      "require": ["project_id", "tag"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project_id) + '/releases'",
+          "json": "compact({'tag_name': input.tag, 'ref': present(input.ref) ? input.ref : null, 'name': present(input.name) ? input.name : input.tag, 'description': present(input.notes) ? input.notes : null})",
+          "ok_status": [409, 422],
+          "after": [
+            {
+              "if": "r.create.status == 409",
+              "code": "conflict",
+              "error": "'this tag already has a release. ' + text(get(r.create.body, 'message'))"
+            },
+            {
+              "if": "r.create.status == 422 && toJSON(r.create.body).contains('Ref is not specified')",
+              "code": "invalid_input",
+              "error": "'The tag does not exist yet: give ref, the branch or commit to create it from.'"
+            },
+            {
+              "if": "r.create.status == 422",
+              "code": "invalid_input",
+              "error": "'GitLab refused the release. ' + toJSON(get(r.create.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'tag': get(r.create.body, 'tag_name'), 'url': get(r.create.body, '_links.self'), 'created': true}",
+      "preview": {
+        "target": "text(input.project_id) + ': ' + text(input.tag)",
+        "rows": "[{'field': 'Release', 'before': '', 'after': 'published'}] + (present(input.ref) ? [{'field': 'Made from', 'before': '', 'after': text(input.ref)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
+      },
+      "undo_note": "Delete the release in GitLab to undo it. People who follow the project's releases may have been notified, and its tag stays until you delete it too."
     }
   },
   "checks": [
@@ -766,6 +1394,18 @@
         "find_user",
         "block_user"
       ]
+    },
+    {
+      "key": "old_merge_requests",
+      "title": "Find forgotten merge requests",
+      "request": "In {system}, list the open merge requests of the example-org group nobody has touched in the last month, with their project and author. Suggest what to do with each.",
+      "actions": ["list_merge_requests"]
+    },
+    {
+      "key": "failed_pipelines",
+      "title": "See what failed in the builds",
+      "request": "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.",
+      "actions": ["failed_pipelines"]
     }
   ],
   "index": {
@@ -838,7 +1478,6 @@
   },
   "translations": {
     "ro": {
-      "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.": "Găsește utilizatori GitLab, blochează-i sau deblochează-i, gestionează membrii grupurilor și deschide și comentează probleme.",
       "GitLab address": "Adresa GitLab",
       "The address of your GitLab server, as you open it in your browser.": "Adresa serverului tău GitLab, așa cum o deschizi în browser.",
       "https://gitlab.example.org": "https://gitlab.example.org",
@@ -858,7 +1497,6 @@
       "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.": "Copiază tokenul: GitLab îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău GitLab.",
       "Blocking users and changing group members need an account that is an administrator or an owner of the group.": "Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie de un cont care este administrator sau proprietar al grupului.",
       "GitLab did not accept the token, or the account lacks the rights.": "GitLab nu a acceptat tokenul sau contul nu are drepturile necesare.",
-      "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group.": "Verifică dacă tokenul nu a expirat și nu a fost revocat în Edit profile → Access → Personal access tokens și dacă are scope-ul api. Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie și de un administrator sau de un proprietar al grupului.",
       "A setting is missing.": "Lipsește o setare.",
       "Give the address of your GitLab server and an access token.": "Scrie adresa serverului tău GitLab și un token de acces.",
       "This address does not answer as a GitLab server.": "Această adresă nu răspunde ca un server GitLab.",
@@ -890,7 +1528,43 @@
       "Project": "Proiect",
       "Author": "Autor",
       "Assignees": "Persoane asignate",
-      "Archived": "Arhivat"
+      "Archived": "Arhivat",
+      "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.": "Gestionează utilizatorii GitLab, membrii grupurilor, proiectele, ramurile protejate și versiunile și urmărește problemele, merge requesturile și pipeline-urile.",
+      "Making a project public or private needs an owner of the project, and protecting branches a maintainer.": "Pentru a face un proiect public sau privat ai nevoie de un proprietar al proiectului, iar pentru protejarea ramurilor de un maintainer.",
+      "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group. Making a project public or private needs an owner of the project, and protecting branches a maintainer.": "Verifică dacă tokenul nu a expirat și nu a fost revocat în Edit profile → Access → Personal access tokens și dacă are scope-ul api. Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie și de un administrator sau de un proprietar al grupului. Pentru a face un proiect public sau privat ai nevoie de un proprietar al proiectului, iar pentru protejarea ramurilor de un maintainer.",
+      "Get a project": "Arată un proiect",
+      "List open merge requests": "Listează merge requesturile deschise",
+      "List failed pipelines": "Listează pipeline-urile eșuate",
+      "Make a project public": "Fă public un proiect",
+      "Make a project private": "Fă privat un proiect",
+      "Show a branch's protection": "Arată protecția unei ramuri",
+      "Protect a branch": "Protejează o ramură",
+      "Remove a branch's protection": "Elimină protecția unei ramuri",
+      "List releases": "Listează versiunile publicate",
+      "Create a release": "Publică o versiune",
+      "You can make the project private again, but anyone may have copied it while it was public.": "Poți face proiectul din nou privat, dar oricine l-a putut copia cât timp a fost public.",
+      "You can make the project public or internal again in GitLab, under the project's Settings → General → Visibility.": "Poți face proiectul din nou public sau intern în GitLab, în proiect, la Settings → General → Visibility.",
+      "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in GitLab, under Settings → Repository → Protected branches.": "Regula este ștearsă și nu poate fi adusă înapoi. „Protejează o ramură” pune din nou o regulă de bază; restul se setează în GitLab, la Settings → Repository → Protected branches.",
+      "Delete the release in GitLab to undo it. People who follow the project's releases may have been notified, and its tag stays until you delete it too.": "Ca să anulezi, șterge versiunea în GitLab. Cei care urmăresc versiunile proiectului pot fi fost deja anunțați, iar tagul rămâne până îl ștergi și pe el.",
+      "public": "public",
+      "internal": "intern",
+      "private": "privat",
+      "Protection": "Protecție",
+      "on": "activă",
+      "off": "inactivă",
+      "Who can push": "Cine poate face push",
+      "Who can merge": "Cine poate face merge",
+      "nobody": "nimeni",
+      "maintainers": "maintainerii",
+      "developers and maintainers": "developerii și maintainerii",
+      "Release": "Versiune",
+      "published": "publicată",
+      "Made from": "Creată din",
+      "Notes": "Note",
+      "Find forgotten merge requests": "Găsește merge requesturile uitate",
+      "In {system}, list the open merge requests of the example-org group nobody has touched in the last month, with their project and author. Suggest what to do with each.": "În {system}, listează merge requesturile deschise din grupul example-org pe care nu le-a mai atins nimeni în ultima lună, cu proiectul și autorul lor. Sugerează ce să facem cu fiecare.",
+      "See what failed in the builds": "Vezi ce a eșuat la build-uri",
+      "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.": "În {system}, listează pipeline-urile care au eșuat în ultima săptămână, grupate pe proiect, și arată ramurile care eșuează mereu."
     }
   }
 }

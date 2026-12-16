@@ -1,6 +1,8 @@
 # GitLab
 
-Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
+Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
+
+Security alerts are not covered: GitLab reports vulnerabilities only in its Ultimate plan.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +10,9 @@ Find GitLab users, block or unblock them, manage group members, and open and com
 
 ## Reference
 
-Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
+Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -19,6 +21,7 @@ Key `gitlab`, declarative module, version 1.3.0, published by incentru. Capabili
 3. Type incentru as the name, tick the api scope and click Generate token.
 4. Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.
 5. Blocking users and changing group members need an account that is an administrator or an owner of the group.
+6. Making a project public or private needs an owner of the project, and protecting branches a maintainer.
 
 **Connection fields**
 
@@ -38,21 +41,31 @@ Key `gitlab`, declarative module, version 1.3.0, published by incentru. Capabili
 | `add_to_group` (Add to a group) | changes | Adds a user to a group with an access level. |
 | `block_user` (Block a user) | changes | Blocks a user, who then cannot sign in. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a project. |
+| `create_release` (Create a release) | changes | Publishes a release of a project at once: GitLab has no draft releases. Everyone who can see the project's releases sees it, and people who follow its releases are notified. It creates the tag from ref when the tag does not exist yet. |
+| `failed_pipelines` (List failed pipelines) | reads | Lists the CI/CD pipelines that failed and last changed since a day (UTC), up to the 20 newest of each project. Without project_ids it looks at the 50 projects of the account that were active most recently. Child pipelines are not listed, only the pipeline that started them. more says that projects or pipelines were left out; projects it could not read are listed under failed. |
 | `find_user` (Find a user) | reads | Finds users by exact username or by a search text. |
+| `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected, who can push to it and merge into it, and whether force pushes are allowed. by_wildcard means a rule for several branches, such as release/*, protects it; that rule's settings are not shown. |
+| `get_project` (Get a project) | reads | Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has. |
 | `list_group_members` (List group members) | reads | Lists the members of a group, with their access level, a page at a time. |
 | `list_groups` (List groups) | reads | Lists the groups the access token's account is a member of, a page at a time. |
 | `list_issues` (List issues) | reads | Lists the issues, open and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 issues of each project. |
+| `list_merge_requests` (List open merge requests) | reads | Lists the open merge requests of one project, or of a group with its subgroups, the ones untouched for longest first. Give either project_id or group_id. With not_updated_since it lists only those last changed before that day (UTC). For a group, archived projects are left out. |
 | `list_projects` (List projects) | reads | Lists the projects the access token's account is a member of, a page at a time. |
+| `list_releases` (List releases) | reads | Lists the releases of a project, newest first, a page at a time. upcoming means the release date is still ahead. |
 | `list_users` (List users) | reads | Lists the users who belong to the groups the access token's account is a member of, each once. It reads at most 1000 groups and 10000 members of each group. |
+| `make_project_private` (Make a project private) | changes | Makes a project private: only its members, and the members of its group, can then see it. People who could read it because it was public or internal lose access. |
+| `make_project_public` (Make a project public) | changes | Makes a project public: anyone who can reach the GitLab server can then read its code, its whole history and its issues without signing in, except for features limited to project members. On gitlab.com that is everyone on the internet. Check first that no passwords, keys or private information are in them, in older versions too. A project in a private or internal group cannot be public until the group is. |
+| `protect_branch` (Protect a branch) | changes | Protects a branch that is not protected yet: it sets who can push to it and who can merge into it, and nobody can force push to it or delete it with git. By default nobody pushes directly and maintainers merge. It refuses a branch that is already protected, also by a wildcard rule, because GitLab applies the most permissive rule. It does not require approvals: GitLab offers that only in its paid plans. |
 | `remove_from_group` (Remove from a group) | changes | Removes a user from a group. |
 | `unblock_user` (Unblock a user) | changes | Lets a blocked user sign in again. |
+| `unprotect_branch` (Remove a branch's protection) | changes | Removes the protection rule of a branch, so every developer of the project can push to it, force push or delete it. It removes only the rule with exactly this name: a wildcard rule, such as release/*, stays, and the branch remains protected when one covers it. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `name`
-- identifier: `assignees`, `author`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `project_id`, `project`, `reference`, `url`, `user_id`, `username`
-- text: `group`, `title`
-- organisational: `access_level`, `added`, `archived`, `blocked`, `created`, `found`, `labels`, `removed`, `state`, `updated`, `visibility`
+- identifier: `assignees`, `author`, `branch`, `default_branch`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `pipeline_id`, `project_id`, `project`, `reference`, `tag`, `url`, `user_id`, `username`
+- text: `error`, `group`, `title`
+- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `checked`, `created`, `draft`, `failed`, `force_pushes_allowed`, `found`, `labels`, `more`, `pipelines`, `protected`, `released`, `removed`, `rule_removed`, `source`, `stars`, `state`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

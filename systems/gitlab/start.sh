@@ -2,8 +2,10 @@
 # Copyright 2026 The InCentru owners
 # SPDX-License-Identifier: Apache-2.0
 #
-# Starts GitLab CE with a personal access token for root (scopes api and sudo), the group
-# "example-group" with the project "example-group/example-project", and the user "example-user".
+# Starts GitLab CE with a personal access token for root (scopes api and sudo), the
+# public group "example-group" with the project "example-group/example-project", and the user
+# "example-user". The project has a file on main, the branch "release", and the branch "feature" with
+# an open merge request and a pipeline that failed because its configuration is not valid.
 # GitLab takes several minutes to start and needs about 4 GB of memory.
 # Usage: start.sh <image> <env-file>
 set -euo pipefail
@@ -42,10 +44,22 @@ t.save!
 api() {
   curl -fsS -H "PRIVATE-TOKEN: $token" -H 'Content-Type: application/json' -X POST -d "$2" "$url/api/v4$1" | jq -r .id
 }
-group=$(api /groups '{"name": "Example Group", "path": "example-group"}')
+group=$(api /groups '{"name": "Example Group", "path": "example-group", "visibility": "public"}')
 project=$(api /projects "{\"name\": \"Example Project\", \"path\": \"example-project\", \"namespace_id\": $group}")
 user=$(api /users "{\"username\": \"example-user\", \"name\": \"Example User\", \"email\": \"user@example.org\",
   \"password\": \"$password\", \"skip_confirmation\": true}")
+
+api "/projects/$project/repository/files/README.md" \
+  '{"branch": "main", "content": "Example project", "commit_message": "Add a readme"}' >/dev/null
+api "/projects/$project/repository/branches" '{"branch": "release", "ref": "main"}' >/dev/null
+api "/projects/$project/repository/files/.gitlab-ci.yml" '{"branch": "feature", "start_branch": "main",
+  "content": "job:\n  bogus: 1\n", "commit_message": "Add a pipeline"}' >/dev/null
+api "/projects/$project/merge_requests" \
+  '{"source_branch": "feature", "target_branch": "main", "title": "Add a pipeline"}' >/dev/null
+failed_pipeline() {
+  curl -fsS -H "PRIVATE-TOKEN: $token" "$url/api/v4/projects/$project/pipelines?status=failed" | jq -e 'length > 0'
+}
+wait_for 120 "The failed pipeline" failed_pipeline
 
 printf 'GITLAB_URL=%s\nGITLAB_TOKEN=%s\nGITLAB_GROUP_ID=%s\nGITLAB_PROJECT_ID=%s\nGITLAB_USER_ID=%s\nGITLAB_USERNAME=example-user\n' \
   "$url" "$token" "$group" "$project" "$user" > "$env_out"
