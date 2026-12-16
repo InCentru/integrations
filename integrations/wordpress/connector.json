@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -147,6 +147,9 @@
       "file_url": "organisational",
       "mime_type": "organisational",
       "size_mb": "organisational",
+      "date_gmt": "organisational",
+      "modified_gmt": "organisational",
+      "next_page": "organisational",
       "attached_to": "organisational",
       "scheduled": "organisational",
       "note": "text"
@@ -277,6 +280,11 @@
             "description": "the most people to list; 50 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
           }
         }
       },
@@ -317,13 +325,21 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
       "defaults": {
         "search": "",
         "role": "",
-        "max": 50
+        "max": 50,
+        "page": 0
       },
       "requests": [
         {
@@ -337,18 +353,18 @@
             "orderby": "'registered_date'",
             "order": "'desc'",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "{'users': r.list.items.map(u, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'users': r.list.items.map(u, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_user": {
       "title": "Look up a person",
@@ -778,6 +794,15 @@
             "description": "the most to list; 20 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
           }
         }
       },
@@ -812,6 +837,12 @@
                 },
                 "excerpt": {
                   "type": "string"
+                },
+                "date_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
                 }
               }
             }
@@ -821,6 +852,13 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
@@ -828,7 +866,9 @@
         "type": "post",
         "status": "any",
         "search": "",
-        "max": 20
+        "max": 20,
+        "page": 0,
+        "modified_after": ""
       },
       "requests": [
         {
@@ -840,18 +880,19 @@
             "status": "text(input.status)",
             "search": "text(input.search)",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "{'posts': r.list.items.map(p, {'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'modified': get(p, 'modified'), 'link': get(p, 'link'), 'excerpt': text(get(p, 'excerpt.raw')) != '' ? text(get(p, 'excerpt.raw')) : htmlText(text(get(p, 'excerpt.rendered')))}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'posts': r.list.items.map(p, {'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'modified': get(p, 'modified'), 'date_gmt': get(p, 'date_gmt'), 'modified_gmt': get(p, 'modified_gmt'), 'link': get(p, 'link'), 'excerpt': text(get(p, 'excerpt.raw')) != '' ? text(get(p, 'excerpt.raw')) : htmlText(text(get(p, 'excerpt.rendered')))}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_post": {
       "title": "Read a post or page",
@@ -1149,9 +1190,10 @@
               "hold",
               "approve",
               "spam",
-              "trash"
+              "trash",
+              "all"
             ],
-            "description": "hold (waiting for approval), approve (shown on the site), spam or trash; hold when empty"
+            "description": "hold (waiting for approval), approve (shown on the site), spam, trash or all (every comment except spam and trash); hold when empty"
           },
           "after": {
             "type": "string",
@@ -1170,6 +1212,11 @@
             "description": "the most to list; 50 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
           }
         }
       },
@@ -1207,6 +1254,9 @@
                 },
                 "link": {
                   "type": "string"
+                },
+                "date_gmt": {
+                  "type": "string"
                 }
               }
             }
@@ -1216,6 +1266,13 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
@@ -1224,7 +1281,8 @@
         "after": "",
         "post_id": 0,
         "search": "",
-        "max": 50
+        "max": 50,
+        "page": 0
       },
       "requests": [
         {
@@ -1238,18 +1296,18 @@
             "post": "int(input.post_id) > 0 ? string(int(input.post_id)) : ''",
             "search": "text(input.search)",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "{'comments': r.list.items.map(c, {'comment_id': c.id, 'post_id': get(c, 'post'), 'author_name': get(c, 'author_name'), 'author_email': get(c, 'author_email'), 'author_ip': get(c, 'author_ip'), 'comment_text': text(get(c, 'content.raw')), 'date': get(c, 'date'), 'status': get(c, 'status'), 'link': get(c, 'link')}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "{'comments': r.list.items.map(c, {'comment_id': c.id, 'post_id': get(c, 'post'), 'author_name': get(c, 'author_name'), 'author_email': get(c, 'author_email'), 'author_ip': get(c, 'author_ip'), 'comment_text': text(get(c, 'content.raw')), 'date': get(c, 'date'), 'date_gmt': get(c, 'date_gmt'), 'status': get(c, 'status'), 'link': get(c, 'link')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_comment": {
       "title": "Read a comment",
@@ -1770,6 +1828,15 @@
             "description": "how many of the newest files to look at; 100 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
           }
         }
       },
@@ -1804,6 +1871,12 @@
                 },
                 "date": {
                   "type": "string"
+                },
+                "date_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
                 }
               }
             }
@@ -1813,6 +1886,13 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
           }
         }
       },
@@ -1820,7 +1900,9 @@
         "unattached_only": false,
         "media_type": "",
         "min_size_mb": 0,
-        "max": 100
+        "max": 100,
+        "page": 0,
+        "modified_after": ""
       },
       "requests": [
         {
@@ -1831,18 +1913,19 @@
             "parent": "input.unattached_only == true ? '0' : ''",
             "media_type": "text(input.media_type)",
             "per_page": "page.size",
-            "page": "page.number"
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)"
           },
           "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
           "paginate": {
             "type": "page",
             "items": "resp.status == 400 ? [] : objects(resp.body)",
-            "size": "int(input.max) < 100 ? int(input.max) : 100",
-            "limit": "int(input.max)"
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
           }
         }
       ],
-      "output": "cel.bind(ms, r.list.items.map(m, {'media_id': m.id, 'title': htmlText(text(get(m, 'title.rendered'))), 'file_url': get(m, 'source_url'), 'mime_type': get(m, 'mime_type'), 'size_mb': type(get(m, 'media_details.filesize')) == int || type(get(m, 'media_details.filesize')) == double ? dyn(math.round(double(get(m, 'media_details.filesize')) / 10485.76) / 100.0) : null, 'attached_to': int(first([get(m, 'post'), 0])), 'date': get(m, 'date')}).filter(m, double(input.min_size_mb) <= 0.0 || (m.size_mb != null && double(m.size_mb) >= double(input.min_size_mb))), {'media': ms, 'count': size(ms), 'more': r.list.more})"
+      "output": "cel.bind(ms, r.list.items.map(m, {'media_id': m.id, 'title': htmlText(text(get(m, 'title.rendered'))), 'file_url': get(m, 'source_url'), 'mime_type': get(m, 'mime_type'), 'size_mb': type(get(m, 'media_details.filesize')) == int || type(get(m, 'media_details.filesize')) == double ? dyn(math.round(double(get(m, 'media_details.filesize')) / 10485.76) / 100.0) : null, 'attached_to': int(first([get(m, 'post'), 0])), 'date': get(m, 'date'), 'date_gmt': get(m, 'date_gmt'), 'modified_gmt': get(m, 'modified_gmt')}).filter(m, double(input.min_size_mb) <= 0.0 || (m.size_mb != null && double(m.size_mb) >= double(input.min_size_mb))), {'media': ms, 'count': size(ms), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null})"
     },
     "get_media": {
       "title": "Read a media file",
@@ -2254,7 +2337,224 @@
       "Plugin": "Plugin",
       "scheduled": "programat",
       "on": "pornit",
-      "off": "oprit"
+      "off": "oprit",
+      "People": "Persoane",
+      "Roles": "Roluri",
+      "Pages": "Pagini",
+      "Posts": "Articole",
+      "On": "La",
+      "Written by": "Scris de",
+      "Media": "Media",
+      "Type": "Tip",
+      "Size": "Dimensiune",
+      "Attached to": "Atașat la",
+      "Plugins": "Pluginuri",
+      "Version": "Versiune",
+      "Active": "Activ"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "find_users",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "string(row.user_id)",
+          "title": "row.name != '' ? row.name : row.username",
+          "email": "row.email",
+          "login": "row.username",
+          "created": "row.registered",
+          "roles": "row.roles",
+          "admin": "'administrator' in row.roles"
+        },
+        "facts": [
+          {
+            "label": "Roles",
+            "value": "row.roles.join(', ')"
+          }
+        ]
+      },
+      {
+        "kind": "page",
+        "label": "Pages",
+        "action": "list_posts",
+        "input": {
+          "type": "'page'",
+          "page": "1"
+        },
+        "rows": "out.posts",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.post_id)",
+          "title": "row.title != '' ? row.title : '(no title)'",
+          "state": "row.status",
+          "open": "row.status in ['draft', 'pending', 'future']",
+          "created": "row.date_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'",
+          "url": "row.link"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ]
+      },
+      {
+        "kind": "post",
+        "label": "Posts",
+        "action": "list_posts",
+        "input": {
+          "type": "'post'",
+          "page": "1"
+        },
+        "rows": "out.posts",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.post_id)",
+          "title": "row.title != '' ? row.title : '(no title)'",
+          "state": "row.status",
+          "open": "row.status in ['draft', 'pending', 'future']",
+          "created": "row.date_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'",
+          "url": "row.link"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ]
+      },
+      {
+        "kind": "comment",
+        "label": "Comments",
+        "action": "list_comments",
+        "input": {
+          "status": "'all'",
+          "page": "1"
+        },
+        "rows": "out.comments",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "string(row.comment_id)",
+          "title": "'Comment by ' + (row.author_name != '' ? row.author_name : 'a visitor')",
+          "state": "row.status",
+          "open": "row.status == 'hold'",
+          "created": "row.date_gmt + 'Z'",
+          "url": "row.link"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ],
+        "links": [
+          {
+            "label": "On",
+            "kind": "post",
+            "value": "string(row.post_id)"
+          },
+          {
+            "label": "Written by",
+            "kind": "person",
+            "value": "row.author_email"
+          }
+        ]
+      },
+      {
+        "kind": "file",
+        "label": "Media",
+        "action": "list_media",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.media",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.media_id)",
+          "title": "row.title != '' ? row.title : 'File ' + string(row.media_id)",
+          "created": "row.date_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'",
+          "url": "row.file_url"
+        },
+        "facts": [
+          {
+            "label": "Type",
+            "value": "row.mime_type"
+          },
+          {
+            "label": "Size",
+            "value": "string(row.size_mb) + ' MB'"
+          },
+          {
+            "label": "Attached to",
+            "value": "row.attached_to > 0 ? string(row.attached_to) : 'nothing'"
+          }
+        ],
+        "links": [
+          {
+            "label": "Attached to",
+            "kind": "post",
+            "value": "row.attached_to > 0 ? dyn(string(row.attached_to)) : null"
+          }
+        ]
+      },
+      {
+        "kind": "plugin",
+        "label": "Plugins",
+        "action": "list_plugins",
+        "rows": "out.plugins",
+        "fields": {
+          "id": "row.plugin",
+          "title": "row.plugin_title",
+          "state": "row.status"
+        },
+        "facts": [
+          {
+            "label": "Version",
+            "value": "row.version"
+          },
+          {
+            "label": "Active",
+            "value": "row.status == 'active' ? 'on' : 'off'"
+          }
+        ]
+      }
+    ]
   }
 }
