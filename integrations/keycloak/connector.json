@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.",
@@ -154,10 +154,12 @@
               }
             }
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "next_first": {"type": "integer", "description": "pass this as first to get the next page; empty when there are no more"}
         }
       },
       "classes": {
+        "next_first": "identifier",
         "users": "personal",
         "id": "identifier",
         "username": "identifier",
@@ -196,7 +198,7 @@
           "query": {"briefRepresentation": "true"}
         }
       ],
-      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'username': get(g.item, 'username'), 'email': get(g.item, 'email'), 'firstName': get(g.item, 'firstName'), 'lastName': get(g.item, 'lastName'), 'enabled': 'enabled' in g.item ? g.item.enabled : true, 'groups': objects(g.body).map(x, get(x, 'name'))}) : users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': 'enabled' in u ? u.enabled : true}), 'count': size(users)})"
+      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'username': get(g.item, 'username'), 'email': get(g.item, 'email'), 'firstName': get(g.item, 'firstName'), 'lastName': get(g.item, 'lastName'), 'enabled': 'enabled' in g.item ? g.item.enabled : true, 'groups': objects(g.body).map(x, get(x, 'name'))}) : users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': 'enabled' in u ? u.enabled : true}), 'count': size(users), 'next_first': size(users) >= math.least(int(input.max), 1000) ? dyn(int(input.first) + size(users)) : null})"
     },
     "get_user": {
       "title": "Get a user",
@@ -482,10 +484,11 @@
               "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "path": {"type": "string"}}
             }
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "next_first": {"type": "integer", "description": "pass this as first to get the next page; empty when there are no more"}
         }
       },
-      "classes": {"groups": "personal", "id": "identifier", "name": "personal", "path": "identifier"},
+      "classes": {"groups": "personal", "id": "identifier", "name": "personal", "path": "identifier", "next_first": "identifier"},
       "defaults": {"search": null, "first": 0, "max": 100},
       "requests": [
         {
@@ -495,7 +498,7 @@
           "query": {"search": "input.search", "first": "int(input.first)", "max": "int(input.max)"}
         }
       ],
-      "output": "cel.bind(groups, objects(r.list.body), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'name'), 'path': get(g, 'path')}), 'count': size(groups)})"
+      "output": "cel.bind(groups, objects(r.list.body), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'name'), 'path': get(g, 'path')}), 'count': size(groups), 'next_first': size(groups) >= int(input.max) ? dyn(int(input.first) + size(groups)) : null})"
     },
     "get_group": {
       "title": "Get a group",
@@ -511,6 +514,46 @@
       "require": ["group_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
+    },
+    "list_group_members": {
+      "title": "List the members of a group",
+      "description": "Lists the users in one group, a page at a time. Returns a short row for each.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"},
+          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
+          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+        },
+        "required": ["group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "username": {"type": "string"}, "email": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"},
+          "next_first": {"type": "integer", "description": "pass this as first to get the next page; empty when there are no more"}
+        }
+      },
+      "classes": {"id": "identifier", "username": "identifier", "email": "personal", "next_first": "identifier"},
+      "defaults": {"first": 0, "max": 100},
+      "require": ["group_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members'",
+          "query": {"first": "int(input.first)", "max": "int(input.max)", "briefRepresentation": "true"}
+        }
+      ],
+      "output": "cel.bind(users, objects(r.list.body), {'rows': users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email')}), 'count': size(users), 'next_first': size(users) >= int(input.max) ? dyn(int(input.first) + size(users)) : null})"
     },
     "group_add_member": {
       "title": "Add a user to a group",
@@ -900,6 +943,39 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person", "label": "Users", "action": "list_users",
+        "input": {"max": "1000"},
+        "rows": "out.users",
+        "next": {"input": "first", "value": "out.next_first"},
+        "fields": {
+          "id": "row.id",
+          "title": "(text(get(row, 'firstName')) + ' ' + text(get(row, 'lastName'))).trim() != '' ? (text(get(row, 'firstName')) + ' ' + text(get(row, 'lastName'))).trim() : row.username",
+          "email": "row.email", "login": "row.username",
+          "off": "get(row, 'enabled') == false",
+          "created": "row.createdTimestamp"
+        },
+        "facts": [{"label": "Email verified", "value": "get(row, 'emailVerified') == true ? 'yes' : 'no'"}]
+      },
+      {
+        "kind": "group", "label": "Groups", "action": "list_groups",
+        "input": {"max": "1000"},
+        "rows": "out.groups",
+        "next": {"input": "first", "value": "out.next_first"},
+        "fields": {"id": "row.id", "title": "row.name"},
+        "facts": [{"label": "Path", "value": "row.path"}],
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_id": "group.id", "max": "1000"},
+          "rows": "out.rows",
+          "next": {"input": "first", "value": "out.next_first"},
+          "member": "text(get(row, 'email')) != '' ? row.email : row.username"
+        }
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.": "Caută, adaugă, modifică și dezactivează utilizatori Keycloak, setează parole și gestionează grupurile și rolurile lor.",
@@ -984,7 +1060,12 @@
       "Sync": "Sincronizare",
       "users changed since the last sync": "utilizatorii modificați de la ultima sincronizare",
       "every user": "toți utilizatorii",
-      "(several values)": "(mai multe valori)"
+      "(several values)": "(mai multe valori)",
+      "Users": "Utilizatori",
+      "Groups": "Grupuri",
+      "Email verified": "E-mail verificat",
+      "Path": "Cale",
+      "List the members of a group": "Listează membrii unui grup"
     }
   }
 }

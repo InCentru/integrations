@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- incentru can now list your Keycloak users and groups, and each group's members, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- Lists of users, groups and group members now say where the next page starts, and there is a new action to list the members of a group.
+
 ## 1.3.1
 
 - Shows the changes it asks you to approve in Romanian too.
