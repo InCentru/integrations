@@ -10,7 +10,7 @@ Find, add, change and turn off Keycloak users, set passwords, and manage their g
 
 Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
-Key `keycloak`, declarative module, version 1.3.1, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.4.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -48,6 +48,7 @@ Key `keycloak`, declarative module, version 1.3.1, published by incentru. Capabi
 | `get_user` (Get a user) | reads | Reads one user's full record, with attributes. |
 | `group_add_member` (Add a user to a group) | changes | Makes a user a member of a group. Does nothing when the user already is one. |
 | `group_remove_member` (Remove a user from a group) | changes | Removes a user from a group. Does nothing when the user is not a member. |
+| `list_group_members` (List the members of a group) | reads | Lists the users in one group, a page at a time. Returns a short row for each. |
 | `list_groups` (List groups) | reads | Lists the realm's top-level groups, optionally matching a search text. |
 | `list_realm_roles` (List realm roles) | reads | Lists the roles defined in the realm. |
 | `list_user_federations` (List user federations) | reads | Lists the external user directories (such as LDAP) the realm is linked to. |
@@ -60,7 +61,7 @@ Key `keycloak`, declarative module, version 1.3.1, published by incentru. Capabi
 **Privacy defaults** on this connector's connections
 
 - personal: `email`, `federations`, `firstname`, `group`, `groups`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
-- identifier: `federation_id`, `group_id`, `id`, `path`, `providerid`, `user_id`, `username`
+- identifier: `federation_id`, `group_id`, `id`, `next_first`, `path`, `providerid`, `user_id`, `username`
 - organisational: `action`, `assigned`, `changed`, `deleted`, `removed`
 - recommended preset for new connections: `hide-people`
 
