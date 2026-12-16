@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- incentru can now list your Matrix users and rooms on this computer, so you can find them and see what changed. Lists users with their locked and creation details and adds a "List rooms" action. Needs an incentru release that reads declarative language 5.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
