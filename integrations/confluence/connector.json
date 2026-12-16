@@ -438,7 +438,7 @@
     },
     "find_person": {
       "title": "Find a person",
-      "description": "Finds people of the site by their name and gives their account id, which restrict_page needs. The email is often empty, because each person decides whether it is shown. Confluence Cloud only.",
+      "description": "Finds people of the site by their name, guests included, and gives their account id, which restrict_page needs. It lists at most 25; more says there are others, so give a longer name. The email is often empty, because each person decides whether it is shown. Confluence Cloud only.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -460,6 +460,7 @@
               }
             }
           },
+          "more": {"type": "boolean", "description": "there are more people than listed"},
           "count": {"type": "integer"}
         }
       },
@@ -468,6 +469,7 @@
         "name": "personal",
         "email": "personal",
         "guest": "organisational",
+        "more": "organisational",
         "count": "organisational"
       },
       "require": ["name"],
@@ -484,15 +486,16 @@
           "path": "'/rest/api/search/user'",
           "query": {
             "cql": "'user.fullname ~ \"' + input.name.replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"') + '\"'",
-            "limit": "25"
+            "limit": "25",
+            "sitePermissionTypeFilter": "'all'"
           }
         }
       ],
-      "output": "cel.bind(us, objects(get(r.find.body, 'results', [])).map(x, obj(get(x, 'user'))).filter(u, present(get(u, 'accountId')) && get(u, 'accountType') != 'app'), {'people': us.map(u, {'account_id': get(u, 'accountId'), 'name': first([get(u, 'displayName'), get(u, 'publicName')]), 'email': get(u, 'email'), 'guest': first([get(u, 'isGuest'), get(u, 'isExternalCollaborator'), false])}), 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.find.body, 'results', [])).map(x, obj(get(x, 'user'))).filter(u, present(get(u, 'accountId')) && get(u, 'accountType') != 'app'), {'people': us.map(u, {'account_id': get(u, 'accountId'), 'name': first([get(u, 'displayName'), get(u, 'publicName')]), 'email': get(u, 'email'), 'guest': first([get(u, 'isGuest'), get(u, 'isExternalCollaborator'), false])}), 'more': present(get(r.find.body, '_links.next')) || int(get(r.find.body, 'totalSize', 0)) > size(objects(get(r.find.body, 'results', []))), 'count': size(us)})"
     },
     "get_page_access": {
       "title": "Show who can open a page",
-      "description": "Shows whether a page is restricted and, if so, the people and groups allowed to view or edit it. restricted is none, edit (anyone who can see the space can view it, only those listed can edit it) or view (only those listed can open it). This covers the page's own restriction: a page that is not restricted itself can still be closed by one of the pages above it. Confluence Cloud only.",
+      "description": "Shows whether a page is restricted and, if so, the people and groups allowed to view or edit it. restricted is none, edit (anyone who can see the space can view it, only those listed can edit it) or view (only those listed can open it). A page that is not restricted can still list people and groups, which then makes no difference. This covers the page's own restriction: a page that is not restricted itself can still be closed by one of the pages above it. Confluence Cloud only.",
       "read_only": true,
       "input_schema": {
         "type": "object",
