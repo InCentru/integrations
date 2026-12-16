@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- incentru can now list your Gitea users, teams and their members, issues and pull requests, and repositories on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- The list covers the default organisation's members, teams, repositories, issues and pull requests. With no default organisation set, it covers your own account's repositories and issues, and lists every user only when the account is a site administrator.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.

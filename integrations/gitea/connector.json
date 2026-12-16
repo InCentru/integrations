@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.",
@@ -330,7 +330,8 @@
         "properties": {
           "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"},
           "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
-          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"},
+          "empty_without_organisation": {"type": "boolean", "description": "return no teams, instead of failing, when there is no organisation; false when not given"}
         }
       },
       "output_schema": {
@@ -353,23 +354,252 @@
         }
       },
       "classes": {"id": "identifier", "name": "personal", "permission": "organisational", "next_page": "identifier"},
-      "defaults": {"organisation": null, "limit": 50, "page": 1},
+      "defaults": {"organisation": null, "limit": 50, "page": 1, "empty_without_organisation": false},
       "checks": [
         {
-          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "if": "!present(input.organisation) && !present(conn.organisation) && input.empty_without_organisation != true",
           "error": "'give the organisation, or set one on the connection'"
         }
       ],
-      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "vars": [{"name": "org", "expr": "present(input.organisation) || present(conn.organisation) ? text(first([input.organisation, conn.organisation])) : ''"}],
       "requests": [
         {
           "name": "list",
+          "when": "v.org != ''",
           "method": "GET",
           "path": "'/orgs/' + seg(v.org) + '/teams'",
           "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
         }
       ],
-      "output": "cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'description': get(t, 'description'), 'permission': get(t, 'permission')}), 'next_page': size(ts) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ts)})"
+      "output": "v.org == '' ? {'teams': [], 'next_page': null, 'count': 0} : cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'description': get(t, 'description'), 'permission': get(t, 'permission')}), 'next_page': size(ts) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ts)})"
+    },
+    "list_people": {
+      "title": "List people",
+      "description": "Lists the people of the organisation; with no organisation set, every user when the account is a site administrator, otherwise only the account itself. A page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "username": {"type": "string"},
+                "full_name": {"type": "string"},
+                "email": {"type": "string"},
+                "is_admin": {"type": "boolean"},
+                "suspended": {"type": "boolean"},
+                "created": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "username": "identifier",
+        "full_name": "personal",
+        "email": "personal",
+        "is_admin": "organisational",
+        "suspended": "organisational",
+        "created": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"limit": 50, "page": 1},
+      "vars": [{"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"}],
+      "requests": [
+        {"name": "me", "when": "v.org == ''", "method": "GET", "path": "'/user'"},
+        {
+          "name": "members",
+          "when": "v.org != ''",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/members'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        },
+        {
+          "name": "all",
+          "when": "v.org == '' && get(r.me.body, 'is_admin', false) == true",
+          "method": "GET",
+          "path": "'/users/search'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(us, v.org != '' ? objects(r.members.body) : (get(r.me.body, 'is_admin', false) == true ? objects(get(r.all.body, 'data')) : (int(input.page) > 1 ? [] : [r.me.body])), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'login'), 'full_name': get(u, 'full_name'), 'email': get(u, 'email'), 'is_admin': get(u, 'is_admin', false), 'suspended': get(u, 'prohibit_login', false), 'created': get(u, 'created')}), 'next_page': (v.org != '' || get(r.me.body, 'is_admin', false) == true) && size(us) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+    },
+    "list_team_members": {
+      "title": "List a team's members",
+      "description": "Lists the members of a team, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "integer", "description": "the team's id, as List teams shows it"},
+          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "integer"}, "username": {"type": "string"}}
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"id": "identifier", "username": "identifier", "next_page": "identifier"},
+      "defaults": {"limit": 50, "page": 1},
+      "require": ["team_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/teams/' + seg(text(input.team_id)) + '/members'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'login')}), 'next_page': size(ms) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "list_issues": {
+      "title": "List issues and pull requests",
+      "description": "Lists the issues and pull requests, open and closed, in the repositories of the organisation, or of the account when no organisation is set, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {"type": "string", "description": "only those updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z"},
+          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "state": {"type": "string"},
+                "type": {"type": "string"},
+                "repository": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "assignees": {"type": "array", "items": {"type": "string"}},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "number": "identifier",
+        "title": "text",
+        "state": "organisational",
+        "type": "organisational",
+        "repository": "identifier",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"since": null, "limit": 50, "page": 1},
+      "vars": [{"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"}],
+      "requests": [
+        {"name": "me", "when": "v.org == ''", "method": "GET", "path": "'/user'"},
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/repos/issues/search'",
+          "query": {
+            "owner": "v.org != '' ? v.org : text(r.me.body.login)",
+            "state": "'all'",
+            "since": "input.since",
+            "limit": "int(input.limit)",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(iss, objects(r.list.body), {'issues': iss.map(i, {'id': get(i, 'id'), 'number': get(i, 'number'), 'title': get(i, 'title'), 'state': get(i, 'state'), 'type': 'pull_request' in i && i.pull_request != null ? 'pull request' : 'issue', 'repository': get(get(i, 'repository'), 'full_name'), 'url': get(i, 'html_url'), 'author': get(get(i, 'user'), 'login'), 'assignees': objects(get(i, 'assignees')).map(a, get(a, 'login')), 'created': get(i, 'created_at'), 'updated': get(i, 'updated_at')}), 'next_page': size(iss) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(iss)})"
+    },
+    "list_repositories": {
+      "title": "List repositories",
+      "description": "Lists the repositories of the organisation, or of the account when no organisation is set, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "repository": {"type": "string"},
+                "visibility": {"type": "string"},
+                "archived": {"type": "boolean"},
+                "url": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "repository": "identifier",
+        "visibility": "organisational",
+        "archived": "organisational",
+        "url": "identifier",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"limit": 50, "page": 1},
+      "vars": [{"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "v.org != '' ? '/orgs/' + seg(v.org) + '/repos' : '/user/repos'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'repositories': rs.map(x, {'id': get(x, 'id'), 'repository': get(x, 'full_name'), 'visibility': get(x, 'private', false) ? 'private' : 'public', 'archived': get(x, 'archived', false), 'url': get(x, 'html_url'), 'updated': get(x, 'updated_at')}), 'next_page': size(rs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(rs)})"
     },
     "add_to_team": {
       "title": "Add a user to a team",
@@ -563,6 +793,80 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Users",
+        "action": "list_people",
+        "rows": "out.users",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.full_name) ? row.full_name : row.username",
+          "login": "row.username",
+          "email": "text(row.email).contains('@noreply.') ? '' : text(row.email)",
+          "off": "row.suspended",
+          "admin": "row.is_admin",
+          "created": "row.created"
+        }
+      },
+      {
+        "kind": "group",
+        "label": "Teams",
+        "action": "list_teams",
+        "input": {"empty_without_organisation": "true"},
+        "rows": "out.teams",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.name"},
+        "facts": [{"label": "Permission", "value": "row.permission"}],
+        "members": {
+          "action": "list_team_members",
+          "input": {"team_id": "int(group.id)"},
+          "rows": "out.members",
+          "next": {"input": "page", "value": "out.next_page"},
+          "member": "row.username"
+        }
+      },
+      {
+        "kind": "issue",
+        "label": "Issues and pull requests",
+        "action": "list_issues",
+        "rows": "out.issues",
+        "next": {"input": "page", "value": "out.next_page"},
+        "since": {"input": "since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.id",
+          "title": "row.title",
+          "state": "row.state",
+          "open": "row.state == 'open'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {"label": "Type", "value": "row.type"},
+          {"label": "Repository", "value": "row.repository"}
+        ],
+        "links": [
+          {"label": "Author", "kind": "person", "value": "row.author"},
+          {"label": "Assignees", "kind": "person", "value": "row.assignees"}
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Repositories",
+        "action": "list_repositories",
+        "rows": "out.repositories",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.repository", "url": "row.url", "updated": "row.updated"},
+        "facts": [
+          {"label": "Visibility", "value": "row.visibility"},
+          {"label": "Archived", "value": "row.archived ? 'yes' : 'no'"}
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.": "Găsește, adaugă și suspendă utilizatori Gitea, gestionează echipe și membri ai organizației și deschide probleme.",
@@ -609,7 +913,22 @@
       "Remove a user from a team": "Scoate un utilizator dintr-o echipă",
       "Search users": "Caută utilizatori",
       "Suspend a user": "Suspendă un utilizator",
-      "Unsuspend a user": "Reactivează un utilizator suspendat"
+      "Unsuspend a user": "Reactivează un utilizator suspendat",
+      "List a team's members": "Listează membrii unei echipe",
+      "List people": "Listează persoanele",
+      "List issues and pull requests": "Listează problemele și cererile de îmbinare",
+      "List repositories": "Listează depozitele",
+      "Users": "Utilizatori",
+      "Teams": "Echipe",
+      "Permission": "Permisiune",
+      "Issues and pull requests": "Probleme și cereri de îmbinare",
+      "Type": "Tip",
+      "Repository": "Depozit",
+      "Author": "Autor",
+      "Assignees": "Persoane asignate",
+      "Repositories": "Depozite",
+      "Visibility": "Vizibilitate",
+      "Archived": "Arhivat"
     }
   }
 }
