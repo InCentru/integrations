@@ -10,7 +10,7 @@ Find GitLab users, block or unblock them, manage group members, and open and com
 
 Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
 
-Key `gitlab`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -40,14 +40,19 @@ Key `gitlab`, declarative module, version 1.2.0, published by incentru. Capabili
 | `create_issue` (Create an issue) | changes | Opens an issue in a project. |
 | `find_user` (Find a user) | reads | Finds users by exact username or by a search text. |
 | `list_group_members` (List group members) | reads | Lists the members of a group, with their access level, a page at a time. |
+| `list_groups` (List groups) | reads | Lists the groups the access token's account is a member of, a page at a time. |
+| `list_issues` (List issues) | reads | Lists the issues, open and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 issues of each project. |
+| `list_projects` (List projects) | reads | Lists the projects the access token's account is a member of, a page at a time. |
+| `list_users` (List users) | reads | Lists the users who belong to the groups the access token's account is a member of, each once. It reads at most 1000 groups and 10000 members of each group. |
 | `remove_from_group` (Remove from a group) | changes | Removes a user from a group. |
 | `unblock_user` (Unblock a user) | changes | Lets a blocked user sign in again. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `name`
-- identifier: `group_id`, `id`, `issue_iid`, `next_page`, `note_id`, `url`, `user_id`, `username`
-- organisational: `access_level`, `added`, `blocked`, `found`, `removed`
+- identifier: `assignees`, `author`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `project_id`, `project`, `reference`, `url`, `user_id`, `username`
+- text: `group`, `title`
+- organisational: `access_level`, `added`, `archived`, `blocked`, `created`, `found`, `labels`, `removed`, `state`, `updated`, `visibility`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

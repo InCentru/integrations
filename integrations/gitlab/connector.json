@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.",
@@ -194,6 +194,375 @@
         }
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'username'), 'name': get(m, 'name'), 'state': get(m, 'state'), 'access_level': get(m, 'access_level')}), 'next_page': size(ms) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "list_users": {
+      "title": "List users",
+      "description": "Lists the users who belong to the groups the access token's account is a member of, each once. It reads at most 1000 groups and 10000 members of each group.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "state": "organisational"
+      },
+      "requests": [
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "min_access_level": "10",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "members",
+          "for_each": "r.groups.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/members/all'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(us, uniqueBy(r.members.map(t, t.items).flatten(), 'id'), {'users': us.map(x, {'id': get(x, 'id'), 'username': get(x, 'username'), 'name': get(x, 'name'), 'state': get(x, 'state')}), 'count': size(us)})"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the groups the access token's account is a member of, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "how many to return per page; 100 when not given"
+          },
+          "page": {
+            "type": "integer",
+            "description": "the page number, from 1; 1 when not given"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_page": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "group": "text",
+        "path": "identifier",
+        "visibility": "organisational",
+        "url": "identifier",
+        "next_page": "identifier"
+      },
+      "defaults": {
+        "limit": 100,
+        "page": 1
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "min_access_level": "10",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'groups': xs.map(x, {'id': get(x, 'id'), 'group': get(x, 'name'), 'path': get(x, 'full_path'), 'visibility': get(x, 'visibility'), 'url': get(x, 'web_url')}), 'next_page': size(xs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
+    },
+    "list_issues": {
+      "title": "List issues",
+      "description": "Lists the issues, open and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 issues of each project.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "description": "only issues updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "iid": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "project_id": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "url": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "assignees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "iid": "identifier",
+        "title": "text",
+        "reference": "identifier",
+        "state": "organisational",
+        "project_id": "identifier",
+        "labels": "organisational",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational"
+      },
+      "defaults": {
+        "since": null
+      },
+      "requests": [
+        {
+          "name": "projects",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "true",
+            "simple": "true",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "issues",
+          "for_each": "r.projects.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/projects/' + seg(text(item.id)) + '/issues'",
+          "query": {
+            "state": "'all'",
+            "updated_after": "input.since",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(xs, r.issues.map(t, t.items).flatten(), {'issues': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs)})"
+    },
+    "list_projects": {
+      "title": "List projects",
+      "description": "Lists the projects the access token's account is a member of, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "how many to return per page; 100 when not given"
+          },
+          "page": {
+            "type": "integer",
+            "description": "the page number, from 1; 1 when not given"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "archived": {
+                  "type": "boolean"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_page": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "project": "identifier",
+        "visibility": "organisational",
+        "archived": "organisational",
+        "url": "identifier",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {
+        "limit": 100,
+        "page": 1
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "true",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'projects': xs.map(x, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility'), 'archived': get(x, 'archived', false), 'url': get(x, 'web_url'), 'updated': get(x, 'last_activity_at')}), 'next_page': size(xs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
     },
     "add_to_group": {
       "title": "Add to a group",
@@ -399,6 +768,74 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Users",
+        "action": "list_users",
+        "rows": "out.users",
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.name) ? row.name : row.username",
+          "login": "row.username",
+          "off": "row.state != 'active'"
+        }
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "rows": "out.groups",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.path", "url": "row.url"},
+        "facts": [{"label": "Visibility", "value": "row.visibility"}],
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_id": "text(group.id)"},
+          "rows": "out.members",
+          "next": {"input": "page", "value": "out.next_page"},
+          "member": "row.username"
+        }
+      },
+      {
+        "kind": "issue",
+        "label": "Issues",
+        "action": "list_issues",
+        "rows": "out.issues",
+        "since": {"input": "since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.reference) ? row.reference + ': ' + row.title : row.title",
+          "state": "row.state",
+          "open": "row.state == 'opened'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {"label": "Project", "value": "present(row.reference) ? row.reference.split('#')[0] : text(row.project_id)"},
+          {"label": "Labels", "value": "row.labels.join(', ')"}
+        ],
+        "links": [
+          {"label": "Author", "kind": "person", "value": "row.author"},
+          {"label": "Assignees", "kind": "person", "value": "row.assignees"}
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Projects",
+        "action": "list_projects",
+        "rows": "out.projects",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.project", "url": "row.url", "updated": "row.updated"},
+        "facts": [
+          {"label": "Visibility", "value": "row.visibility"},
+          {"label": "Archived", "value": "row.archived ? 'yes' : 'no'"}
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.": "Găsește utilizatori GitLab, blochează-i sau deblochează-i, gestionează membrii grupurilor și deschide și comentează probleme.",
@@ -439,7 +876,21 @@
       "Find a user": "Găsește un utilizator",
       "List group members": "Listează membrii grupului",
       "Remove from a group": "Scoate dintr-un grup",
-      "Unblock a user": "Deblochează un utilizator"
+      "Unblock a user": "Deblochează un utilizator",
+      "List users": "Listează utilizatorii",
+      "List groups": "Listează grupurile",
+      "List issues": "Listează problemele",
+      "List projects": "Listează proiectele",
+      "Users": "Utilizatori",
+      "Groups": "Grupuri",
+      "Issues": "Probleme",
+      "Projects": "Proiecte",
+      "Visibility": "Vizibilitate",
+      "Labels": "Etichete",
+      "Project": "Proiect",
+      "Author": "Autor",
+      "Assignees": "Persoane asignate",
+      "Archived": "Arhivat"
     }
   }
 }

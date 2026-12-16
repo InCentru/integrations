@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- incentru can now list the users, groups with their members, issues and projects of the groups and projects your account belongs to on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
