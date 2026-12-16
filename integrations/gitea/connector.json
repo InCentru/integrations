@@ -4,10 +4,10 @@
   "language": 5,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.",
+  "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitea",
   "logo": "logo.svg",
   "connection": {
@@ -73,13 +73,13 @@
     "setup": [
       "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.",
       "Open your avatar → Settings → Applications.",
-      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.",
+      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for issues and pull requests, repository for repositories, branches, releases and workflow runs. Choose Read and Write for each; for managing users also choose admin.",
       "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server."
     ],
     "problems": {
       "denied": {
         "title": "Gitea did not accept the token, or it lacks a permission.",
-        "fix": "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users."
+        "fix": "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, repository, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users. Changing who can see a repository or how its branches are protected needs an administrator of that repository."
       },
       "not_found": {
         "title": "This address does not answer as a Gitea server.",
@@ -744,6 +744,856 @@
         }
       ],
       "output": "{'number': get(r.create.body, 'number'), 'url': get(r.create.body, 'html_url'), 'created': true}"
+    },
+    "get_repository": {
+      "title": "Get a repository",
+      "description": "Reads one repository: whether it is public or private, its default branch, whether it is archived, and how many stars and forks it has. organisation_private means its organisation is private, so even a public repository is seen only by the organisation's members.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "id": {"type": "string"},
+          "url": {"type": "string"},
+          "visibility": {"type": "string"},
+          "organisation_private": {"type": "boolean"},
+          "default_branch": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "description": {"type": "string"},
+          "stars": {"type": "integer"},
+          "forks": {"type": "integer"},
+          "updated": {"type": "string"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "id": "identifier",
+        "url": "identifier",
+        "default_branch": "identifier",
+        "visibility": "organisational",
+        "organisation_private": "organisational",
+        "archived": "organisational",
+        "stars": "organisational",
+        "forks": "organisational",
+        "updated": "organisational",
+        "description": "text"
+      },
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [{"name": "get", "method": "GET", "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)"}],
+      "output": "cel.bind(x, r.get.body, {'repository': get(x, 'full_name'), 'id': get(x, 'id'), 'url': get(x, 'html_url'), 'visibility': get(x, 'private', false) ? 'private' : 'public', 'organisation_private': get(x, 'internal', false), 'default_branch': get(x, 'default_branch'), 'archived': get(x, 'archived', false), 'description': get(x, 'description'), 'stars': get(x, 'stars_count'), 'forks': get(x, 'forks_count'), 'updated': get(x, 'updated_at')})"
+    },
+    "list_pull_requests": {
+      "title": "List open pull requests",
+      "description": "Lists the open pull requests of the organisation, of the account when no organisation is set, or of one repository, the newest first. With not_updated_since it lists only those last changed before that day (UTC).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "only this repository: a name in the connection's organisation, or owner/name; all when empty"
+          },
+          "not_updated_since": {
+            "type": "string",
+            "description": "only those with no change since the start of this day, such as 2026-11-01"
+          },
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pull_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "number": "identifier",
+        "url": "identifier",
+        "author": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "created": "organisational",
+        "updated": "organisational"
+      },
+      "defaults": {"repository": null, "not_updated_since": null, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.repository) && !text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "present(input.repository) && !text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {
+          "if": "present(input.not_updated_since) && !text(input.not_updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give not_updated_since as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "vars": [
+        {"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"},
+        {
+          "name": "owner",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {"name": "me", "when": "!present(input.repository) && v.org == ''", "method": "GET", "path": "'/user'"},
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "present(input.repository) ? '/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/issues' : '/repos/issues/search'",
+          "query": {
+            "owner": "present(input.repository) ? null : dyn(v.org != '' ? v.org : text(r.me.body.login))",
+            "type": "'pulls'",
+            "state": "'open'",
+            "before": "present(input.not_updated_since) ? dyn(input.not_updated_since + 'T00:00:00Z') : null",
+            "limit": "50",
+            "page": "int(input.page)"
+          },
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.list.status == 400 && text(get(r.list.body, 'message')).contains('does not exist')",
+              "code": "not_found",
+              "error": "'Gitea has no such organisation or user. ' + text(get(r.list.body, 'message'))"
+            },
+            {
+              "if": "r.list.status == 400",
+              "code": "invalid_input",
+              "error": "'Gitea refused the request. ' + text(get(r.list.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ps, objects(r.list.body), {'pull_requests': ps.map(p, {'repository': get(p, 'repository.full_name'), 'number': get(p, 'number'), 'title': get(p, 'title'), 'url': get(p, 'html_url'), 'author': get(p, 'user.login'), 'draft': get(p, 'pull_request.draft', false), 'created': get(p, 'created_at'), 'updated': get(p, 'updated_at')}), 'next_page': cel.bind(n, linkNext(r.list, 'page'), n == null ? null : dyn(int(text(n)))), 'count': size(ps)})"
+    },
+    "failing_workflow_runs": {
+      "title": "List failed workflow runs",
+      "description": "Lists the Gitea Actions runs that ended in failure and started since a day (UTC), the newest first: of the organisation, of the account when no organisation is set, or of one repository. Gitea cannot filter by date, so a page can hold few runs or none and still have a next_page.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {"type": "string", "description": "the first day to look at, such as 2026-12-01"},
+          "repository": {
+            "type": "string",
+            "description": "only this repository: a name in the connection's organisation, or owner/name; all when empty"
+          },
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        },
+        "required": ["since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "workflow": {"type": "string"},
+                "run_id": {"type": "integer"},
+                "title": {"type": "string"},
+                "branch": {"type": "string"},
+                "event": {"type": "string"},
+                "started_by": {"type": "string"},
+                "started": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "runs": "organisational",
+        "workflow": "organisational",
+        "event": "organisational",
+        "started": "organisational",
+        "repository": "identifier",
+        "run_id": "identifier",
+        "branch": "identifier",
+        "started_by": "identifier",
+        "url": "identifier",
+        "next_page": "identifier",
+        "title": "text"
+      },
+      "defaults": {"repository": null, "page": 1},
+      "require": ["since"],
+      "checks": [
+        {
+          "if": "!text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as year-month-day, such as 2026-12-01.'"
+        },
+        {
+          "if": "present(input.repository) && !text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "present(input.repository) && !text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"},
+        {
+          "name": "owner",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "present(input.repository) ? '/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/actions/runs' : (v.org != '' ? '/orgs/' + seg(v.org) + '/actions/runs' : '/user/actions/runs')",
+          "query": {"status": "'failure'", "limit": "50", "page": "int(input.page)"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.list.status == 404",
+              "code": "not_found",
+              "error": "'Gitea has no runs to list here: the repository or organisation does not exist, the account cannot see it, Actions are off, or this version of Gitea is too old to list them.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(all, objects(get(r.list.body, 'workflow_runs', [])), cel.bind(ws, all.filter(w, ((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at'))) == '' || timestamp((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at')))) >= timestamp(input.since + 'T00:00:00Z'))), {'runs': ws.map(w, {'repository': get(w, 'repository.full_name'), 'workflow': text(get(w, 'path', '')).split('@')[0], 'run_id': get(w, 'id'), 'title': get(w, 'display_title'), 'branch': get(w, 'head_branch'), 'event': get(w, 'event'), 'started_by': first([get(w, 'trigger_actor.login'), get(w, 'actor.login')]), 'started': (text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at'))), 'url': get(w, 'html_url')}), 'next_page': size(all) > 0 && int(get(r.list.body, 'total_count', 0)) > size(all) * int(input.page) && [all[size(all) - 1]].all(w, ((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at'))) == '' || timestamp((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at')))) >= timestamp(input.since + 'T00:00:00Z'))) ? dyn(int(input.page) + 1) : null, 'count': size(ws)}))"
+    },
+    "make_repository_public": {
+      "title": "Make a repository public",
+      "description": "Makes a repository public: anyone who can reach the Gitea server can then read its code, its whole history, its issues and its pull requests, without signing in unless the server requires it. When its organisation is limited or private, only people who can see the organisation can. Check first that no passwords, keys or private information are in them, in older versions too.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'private': false}",
+          "ok_status": [422],
+          "after": [
+            {
+              "if": "r.set.status == 422",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the organisation may let only its owners change who can see its repositories, or the server may keep all repositories private. ' + text(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'repository': get(x, 'full_name'), 'visibility': get(x, 'private', false) ? 'private' : 'public'})",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'public'}]"
+      },
+      "always_approve": true,
+      "undo_note": "You can make the repository private again, but anyone may have copied it while it was public."
+    },
+    "make_repository_private": {
+      "title": "Make a repository private",
+      "description": "Makes a repository private: only its owner, its collaborators and the teams that have access to it can then see it. Gitea removes the stars people gave it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'private': true}",
+          "ok_status": [422],
+          "after": [
+            {
+              "if": "r.set.status == 422",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the organisation may let only its owners change who can see its repositories, or the server may keep all repositories private. ' + text(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'repository': get(x, 'full_name'), 'visibility': get(x, 'private', false) ? 'private' : 'public'})",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'private'}]"
+      },
+      "undo_note": "You can make the repository public again, but the stars people gave it are gone."
+    },
+    "get_branch_protection": {
+      "title": "Show a branch's protection",
+      "description": "Shows whether a branch is protected, by which rule, and what the rule sets: the approvals a pull request needs, the checks that must pass, and whether direct pushes and force pushes are allowed. by_wildcard means the rule covers several branches, such as release/*. The account must be an administrator of the repository.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          },
+          "branch": {"type": "string", "description": "the branch, such as main"}
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "rule": {"type": "string"},
+          "by_wildcard": {"type": "boolean"},
+          "required_reviews": {"type": "integer"},
+          "required_checks": {"type": "array", "items": {"type": "string"}},
+          "pushes_allowed": {
+            "type": "boolean",
+            "description": "whether people who can write to the repository may push directly"
+          },
+          "push_limited": {"type": "boolean", "description": "only some people or teams may push directly"},
+          "force_pushes_allowed": {"type": "boolean"},
+          "admins_included": {
+            "type": "boolean",
+            "description": "whether administrators are bound by the rule when they merge"
+          }
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "rule": "identifier",
+        "protected": "organisational",
+        "by_wildcard": "organisational",
+        "required_reviews": "organisational",
+        "required_checks": "organisational",
+        "pushes_allowed": "organisational",
+        "push_limited": "organisational",
+        "force_pushes_allowed": "organisational",
+        "admins_included": "organisational"
+      },
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.branch.status == 404",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account cannot see it. ' + text(get(r.branch.body, 'message'))"
+            }
+          ]
+        },
+        {
+          "name": "rule",
+          "when": "present(get(r.branch.body, 'effective_branch_protection_name'))",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branch_protections/' + seg(text(get(r.branch.body, 'effective_branch_protection_name')))",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.rule.status == 403",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the account must be an administrator of the repository, and the token needs the repository permission. ' + text(get(r.rule.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(on, 'rule' in r, cel.bind(x, on ? obj(r.rule.body) : {}, {'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': on, 'rule': on ? get(x, 'rule_name') : null, 'by_wildcard': on && text(get(x, 'rule_name')) != text(input.branch), 'required_reviews': get(x, 'required_approvals', 0), 'required_checks': get(x, 'enable_status_check', false) == true ? asList(get(x, 'status_check_contexts')) : [], 'pushes_allowed': !on || get(x, 'enable_push', false) == true, 'push_limited': get(x, 'enable_push_whitelist', false), 'force_pushes_allowed': !on || get(x, 'enable_force_push', false) == true, 'admins_included': get(x, 'block_admin_merge_override', false)}))"
+    },
+    "protect_branch": {
+      "title": "Protect a branch",
+      "description": "Protects a branch that is not protected yet: changes need a pull request with the number of approvals given, and nobody can push to it directly, force push to it or delete it. Administrators of the repository can still merge without the approvals. It refuses a branch that is already protected, also by a wildcard rule; get_branch_protection shows the rule.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          },
+          "branch": {"type": "string", "description": "the branch, such as main"},
+          "reviews": {
+            "type": "integer",
+            "description": "how many approvals a pull request needs, 0 or more; 1 when empty",
+            "minimum": 0
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "required_reviews": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "required_reviews": "organisational"
+      },
+      "defaults": {"reviews": 1},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {"if": "text(input.branch).matches('[*?{\\\\[]')", "error": "'Give the name of one branch, not a pattern.'"},
+        {"if": "int(input.reviews) < 0", "error": "'Give 0 or more approvals.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.branch.status == 404",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account cannot see it. ' + text(get(r.branch.body, 'message'))"
+            },
+            {
+              "if": "get(r.branch.body, 'protected') == true",
+              "code": "conflict",
+              "error": "'the branch is already protected by the rule ' + text(get(r.branch.body, 'effective_branch_protection_name')) + '. Change it in Gitea, under the repository\\'s Settings → Branches'"
+            }
+          ]
+        },
+        {
+          "name": "protect",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branch_protections'",
+          "json": "{'rule_name': input.branch, 'enable_push': false, 'required_approvals': int(input.reviews)}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.protect.status == 403 && text(get(r.protect.body, 'message')).contains('already exist')",
+              "code": "conflict",
+              "error": "'the branch already has a protection rule. Change it in Gitea, under the repository\\'s Settings → Branches'"
+            },
+            {
+              "if": "r.protect.status == 403",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the account must be an administrator of the repository, and the token needs the repository permission. ' + text(get(r.protect.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': true, 'required_reviews': get(r.protect.body, 'required_approvals')}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'on'}, {'field': 'Approvals needed', 'before': '', 'after': text(input.reviews)}]"
+      },
+      "undo": "unprotect_branch"
+    },
+    "unprotect_branch": {
+      "title": "Remove a branch's protection",
+      "description": "Removes the protection rule of a branch, so anyone who can write to the repository can push to it, force push or delete it. It removes only the rule with exactly this name: a wildcard rule, such as release/*, stays, and the branch remains protected when one covers it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          },
+          "branch": {"type": "string", "description": "the branch, such as main"}
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "rule_removed": {"type": "boolean"}
+        }
+      },
+      "classes": {"repository": "identifier", "branch": "identifier", "rule_removed": "organisational"},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {"if": "text(input.branch).matches('[*?{\\\\[]')", "error": "'Give the name of one branch, not a pattern.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "del",
+          "method": "DELETE",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branch_protections/' + seg(input.branch)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.del.status == 403",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the account must be an administrator of the repository, and the token needs the repository permission. ' + text(get(r.del.body, 'message'))"
+            },
+            {
+              "if": "r.del.status == 404",
+              "code": "not_found",
+              "error": "'Gitea has no protection rule with exactly this name in this repository. If the branch is protected, a rule with a wildcard covers it: change that rule in Gitea, under the repository\\'s Settings → Branches.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'rule_removed': true}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'off'}] + (get(before, 'protected') != true ? [] : [{'field': 'Approvals needed', 'before': text(get(before, 'required_reviews')), 'after': ''}] + (size(asList(get(before, 'required_checks'))) > 0 ? [{'field': 'Checks that must pass', 'before': joinPresent(asList(get(before, 'required_checks')), ', '), 'after': ''}] : []) + (get(before, 'push_limited') == true ? [{'field': 'Who can push', 'before': 'only some people or teams', 'after': 'everyone with write access'}] : []))"
+      },
+      "undo": false,
+      "always_approve": true,
+      "undo_note": "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in Gitea, under the repository's Settings → Branches."
+    },
+    "list_releases": {
+      "title": "List releases",
+      "description": "Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          },
+          "limit": {"type": "integer", "description": "how many results per page, at most 50; 30 when empty"},
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "release_id": {"type": "integer"},
+                "tag": {"type": "string"},
+                "title": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "prerelease": {"type": "boolean"},
+                "author": {"type": "string"},
+                "created": {"type": "string"},
+                "published": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "release_id": "identifier",
+        "tag": "identifier",
+        "author": "identifier",
+        "url": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "prerelease": "organisational",
+        "created": "organisational",
+        "published": "organisational"
+      },
+      "defaults": {"limit": 30, "page": 1},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {"if": "int(input.limit) < 1 || int(input.limit) > 50", "error": "'Give limit between 1 and 50.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'releases': rs.map(x, {'release_id': get(x, 'id'), 'tag': get(x, 'tag_name'), 'title': get(x, 'name'), 'draft': get(x, 'draft'), 'prerelease': get(x, 'prerelease'), 'author': get(x, 'author.login'), 'created': get(x, 'created_at'), 'published': get(x, 'draft') == true ? null : get(x, 'published_at'), 'url': get(x, 'html_url')}), 'next_page': size(rs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(rs)})"
+    },
+    "create_release": {
+      "title": "Create a release",
+      "description": "Creates a release of a repository. It is a draft, which only people who can write to the repository see, unless draft is false. Publishing notifies the people who watch the repository, and creates the tag when it does not exist yet.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website"
+          },
+          "tag": {"type": "string", "description": "the tag of the release, such as v2.4.0"},
+          "target": {
+            "type": "string",
+            "description": "the branch or commit to create the tag from when it does not exist; the default branch when empty"
+          },
+          "name": {"type": "string", "description": "the title of the release; the tag when empty"},
+          "notes": {"type": "string", "description": "the release notes, in Markdown"},
+          "draft": {"type": "boolean", "description": "false to publish it at once; true when empty"},
+          "prerelease": {"type": "boolean", "description": "mark it as not ready for production; false when empty"}
+        },
+        "required": ["repository", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "release_id": {"type": "integer"},
+          "tag": {"type": "string"},
+          "draft": {"type": "boolean"},
+          "url": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"release_id": "identifier", "tag": "identifier", "url": "identifier", "draft": "organisational"},
+      "defaults": {"target": null, "name": null, "notes": null, "draft": true, "prerelease": false},
+      "require": ["repository", "tag"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "json": "compact({'tag_name': input.tag, 'target_commitish': present(input.target) ? input.target : null, 'name': present(input.name) ? input.name : input.tag, 'body': present(input.notes) ? input.notes : null, 'draft': input.draft != false, 'prerelease': input.prerelease == true})",
+          "ok_status": [409],
+          "after": [
+            {
+              "if": "r.create.status == 409",
+              "code": "conflict",
+              "error": "'a release for this tag already exists, perhaps as a draft'"
+            }
+          ]
+        }
+      ],
+      "output": "{'release_id': get(r.create.body, 'id'), 'tag': get(r.create.body, 'tag_name'), 'draft': get(r.create.body, 'draft'), 'url': get(r.create.body, 'html_url'), 'created': true}",
+      "preview": {
+        "target": "text(input.repository) + ': ' + text(input.tag)",
+        "rows": "[{'field': 'Release', 'before': '', 'after': input.draft == false ? 'published' : 'draft'}] + (present(input.target) ? [{'field': 'Made from', 'before': '', 'after': text(input.target)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
+      },
+      "undo_note": "Delete the release in Gitea to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too."
     }
   },
   "checks": [
@@ -791,6 +1641,18 @@
         "find_user",
         "suspend_user"
       ]
+    },
+    {
+      "key": "old_pull_requests",
+      "title": "Find forgotten pull requests",
+      "request": "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.",
+      "actions": ["list_pull_requests"]
+    },
+    {
+      "key": "failed_runs",
+      "title": "See what failed in the builds",
+      "request": "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.",
+      "actions": ["failing_workflow_runs"]
     }
   ],
   "index": {
@@ -869,7 +1731,6 @@
   },
   "translations": {
     "ro": {
-      "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.": "Găsește, adaugă și suspendă utilizatori Gitea, gestionează echipe și membri ai organizației și deschide probleme.",
       "Server address": "Adresa serverului",
       "The address of your Gitea server, as you open it in your browser. Leave out /api/v1.": "Adresa serverului tău Gitea, așa cum o deschizi în browser. Nu scrie /api/v1.",
       "https://git.example.org": "https://git.example.org",
@@ -889,10 +1750,8 @@
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
       "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.": "Conectează-te în Gitea ca utilizatorul în numele căruia acționează incentru: un cont creat pentru incentru. Fă-l administrator de site dacă trebuie să creeze, să suspende sau să șteargă utilizatori; altfel, pentru echipe este de ajuns să fie proprietar al organizației.",
       "Open your avatar → Settings → Applications.": "Deschide avatarul tău → Settings → Applications.",
-      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.": "Sub Manage Access Tokens, scrie incentru ca nume al tokenului și alege permisiunile: user și organization pentru gestionarea utilizatorilor și organizațiilor, issue pentru deschiderea problemelor. Alege Read and Write pentru fiecare; pentru gestionarea utilizatorilor alege și admin.",
       "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.": "Apasă Generate Token și copiază tokenul: Gitea îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
       "Gitea did not accept the token, or it lacks a permission.": "Gitea nu a acceptat tokenul sau îi lipsește o permisiune.",
-      "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users.": "Verifică dacă tokenul nu a fost șters în Settings → Applications și fă unul nou dacă e nevoie. Verifică dacă are permisiunile pentru ce îi ceri (user, organization, issue și admin pentru gestionarea utilizatorilor); un utilizator care nu este administrator de site nu poate crea, suspenda sau șterge utilizatori.",
       "A setting is missing.": "Lipsește o setare.",
       "Give the address of your Gitea server and an access token.": "Scrie adresa serverului tău Gitea și un token de acces.",
       "This address does not answer as a Gitea server.": "Această adresă nu răspunde ca un server Gitea.",
@@ -928,7 +1787,43 @@
       "Assignees": "Persoane asignate",
       "Repositories": "Depozite",
       "Visibility": "Vizibilitate",
-      "Archived": "Arhivat"
+      "Archived": "Arhivat",
+      "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.": "Gestionează utilizatorii, echipele, repository-urile, ramurile protejate și versiunile din Gitea și urmărește problemele, pull requesturile și rulările eșuate.",
+      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for issues and pull requests, repository for repositories, branches, releases and workflow runs. Choose Read and Write for each; for managing users also choose admin.": "Sub Manage Access Tokens, scrie incentru ca nume al tokenului și alege permisiunile: user și organization pentru gestionarea utilizatorilor și organizațiilor, issue pentru probleme și pull requesturi, repository pentru repository-uri, ramuri, versiuni și rulări de workflow. Alege Read and Write pentru fiecare; pentru gestionarea utilizatorilor alege și admin.",
+      "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, repository, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users. Changing who can see a repository or how its branches are protected needs an administrator of that repository.": "Verifică dacă tokenul nu a fost șters în Settings → Applications și fă unul nou dacă e nevoie. Verifică dacă are permisiunile pentru ce îi ceri (user, organization, repository, issue și admin pentru gestionarea utilizatorilor); un utilizator care nu este administrator de site nu poate crea, suspenda sau șterge utilizatori. Pentru a schimba cine vede un repository sau cum îi sunt protejate ramurile ai nevoie de un administrator al acelui repository.",
+      "You can make the repository public again, but the stars people gave it are gone.": "Poți face repository-ul din nou public, dar stelele primite s-au pierdut.",
+      "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in Gitea, under the repository's Settings → Branches.": "Regula este ștearsă și nu poate fi adusă înapoi. „Protejează o ramură” pune din nou o regulă de bază; restul se setează în Gitea, în repository, la Settings → Branches.",
+      "Delete the release in Gitea to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too.": "Ca să anulezi, șterge versiunea în Gitea. Odată publicată, cei care urmăresc repository-ul pot fi fost deja anunțați, iar tagul rămâne până îl ștergi și pe el.",
+      "Get a repository": "Obține un depozit",
+      "List open pull requests": "Listează cererile de îmbinare deschise",
+      "List failed workflow runs": "Listează rulările eșuate",
+      "Make a repository public": "Fă public un depozit",
+      "You can make the repository private again, but anyone may have copied it while it was public.": "Poți face depozitul din nou privat, dar oricine l-ar fi putut copia cât a fost public.",
+      "Make a repository private": "Fă privat un depozit",
+      "Show a branch's protection": "Arată protecția unei ramuri",
+      "Protect a branch": "Protejează o ramură",
+      "Remove a branch's protection": "Elimină protecția unei ramuri",
+      "List releases": "Listează lansările",
+      "Create a release": "Creează o lansare",
+      "public": "public",
+      "private": "privat",
+      "Protection": "Protecție",
+      "on": "activată",
+      "off": "dezactivată",
+      "Approvals needed": "Aprobări necesare",
+      "Checks that must pass": "Verificări obligatorii",
+      "Who can push": "Cine poate trimite modificări",
+      "only some people or teams": "doar unele persoane sau echipe",
+      "everyone with write access": "oricine are drept de scriere",
+      "Release": "Lansare",
+      "published": "publicată",
+      "draft": "ciornă",
+      "Made from": "Creată din",
+      "Notes": "Note",
+      "Find forgotten pull requests": "Găsește cererile de îmbinare uitate",
+      "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.": "În {system}, listează cererile de îmbinare deschise pe care nu le-a atins nimeni în ultima lună, cu depozitul și autorul lor. Propune ce să facem cu fiecare.",
+      "See what failed in the builds": "Vezi ce a eșuat în rulări",
+      "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.": "În {system}, listează rulările eșuate din ultima săptămână, grupate pe depozite, și arată-mi fluxurile care eșuează mereu."
     }
   }
 }
