@@ -12,7 +12,7 @@ What it can't do: Nextcloud's API has no way to install app updates, so incentru
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
