@@ -1,5 +1,5 @@
 {
-  "description": "Read pull requests and workflow runs, change a repository's visibility, protect a branch and create a release",
+  "description": "Read pull requests and workflow runs, change the visibility of a repository and its fork, protect a branch and create a release",
   "connection": {"base_url": "${GITEA_URL}", "organisation": "${GITEA_ORG}"},
   "secrets": {"token": "${GITEA_TOKEN}"},
   "steps": [
@@ -13,8 +13,10 @@
     {"action": "failing_workflow_runs", "input": {"since": "2020-01-01", "repository": "no-such-repo-${run}"}, "expect": {"error_code": "not_found"}},
     {"action": "make_repository_private", "input": {"repository": "example-repo"}, "expect": {"output": {"repository": "example-org/example-repo", "visibility": "private"}}},
     {"action": "get_repository", "input": {"repository": "example-repo"},
-     "expect": {"output": {"repository": "example-org/example-repo", "visibility": "private", "organisation_private": false, "default_branch": "main", "archived": false}}},
+     "expect": {"output": {"repository": "example-org/example-repo", "visibility": "private", "organisation_private": false, "default_branch": "main", "archived": false, "forks": 1}}},
+    {"action": "get_repository", "input": {"repository": "example-admin/example-repo"}, "expect": {"output": {"visibility": "private"}}},
     {"action": "make_repository_public", "input": {"repository": "example-repo"}, "expect": {"output": {"visibility": "public"}}},
+    {"action": "get_repository", "input": {"repository": "example-admin/example-repo"}, "expect": {"output": {"visibility": "public"}}},
     {"action": "get_branch_protection", "input": {"repository": "example-repo", "branch": "main"}, "expect": {"output": {"protected": false, "rule": null, "pushes_allowed": true}}},
     {"action": "protect_branch", "input": {"repository": "example-repo", "branch": "main", "reviews": 2}, "expect": {"output": {"protected": true, "required_reviews": 2}}},
     {"action": "protect_branch", "input": {"repository": "example-repo", "branch": "main"}, "expect": {"error_code": "conflict"}},

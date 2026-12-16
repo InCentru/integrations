@@ -3,7 +3,7 @@
 ## 1.4.0
 
 - Your AI can now list the open pull requests, including those nobody has touched for a while, and the Gitea Actions runs that failed since a day.
-- It can make a repository public or private, after showing you what it is now. Making one public always waits for your approval.
+- It can make a repository public or private, after showing you what it is now. Its forks change with it, and the preview says how many there are. Making one public always waits for your approval.
 - It can show, add and remove the protection of a branch. Removing it always waits for your approval.
 - It can list a repository's releases and create a new one, as a draft unless you ask to publish it.
 - The access token needs the repository permission for these. The setup steps say so.
