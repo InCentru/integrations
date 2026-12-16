@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- incentru can now list your Jira issues and projects on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- New action: list projects.
+- Searching issues now also gives the dates an issue was created and updated, its reporter, its project and the status category.
+
 ## 1.3.2
 
 - Shows the changes it asks you to approve in Romanian too.

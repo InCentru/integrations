@@ -10,7 +10,7 @@ Create, find and read Jira issues, comment on them, assign them and move them al
 
 Create, find and read Jira issues, comment on them, assign them and move them along.
 
-Key `jira`, declarative module, version 1.3.2, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -37,16 +37,17 @@ Key `jira`, declarative module, version 1.3.2, published by incentru. Capabiliti
 | `create_issue` (Create an issue) | changes | Creates an issue in a project and returns its key and link. |
 | `find_user` (Find a person) | reads | Finds people by name or email. |
 | `get_issue` (Get an issue) | reads | Reads an issue: title, status, type, project, assignee, priority and labels. |
+| `list_projects` (List projects) | reads | Lists the projects you can see, a page at a time. |
 | `list_transitions` (List transitions) | reads | Lists the workflow steps an issue can move to now. |
 | `search_issues` (Search issues) | reads | Finds issues with a JQL query, a page at a time. |
 | `transition_issue` (Move an issue) | changes | Moves an issue through a workflow step, given by its id or name. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assignee`, `display_name`, `email`, `name`
-- identifier: `account_id`, `assignee_account_id`, `comment_id`, `id`, `issue_key`, `key`, `project_key`, `url`
+- personal: `assignee_email`, `assignee`, `display_name`, `email`, `lead`, `name`, `reporter_email`, `reporter`
+- identifier: `account_id`, `assignee_account_id`, `comment_id`, `id`, `issue_key`, `key`, `project_key`, `project`, `reporter_account_id`, `url`
 - text: `labels`, `summary`
-- organisational: `assigned`, `found`, `issue_type`, `priority`, `to`, `transitioned`
+- organisational: `assigned`, `count`, `created`, `found`, `issue_type`, `next_start`, `priority`, `project_name`, `project_type`, `status_category`, `to`, `transitioned`, `updated`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
