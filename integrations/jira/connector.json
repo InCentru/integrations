@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "jira",
   "name": "Jira",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create, find and read Jira issues, comment on them, assign them and move them along.",
@@ -301,7 +301,16 @@
                 "summary": {"type": "string"},
                 "status": {"type": "string"},
                 "issue_type": {"type": "string"},
-                "assignee": {"type": "string"}
+                "assignee": {"type": "string"},
+                "assignee_email": {"type": "string"},
+                "assignee_account_id": {"type": "string"},
+                "reporter": {"type": "string"},
+                "reporter_email": {"type": "string"},
+                "reporter_account_id": {"type": "string"},
+                "project": {"type": "string"},
+                "status_category": {"type": "string"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
               }
             }
           },
@@ -309,7 +318,7 @@
           "count": {"type": "integer"}
         }
       },
-      "classes": {"key": "identifier", "id": "identifier", "issue_type": "organisational", "assignee": "personal"},
+      "classes": {"key": "identifier", "id": "identifier", "issue_type": "organisational", "assignee": "personal", "assignee_email": "personal", "assignee_account_id": "identifier", "reporter": "personal", "reporter_email": "personal", "reporter_account_id": "identifier", "project": "identifier", "status_category": "organisational", "created": "organisational", "updated": "organisational"},
       "defaults": {"max_results": 50, "next_page_token": null},
       "require": ["jql"],
       "requests": [
@@ -321,11 +330,54 @@
             "jql": "input.jql",
             "maxResults": "int(input.max_results)",
             "nextPageToken": "input.next_page_token",
-            "fields": "'summary,status,assignee,issuetype'"
+            "fields": "'summary,status,assignee,issuetype,reporter,project,created,updated'"
           }
         }
       ],
-      "output": "cel.bind(iss, objects(get(r.search.body, 'issues', [])), {'issues': iss.map(i, {'key': get(i, 'key'), 'id': get(i, 'id'), 'summary': get(i, 'fields.summary'), 'status': get(i, 'fields.status.name'), 'issue_type': get(i, 'fields.issuetype.name'), 'assignee': get(i, 'fields.assignee.displayName')}), 'next_page_token': get(r.search.body, 'nextPageToken'), 'count': size(iss)})"
+      "output": "cel.bind(iss, objects(get(r.search.body, 'issues', [])), {'issues': iss.map(i, {'key': get(i, 'key'), 'id': get(i, 'id'), 'summary': get(i, 'fields.summary'), 'status': get(i, 'fields.status.name'), 'issue_type': get(i, 'fields.issuetype.name'), 'assignee': get(i, 'fields.assignee.displayName'), 'assignee_email': get(i, 'fields.assignee.emailAddress'), 'assignee_account_id': get(i, 'fields.assignee.accountId'), 'reporter': get(i, 'fields.reporter.displayName'), 'reporter_email': get(i, 'fields.reporter.emailAddress'), 'reporter_account_id': get(i, 'fields.reporter.accountId'), 'project': get(i, 'fields.project.key'), 'status_category': get(i, 'fields.status.statusCategory.key'), 'created': get(i, 'fields.created'), 'updated': get(i, 'fields.updated')}), 'next_page_token': get(r.search.body, 'nextPageToken'), 'count': size(iss)})"
+    },
+    "list_projects": {
+      "title": "List projects",
+      "description": "Lists the projects you can see, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_results": {"type": "integer", "description": "how many projects to return; 50 when empty"},
+          "start_at": {"type": "integer", "description": "the next_start of the previous page; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {"type": "string"},
+                "id": {"type": "string"},
+                "project_name": {"type": "string"},
+                "project_type": {"type": "string"},
+                "lead": {"type": "string"}
+              }
+            }
+          },
+          "next_start": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"key": "identifier", "id": "identifier", "project_name": "organisational", "project_type": "organisational", "lead": "personal", "count": "organisational", "next_start": "organisational"},
+      "defaults": {"max_results": 50, "start_at": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/project/search'",
+          "query": {"startAt": "int(input.start_at)", "maxResults": "int(input.max_results)", "expand": "'lead'"}
+        }
+      ],
+      "output": "cel.bind(ps, objects(get(r.list.body, 'values', [])), {'projects': ps.map(p, {'key': get(p, 'key'), 'id': get(p, 'id'), 'project_name': get(p, 'name'), 'project_type': get(p, 'projectTypeKey'), 'lead': get(p, 'lead.displayName')}), 'next_start': get(r.list.body, 'isLast', true) == true ? null : dyn(int(input.start_at) + size(ps)), 'count': size(ps)})"
     },
     "assign_issue": {
       "title": "Assign an issue",
@@ -405,6 +457,31 @@
       ],
       "output": "cel.bind(us, objects(r.find.body), {'users': us.map(u, {'account_id': get(u, 'accountId'), 'display_name': get(u, 'displayName'), 'email': get(u, 'emailAddress'), 'active': get(u, 'active')}), 'found': size(us) > 0, 'count': size(us)})"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "issue", "label": "Issues", "action": "search_issues",
+        "input": {"jql": "'created >= \"1970-01-01\" ORDER BY created ASC'", "max_results": "100"},
+        "rows": "out.issues",
+        "next": {"input": "next_page_token", "value": "out.next_page_token"},
+        "fields": {"id": "row.key", "title": "row.key + ': ' + row.summary", "state": "row.status", "open": "row.status_category != 'done'", "created": "cel.bind(t, text(row.created), t.matches('[+-][0-9]{4}$') ? t.substring(0, size(t) - 2) + ':' + t.substring(size(t) - 2) : t)", "updated": "cel.bind(t, text(row.updated), t.matches('[+-][0-9]{4}$') ? t.substring(0, size(t) - 2) + ':' + t.substring(size(t) - 2) : t)", "url": "trimRight(text(conn.base_url), '/') + '/browse/' + row.key"},
+        "facts": [{"label": "Type", "value": "row.issue_type"}],
+        "links": [
+          {"label": "Assignee", "kind": "person", "value": "present(row.assignee_email) ? row.assignee_email : row.assignee_account_id"},
+          {"label": "Reporter", "kind": "person", "value": "present(row.reporter_email) ? row.reporter_email : row.reporter_account_id"},
+          {"label": "Project", "kind": "other", "value": "row.project"}
+        ]
+      },
+      {
+        "kind": "other", "label": "Projects", "action": "list_projects",
+        "input": {"max_results": "50"},
+        "rows": "out.projects",
+        "next": {"input": "start_at", "value": "out.next_start"},
+        "fields": {"id": "row.key", "title": "row.project_name", "url": "trimRight(text(conn.base_url), '/') + '/browse/' + row.key"},
+        "facts": [{"label": "Project type", "value": "row.project_type"}, {"label": "Lead", "value": "row.lead"}]
+      }
+    ]
   },
   "checks": [
     {
@@ -500,7 +577,14 @@
       "Assignee": "Responsabil",
       "Unassigned": "Neatribuit",
       "Type": "Tip",
-      "Status": "Stare"
+      "Status": "Stare",
+      "Issues": "Tichete",
+      "Projects": "Proiecte",
+      "Project type": "Tip de proiect",
+      "Lead": "Responsabil de proiect",
+      "Reporter": "Raportor",
+      "Project": "Proiect",
+      "List projects": "Listează proiectele"
     }
   }
 }
