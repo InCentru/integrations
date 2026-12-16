@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0
+
+- List the open pull requests, also only those nobody has touched since a day, and the workflow runs that failed.
+- List the open security alerts. Secrets found in repositories are never shown, only their type and a link.
+- Make a repository public, which always waits for your approval, or private.
+- See how a branch is protected, protect a branch, and remove its protection, which always waits for your approval.
+- List releases and create them, as drafts unless you ask to publish.
+- "List repositories" can list only public or only private repositories, and says each one's default branch.
+- Three new ready-made requests: find forgotten pull requests, see what failed in the builds, and review the open security alerts.
+
 ## 1.3.0
 
 - incentru can now list your GitHub organisation's members, teams and their members, issues and pull requests, and repositories on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
