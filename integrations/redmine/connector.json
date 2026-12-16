@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, manage users and who is in each project, and list projects.",
@@ -447,7 +447,9 @@
                 "id": {"type": "string"},
                 "identifier": {"type": "string"},
                 "name": {"type": "string"},
-                "description": {"type": "string"}
+                "description": {"type": "string"},
+                "status": {"type": "string", "description": "active, closed or archived"},
+                "is_public": {"type": "boolean"}
               }
             }
           },
@@ -455,7 +457,7 @@
           "count": {"type": "integer"}
         }
       },
-      "classes": {"id": "identifier", "identifier": "identifier", "name": "personal", "next_offset": "identifier"},
+      "classes": {"id": "identifier", "identifier": "identifier", "name": "personal", "status": "organisational", "is_public": "organisational", "next_offset": "identifier"},
       "defaults": {"limit": 100, "offset": 0},
       "requests": [
         {
@@ -465,7 +467,75 @@
           "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(ps, objects(get(r.list.body, 'projects')), {'projects': ps.map(p, {'id': text(get(p, 'id', '')), 'identifier': get(p, 'identifier'), 'name': get(p, 'name'), 'description': get(p, 'description')}), 'next_offset': int(input.offset) + size(ps) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + size(ps)) : null, 'count': size(ps)})"
+      "output": "cel.bind(ps, objects(get(r.list.body, 'projects')), {'projects': ps.map(p, {'id': text(get(p, 'id', '')), 'identifier': get(p, 'identifier'), 'name': get(p, 'name'), 'description': get(p, 'description'), 'status': get(p, 'status') == 5.0 ? 'closed' : (get(p, 'status') == 9.0 ? 'archived' : 'active'), 'is_public': get(p, 'is_public')}), 'next_offset': int(input.offset) + size(ps) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + size(ps)) : null, 'count': size(ps)})"
+    },
+    "list_issues": {
+      "title": "List issues",
+      "description": "Lists the issues of every project the key can see, open and closed, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many issues to return, up to 100; 100 when not given"},
+          "offset": {"type": "integer", "description": "how many issues to skip; 0 when not given"},
+          "updated_since": {
+            "type": "string",
+            "description": "only issues changed at or after this time, such as 2024-01-01T00:00:00Z; every issue when not given"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "subject": {"type": "string"},
+                "status": {"type": "string"},
+                "closed": {"type": "boolean"},
+                "tracker": {"type": "string"},
+                "priority": {"type": "string"},
+                "project": {"type": "string"},
+                "created_on": {"type": "string"},
+                "updated_on": {"type": "string"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "subject": "text",
+        "status": "organisational",
+        "closed": "organisational",
+        "tracker": "organisational",
+        "priority": "organisational",
+        "project": "identifier",
+        "created_on": "organisational",
+        "updated_on": "organisational",
+        "next_offset": "identifier"
+      },
+      "defaults": {"limit": 100, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/issues.json'",
+          "query": {
+            "status_id": "'*'",
+            "sort": "'id'",
+            "limit": "math.least(int(input.limit), 100)",
+            "offset": "int(input.offset)",
+            "updated_on": "present(get(input, 'updated_since')) ? dyn('>=' + text(input.updated_since)) : null"
+          }
+        }
+      ],
+      "output": "cel.bind(is, objects(get(r.list.body, 'issues')), {'issues': is.map(i, {'id': text(get(i, 'id', '')), 'subject': get(i, 'subject'), 'status': get(i, 'status.name'), 'closed': get(i, 'status.is_closed') != null ? get(i, 'status.is_closed') == true : present(get(i, 'closed_on')), 'tracker': get(i, 'tracker.name'), 'priority': get(i, 'priority.name'), 'project': get(i, 'project.name'), 'created_on': get(i, 'created_on'), 'updated_on': get(i, 'updated_on')}), 'next_offset': int(input.offset) + math.least(int(input.limit), 100) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + math.least(int(input.limit), 100)) : null, 'count': size(is)})"
     }
   },
   "checks": [
@@ -522,6 +592,46 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "issue",
+        "label": "Issues",
+        "action": "list_issues",
+        "input": {"limit": "100"},
+        "rows": "out.issues",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "since": {"input": "updated_since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.id",
+          "title": "'#' + row.id + ': ' + row.subject",
+          "state": "row.status",
+          "open": "!row.closed",
+          "created": "row.created_on",
+          "updated": "row.updated_on",
+          "url": "trimRight(text(conn.base_url), '/') + '/issues/' + row.id"
+        },
+        "facts": [
+          {"label": "Tracker", "value": "row.tracker"},
+          {"label": "Priority", "value": "row.priority"},
+          {"label": "Project", "value": "row.project"}
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Projects",
+        "action": "list_projects",
+        "input": {"limit": "100"},
+        "rows": "out.projects",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row.id", "title": "row.name"},
+        "facts": [
+          {"label": "Status", "value": "row.status"},
+          {"label": "Public", "value": "row.is_public ? 'yes' : 'no'"}
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Create and update Redmine issues, manage users and who is in each project, and list projects.": "Creează și actualizează tichete Redmine, gestionează utilizatorii și cine face parte din fiecare proiect și listează proiectele.",
@@ -563,6 +673,14 @@
       "Find a user": "Găsește un utilizator",
       "Get an issue": "Obține un tichet",
       "List projects": "Listează proiectele",
+      "List issues": "Listează tichetele",
+      "Issues": "Tichete",
+      "Projects": "Proiecte",
+      "Tracker": "Tip",
+      "Priority": "Prioritate",
+      "Project": "Proiect",
+      "Status": "Stare",
+      "Public": "Public",
       "Lock a user": "Blochează un utilizator",
       "Remove a project member": "Elimină un membru dintr-un proiect",
       "Unlock a user": "Deblochează un utilizator",

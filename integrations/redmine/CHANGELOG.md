@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- incentru can now list your Redmine issues and projects on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- New "List issues" request: lists issues from every project the key can see, open and closed.
+- "List projects" now also says whether each project is active, closed or archived, and whether it is public.
+
 ## 1.2.1
 
 - Corrects some of the Romanian wording.
