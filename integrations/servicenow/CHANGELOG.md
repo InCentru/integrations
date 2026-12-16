@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- incentru can now list your ServiceNow incidents, users and knowledge articles on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- Going through a long table no longer stops early when ServiceNow leaves out records the user may not see.
+
 ## 1.3.0
 
 - Assigns up to 100 records of one table at a time, or changes their state or priority, or adds a work note to each.
