@@ -10,7 +10,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
 
-Key `okta`, declarative module, version 1.3.2, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.4.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -42,6 +42,7 @@ Key `okta`, declarative module, version 1.3.2, published by incentru. Capabiliti
 | `get_user` (Get a user) | reads | Reads one user's full Okta record. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. |
+| `list_group_members` (List the members of a group) | reads | Lists the people in one Okta group. Returns a page and a cursor for the next one. |
 | `list_groups` (List groups) | reads | Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one. |
 | `list_users` (List users) | reads | Lists Okta users, optionally filtered by an Okta expression or a search text, fetching as many pages as the limit needs, optionally with each user's groups. Returns the users and a cursor to continue from. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
