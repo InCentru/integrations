@@ -10,7 +10,7 @@ Create and update Redmine issues, manage users and who is in each project, and l
 
 Create and update Redmine issues, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -39,6 +39,7 @@ Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabil
 | `create_user` (Create a user) | changes | Creates a Redmine user. A password is generated unless one is given. |
 | `find_user` (Find a user) | reads | Finds the user whose login or email is the one given. |
 | `get_issue` (Get an issue) | reads | Reads one issue: title, text, status, tracker, priority, author and assignee. |
+| `list_issues` (List issues) | reads | Lists the issues of every project the key can see, open and closed, a page at a time. |
 | `list_projects` (List projects) | reads | Lists the projects, a page at a time. |
 | `lock_user` (Lock a user) | changes | Locks a user so that they can no longer sign in. |
 | `remove_project_member` (Remove a project member) | changes | Removes a user from a project. Nothing changes if they are not a member. |
@@ -50,7 +51,7 @@ Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabil
 - personal: `assigned_to`, `author`, `email`, `first_name`, `last_name`, `name`
 - identifier: `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`
 - text: `description`, `subject`
-- organisational: `added`, `done_ratio`, `found`, `priority`, `removed`, `role`, `status`, `tracker`
+- organisational: `added`, `closed`, `created_on`, `done_ratio`, `found`, `is_public`, `priority`, `removed`, `role`, `status`, `tracker`, `updated_on`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
