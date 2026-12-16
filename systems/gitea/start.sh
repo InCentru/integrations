@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Starts Gitea with an SQLite database, a site administrator, the organisation "example-org" with a
-# team "developers" and a repository "example-org/example-repo".
+# team "developers" and a repository "example-org/example-repo", which has an open pull request
+# and a fork, "example-admin/example-repo".
 # Usage: start.sh <image> <env-file>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -38,6 +39,10 @@ api() {
 }
 api /orgs '{"username": "example-org"}'
 api /orgs/example-org/teams '{"name": "developers", "permission": "write", "includes_all_repositories": true, "units": ["repo.code", "repo.issues"]}'
-api /orgs/example-org/repos '{"name": "example-repo", "auto_init": true}'
+api /orgs/example-org/repos '{"name": "example-repo", "auto_init": true, "default_branch": "main"}'
+api /repos/example-org/example-repo/contents/footer.txt \
+  '{"content": "Rm9vdGVyCg==", "message": "Add a footer", "branch": "main", "new_branch": "feature"}'
+api /repos/example-org/example-repo/pulls '{"head": "feature", "base": "main", "title": "Add a footer"}'
+api /repos/example-org/example-repo/forks '{}'
 
 printf 'GITEA_URL=%s\nGITEA_TOKEN=%s\nGITEA_ORG=example-org\n' "$url" "$token" > "$env_out"
