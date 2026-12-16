@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "slack",
   "name": "Slack",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send Slack messages, find people by email, and create channels and change who is in them.",
@@ -180,7 +180,8 @@
                 "name": {"type": "string"},
                 "is_private": {"type": "boolean"},
                 "is_archived": {"type": "boolean"},
-                "num_members": {"type": "integer"}
+                "num_members": {"type": "integer"},
+                "created": {"type": "integer", "description": "when the channel was created, in seconds since 1970"}
               }
             }
           },
@@ -194,6 +195,7 @@
         "is_private": "organisational",
         "is_archived": "organisational",
         "num_members": "organisational",
+        "created": "organisational",
         "next_cursor": "credential"
       },
       "defaults": {"types": "public_channel", "limit": 200, "cursor": null, "exclude_archived": true},
@@ -216,7 +218,7 @@
           ]
         }
       ],
-      "output": "cel.bind(cs, objects(get(r.list.body, 'channels', [])), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'is_private': get(c, 'is_private', false), 'is_archived': get(c, 'is_archived', false), 'num_members': get(c, 'num_members')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(cs)})"
+      "output": "cel.bind(cs, objects(get(r.list.body, 'channels', [])), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'is_private': get(c, 'is_private', false), 'is_archived': get(c, 'is_archived', false), 'num_members': get(c, 'num_members'), 'created': get(c, 'created')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(cs)})"
     },
     "create_channel": {
       "title": "Create a channel",
@@ -379,6 +381,22 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "other", "label": "Channels", "action": "list_channels",
+        "input": {"types": "'public_channel'", "limit": "1000", "exclude_archived": "false"},
+        "rows": "out.channels",
+        "next": {"input": "cursor", "value": "out.next_cursor"},
+        "fields": {"id": "row.id", "title": "'#' + row.name", "state": "row.is_archived ? 'archived' : 'active'",
+                   "created": "row.created"},
+        "facts": [
+          {"label": "Members", "value": "string(row.num_members)"},
+          {"label": "Archived", "value": "row.is_archived ? 'yes' : 'no'"}
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Send Slack messages, find people by email, and create channels and change who is in them.": "Trimite mesaje Slack, găsește oameni după e-mail și creează canale și schimbă cine face parte din ele.",
@@ -412,7 +430,10 @@
       "Invite to a channel": "Invită într-un canal",
       "List channels": "Listează canalele",
       "Remove from a channel": "Elimină dintr-un canal",
-      "Send a message": "Trimite un mesaj"
+      "Send a message": "Trimite un mesaj",
+      "Channels": "Canale",
+      "Members": "Membri",
+      "Archived": "Arhivat"
     }
   }
 }
