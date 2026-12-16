@@ -1,0 +1,31 @@
+{
+  "description": "Change a channel's header, list its members, find quiet channels, and archive and restore a channel",
+  "connection": {"base_url": "${MATTERMOST_URL}"},
+  "secrets": {"access_token": "${MATTERMOST_TOKEN}"},
+  "steps": [
+    {"action": "get_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"},
+     "expect": {"output": {"name": "example-channel", "team_id": "${MATTERMOST_TEAM_ID}", "type": "O", "archived": false}}},
+    {"action": "set_channel_topic", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "header": "Standup at 9:30 ${run}", "purpose": "Platform team"},
+     "expect": {"output": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "header": "Standup at 9:30 ${run}", "purpose": "Platform team"}}},
+    {"action": "set_channel_topic", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "purpose": "Platform ${run}"},
+     "expect": {"output": {"header": "Standup at 9:30 ${run}", "purpose": "Platform ${run}"}}},
+    {"action": "add_to_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}"}, "expect": {"output": {"added": true}}},
+    {"action": "list_channel_members", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"},
+     "expect": {"output": {"next_page": null, "/members/0/active": true}}},
+    {"action": "list_channel_members", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "page": 5}, "expect": {"output": {"count": 0}}},
+    {"action": "quiet_channels", "input": {"quiet_since": "2099-01-01"}, "expect": {"output": {"count": 3, "checked": 3, "more": false, "/channels/0/team": "Example Team"}}},
+    {"action": "quiet_channels", "input": {"quiet_since": "2020-01-01", "team_id": "${MATTERMOST_TEAM_ID}"}, "expect": {"output": {"count": 0, "checked": 3}}},
+    {"action": "restore_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"}, "expect": {"output": {"archived": false, "changed": false}}},
+    {"action": "archive_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"}, "expect": {"output": {"archived": true, "changed": true}}},
+    {"action": "archive_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"}, "expect": {"output": {"archived": true, "changed": false}}},
+    {"action": "get_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"}, "expect": {"output": {"archived": true}}},
+    {"action": "list_channels", "input": {"team_id": "${MATTERMOST_TEAM_ID}", "archived": true}, "expect": {"output": {"count": 1, "/channels/0/name": "example-channel"}}},
+    {"action": "restore_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"}, "expect": {"output": {"archived": false, "changed": true}}},
+    {"action": "list_channels", "input": {"team_id": "${MATTERMOST_TEAM_ID}", "archived": true}, "expect": {"output": {"count": 0}}},
+    {"action": "remove_from_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}"}, "expect": {"output": {"removed": true}}}
+  ],
+  "cleanup": [
+    {"action": "restore_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}"}},
+    {"action": "remove_from_channel", "input": {"channel_id": "${MATTERMOST_CHANNEL_ID}", "user_id": "${MATTERMOST_MEMBER_ID}"}}
+  ]
+}

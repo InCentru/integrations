@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Your AI can now find the channels where nothing was posted for a while, and archive a channel or restore an archived one, after showing you which.
+- It can change a channel's header and purpose, and list who is in a channel and who administers it.
+- Listing a team's channels can show the archived ones.
+
 ## 1.3.0
 
 - incentru can now list your Mattermost users and the public channels of your teams on this computer, so you can find them and see what changed. Adds the actions List users and List channels of every team. Needs an incentru release that reads declarative language 5.
