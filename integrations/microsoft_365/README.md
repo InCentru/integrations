@@ -35,7 +35,7 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -85,7 +85,7 @@ Key `microsoft_365`, declarative module, version 1.0.0, published by incentru. C
 
 **Privacy defaults** on this connector's connections
 
-- credential: `link`
+- credential: `link`, `next_link`
 - personal: `address`, `device_name`, `devices`, `drives`, `email`, `forwarding`, `forwards`, `mailboxes`, `members`, `name`, `owner_name`, `owner`, `rules`, `user`
 - identifier: `channel_id`, `device_id`, `drive_id`, `item_id`, `membership_id`, `permission_id`, `rule_id`, `site_id`, `team_id`, `user_id`
 - text: `description`, `external_message`, `internal_message`, `item_name`, `rule_name`
