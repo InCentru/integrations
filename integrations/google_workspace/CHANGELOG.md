@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- incentru can now list your Google Workspace people and groups, with who is in each group, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
+- Lists who is in a group, and shows for each person whether two-step verification is on and when the account was created.
+
 ## 1.5.0
 
 - Finds files shared with anyone who has the link or with people outside the organisation, shows who can open a file, and changes or removes a share.

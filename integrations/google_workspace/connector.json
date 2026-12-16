@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -138,7 +138,9 @@
                 "lastLoginTime": {"type": "string"},
                 "id": {"type": "string"},
                 "suspended": {"type": "boolean"},
-                "isAdmin": {"type": "boolean"}
+                "isAdmin": {"type": "boolean"},
+                "isEnrolledIn2Sv": {"type": "boolean"},
+                "creationTime": {"type": "string"}
               }
             }
           },
@@ -157,6 +159,8 @@
         "id": "identifier",
         "suspended": "organisational",
         "isadmin": "organisational",
+        "isenrolledin2sv": "organisational",
+        "creationtime": "personal",
         "next_page_token": "credential"
       },
       "defaults": {"max_results": 200, "page_token": null, "query": null, "org_unit_path": null},
@@ -181,7 +185,7 @@
           }
         }
       ],
-      "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended', false), 'isAdmin': get(u, 'isAdmin', false), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
+      "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended', false), 'isAdmin': get(u, 'isAdmin', false), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id'), 'isEnrolledIn2Sv': get(u, 'isEnrolledIn2Sv', false), 'creationTime': get(u, 'creationTime')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",
@@ -475,6 +479,63 @@
         }
       ],
       "output": "cel.bind(groups, objects(get(r.list.body, 'groups', [])), {'groups': groups, 'rows': groups.map(g, {'email': get(g, 'email'), 'name': get(g, 'name'), 'description': get(g, 'description'), 'directMembersCount': get(g, 'directMembersCount'), 'id': get(g, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(groups)})"
+    },
+    "list_group_members": {
+      "title": "List who is in a group",
+      "description": "Lists the members of a group with their role (owner, manager or member). Long lists come in pages: pass next_page_token as page_token to get the next page.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_key": {"type": "string", "description": "the group's email address or unique ID"},
+          "max_results": {"type": "integer", "description": "how many members to return at most; 200 by default, which is the most Google allows"},
+          "page_token": {"type": "string", "description": "the next_page_token of the previous page"}
+        },
+        "required": ["group_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_key": {"type": "string"},
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {"type": "string"},
+                "role": {"type": "string"},
+                "type": {"type": "string"},
+                "status": {"type": "string"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "next_page_token": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "group_key": "identifier",
+        "members": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "type": "organisational",
+        "status": "organisational",
+        "id": "identifier",
+        "next_page_token": "credential",
+        "count": "organisational"
+      },
+      "require": ["group_key"],
+      "defaults": {"max_results": 200, "page_token": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_key) + '/members'",
+          "query": {"maxResults": "int(input.max_results)", "pageToken": "input.page_token"}
+        }
+      ],
+      "output": "cel.bind(members, objects(get(r.list.body, 'members', [])), {'group_key': input.group_key, 'members': members.map(m, {'email': get(m, 'email'), 'role': get(m, 'role'), 'type': get(m, 'type'), 'status': get(m, 'status'), 'id': get(m, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(members)})"
     },
     "get_group": {
       "title": "Get a group",
@@ -2422,6 +2483,10 @@
       "Remove a group member": "Elimină un membru dintr-un grup",
       "Add them to the group again, with the role they had, to undo it.": "Adaugă-l din nou în grup, cu rolul pe care îl avea, ca să anulezi acțiunea.",
       "List groups": "Listează grupurile",
+      "List who is in a group": "Listează membrii unui grup",
+      "People": "Persoane",
+      "Groups": "Grupuri",
+      "Members": "Membri",
       "List organisational units": "Listează unitățile organizaționale",
       "List users": "Listează utilizatorii",
       "Move a user": "Mută un utilizator",
@@ -2530,5 +2595,45 @@
       "people who ask and are accepted": "persoanele care cer și sunt acceptate",
       "Share": "Partajare"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {"max_results": "500"},
+        "rows": "out.rows",
+        "next": {"input": "page_token", "value": "out.next_page_token"},
+        "fields": {
+          "id": "row.id",
+          "title": "truthy(row.fullName) ? row.fullName : row.primaryEmail",
+          "email": "row.primaryEmail",
+          "off": "row.suspended",
+          "admin": "row.isAdmin",
+          "two_step": "row.isEnrolledIn2Sv",
+          "last_sign_in": "row.lastLoginTime",
+          "created": "row.creationTime"
+        },
+        "facts": [{"label": "Organisational unit", "value": "row.orgUnitPath"}]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {"max_results": "200"},
+        "rows": "out.rows",
+        "next": {"input": "page_token", "value": "out.next_page_token"},
+        "fields": {"id": "row.id", "title": "row.name", "email": "row.email"},
+        "facts": [{"label": "Members", "value": "row.directMembersCount"}],
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_key": "group.id", "max_results": "200"},
+          "rows": "out.members",
+          "next": {"input": "page_token", "value": "out.next_page_token"},
+          "member": "row.email"
+        }
+      }
+    ]
   }
 }
