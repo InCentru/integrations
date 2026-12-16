@@ -4,10 +4,10 @@
   "language": 5,
   "key": "github",
   "name": "GitHub",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.",
+  "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#github",
   "logo": "logo.svg",
   "connection": {
@@ -19,7 +19,7 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page.",
+        "help": "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members, teams and repositories and work with issues. You can delete it at any time on the same page.",
         "where": "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.",
         "link": {
           "label": "Make one in GitHub",
@@ -59,7 +59,7 @@
     "setup": [
       "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.",
       "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).",
-      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).",
+      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to work with issues, repositories, releases and security alerts).",
       "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.",
       "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation."
     ],
@@ -262,7 +262,11 @@
         "type": "object",
         "properties": {
           "per_page": {"type": "integer", "description": "how many results per page; 100 by default"},
-          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"},
+          "visibility": {
+            "type": "string",
+            "description": "only public or only private repositories; all when empty"
+          }
         }
       },
       "output_schema": {
@@ -277,6 +281,7 @@
                 "repository": {"type": "string"},
                 "url": {"type": "string"},
                 "visibility": {"type": "string"},
+                "default_branch": {"type": "string"},
                 "archived": {"type": "boolean"},
                 "updated": {"type": "string"}
               }
@@ -291,20 +296,27 @@
         "repository": "identifier",
         "url": "identifier",
         "visibility": "organisational",
+        "default_branch": "identifier",
         "archived": "organisational",
         "updated": "organisational",
         "next_page": "identifier"
       },
-      "defaults": {"per_page": 100, "page": 1},
+      "defaults": {"per_page": 100, "page": 1, "visibility": "all"},
+      "checks": [
+        {
+          "if": "!(text(first([input.visibility, 'all'])) in ['all', 'public', 'private'])",
+          "error": "'The visibility is all, public or private.'"
+        }
+      ],
       "requests": [
         {
           "name": "list",
           "method": "GET",
           "path": "'/orgs/' + seg(conn.organisation) + '/repos'",
-          "query": {"type": "'all'", "per_page": "int(input.per_page)", "page": "int(input.page)"}
+          "query": {"type": "text(first([input.visibility, 'all']))", "per_page": "int(input.per_page)", "page": "int(input.page)"}
         }
       ],
-      "output": "cel.bind(rs, objects(r.list.body), {'repositories': rs.map(x, {'id': get(x, 'id'), 'repository': get(x, 'name'), 'url': get(x, 'html_url'), 'visibility': get(x, 'visibility'), 'archived': get(x, 'archived'), 'updated': first([get(x, 'pushed_at'), get(x, 'updated_at')])}), 'next_page': linkNext(r.list, 'page'), 'count': size(rs)})"
+      "output": "cel.bind(rs, objects(r.list.body), {'repositories': rs.map(x, {'id': get(x, 'id'), 'repository': get(x, 'name'), 'url': get(x, 'html_url'), 'visibility': get(x, 'visibility'), 'default_branch': get(x, 'default_branch'), 'archived': get(x, 'archived'), 'updated': first([get(x, 'pushed_at'), get(x, 'updated_at')])}), 'next_page': linkNext(r.list, 'page'), 'count': size(rs)})"
     },
     "list_issues": {
       "title": "List issues and pull requests",
@@ -529,6 +541,859 @@
         }
       ],
       "output": "{'comment_id': get(r.comment.body, 'id'), 'url': get(r.comment.body, 'html_url'), 'created': true}"
+    },
+    "list_pull_requests": {
+      "title": "List open pull requests",
+      "description": "Lists the open pull requests of the organisation, or of one repository, the ones untouched for longest first. With not_updated_since it lists only those last changed before that day. Archived repositories are left out. GitHub's search gives at most 1000 results, so total can be larger than what the pages show.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "only this repository: a name in the organisation, or owner/name; all when empty"
+          },
+          "not_updated_since": {
+            "type": "string",
+            "description": "only those with no change since the start of this day, such as 2026-11-01"
+          },
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pull_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "total": {"type": "integer"},
+          "incomplete": {"type": "boolean", "description": "GitHub ran out of time and may have left some out"},
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "number": "identifier",
+        "title": "text",
+        "url": "identifier",
+        "author": "identifier",
+        "draft": "organisational",
+        "created": "organisational",
+        "updated": "organisational",
+        "total": "organisational",
+        "incomplete": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"repository": null, "not_updated_since": null, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.repository) && !text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "present(input.not_updated_since) && !text(input.not_updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give not_updated_since as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/search/issues'",
+          "query": {
+            "q": "'is:pr is:open archived:false ' + (present(input.repository) ? 'repo:' + (text(input.repository).contains('/') ? '' : text(conn.organisation) + '/') + text(input.repository) : 'org:' + text(conn.organisation)) + (present(input.not_updated_since) ? ' updated:<' + text(input.not_updated_since) : '')",
+            "sort": "'updated'",
+            "order": "'asc'",
+            "per_page": "100",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(ps, objects(get(r.find.body, 'items', [])), {'pull_requests': ps.map(p, {'repository': text(get(p, 'repository_url', '')).contains('/repos/') ? dyn(text(get(p, 'repository_url')).split('/repos/')[1]) : null, 'number': get(p, 'number'), 'title': get(p, 'title'), 'url': get(p, 'html_url'), 'author': get(p, 'user.login'), 'draft': get(p, 'draft', false), 'created': get(p, 'created_at'), 'updated': get(p, 'updated_at')}), 'total': get(r.find.body, 'total_count'), 'incomplete': get(r.find.body, 'incomplete_results', false), 'next_page': linkNext(r.find, 'page'), 'count': size(ps)})"
+    },
+    "failing_workflow_runs": {
+      "title": "List failed workflow runs",
+      "description": "Lists the GitHub Actions runs that ended in failure since a day, up to the 20 newest of each repository. Without repositories it looks at the 50 the organisation pushed to most recently. more says that repositories or runs were left out; repositories it could not read are listed under failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {"type": "string", "description": "the first day to look at, such as 2026-12-01"},
+          "repositories": {
+            "type": "array",
+            "items": {"type": "string"},
+            "maxItems": 50,
+            "description": "only these repositories, at most 50: names in the organisation, or owner/name"
+          }
+        },
+        "required": ["since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "workflow": {"type": "string"},
+                "run_id": {"type": "integer"},
+                "title": {"type": "string"},
+                "branch": {"type": "string"},
+                "event": {"type": "string"},
+                "started_by": {"type": "string"},
+                "created": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"repository": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "checked": {"type": "integer", "description": "how many repositories it read"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "runs": "organisational",
+        "repository": "identifier",
+        "workflow": "organisational",
+        "run_id": "identifier",
+        "title": "text",
+        "branch": "identifier",
+        "event": "organisational",
+        "started_by": "identifier",
+        "created": "organisational",
+        "url": "identifier",
+        "failed": "organisational",
+        "error": "text",
+        "checked": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"repositories": []},
+      "require": ["since"],
+      "checks": [
+        {
+          "if": "!text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as year-month-day, such as 2026-12-01.'"
+        },
+        {"if": "size(asList(input.repositories)) > 50", "error": "'Give at most 50 repositories.'"},
+        {
+          "if": "asList(input.repositories).exists(x, !text(x).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$'))",
+          "error": "'A repository is a name, or owner/name.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "repos",
+          "when": "size(asList(input.repositories)) == 0",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/repos'",
+          "query": {"type": "'all'", "sort": "'pushed'", "direction": "'desc'", "per_page": "50"}
+        },
+        {
+          "name": "runs",
+          "for_each": "'repos' in r ? objects(r.repos.body).filter(x, get(x, 'archived') != true && get(x, 'disabled') != true).map(x, text(get(x, 'full_name'))) : asList(input.repositories).map(x, (text(x).contains('/') ? text(x) : text(conn.organisation) + '/' + text(x)))",
+          "max_items": 50,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/repos/' + seg(item.split('/')[0]) + '/' + seg(item.split('/')[1]) + '/actions/runs'",
+          "query": {"status": "'failure'", "created": "'>=' + input.since", "per_page": "20"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.runs) > 0 && r.runs.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'GitHub did not let the token read the workflow runs. ' + text(get(r.runs[0].body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rs, r.runs.filter(x, x.status >= 200 && x.status < 300).map(x, objects(get(x.body, 'workflow_runs', [])).map(w, {'repository': x.item, 'workflow': get(w, 'name'), 'run_id': get(w, 'id'), 'title': get(w, 'display_title'), 'branch': get(w, 'head_branch'), 'event': get(w, 'event'), 'started_by': get(w, 'actor.login'), 'created': get(w, 'created_at'), 'url': get(w, 'html_url')})).flatten(), {'runs': rs, 'failed': r.runs.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'repository': x.item, 'error': first([get(x.body, 'message'), 'status ' + string(x.status)])}) + ('repos' in r ? objects(r.repos.body).filter(x, get(x, 'archived') != true && get(x, 'disabled') != true).map(x, text(get(x, 'full_name'))) : asList(input.repositories).map(x, (text(x).contains('/') ? text(x) : text(conn.organisation) + '/' + text(x)))).filter(n, !r.runs.exists(x, x.item == n)).map(n, {'repository': n, 'error': 'no answer from GitHub'}), 'checked': size(r.runs.filter(x, x.status >= 200 && x.status < 300)), 'more': ('repos' in r && linkNext(r.repos, 'page') != null) || r.runs.exists(x, x.status >= 200 && x.status < 300 && int(get(x.body, 'total_count', 0)) > size(objects(get(x.body, 'workflow_runs', [])))), 'count': size(rs)})"
+    },
+    "security_alerts": {
+      "title": "List open security alerts",
+      "description": "Lists the organisation's open security alerts: dependencies with known vulnerabilities (dependabot), problems found in the code (code_scanning) and passwords or keys found in repositories (secret_scanning), up to 300 of each. It never returns a secret that was found, only its type and a link. Kinds that are turned off, not part of the plan or not open to the account are listed under unavailable, with GitHub's reason, so an empty list does not mean there are none.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "all, dependabot, code_scanning or secret_scanning; all when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {"type": "string"},
+                "repository": {"type": "string"},
+                "number": {"type": "integer"},
+                "severity": {"type": "string"},
+                "title": {"type": "string"},
+                "package": {"type": "string"},
+                "created": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"kind": {"type": "string"}, "reason": {"type": "string"}}}
+          },
+          "more": {"type": "boolean", "description": "there are more than 300 of one kind"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "alerts": "organisational",
+        "kind": "organisational",
+        "repository": "identifier",
+        "number": "identifier",
+        "severity": "organisational",
+        "title": "text",
+        "package": "organisational",
+        "created": "organisational",
+        "url": "identifier",
+        "unavailable": "organisational",
+        "reason": "text",
+        "more": "organisational"
+      },
+      "defaults": {"kind": "all"},
+      "checks": [
+        {
+          "if": "!(text(input.kind) in ['all', 'dependabot', 'code_scanning', 'secret_scanning'])",
+          "error": "'The kind is all, dependabot, code_scanning or secret_scanning.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "dependabot",
+          "when": "text(input.kind) in ['all', 'dependabot']",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/dependabot/alerts'",
+          "query": {"state": "'open'", "per_page": "100"},
+          "paginate": {"type": "link", "items": "objects(resp.body)", "limit": "300"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "'dependabot' in r && r.dependabot.status == 401",
+              "code": "permission_denied",
+              "error": "'GitHub did not accept the token.'"
+            }
+          ]
+        },
+        {
+          "name": "code",
+          "when": "text(input.kind) in ['all', 'code_scanning']",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/code-scanning/alerts'",
+          "query": {"state": "'open'", "per_page": "100"},
+          "paginate": {"type": "link", "items": "objects(resp.body)", "limit": "300"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "'code' in r && r.code.status == 401",
+              "code": "permission_denied",
+              "error": "'GitHub did not accept the token.'"
+            }
+          ]
+        },
+        {
+          "name": "secret",
+          "when": "text(input.kind) in ['all', 'secret_scanning']",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/secret-scanning/alerts'",
+          "query": {"state": "'open'", "per_page": "100", "hide_secret": "'true'"},
+          "paginate": {"type": "link", "items": "objects(resp.body)", "limit": "300"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "'secret' in r && r.secret.status == 401",
+              "code": "permission_denied",
+              "error": "'GitHub did not accept the token.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(found, ('dependabot' in r && r.dependabot.status < 300 ? r.dependabot.items.map(a, {'kind': 'dependabot', 'repository': first([get(a, 'repository.full_name'), get(a, 'repository.name')]), 'number': get(a, 'number'), 'severity': get(a, 'security_advisory.severity'), 'title': get(a, 'security_advisory.summary'), 'package': get(a, 'dependency.package.name'), 'created': get(a, 'created_at'), 'url': get(a, 'html_url')}) : []) + ('code' in r && r.code.status < 300 ? r.code.items.map(a, {'kind': 'code_scanning', 'repository': first([get(a, 'repository.full_name'), get(a, 'repository.name')]), 'number': get(a, 'number'), 'severity': first([get(a, 'rule.security_severity_level'), get(a, 'rule.severity')]), 'title': first([get(a, 'rule.description'), get(a, 'rule.name')]), 'package': null, 'created': get(a, 'created_at'), 'url': get(a, 'html_url')}) : []) + ('secret' in r && r.secret.status < 300 ? r.secret.items.map(a, {'kind': 'secret_scanning', 'repository': first([get(a, 'repository.full_name'), get(a, 'repository.name')]), 'number': get(a, 'number'), 'severity': null, 'title': first([get(a, 'secret_type_display_name'), get(a, 'secret_type')]), 'package': null, 'created': get(a, 'created_at'), 'url': get(a, 'html_url')}) : []), {'alerts': found, 'unavailable': (text(input.kind) in ['all', 'dependabot'] && !('dependabot' in r && r.dependabot.status < 300) ? [{'kind': 'dependabot', 'reason': 'dependabot' in r ? first([get(r.dependabot.body, 'message'), 'status ' + string(r.dependabot.status)]) : 'no answer from GitHub'}] : []) + (text(input.kind) in ['all', 'code_scanning'] && !('code' in r && r.code.status < 300) ? [{'kind': 'code_scanning', 'reason': 'code' in r ? first([get(r.code.body, 'message'), 'status ' + string(r.code.status)]) : 'no answer from GitHub'}] : []) + (text(input.kind) in ['all', 'secret_scanning'] && !('secret' in r && r.secret.status < 300) ? [{'kind': 'secret_scanning', 'reason': 'secret' in r ? first([get(r.secret.body, 'message'), 'status ' + string(r.secret.status)]) : 'no answer from GitHub'}] : []), 'more': ('dependabot' in r && r.dependabot.status < 300 && r.dependabot.more) || ('code' in r && r.code.status < 300 && r.code.more) || ('secret' in r && r.secret.status < 300 && r.secret.more), 'count': size(found)})"
+    },
+    "get_repository": {
+      "title": "Get a repository",
+      "description": "Reads one repository: whether it is public, private or internal, its default branch, whether it is archived, and how many stars and forks it has.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "id": {"type": "integer"},
+          "url": {"type": "string"},
+          "visibility": {"type": "string"},
+          "default_branch": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "description": {"type": "string"},
+          "stars": {"type": "integer"},
+          "forks": {"type": "integer"},
+          "updated": {"type": "string"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "id": "identifier",
+        "url": "identifier",
+        "visibility": "organisational",
+        "default_branch": "identifier",
+        "archived": "organisational",
+        "description": "text",
+        "stars": "organisational",
+        "forks": "organisational",
+        "updated": "organisational"
+      },
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [{"name": "get", "method": "GET", "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)"}],
+      "output": "cel.bind(x, r.get.body, {'repository': get(x, 'full_name'), 'id': get(x, 'id'), 'url': get(x, 'html_url'), 'visibility': get(x, 'visibility'), 'default_branch': get(x, 'default_branch'), 'archived': get(x, 'archived'), 'description': get(x, 'description'), 'stars': get(x, 'stargazers_count'), 'forks': get(x, 'forks_count'), 'updated': first([get(x, 'pushed_at'), get(x, 'updated_at')])})"
+    },
+    "make_repository_public": {
+      "title": "Make a repository public",
+      "description": "Makes a repository public: anyone on the internet can then read its code, its whole history, its issues and its pull requests. Check first that no passwords, keys or private information are in them, in older versions too.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'visibility': 'public'}"
+        }
+      ],
+      "output": "{'repository': get(r.set.body, 'full_name'), 'visibility': get(r.set.body, 'visibility')}",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : text(get(before, 'visibility')), 'after': 'public'}]"
+      },
+      "always_approve": true,
+      "undo_note": "You can make the repository private again, but anyone may have copied it while it was public."
+    },
+    "make_repository_private": {
+      "title": "Make a repository private",
+      "description": "Makes a repository private, so only people with access to it can read it. GitHub removes its stars and watchers, and forks others made while it was public stay public.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'visibility': 'private'}"
+        }
+      ],
+      "output": "{'repository': get(r.set.body, 'full_name'), 'visibility': get(r.set.body, 'visibility')}",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : text(get(before, 'visibility')), 'after': 'private'}] + (before == null ? [] : [{'field': 'Stars', 'before': text(get(before, 'stars')), 'after': 'removed'}])"
+      },
+      "undo_note": "Making the repository public again does not bring back the stars and watchers it lost."
+    },
+    "get_branch_protection": {
+      "title": "Show a branch's protection",
+      "description": "Shows whether a branch is protected and by which rules: the approvals a pull request needs, the checks that must pass, and whether administrators are bound by them and force pushes or deleting are allowed. It shows classic branch protection only, not rulesets, so a branch that is not protected here may still have rules.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          },
+          "branch": {"type": "string", "description": "the branch, such as main"}
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "pull_request_required": {"type": "boolean"},
+          "required_reviews": {"type": "integer"},
+          "code_owner_review": {"type": "boolean"},
+          "required_checks": {"type": "array", "items": {"type": "string"}},
+          "admins_included": {"type": "boolean"},
+          "force_pushes_allowed": {"type": "boolean"},
+          "deletion_allowed": {"type": "boolean"},
+          "push_limited": {"type": "boolean", "description": "only some people or teams may push"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "pull_request_required": "organisational",
+        "required_reviews": "organisational",
+        "code_owner_review": "organisational",
+        "required_checks": "organisational",
+        "admins_included": "organisational",
+        "force_pushes_allowed": "organisational",
+        "deletion_allowed": "organisational",
+        "push_limited": "organisational"
+      },
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.get.status == 404 && !text(get(r.get.body, 'message')).lowerAscii().contains('not protected')",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account may not see its settings: it needs to be an administrator of the repository. ' + text(get(r.get.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.get.status == 404 ? {} : obj(r.get.body), {'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': r.get.status != 404, 'pull_request_required': get(x, 'required_pull_request_reviews') != null, 'required_reviews': get(x, 'required_pull_request_reviews.required_approving_review_count', 0), 'code_owner_review': get(x, 'required_pull_request_reviews.require_code_owner_reviews', false), 'required_checks': asList(get(x, 'required_status_checks.contexts')), 'admins_included': get(x, 'enforce_admins.enabled', false), 'force_pushes_allowed': r.get.status == 404 || get(x, 'allow_force_pushes.enabled', false) == true, 'deletion_allowed': r.get.status == 404 || get(x, 'allow_deletions.enabled', false) == true, 'push_limited': get(x, 'restrictions') != null})"
+    },
+    "protect_branch": {
+      "title": "Protect a branch",
+      "description": "Protects a branch that is not protected yet: changes need a pull request with the number of approvals given, and nobody can force push to it or delete it. Administrators of the repository can still bypass the pull request. It refuses a branch that is already protected, because it would replace all its rules; get_branch_protection shows them.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          },
+          "branch": {"type": "string", "description": "the branch, such as main"},
+          "reviews": {
+            "type": "integer",
+            "description": "how many approvals a pull request needs, 0 to 6; 1 when empty",
+            "minimum": 0,
+            "maximum": 6
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "required_reviews": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "required_reviews": "organisational"
+      },
+      "defaults": {"reviews": 1},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {"if": "int(input.reviews) < 0 || int(input.reviews) > 6", "error": "'Give between 0 and 6 approvals.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.get.status == 403",
+              "code": "permission_denied",
+              "error": "'GitHub did not allow it. The account must be an administrator of the repository, and protecting branches of a private repository needs a paid GitHub plan. ' + text(get(r.get.body, 'message'))"
+            },
+            {
+              "if": "r.get.status == 404 && !text(get(r.get.body, 'message')).lowerAscii().contains('not protected')",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account may not see its settings: it needs to be an administrator of the repository. ' + text(get(r.get.body, 'message'))"
+            },
+            {
+              "if": "r.get.status < 300",
+              "code": "conflict",
+              "error": "'the branch is already protected, and protecting it again would replace its rules. Change them in GitHub, under Settings → Branches'"
+            }
+          ]
+        },
+        {
+          "name": "put",
+          "method": "PUT",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'",
+          "json": "{'required_status_checks': null, 'enforce_admins': false, 'required_pull_request_reviews': {'required_approving_review_count': int(input.reviews)}, 'restrictions': null, 'allow_force_pushes': false, 'allow_deletions': false}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.put.status == 403",
+              "code": "permission_denied",
+              "error": "'GitHub did not allow it. The account must be an administrator of the repository, and protecting branches of a private repository needs a paid GitHub plan. ' + text(get(r.put.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': true, 'required_reviews': int(input.reviews)}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'on'}, {'field': 'Approvals needed', 'before': '', 'after': text(input.reviews)}]"
+      },
+      "undo": "unprotect_branch"
+    },
+    "unprotect_branch": {
+      "title": "Remove a branch's protection",
+      "description": "Removes all protection rules of a branch, so anyone who can write to the repository can push to it, force push or delete it. Rulesets that cover the branch stay.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          },
+          "branch": {"type": "string", "description": "the branch, such as main"}
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"}
+        }
+      },
+      "classes": {"repository": "identifier", "branch": "identifier", "protected": "organisational"},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "del",
+          "method": "DELETE",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'"
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': false}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'off'}] + (get(before, 'protected') != true ? [] : [{'field': 'Approvals needed', 'before': text(get(before, 'required_reviews')), 'after': ''}] + (size(asList(get(before, 'required_checks'))) > 0 ? [{'field': 'Checks that must pass', 'before': joinPresent(asList(get(before, 'required_checks')), ', '), 'after': ''}] : []) + (get(before, 'push_limited') == true ? [{'field': 'Who can push', 'before': 'only some people or teams', 'after': 'everyone with write access'}] : []))"
+      },
+      "undo": false,
+      "always_approve": true,
+      "undo_note": "The rules are deleted and cannot be brought back. Protect a branch sets basic rules again; set the rest in GitHub, under Settings → Branches."
+    },
+    "list_releases": {
+      "title": "List releases",
+      "description": "Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          },
+          "per_page": {"type": "integer", "description": "how many results per page; 30 by default"},
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "release_id": {"type": "integer"},
+                "tag": {"type": "string"},
+                "title": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "prerelease": {"type": "boolean"},
+                "author": {"type": "string"},
+                "created": {"type": "string"},
+                "published": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "release_id": "identifier",
+        "tag": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "prerelease": "organisational",
+        "author": "identifier",
+        "created": "organisational",
+        "published": "organisational",
+        "url": "identifier",
+        "next_page": "identifier"
+      },
+      "defaults": {"per_page": 30, "page": 1},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "query": {"per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'releases': rs.map(x, {'release_id': get(x, 'id'), 'tag': get(x, 'tag_name'), 'title': get(x, 'name'), 'draft': get(x, 'draft'), 'prerelease': get(x, 'prerelease'), 'author': get(x, 'author.login'), 'created': get(x, 'created_at'), 'published': get(x, 'published_at'), 'url': get(x, 'html_url')}), 'next_page': linkNext(r.list, 'page'), 'count': size(rs)})"
+    },
+    "create_release": {
+      "title": "Create a release",
+      "description": "Creates a release of a repository. It is a draft, which only people who can write to the repository see, unless draft is false. Publishing notifies the people who watch the releases, and creates the tag when it does not exist yet.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          },
+          "tag": {"type": "string", "description": "the tag of the release, such as v2.4.0"},
+          "target": {
+            "type": "string",
+            "description": "the branch or commit to create the tag from when it does not exist; the default branch when empty"
+          },
+          "name": {"type": "string", "description": "the title of the release; the tag when empty"},
+          "notes": {"type": "string", "description": "the release notes, in Markdown"},
+          "draft": {"type": "boolean", "description": "false to publish it at once; true when empty"},
+          "prerelease": {"type": "boolean", "description": "mark it as not ready for production; false when empty"}
+        },
+        "required": ["repository", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "release_id": {"type": "integer"},
+          "tag": {"type": "string"},
+          "draft": {"type": "boolean"},
+          "url": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"release_id": "identifier", "tag": "identifier", "draft": "organisational", "url": "identifier"},
+      "defaults": {"target": null, "name": null, "notes": null, "draft": true, "prerelease": false},
+      "require": ["repository", "tag"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "json": "compact({'tag_name': input.tag, 'target_commitish': present(input.target) ? input.target : null, 'name': present(input.name) ? input.name : input.tag, 'body': present(input.notes) ? input.notes : null, 'draft': input.draft != false, 'prerelease': input.prerelease == true})"
+        }
+      ],
+      "output": "{'release_id': get(r.create.body, 'id'), 'tag': get(r.create.body, 'tag_name'), 'draft': get(r.create.body, 'draft'), 'url': get(r.create.body, 'html_url'), 'created': true}",
+      "preview": {
+        "target": "text(input.repository) + ': ' + text(input.tag)",
+        "rows": "[{'field': 'Release', 'before': '', 'after': input.draft == false ? 'published' : 'draft'}] + (present(input.target) ? [{'field': 'Made from', 'before': '', 'after': text(input.target)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
+      },
+      "undo_note": "Delete the release in GitHub to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too."
     }
   },
   "checks": [
@@ -578,6 +1443,30 @@
       "actions": [
         "list_members",
         "remove_member"
+      ]
+    },
+    {
+      "key": "old_pull_requests",
+      "title": "Find forgotten pull requests",
+      "request": "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.",
+      "actions": [
+        "list_pull_requests"
+      ]
+    },
+    {
+      "key": "failed_runs",
+      "title": "See what failed in the builds",
+      "request": "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.",
+      "actions": [
+        "failing_workflow_runs"
+      ]
+    },
+    {
+      "key": "open_alerts",
+      "title": "Review the open security alerts",
+      "request": "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.",
+      "actions": [
+        "security_alerts"
       ]
     }
   ],
@@ -648,9 +1537,9 @@
   },
   "translations": {
     "ro": {
-      "Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.": "Invită și elimină persoane din organizația ta GitHub, gestionează echipe și deschide și comentează probleme.",
+      "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.": "Gestionează persoanele, echipele, depozitele și lansările organizației tale GitHub, precum și problemele, cererile de îmbinare și alertele ei de securitate.",
       "Access token (classic)": "Token de acces (classic)",
-      "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page.": "Un token personal de acces creat pentru contul în numele căruia acționează incentru. Lasă incentru să gestioneze membrii și echipele organizației și să lucreze cu probleme. Îl poți șterge oricând, pe aceeași pagină.",
+      "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members, teams and repositories and work with issues. You can delete it at any time on the same page.": "Un token personal de acces creat pentru contul în numele căruia acționează incentru. Lasă incentru să gestioneze membrii, echipele și depozitele organizației și să lucreze cu probleme. Îl poți șterge oricând, pe aceeași pagină.",
       "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.": "Poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): scrie incentru ca notă, bifează admin:org și repo, apoi apasă Generate token.",
       "Make one in GitHub": "Creează unul în GitHub",
       "Organisation": "Organizația",
@@ -663,7 +1552,7 @@
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.": "Conectează-te în GitHub cu un cont care este proprietar al organizației sau creează un cont separat pentru incentru și roagă un proprietar să-l facă proprietar.",
       "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).": "Deschide poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) și apasă Generate new token (classic).",
-      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).": "Scrie incentru ca notă și bifează admin:org (pentru gestionarea membrilor și echipelor) și repo (pentru deschiderea și comentarea problemelor).",
+      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to work with issues, repositories, releases and security alerts).": "Scrie incentru ca notă și bifează admin:org (pentru gestionarea membrilor și echipelor) și repo (pentru probleme, depozite, lansări și alerte de securitate).",
       "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.": "Apasă Generate token și copiază tokenul: GitHub îl arată o singură dată. Lipește-l aici împreună cu numele organizației.",
       "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.": "Dacă organizația folosește SAML single sign-on, deschide tokenul în lista ta de tokenuri și apasă Configure SSO, apoi Authorize lângă organizație.",
       "GitHub did not accept the token, or it lacks a permission.": "GitHub nu a acceptat tokenul sau îi lipsește o permisiune.",
@@ -698,7 +1587,45 @@
       "Repository": "Depozit",
       "Author": "Autor",
       "Assignees": "Persoane asignate",
-      "Archived": "Arhivat"
+      "Archived": "Arhivat",
+      "List open pull requests": "Listează cererile de îmbinare deschise",
+      "List failed workflow runs": "Listează rulările eșuate",
+      "List open security alerts": "Listează alertele de securitate deschise",
+      "Get a repository": "Obține un depozit",
+      "Make a repository public": "Fă public un depozit",
+      "Make a repository private": "Fă privat un depozit",
+      "Show a branch's protection": "Arată protecția unei ramuri",
+      "Protect a branch": "Protejează o ramură",
+      "Remove a branch's protection": "Elimină protecția unei ramuri",
+      "List releases": "Listează lansările",
+      "Create a release": "Creează o lansare",
+      "You can make the repository private again, but anyone may have copied it while it was public.": "Poți face depozitul din nou privat, dar oricine l-ar fi putut copia cât a fost public.",
+      "Making the repository public again does not bring back the stars and watchers it lost.": "Dacă faci depozitul din nou public, stelele și urmăritorii pierduți nu revin.",
+      "The rules are deleted and cannot be brought back. Protect a branch sets basic rules again; set the rest in GitHub, under Settings → Branches.": "Regulile sunt șterse și nu pot fi readuse. „Protejează o ramură” pune din nou regulile de bază; pe celelalte le setezi în GitHub, la Settings → Branches.",
+      "Delete the release in GitHub to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too.": "Șterge lansarea în GitHub ca să anulezi acțiunea. După publicare, persoanele care urmăresc pot fi deja notificate, iar eticheta rămâne până o ștergi și pe ea.",
+      "public": "public",
+      "private": "privat",
+      "Stars": "Stele",
+      "removed": "eliminate",
+      "Protection": "Protecție",
+      "on": "activată",
+      "off": "dezactivată",
+      "Approvals needed": "Aprobări necesare",
+      "Checks that must pass": "Verificări obligatorii",
+      "Who can push": "Cine poate trimite modificări",
+      "only some people or teams": "doar unele persoane sau echipe",
+      "everyone with write access": "oricine are drept de scriere",
+      "Release": "Lansare",
+      "published": "publicată",
+      "draft": "ciornă",
+      "Made from": "Creată din",
+      "Notes": "Note",
+      "Find forgotten pull requests": "Găsește cererile de îmbinare uitate",
+      "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.": "În {system}, listează cererile de îmbinare deschise pe care nu le-a atins nimeni în ultima lună, cu depozitul și autorul lor. Propune ce să facem cu fiecare.",
+      "See what failed in the builds": "Vezi ce a eșuat în rulări",
+      "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.": "În {system}, listează rulările eșuate din ultima săptămână, grupate pe depozite, și arată-mi fluxurile care eșuează mereu.",
+      "Review the open security alerts": "Verifică alertele de securitate deschise",
+      "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.": "În {system}, rezumă alertele de securitate deschise pe depozite și gravitate și spune pe care să le rezolvăm întâi."
     }
   }
 }

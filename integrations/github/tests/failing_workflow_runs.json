@@ -1,0 +1,48 @@
+{
+  "action": "failing_workflow_runs",
+  "input": {"since": "2026-12-01"},
+  "connection": {"base_url": "{{target}}", "organisation": "example-org"},
+  "secrets": {"token": "test-token"},
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/orgs/example-org/repos",
+      "body": [
+        {"full_name": "example-org/website", "archived": false},
+        {"full_name": "example-org/old", "archived": true},
+        {"full_name": "example-org/api", "archived": false}
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/repos/example-org/website/actions/runs",
+      "body": {
+        "total_count": 21,
+        "workflow_runs": [
+          {
+            "id": 901,
+            "name": "Build",
+            "display_title": "Update the footer",
+            "head_branch": "main",
+            "event": "push",
+            "actor": {"login": "ada-example"},
+            "created_at": "2026-12-02T10:00:00Z",
+            "html_url": "https://github.com/example-org/website/actions/runs/901"
+          }
+        ]
+      }
+    },
+    {"method": "GET", "path": "/repos/example-org/api/actions/runs", "status": 404, "body": {"message": "Not Found"}}
+  ],
+  "expect": {
+    "output": {
+      "count": 1,
+      "checked": 1,
+      "more": true,
+      "/runs/0/repository": "example-org/website",
+      "/runs/0/workflow": "Build",
+      "/failed/0/repository": "example-org/api",
+      "/failed/0/error": "Not Found"
+    }
+  }
+}
