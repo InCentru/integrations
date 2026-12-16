@@ -10,7 +10,7 @@ Search your Confluence pages and read any page as plain text.
 
 Search your Confluence pages and read any page as plain text.
 
-Key `confluence`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,13 +36,14 @@ Key `confluence`, declarative module, version 1.2.0, published by incentru. Capa
 | Action | | What it does |
 |---|---|---|
 | `get_article` (Read a page) | reads | Reads one page as plain text, in parts when it is long. |
+| `list_pages` (List pages) | reads | Lists the pages of the site, a batch at a time, with their titles, spaces, dates and addresses. Use next_cursor to ask for the next batch. |
 | `search_articles` (Search pages) | reads | Finds pages whose text contains the query, optionally in one space. Returns titles, addresses and ids. |
 
 **Privacy defaults** on this connector's connections
 
 - identifier: `article_id`, `space`
 - text: `article_text`, `article_title`, `article_url`
-- organisational: `more_parts`, `part`
+- organisational: `more_parts`, `next_cursor`, `part`
 - holds text people outside an AI session can write
 - privacy control **Page text** (`pages`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
 - recommended preset for new connections: `hide-people`
