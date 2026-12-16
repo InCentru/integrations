@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "bamboohr",
   "name": "BambooHR",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "hr",
   "description": "Look up employees and see who joined, left or changed since a date.",
@@ -261,6 +261,64 @@
         }
       ],
       "output": "cel.bind(m, obj(get(r.changed.body, 'employees')), {'changes': m.map(k, {'employee_id': text(get(obj(m[k]), 'id', k)), 'action': get(obj(m[k]), 'action'), 'last_changed': get(obj(m[k]), 'lastChanged')}), 'latest': get(r.changed.body, 'latest'), 'count': size(m)})"
+    },
+    "list_time_off": {
+      "title": "List time off",
+      "description": "Lists the time off requests that fall between two dates, with who asked, the kind of leave, the dates and whether it is approved.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "start": {"type": "string", "description": "the first day to look at, as YYYY-MM-DD, such as 2026-01-01; defaults to 2015-01-01"},
+          "end": {"type": "string", "description": "the last day to look at, as YYYY-MM-DD, such as 2026-12-31; defaults to 2099-12-31"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "request_id": {"type": "string"},
+                "employee_id": {"type": "string"},
+                "employee_name": {"type": "string"},
+                "type": {"type": "string"},
+                "status": {"type": "string"},
+                "start": {"type": "string"},
+                "end": {"type": "string"},
+                "amount": {"type": "string"},
+                "unit": {"type": "string"},
+                "created": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "request_id": "identifier",
+        "employee_id": "identifier",
+        "employee_name": "personal",
+        "type": "organisational",
+        "status": "organisational",
+        "start": "personal",
+        "end": "personal",
+        "amount": "personal",
+        "unit": "organisational",
+        "created": "personal"
+      },
+      "defaults": {"start": "2015-01-01", "end": "2099-12-31"},
+      "requests": [
+        {
+          "name": "off",
+          "method": "GET",
+          "path": "'/time_off/requests'",
+          "query": {"start": "input.start", "end": "input.end"}
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.off.body), {'requests': xs.map(e, {'request_id': text(get(e, 'id', '')), 'employee_id': text(get(e, 'employeeId', '')), 'employee_name': get(e, 'name'), 'type': get(e, 'type.name'), 'status': get(e, 'status.status'), 'start': get(e, 'start'), 'end': get(e, 'end'), 'amount': text(get(e, 'amount.amount', '')), 'unit': get(e, 'amount.unit'), 'created': get(e, 'created')}), 'count': size(xs)})"
     }
   },
   "checks": [
@@ -340,7 +398,21 @@
       "List changed employees": "Listează angajații modificați",
       "Find an employee by email": "Găsește un angajat după e-mail",
       "Get an employee": "Obține un angajat",
-      "List employees": "Listează angajații"
+      "List employees": "Listează angajații",
+      "List time off": "Listează concediile",
+      "Employees": "Angajați",
+      "Job title": "Funcție",
+      "Department": "Departament"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person", "label": "Employees", "action": "list_employees",
+        "rows": "out.employees",
+        "fields": {"id": "row.employee_id", "title": "row.display_name", "email": "row.work_email"},
+        "facts": [{"label": "Job title", "value": "row.job_title"}, {"label": "Department", "value": "row.department"}]
+      }
+    ]
   }
 }
