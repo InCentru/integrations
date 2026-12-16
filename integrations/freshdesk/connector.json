@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -1363,6 +1363,216 @@
         }
       ],
       "output": "cel.bind(lb, {'103': 'extremely happy', '102': 'very happy', '101': 'happy', '100': 'neutral', '-101': 'unhappy', '-102': 'very unhappy', '-103': 'extremely unhappy'}, cel.bind(rs, r.list.items.map(x, cel.bind(v, type(get(x, 'ratings')) == map && size(get(x, 'ratings')) > 0 ? text(get(x, 'ratings')[get(x, 'ratings').map(k, k)[0]]) : '', {'rating_id': text(get(x, 'id', '')), 'ticket_id': text(get(x, 'ticket_id', '')), 'agent_id': present(get(x, 'agent_id')) ? dyn(text(x.agent_id)) : null, 'group_id': present(get(x, 'group_id')) ? dyn(text(x.group_id)) : null, 'rating': v in lb ? lb[v] : v, 'feedback': text(get(x, 'feedback')), 'created_at': get(x, 'created_at')})), {'ratings': rs, 'count': size(rs), 'happy': size(rs.filter(x, x.rating.endsWith('happy') && !x.rating.endsWith('unhappy'))), 'unhappy': size(rs.filter(x, x.rating.endsWith('unhappy')))}))"
+    },
+    "list_contacts": {
+      "title": "List contacts",
+      "description": "Lists the contacts of the helpdesk, a page at a time, with their email address and job title.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "updated_since": {
+            "type": "string",
+            "description": "only contacts updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "contacts per page; 30 when empty"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the page to read; 1 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contact_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "job_title": {
+                  "type": "string"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "classes": {
+        "contact_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "job_title": "personal",
+        "next_page": "organisational"
+      },
+      "defaults": {
+        "updated_since": null,
+        "limit": 30,
+        "page": 1
+      },
+      "checks": [
+        {
+          "if": "int(input.limit) < 1 || int(input.limit) > 100",
+          "error": "'limit is between 1 and 100'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/contacts'",
+          "query": {
+            "_updated_since": "input.updated_since",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(cs, objects(r.list.body), {'contacts': cs.map(c, {'contact_id': text(get(c, 'id', '')), 'name': get(c, 'name'), 'email': get(c, 'email'), 'job_title': get(c, 'job_title'), 'active': get(c, 'active') == true, 'created_at': get(c, 'created_at'), 'updated_at': get(c, 'updated_at')}), 'count': size(cs), 'next_page': linkNext(r.list, 'page')})"
+    },
+    "list_articles": {
+      "title": "List all articles",
+      "description": "Lists every article of the knowledge base, going through each category and folder, with its status and when it was last updated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "article_id": {
+                  "type": "string"
+                },
+                "article_title": {
+                  "type": "string"
+                },
+                "article_url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "folder_id": {
+                  "type": "string"
+                },
+                "category_id": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "article_id": "identifier",
+        "article_title": "text",
+        "article_url": "text",
+        "folder_id": "identifier",
+        "category_id": "identifier"
+      },
+      "requests": [
+        {
+          "name": "categories",
+          "method": "GET",
+          "path": "'/solutions/categories'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "folders",
+          "for_each": "r.categories.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/solutions/categories/' + seg(item.id) + '/folders'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "found",
+          "for_each": "r.folders.map(f, f.items).flatten()",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/solutions/folders/' + seg(item.id) + '/articles'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(home, trimRight(text(conn.base_url), '/') + '/support/solutions/articles/', cel.bind(arts, r.found.map(f, f.items).flatten(), {'articles': arts.map(a, {'article_id': text(get(a, 'id', '')), 'article_title': get(a, 'title'), 'article_url': home + text(get(a, 'id', '')), 'status': text(get(a, 'status', '')) == '1' ? 'draft' : 'published', 'folder_id': present(get(a, 'folder_id')) ? dyn(text(a.folder_id)) : null, 'category_id': present(get(a, 'category_id')) ? dyn(text(a.category_id)) : null, 'created_at': get(a, 'created_at'), 'updated_at': get(a, 'updated_at')}), 'count': size(arts)}))"
     }
   },
   "checks": [
@@ -1487,7 +1697,95 @@
       "Check a background job": "Verifică o sarcină din fundal",
       "List overdue tickets": "Listează tichetele întârziate",
       "List satisfaction ratings": "Listează evaluările de satisfacție",
-      "To undo it, change the tickets back; each ticket's activity in Freshdesk shows what it was before. Emails Freshdesk sent can't be taken back.": "Pentru a anula, schimbă tichetele înapoi; activitatea fiecărui tichet din Freshdesk arată cum era înainte. E-mailurile trimise de Freshdesk nu pot fi retrase."
+      "To undo it, change the tickets back; each ticket's activity in Freshdesk shows what it was before. Emails Freshdesk sent can't be taken back.": "Pentru a anula, schimbă tichetele înapoi; activitatea fiecărui tichet din Freshdesk arată cum era înainte. E-mailurile trimise de Freshdesk nu pot fi retrase.",
+      "Tickets": "Tichete",
+      "Contacts": "Contacte",
+      "Articles": "Articole",
+      "Requester": "Solicitant",
+      "List contacts": "Listează contactele",
+      "List all articles": "Listează toate articolele"
     }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Contacts",
+        "action": "list_contacts",
+        "input": {
+          "limit": "100"
+        },
+        "rows": "out.contacts",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "updated_since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.contact_id",
+          "title": "row.name",
+          "email": "row.email",
+          "created": "row.created_at",
+          "updated": "row.updated_at"
+        }
+      },
+      {
+        "kind": "ticket",
+        "label": "Tickets",
+        "action": "list_tickets",
+        "input": {
+          "limit": "100",
+          "updated_since": "'1970-01-01T00:00:00Z'"
+        },
+        "rows": "out.tickets",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "updated_since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.ticket_id",
+          "title": "row.subject",
+          "state": "row.status == '6' ? 'waiting on customer' : row.status == '7' ? 'waiting on third party' : row.status",
+          "open": "!(row.status in ['resolved', 'closed'])",
+          "created": "row.created_at",
+          "updated": "row.updated_at"
+        },
+        "facts": [
+          {
+            "label": "Priority",
+            "value": "row.priority"
+          }
+        ],
+        "links": [
+          {
+            "label": "Requester",
+            "kind": "person",
+            "value": "row.requester_id"
+          }
+        ]
+      },
+      {
+        "kind": "page",
+        "label": "Articles",
+        "action": "list_articles",
+        "rows": "out.articles",
+        "fields": {
+          "id": "row.article_id",
+          "title": "row.article_title",
+          "state": "row.status",
+          "open": "row.status == 'draft'",
+          "created": "row.created_at",
+          "updated": "row.updated_at",
+          "url": "row.article_url"
+        }
+      }
+    ]
   }
 }

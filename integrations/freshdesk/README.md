@@ -10,7 +10,7 @@ Find and read Freshdesk tickets, contacts and help articles, reply to customers,
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -38,6 +38,8 @@ Key `freshdesk`, declarative module, version 1.4.0, published by incentru. Capab
 | `get_job` (Check a background job) | reads | Says whether a job Freshdesk runs in the background, such as updating several tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and a page of its conversation: replies and notes. |
 | `list_agents` (List agents) | reads | Lists the helpdesk's agents with their id, email and whether they are available, to assign tickets to. |
+| `list_articles` (List all articles) | reads | Lists every article of the knowledge base, going through each category and folder, with its status and when it was last updated. |
+| `list_contacts` (List contacts) | reads | Lists the contacts of the helpdesk, a page at a time, with their email address and job title. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_tickets` (List tickets) | reads | Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time. |
 | `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets. |

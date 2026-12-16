@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- incentru can now list your Freshdesk tickets, contacts and knowledge-base articles on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5. Freshdesk gives out at most the 30,000 newest tickets this way.
+- Lists contacts a page at a time, and lists every knowledge-base article with its status.
+
 ## 1.4.0
 
 - Lists agents and groups.
