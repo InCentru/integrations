@@ -10,7 +10,7 @@ Send messages to Matrix rooms, invite or remove people, and add or deactivate us
 
 Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -40,15 +40,16 @@ Key `matrix`, declarative module, version 1.2.0, published by incentru. Capabili
 | `get_user` (Get a user) | reads | Reads a user's display name, status and email addresses from the homeserver. Needs a server administrator. |
 | `invite_to_room` (Invite a user to a room) | changes | Invites a user to a room. Nothing changes if they are already in it. |
 | `list_room_members` (List room members) | reads | Lists the users in a room. Needs a server administrator. |
+| `list_rooms` (List rooms) | reads | Lists the rooms of the homeserver, a page at a time, with their name, address and number of members. Needs a server administrator. |
 | `list_users` (List users) | reads | Lists the users of the homeserver, a page at a time. Needs a server administrator. |
 | `remove_from_room` (Remove a user from a room) | changes | Removes a user from a room. |
 | `send_message` (Send a message) | changes | Sends a text message to a room. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `emails`
+- personal: `alias`, `display_name`, `emails`, `name`
 - identifier: `event_id`, `members`, `next_from`, `room_id`, `user_id`
-- organisational: `added`, `admin`, `deactivated`, `found`, `invited`, `removed`, `sent`
+- organisational: `added`, `admin`, `created`, `deactivated`, `encrypted`, `found`, `invited`, `locked`, `member_count`, `public`, `removed`, `sent`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.",
@@ -197,7 +197,8 @@
           "query": {"type": "string", "description": "only users whose ID or display name contains this"},
           "limit": {"type": "integer", "description": "how many users to return; 100 when not given"},
           "from": {"type": "string", "description": "where to continue, as next_from of the previous page"},
-          "deactivated": {"type": "boolean", "description": "include deactivated users; false when not given"}
+          "deactivated": {"type": "boolean", "description": "include deactivated users; false when not given"},
+          "locked": {"type": "boolean", "description": "include locked users; false when not given"}
         }
       },
       "output_schema": {
@@ -211,7 +212,9 @@
                 "user_id": {"type": "string"},
                 "display_name": {"type": "string"},
                 "admin": {"type": "boolean"},
-                "deactivated": {"type": "boolean"}
+                "deactivated": {"type": "boolean"},
+                "locked": {"type": "boolean"},
+                "created": {"type": "integer"}
               }
             }
           },
@@ -225,9 +228,11 @@
         "display_name": "personal",
         "admin": "organisational",
         "deactivated": "organisational",
+        "locked": "organisational",
+        "created": "organisational",
         "next_from": "identifier"
       },
-      "defaults": {"query": null, "limit": 100, "from": null, "deactivated": false},
+      "defaults": {"query": null, "limit": 100, "from": null, "deactivated": false, "locked": false},
       "requests": [
         {
           "name": "list",
@@ -238,11 +243,68 @@
             "limit": "int(input.limit)",
             "from": "input.from",
             "guests": "'false'",
-            "deactivated": "input.deactivated == true ? 'true' : 'false'"
+            "deactivated": "input.deactivated == true ? 'true' : 'false'",
+            "locked": "input.locked == true ? 'true' : 'false'"
           }
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'user_id': get(u, 'name'), 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin') == true || get(u, 'admin') == 1.0, 'deactivated': get(u, 'deactivated') == true || get(u, 'deactivated') == 1.0}), 'next_from': get(r.list.body, 'next_token'), 'total': get(r.list.body, 'total', size(us)), 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'user_id': get(u, 'name'), 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin') == true || get(u, 'admin') == 1.0, 'deactivated': get(u, 'deactivated') == true || get(u, 'deactivated') == 1.0, 'locked': get(u, 'locked') == true || get(u, 'locked') == 1.0, 'created': get(u, 'creation_ts')}), 'next_from': get(r.list.body, 'next_token'), 'total': get(r.list.body, 'total', size(us)), 'count': size(us)})"
+    },
+    "list_rooms": {
+      "title": "List rooms",
+      "description": "Lists the rooms of the homeserver, a page at a time, with their name, address and number of members. Needs a server administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many rooms to return; 100 when not given"},
+          "from": {"type": "string", "description": "where to continue, as next_from of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "room_id": {"type": "string"},
+                "name": {"type": "string"},
+                "alias": {"type": "string"},
+                "member_count": {"type": "integer"},
+                "public": {"type": "boolean"},
+                "encrypted": {"type": "boolean"}
+              }
+            }
+          },
+          "next_from": {"type": "string"},
+          "total": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "room_id": "identifier",
+        "name": "personal",
+        "alias": "personal",
+        "member_count": "organisational",
+        "public": "organisational",
+        "encrypted": "organisational",
+        "next_from": "identifier"
+      },
+      "defaults": {"limit": 100, "from": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/_synapse/admin/v1/rooms'",
+          "query": {
+            "limit": "int(input.limit)",
+            "from": "input.from"
+          }
+        }
+      ],
+      "output": "cel.bind(rs, objects(get(r.list.body, 'rooms')), {'rooms': rs.map(x, {'room_id': get(x, 'room_id'), 'name': get(x, 'name'), 'alias': get(x, 'canonical_alias'), 'member_count': get(x, 'joined_members'), 'public': get(x, 'public') == true, 'encrypted': present(get(x, 'encryption'))}), 'next_from': get(r.list.body, 'next_batch'), 'total': get(r.list.body, 'total_rooms', size(rs)), 'count': size(rs)})"
     },
     "create_user": {
       "title": "Create a user",
@@ -569,6 +631,31 @@
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person", "label": "Users", "action": "list_users",
+        "input": {"limit": "500", "deactivated": "true", "locked": "true"},
+        "rows": "out.users",
+        "next": {"input": "from", "value": "out.next_from"},
+        "fields": {"id": "row.user_id", "title": "present(row.display_name) ? row.display_name : row.user_id", "login": "row.user_id",
+                   "admin": "row.admin", "off": "row.deactivated || row.locked", "created": "row.created"}
+      },
+      {
+        "kind": "other", "label": "Rooms", "action": "list_rooms",
+        "input": {"limit": "500"},
+        "rows": "out.rooms",
+        "next": {"input": "from", "value": "out.next_from"},
+        "fields": {"id": "row.room_id", "title": "present(row.name) ? row.name : (present(row.alias) ? row.alias : row.room_id)"},
+        "facts": [
+          {"label": "Members", "value": "string(row.member_count)"},
+          {"label": "Public", "value": "row.public ? 'yes' : 'no'"},
+          {"label": "Encrypted", "value": "row.encrypted ? 'yes' : 'no'"},
+          {"label": "Alias", "value": "row.alias"}
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
       "Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.": "Trimite mesaje în camere Matrix, invită sau scoate persoane și adaugă sau dezactivează utilizatori pe un server Synapse.",
@@ -611,6 +698,13 @@
       "Invite a user to a room": "Invită un utilizator într-o cameră",
       "List room members": "Listează membrii unei camere",
       "List users": "Listează utilizatorii",
+      "List rooms": "Listează camerele",
+      "Users": "Utilizatori",
+      "Rooms": "Camere",
+      "Members": "Membri",
+      "Public": "Publică",
+      "Encrypted": "Criptată",
+      "Alias": "Alias",
       "Remove a user from a room": "Scoate un utilizator dintr-o cameră",
       "Send a message": "Trimite un mesaj"
     }
