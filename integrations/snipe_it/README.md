@@ -10,11 +10,11 @@ Find assets in Snipe-IT, check them out to people and back in, and manage people
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.
+1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.
 2. Sign in as that user, click the name at the top right and choose Manage API Keys.
 3. Click Create New Token, type incentru as the name and click Create.
 4. Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.
@@ -40,13 +40,14 @@ Key `snipe_it`, declarative module, version 1.2.0, published by incentru. Capabi
 | `find_user` (Find a person) | reads | Finds the person whose username or email is the one given. |
 | `list_assets` (List assets) | reads | Lists assets, optionally those matching a search text, a page at a time. |
 | `list_user_assets` (List the assets of a person) | reads | Lists the assets checked out to one person. |
+| `list_users` (List people) | reads | Lists the people in Snipe-IT, a page at a time. |
 | `set_sign_in` (Allow or block sign-in) | changes | Sets whether a person may sign in to Snipe-IT. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assigned_to`, `email`, `name`
+- personal: `assigned_to`, `assigned_username`, `email`, `name`
 - identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `serial`, `user_id`, `username`
-- organisational: `assets_count`, `assigned_type`, `can_sign_in`, `checked_in`, `checked_out`, `found`, `model`, `next_offset`, `was_checked_out`
+- organisational: `assets_count`, `assigned_type`, `can_sign_in`, `checked_in`, `checked_out`, `created_at`, `found`, `model`, `next_offset`, `updated_at`, `warranty_expires`, `was_checked_out`
 - recommended preset for new connections: `hide-personal`
 
 ## Tested with

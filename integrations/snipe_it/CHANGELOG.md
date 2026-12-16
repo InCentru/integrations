@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- incentru can now list your Snipe-IT assets and people on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5, and permission to view users in Snipe-IT.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
