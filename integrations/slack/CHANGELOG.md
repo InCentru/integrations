@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Your AI can now schedule a message for later, list the messages it scheduled and cancel one.
+- It can find the channels nobody has written in for a while, and archive a channel after showing you which one. Only a person can unarchive it, in Slack.
+- It can change a channel's topic and description, and list who is in a channel.
+- Finding quiet channels needs the channels:history scope (groups:history for private channels), and names in the member list need users:read. Add them to your Slack app and reinstall it. Everything else works with the scopes you have.
+
 ## 1.3.0
 
 - incentru can now list your Slack public channels on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
