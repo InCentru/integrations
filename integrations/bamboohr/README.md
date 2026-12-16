@@ -10,7 +10,7 @@ Look up employees and see who joined, left or changed since a date.
 
 Look up employees and see who joined, left or changed since a date.
 
-Key `bamboohr`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,12 +36,13 @@ Key `bamboohr`, declarative module, version 1.2.0, published by incentru. Capabi
 | `find_employee_by_email` (Find an employee by email) | reads | Finds the employee whose work email is the one given. |
 | `get_employee` (Get an employee) | reads | Reads one employee's record: names, contact, job, status and dates. |
 | `list_employees` (List employees) | reads | Lists the employees in the company directory, with their job title, department and supervisor. |
+| `list_time_off` (List time off) | reads | Lists the time off requests that fall between two dates, with who asked, the kind of leave, the dates and whether it is approved. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `employment_status`, `first_name`, `hire_date`, `job_title`, `last_name`, `location`, `mobile_phone`, `preferred_name`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
-- identifier: `employee_id`, `employee_number`, `supervisor_id`
-- organisational: `action`, `found`, `last_changed`, `latest`
+- personal: `amount`, `created`, `display_name`, `employee_name`, `employment_status`, `end`, `first_name`, `hire_date`, `job_title`, `last_name`, `location`, `mobile_phone`, `preferred_name`, `start`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
+- identifier: `employee_id`, `employee_number`, `request_id`, `supervisor_id`
+- organisational: `action`, `found`, `last_changed`, `latest`, `status`, `type`, `unit`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- incentru can now list your BambooHR employees on this computer, so you can find them and see what changed. Adds "List time off", to see who is away and when. Needs an incentru release that reads declarative language 5.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
