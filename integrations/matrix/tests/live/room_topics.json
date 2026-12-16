@@ -1,0 +1,15 @@
+{
+  "description": "Change a room's topic and find rooms nobody writes in",
+  "connection": {"base_url": "${MATRIX_URL}", "server_name": "example.org"},
+  "secrets": {"access_token": "${MATRIX_TOKEN}"},
+  "steps": [
+    {"action": "set_room_topic", "input": {"room": "${MATRIX_ALIAS}", "topic": "Topic ${run}"}, "expect": {"output": {"room_id": "${MATRIX_ROOM}", "topic": "Topic ${run}"}}},
+    {"action": "get_room", "input": {"room": "${MATRIX_ALIAS}"},
+     "expect": {"output": {"room_id": "${MATRIX_ROOM}", "name": "Example room", "topic": "Topic ${run}", "public": false, "encrypted": false}}},
+    {"action": "send_message", "input": {"room": "${MATRIX_ROOM}", "message": "Hello ${run}"}, "expect": {"output": {"sent": true}}},
+    {"action": "quiet_rooms", "input": {"quiet_since": "2099-01-01"}, "expect": {"output": {"count": 1, "checked": 1, "failed": [], "/rooms/0/room_id": "${MATRIX_ROOM}"}}},
+    {"action": "quiet_rooms", "input": {"quiet_since": "2020-01-01"}, "expect": {"output": {"count": 0, "checked": 1}}},
+    {"action": "set_room_topic", "input": {"room": "${MATRIX_ROOM}", "topic": ""}, "expect": {"output": {"changed": true}}},
+    {"action": "get_room", "input": {"room": "!nosuchroom${run}:example.org"}, "expect": {"error_code": "not_found"}}
+  ]
+}

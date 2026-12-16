@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Your AI can now find the rooms nobody has written in for a while. This needs a server administrator.
+- It can show a room's details and change its topic.
+
 ## 1.3.0
 
 - incentru can now list your Matrix users and rooms on this computer, so you can find them and see what changed. Lists users with their locked and creation details and adds a "List rooms" action. Needs an incentru release that reads declarative language 5.

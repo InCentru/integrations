@@ -1,6 +1,6 @@
 # Matrix
 
-Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
+Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
 <!-- generated below: do not edit -->
 
@@ -8,9 +8,9 @@ Send messages to Matrix rooms, invite or remove people, and add or deactivate us
 
 ## Reference
 
-Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
+Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -37,19 +37,23 @@ Key `matrix`, declarative module, version 1.3.0, published by incentru. Capabili
 | `add_to_room` (Add a user to a room) | changes | Makes a user join a room without an invitation. Needs a server administrator. |
 | `create_user` (Create a user) | changes | Creates a user, or updates it if it exists. Needs a server administrator. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so that they can no longer sign in. Needs a server administrator. |
+| `get_room` (Get a room) | reads | Reads one room of the homeserver: its name, address, topic, number of members, and whether it is public and encrypted. Needs a server administrator. |
 | `get_user` (Get a user) | reads | Reads a user's display name, status and email addresses from the homeserver. Needs a server administrator. |
 | `invite_to_room` (Invite a user to a room) | changes | Invites a user to a room. Nothing changes if they are already in it. |
 | `list_room_members` (List room members) | reads | Lists the users in a room. Needs a server administrator. |
 | `list_rooms` (List rooms) | reads | Lists the rooms of the homeserver, a page at a time, with their name, address and number of members. Needs a server administrator. |
 | `list_users` (List users) | reads | Lists the users of the homeserver, a page at a time. Needs a server administrator. |
+| `quiet_rooms` (Find quiet rooms) | reads | Shows when somebody last wrote in each room of the homeserver, the longest silent first within a page. With quiet_since it lists only rooms without a message since that day (UTC), so a page can be empty and still have next_from. last_message is null when the server has no message of the room, because nobody wrote or old messages were deleted. Joins and changed settings do not count as messages. Private chats between two people are rooms too. Rooms it could not read are listed under failed. Needs a server administrator. |
 | `remove_from_room` (Remove a user from a room) | changes | Removes a user from a room. |
 | `send_message` (Send a message) | changes | Sends a text message to a room. |
+| `set_room_topic` (Change a room's topic) | changes | Changes the topic of a room, the line shown under its name. An empty topic clears it. The account must be in the room and allowed to change its topic. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `alias`, `display_name`, `emails`, `name`
 - identifier: `event_id`, `members`, `next_from`, `room_id`, `user_id`
-- organisational: `added`, `admin`, `created`, `deactivated`, `encrypted`, `found`, `invited`, `locked`, `member_count`, `public`, `removed`, `sent`
+- text: `error`, `topic`
+- organisational: `added`, `admin`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `locked`, `member_count`, `public`, `removed`, `sent`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
