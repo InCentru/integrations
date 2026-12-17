@@ -1,0 +1,24 @@
+{
+  "description": "Read sessions, failed sign-ins and clients, and sign a person out everywhere",
+  "connection": {"server_url": "${KEYCLOAK_URL}", "realm": "example", "client_id": "incentru"},
+  "secrets": {"client_secret": "${KEYCLOAK_CLIENT_SECRET}"},
+  "steps": [
+    {"action": "list_users", "input": {"search": "sam.example"}, "save": {"sam": "/rows/0/id"},
+     "expect": {"output": {"/rows/0/username": "sam.example"}}},
+    {"action": "failed_sign_ins", "input": {"since": "${KEYCLOAK_TODAY}", "until": "${KEYCLOAK_TODAY}", "user_id": "${sam}"},
+     "expect": {"output": {"count": 1, "recording": true, "kept_days": 30, "/rows/0/username": "sam.example",
+                           "/rows/0/reason": "wrong password", "/rows/0/client": "example-app"}}},
+    {"action": "failed_sign_ins", "input": {"since": "2000-01-01", "until": "2000-01-02"}, "expect": {"output": {"count": 0}}},
+    {"action": "list_sessions", "input": {"user_id": "${sam}"},
+     "expect": {"output": {"offline_count": 1, "/sessions/0/apps": ["example-app"], "/sessions/0/offline": false}}},
+    {"action": "list_clients", "input": {"query": "example-app"},
+     "expect": {"output": {"count": 1, "/rows/0/client_id": "example-app", "/rows/0/type": "public"}}},
+    {"action": "list_clients"},
+    {"action": "client_users", "input": {"client_id": "example-app"},
+     "expect": {"output": {"/signed_in/0/username": "sam.example", "/offline/0/username": "sam.example"}}},
+    {"action": "client_users", "input": {"client_id": "no-such-client-${run}"}, "expect": {"error_code": "not_found"}},
+    {"action": "sign_out_everywhere", "input": {"user_id": "${sam}"},
+     "expect": {"output": {"signed_out": true, "ended_offline": 1, "failed": []}}},
+    {"action": "list_sessions", "input": {"user_id": "${sam}"}, "expect": {"output": {"count": 0, "offline_count": 0}}}
+  ]
+}
