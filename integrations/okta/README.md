@@ -41,7 +41,7 @@ Key `okta`, declarative module, version 1.5.0, published by incentru. Capabiliti
 | `create_user` (Create a user) | changes | Creates a user, optionally with a password, and activates it unless told not to. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user without sending an email. |
 | `delete_user` (Delete a user) | changes | Deactivates a user if needed and deletes it permanently. |
-| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed Okta sign-ins, from wrong passwords and failed MFA, newest first, from the System Log. Without since Okta covers the last 7 days; the System Log keeps 90 days. Dates are UTC and both bounds are included. An app signs in with the okta.logs.read scope, which must be granted on its Okta API Scopes tab. |
+| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed Okta sign-ins, from wrong passwords and failed MFA, newest first, from the System Log. Without since, Okta covers the 7 days before until, or before now; the System Log keeps 90 days. Dates are UTC and both bounds are included. An app signs in with the okta.logs.read scope, which must be granted on its Okta API Scopes tab. |
 | `get_app` (Get an app) | reads | Reads an Okta app and, given a person, whether they have access to it, directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
 | `get_group` (Get a group) | reads | Reads one group's full Okta record. |
 | `get_user` (Get a user) | reads | Reads one user's full Okta record. |
