@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Shows who is out between two days, with approved time off only, and the company holidays then.
+- Lists the people who started and those who left between two days, and says how many had a hire or termination date the key may not see.
+
 ## 1.3.0
 
 - incentru can now list your BambooHR employees on this computer, so you can find them and see what changed. Adds "List time off", to see who is away and when. Needs an incentru release that reads declarative language 5.
