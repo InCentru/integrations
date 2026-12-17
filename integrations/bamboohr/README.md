@@ -1,6 +1,6 @@
 # BambooHR
 
-Look up employees and see who joined, left or changed since a date.
+Look up employees, see who joined, left or changed since a date, and see who is out.
 
 <!-- generated below: do not edit -->
 
@@ -8,14 +8,14 @@ Look up employees and see who joined, left or changed since a date.
 
 ## Reference
 
-Look up employees and see who joined, left or changed since a date.
+Look up employees, see who joined, left or changed since a date, and see who is out.
 
-Key `bamboohr`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to BambooHR as the user incentru should act as, or make a user for it first.
-2. Check that user's access level can see the employee fields the actions read. A key can see only what its user can see.
+2. Check that user's access level can see the employee fields the actions read, hire and termination dates included. A key can see only what its user can see.
 3. Click your name in the lower left corner, choose API Keys and add a new key. Copy it.
 4. Paste your company domain and the key here.
 
@@ -37,12 +37,14 @@ Key `bamboohr`, declarative module, version 1.3.0, published by incentru. Capabi
 | `get_employee` (Get an employee) | reads | Reads one employee's record: names, contact, job, status and dates. |
 | `list_employees` (List employees) | reads | Lists the employees in the company directory, with their job title, department and supervisor. |
 | `list_time_off` (List time off) | reads | Lists the time off requests that fall between two dates, with who asked, the kind of leave, the dates and whether it is approved. |
+| `starters_and_leavers` (List starters and leavers) | reads | Lists the people whose hire date, and those whose termination date, falls between two days (both included), sorted by date. It reads up to 10000 employees; more says that some were left out. A hire or termination date the key may not see counts as hidden: hidden says how many people had one, so the lists can be incomplete. changed_employees shows other changes. |
+| `whos_out` (See who is out) | reads | Lists who is out between two days and the company holidays then. It shows only approved time off, for everyone the key may see, whatever calendar filter the key's user has saved. Without start it begins today; without end it covers 14 days from the start. list_time_off also lists requests that are not approved yet. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `amount`, `created`, `display_name`, `employee_name`, `employment_status`, `end`, `first_name`, `hire_date`, `job_title`, `last_name`, `location`, `mobile_phone`, `preferred_name`, `start`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
+- personal: `amount`, `created`, `date`, `display_name`, `employee_name`, `employment_status`, `end`, `first_name`, `hire_date`, `job_title`, `last_name`, `location`, `mobile_phone`, `name`, `preferred_name`, `start`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
 - identifier: `employee_id`, `employee_number`, `request_id`, `supervisor_id`
-- organisational: `action`, `found`, `last_changed`, `latest`, `status`, `type`, `unit`
+- organisational: `action`, `count`, `department`, `found`, `hidden`, `holiday`, `last_changed`, `latest`, `more`, `status`, `type`, `unit`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
