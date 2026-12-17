@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- With an API access key in the connection, lists incidents, shows who is on call, lists services, and lists, starts and ends maintenance windows. Sending alerts still needs only the integration key, and a connection may have either key or both.
+- The connection test checks the API access key when there is one.
+- Accounts in the EU service region can set the API address to https://api.eu.pagerduty.com.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
