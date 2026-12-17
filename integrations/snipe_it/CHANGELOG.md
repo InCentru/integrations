@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Finds assets whose warranty ends soon or has ended, and assets whose audit is due or overdue.
+- Lists software licences with their free seats and expiry dates, without their product keys, and finds consumables that are running low.
+- Creates up to 100 assets at once and says for each one that Snipe-IT refused why, such as an asset tag that is already used. Lists the models and status labels new assets need.
+- Waits and tries again when Snipe-IT says too many requests were sent.
+
 ## 1.3.0
 
 - incentru can now list your Snipe-IT assets and people on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5, and permission to view users in Snipe-IT.
