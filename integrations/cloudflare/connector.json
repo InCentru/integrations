@@ -1,0 +1,1680 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 5,
+  "key": "cloudflare",
+  "name": "Cloudflare",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "website",
+  "description": "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#cloudflare",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "api_token",
+        "label": "API token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A Cloudflare API token that may read your domains and, for the actions you want, change DNS records, clear the cache and change settings.",
+        "placeholder": "paste the token here",
+        "where": "Profile → API Tokens → Create Token → Create Custom Token",
+        "link": {
+          "label": "Open API Tokens in Cloudflare",
+          "url": "https://dash.cloudflare.com/profile/api-tokens"
+        }
+      },
+      {
+        "key": "api_url",
+        "label": "API address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://api.cloudflare.com/client/v4",
+        "pattern": "^https://",
+        "help": "Only when Cloudflare gives you another API address. Leave as it is otherwise.",
+        "placeholder": "https://api.cloudflare.com/client/v4"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "min": 1,
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
+      }
+    ],
+    "setup": [
+      "Sign in to Cloudflare and open My Profile → API Tokens.",
+      "Click Create Token, then Get started next to Create Custom Token. Type incentru as the token name.",
+      "Under Permissions add these, one row each: Zone → Zone → Read, Zone → DNS → Edit, Zone → SSL and Certificates → Read, Zone → Cache Purge → Purge, Zone → Analytics → Read and Zone → Zone Settings → Edit. Leave out the ones you do not want your AI to use: DNS → Edit lets it change DNS records, Zone Settings → Edit lets it change the security level.",
+      "Under Zone Resources choose Include → All zones, or only the domains your AI may work with.",
+      "Click Continue to summary, then Create Token, copy the token and paste it here. Cloudflare shows it only once."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Cloudflare did not accept the token, or the token may not do this.",
+        "fix": "Check that you pasted the whole token. If it is right, open My Profile → API Tokens, edit the token and make sure it has the permission this needs (DNS → Edit for DNS records, Cache Purge → Purge for clearing the cache, Analytics → Read for firewall events) and includes the domain."
+      },
+      "not_found": {
+        "title": "Cloudflare has no such domain or record.",
+        "fix": "Check the domain name, and that the token's Zone Resources include it. A list of your domains shows the ones the token can see."
+      },
+      "rate_limited": {
+        "title": "Cloudflare is asking for fewer requests.",
+        "fix": "Wait a few minutes and try again."
+      },
+      "invalid": {
+        "title": "The API token is missing.",
+        "fix": "Create an API token under My Profile → API Tokens and paste it here."
+      }
+    }
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "classes": {
+      "id": "identifier",
+      "zone_id": "identifier",
+      "record_id": "identifier",
+      "rule": "identifier",
+      "ray": "identifier",
+      "user_agent": "identifier",
+      "zone": "organisational",
+      "name": "organisational",
+      "type": "organisational",
+      "content": "organisational",
+      "proxied": "organisational",
+      "ttl": "organisational",
+      "priority": "organisational",
+      "status": "organisational",
+      "plan": "organisational",
+      "name_servers": "organisational",
+      "paused": "organisational",
+      "created": "organisational",
+      "modified": "organisational",
+      "updated": "organisational",
+      "deleted": "organisational",
+      "was": "organisational",
+      "record": "organisational",
+      "records": "organisational",
+      "domains": "organisational",
+      "certificates": "organisational",
+      "events": "organisational",
+      "count": "organisational",
+      "next_page": "organisational",
+      "hosts": "organisational",
+      "authority": "organisational",
+      "valid_days": "organisational",
+      "expires": "organisational",
+      "level": "organisational",
+      "previous": "organisational",
+      "editable": "organisational",
+      "purged": "organisational",
+      "purged_everything": "organisational",
+      "time": "organisational",
+      "action": "organisational",
+      "source": "organisational",
+      "host": "organisational",
+      "country": "organisational",
+      "asn": "organisational",
+      "ok": "organisational",
+      "domains_seen": "organisational",
+      "client_ip": "personal",
+      "path": "text",
+      "query": "text",
+      "comment": "text"
+    },
+    "kinds": {
+      "client_ip": "value"
+    },
+    "preset": "hide-people"
+  },
+  "actions": {
+    "list_domains": {
+      "title": "List domains",
+      "description": "Lists the domains (zones) the token can see: status, plan and name servers, 50 a page. Optionally only those matching a name or a status.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "only domains whose name contains this text"
+          },
+          "status": {
+            "type": "string",
+            "description": "only domains with this status: active, pending, initializing or moved"
+          },
+          "page": {
+            "type": "integer",
+            "description": "the page to read, starting at 1"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "string"
+                },
+                "name_servers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "paused": {
+                  "type": "boolean"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "next_page": {
+            "type": "integer",
+            "description": "pass this as page to read the next page; empty when there are no more"
+          }
+        }
+      },
+      "defaults": {
+        "name": null,
+        "status": null,
+        "page": 1
+      },
+      "checks": [
+        {
+          "if": "present(input.status) && !(text(input.status) in ['active', 'pending', 'initializing', 'moved'])",
+          "error": "'The status is active, pending, initializing or moved.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "present(input.name) ? dyn('contains:' + text(input.name)) : null",
+            "status": "input.status",
+            "per_page": "50",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(rows, objects(r.list.body.result), {'domains': rows.map(x, {'id': x.id, 'name': x.name, 'status': x.status, 'plan': text(get(x, 'plan.name')), 'name_servers': asList(get(x, 'name_servers')), 'paused': get(x, 'paused') == true, 'type': text(get(x, 'type')), 'created': get(x, 'created_on'), 'modified': get(x, 'modified_on')}), 'count': size(rows), 'next_page': int(get(r.list.body, 'result_info.page', 1)) < int(get(r.list.body, 'result_info.total_pages', 1)) ? dyn(int(input.page) + 1) : null})"
+    },
+    "list_dns_records": {
+      "title": "List DNS records",
+      "description": "Lists DNS records: of one domain when zone is given, otherwise of every domain the token can see (up to 200 domains). Optionally only records of a type, name or content. Each record has its id, domain, name, type, content, whether Cloudflare proxies it, its time to live and its comment.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "type": {
+            "type": "string",
+            "description": "only records of this type, such as A, CNAME, MX or TXT"
+          },
+          "name": {
+            "type": "string",
+            "description": "only the record with exactly this name, such as www.example.org"
+          },
+          "content": {
+            "type": "string",
+            "description": "only records with exactly this content, such as an address"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most records to return for each domain, up to 1000; 100 by default"
+          },
+          "page": {
+            "type": "integer",
+            "description": "with zone: the page to read, starting at 1"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "zone_id": {
+                  "type": "string"
+                },
+                "zone": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "proxied": {
+                  "type": "boolean"
+                },
+                "ttl": {
+                  "type": "integer"
+                },
+                "priority": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "next_page": {
+            "type": "integer",
+            "description": "pass this as page to read the next page of one domain; empty when there are no more"
+          }
+        }
+      },
+      "defaults": {
+        "zone": null,
+        "type": null,
+        "name": null,
+        "content": null,
+        "max": 100,
+        "page": 1
+      },
+      "checks": [
+        {
+          "if": "int(input.max) < 1 || int(input.max) > 1000",
+          "error": "'max is between 1 and 1000.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "present(input.zone) && !matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "present(input.zone) && !matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "zones",
+          "when": "!present(input.zone)",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body.result)",
+            "size": "50",
+            "limit": "200"
+          }
+        },
+        {
+          "name": "one",
+          "when": "present(input.zone)",
+          "method": "GET",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/dns_records'",
+          "query": {
+            "type": "input.type",
+            "name": "input.name",
+            "content": "input.content",
+            "per_page": "int(input.max)",
+            "page": "int(input.page)"
+          }
+        },
+        {
+          "name": "many",
+          "for_each": "present(input.zone) ? [] : r.zones.items",
+          "max_items": 200,
+          "method": "GET",
+          "path": "'/zones/' + seg(item.id) + '/dns_records'",
+          "query": {
+            "type": "input.type",
+            "name": "input.name",
+            "content": "input.content",
+            "per_page": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(rows, present(input.zone) ? objects(r.one.body.result).map(x, {'id': x.id, 'zone_id': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')}) : r.many.map(m, objects(m.body.result).map(x, {'id': x.id, 'zone_id': m.item.id, 'zone': m.item.name, 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')})).flatten(), {'records': rows, 'count': size(rows), 'next_page': present(input.zone) && int(get(r.one.body, 'result_info.page', 1)) < int(get(r.one.body, 'result_info.total_pages', 1)) ? dyn(int(input.page) + 1) : null})"
+    },
+    "get_dns_record": {
+      "title": "Show a DNS record",
+      "description": "Shows one DNS record.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "record_id": {
+            "type": "string",
+            "description": "the record's id, as list_dns_records gives it"
+          }
+        },
+        "required": [
+          "zone",
+          "record_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "zone_id": {
+                "type": "string"
+              },
+              "zone": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "proxied": {
+                "type": "boolean"
+              },
+              "ttl": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "zone",
+        "record_id"
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/dns_records/' + seg(text(input.record_id))"
+        }
+      ],
+      "output": "cel.bind(x, r.get.body.result, {'record': {'id': x.id, 'zone_id': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')}})"
+    },
+    "create_dns_record": {
+      "title": "Add a DNS record",
+      "description": "Adds a DNS record to a domain and returns it with its id. An A or CNAME record can be proxied through Cloudflare.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "type": {
+            "type": "string",
+            "description": "the record type, such as A, AAAA, CNAME, MX or TXT"
+          },
+          "name": {
+            "type": "string",
+            "description": "the record's name, such as www.example.org or www"
+          },
+          "content": {
+            "type": "string",
+            "description": "what the record points to: an address for A and AAAA, a host name for CNAME and MX, the text for TXT"
+          },
+          "ttl": {
+            "type": "integer",
+            "description": "seconds a record may be cached; 1 means automatic"
+          },
+          "proxied": {
+            "type": "boolean",
+            "description": "true to send traffic through Cloudflare, only for A, AAAA and CNAME records"
+          },
+          "priority": {
+            "type": "integer",
+            "description": "for MX records: the priority, lower numbers first"
+          },
+          "comment": {
+            "type": "string",
+            "description": "a note shown beside the record"
+          }
+        },
+        "required": [
+          "zone",
+          "type",
+          "name",
+          "content"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "proxied": {
+            "type": "boolean"
+          },
+          "ttl": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "ttl": 1,
+        "proxied": false,
+        "priority": null,
+        "comment": null
+      },
+      "require": [
+        "zone",
+        "type",
+        "name",
+        "content"
+      ],
+      "checks": [
+        {
+          "if": "text(input.type).upperAscii() == 'MX' && input.priority == null",
+          "error": "'An MX record needs a priority, such as 10.'"
+        },
+        {
+          "if": "int(input.ttl) != 1 && (int(input.ttl) < 30 || int(input.ttl) > 86400)",
+          "error": "'The time to live is 1 (automatic) or between 30 and 86400 seconds.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/dns_records'",
+          "json": "compact({'type': text(input.type).upperAscii(), 'name': input.name, 'content': text(input.content), 'ttl': int(input.ttl), 'proxied': input.proxied == true, 'priority': input.priority, 'comment': input.comment})"
+        }
+      ],
+      "output": "cel.bind(x, r.create.body.result, {'id': x.id, 'zone_id': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'created': true})",
+      "preview": {
+        "target": "text(input.type).upperAscii() + ' ' + text(input.name)",
+        "rows": "[{'field': 'Content', 'after': text(input.content)}, {'field': 'Proxied by Cloudflare', 'after': input.proxied == true ? 'yes' : 'no'}, {'field': 'Time to live', 'after': int(input.ttl) == 1 ? 'automatic' : string(input.ttl) + ' seconds'}]"
+      },
+      "undo": "delete_dns_record",
+      "undo_note": "Remove it with Delete a DNS record, using the id this action returned."
+    },
+    "update_dns_record": {
+      "title": "Change a DNS record",
+      "description": "Changes a DNS record: only the values given are changed, the rest stay as they are. Shows the old and new values first.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "record_id": {
+            "type": "string",
+            "description": "the record's id, as list_dns_records gives it"
+          },
+          "type": {
+            "type": "string",
+            "description": "the record type, such as A, AAAA, CNAME, MX or TXT"
+          },
+          "name": {
+            "type": "string",
+            "description": "the record's name, such as www.example.org or www"
+          },
+          "content": {
+            "type": "string",
+            "description": "what the record points to: an address for A and AAAA, a host name for CNAME and MX, the text for TXT"
+          },
+          "ttl": {
+            "type": "integer",
+            "description": "seconds a record may be cached; 1 means automatic"
+          },
+          "proxied": {
+            "type": "boolean",
+            "description": "true to send traffic through Cloudflare, only for A, AAAA and CNAME records"
+          },
+          "priority": {
+            "type": "integer",
+            "description": "for MX records: the priority, lower numbers first"
+          },
+          "comment": {
+            "type": "string",
+            "description": "a note shown beside the record"
+          }
+        },
+        "required": [
+          "zone",
+          "record_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "proxied": {
+            "type": "boolean"
+          },
+          "ttl": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "type": null,
+        "name": null,
+        "content": null,
+        "ttl": null,
+        "proxied": null,
+        "priority": null,
+        "comment": null
+      },
+      "require": [
+        "zone",
+        "record_id"
+      ],
+      "checks": [
+        {
+          "if": "input.type == null && input.name == null && input.content == null && input.ttl == null && input.proxied == null && input.priority == null && input.comment == null",
+          "error": "'Give at least one value to change: type, name, content, ttl, proxied, priority or comment.'"
+        },
+        {
+          "if": "input.ttl != null && int(input.ttl) != 1 && (int(input.ttl) < 30 || int(input.ttl) > 86400)",
+          "error": "'The time to live is 1 (automatic) or between 30 and 86400 seconds.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "patch",
+          "method": "PATCH",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/dns_records/' + seg(text(input.record_id))",
+          "json": "compact({'type': input.type != null ? dyn(text(input.type).upperAscii()) : null, 'name': input.name, 'content': input.content != null ? dyn(text(input.content)) : null, 'ttl': input.ttl != null ? dyn(int(input.ttl)) : null, 'proxied': input.proxied, 'priority': input.priority, 'comment': input.comment})"
+        }
+      ],
+      "output": "cel.bind(x, r.patch.body.result, {'id': x.id, 'zone_id': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'updated': true})",
+      "preview": {
+        "read": "get_dns_record",
+        "input": "{'zone': input.zone, 'record_id': input.record_id}",
+        "target": "before == null ? text(input.record_id) : text(before.record.type) + ' ' + text(before.record.name)",
+        "rows": "(input.type != null ? [{'field': 'Type', 'before': before == null ? '' : text(get(before.record, 'type')), 'after': text(input.type)}] : []) + (input.name != null ? [{'field': 'Name', 'before': before == null ? '' : text(get(before.record, 'name')), 'after': text(input.name)}] : []) + (input.content != null ? [{'field': 'Content', 'before': before == null ? '' : text(get(before.record, 'content')), 'after': text(input.content)}] : []) + (input.ttl != null ? [{'field': 'Time to live', 'before': before == null ? '' : (int(get(before.record, 'ttl', 1)) == 1 ? 'automatic' : string(get(before.record, 'ttl')) + ' seconds'), 'after': (int(input.ttl) == 1 ? 'automatic' : string(input.ttl) + ' seconds')}] : []) + (input.proxied != null ? [{'field': 'Proxied by Cloudflare', 'before': before == null ? '' : (get(before.record, 'proxied') == true ? 'yes' : 'no'), 'after': (input.proxied == true ? 'yes' : 'no')}] : []) + (input.priority != null ? [{'field': 'Priority', 'before': before == null ? '' : text(get(before.record, 'priority')), 'after': string(input.priority)}] : []) + (input.comment != null ? [{'field': 'Comment', 'before': before == null ? '' : text(get(before.record, 'comment')), 'after': text(input.comment)}] : [])"
+      },
+      "undo": false,
+      "undo_note": "Change it back with Change a DNS record, giving the old values shown in the approval."
+    },
+    "delete_dns_record": {
+      "title": "Delete a DNS record",
+      "description": "Deletes a DNS record and returns the values it had, so it can be added again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "record_id": {
+            "type": "string",
+            "description": "the record's id, as list_dns_records gives it"
+          }
+        },
+        "required": [
+          "zone",
+          "record_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "was": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "zone_id": {
+                "type": "string"
+              },
+              "zone": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "proxied": {
+                "type": "boolean"
+              },
+              "ttl": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "zone",
+        "record_id"
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/dns_records/' + seg(text(input.record_id))"
+        },
+        {
+          "name": "delete",
+          "method": "DELETE",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/dns_records/' + seg(text(input.record_id))"
+        }
+      ],
+      "output": "cel.bind(x, r.get.body.result, {'id': text(input.record_id), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'deleted': true, 'was': {'id': x.id, 'zone_id': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')}})",
+      "preview": {
+        "read": "get_dns_record",
+        "input": "{'zone': input.zone, 'record_id': input.record_id}",
+        "target": "before == null ? text(input.record_id) : text(before.record.type) + ' ' + text(before.record.name)",
+        "rows": "before == null ? [] : [{'field': 'Content', 'before': text(before.record.content), 'after': 'deleted'}]"
+      },
+      "undo": "create_dns_record",
+      "undo_note": "Add it again with Add a DNS record, using the values this action returned under was. A new record gets a new id."
+    },
+    "list_certificates": {
+      "title": "List certificates",
+      "description": "Lists the certificates Cloudflare issues for a domain: type, status, the host names they cover, who issued them and when they expire.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "page": {
+            "type": "integer",
+            "description": "the page to read, starting at 1"
+          }
+        },
+        "required": [
+          "zone"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "zone": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "hosts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "authority": {
+                  "type": "string"
+                },
+                "valid_days": {
+                  "type": "integer"
+                },
+                "expires": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "next_page": {
+            "type": "integer",
+            "description": "pass this as page to read the next page; empty when there are no more"
+          }
+        }
+      },
+      "defaults": {
+        "page": 1
+      },
+      "require": [
+        "zone"
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/ssl/certificate_packs'",
+          "query": {
+            "status": "'all'",
+            "per_page": "50",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(rows, objects(r.list.body.result), {'certificates': rows.map(p, {'id': p.id, 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'type': text(get(p, 'type')), 'status': text(get(p, 'status')), 'hosts': asList(get(p, 'hosts')), 'authority': text(get(p, 'certificate_authority')), 'valid_days': get(p, 'validity_days'), 'expires': cel.bind(cs, objects(get(p, 'certificates')), size(cs) > 0 ? text(get(cs[0], 'expires_on')) : '')}), 'count': size(rows), 'next_page': int(get(r.list.body, 'result_info.page', 1)) < int(get(r.list.body, 'result_info.total_pages', 1)) ? dyn(int(input.page) + 1) : null})"
+    },
+    "purge_cache": {
+      "title": "Clear cached pages",
+      "description": "Clears Cloudflare's cached copies of up to 100 addresses, so visitors get the current version. Each address is a full URL such as https://www.example.org/pricing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the full addresses to clear, at most 100; always give them"
+          }
+        },
+        "required": [
+          "zone"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "purged": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "zone"
+      ],
+      "checks": [
+        {
+          "if": "size(asList(input.urls)) == 0",
+          "error": "'Give at least one address to clear.'"
+        },
+        {
+          "if": "size(asList(input.urls)) > 100",
+          "error": "'Cloudflare clears at most 100 addresses at a time.'"
+        },
+        {
+          "if": "asList(input.urls).exists(u, !text(u).matches('^https?://'))",
+          "error": "'Each address starts with https:// or http://, such as https://www.example.org/pricing.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "purge",
+          "method": "POST",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/purge_cache'",
+          "json": "{'files': asList(input.urls)}"
+        }
+      ],
+      "output": "{'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'purged': size(asList(input.urls)), 'id': text(get(r.purge.body, 'result.id'))}",
+      "preview": {
+        "target": "text(input.zone)",
+        "rows": "[{'field': 'Addresses', 'after': asList(input.urls).join(', ')}]"
+      },
+      "undo": false,
+      "undo_note": "Nothing to undo: the cached copies fill up again the next time a visitor asks for the page."
+    },
+    "purge_everything": {
+      "title": "Clear the whole cache",
+      "description": "Clears everything Cloudflare has cached for a domain. Until it fills up again, every visit goes to the website's own server, which can slow the site down. Always waits for a person's approval.",
+      "always_approve": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          }
+        },
+        "required": [
+          "zone"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "purged_everything": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "zone"
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "purge",
+          "method": "POST",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/purge_cache'",
+          "json": "{'purge_everything': true}"
+        }
+      ],
+      "output": "{'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'purged_everything': true, 'id': text(get(r.purge.body, 'result.id'))}",
+      "preview": {
+        "target": "text(input.zone)",
+        "rows": "[{'field': 'Cache', 'after': 'cleared completely'}]"
+      },
+      "undo": false,
+      "undo_note": "Nothing to undo: the cache fills up again as visitors come."
+    },
+    "firewall_events": {
+      "title": "Show firewall events",
+      "description": "Lists what Cloudflare's firewall did to requests to a domain, newest first: the action (such as block or challenge), which feature decided, the page asked for, the country and the visitor's address. By default the last 24 hours; availability and the longest range depend on the plan.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "since": {
+            "type": "string",
+            "description": "only events after this: a day such as 2026-12-01, or a time with its time zone such as 2026-12-01T09:00:00Z; the last 24 hours by default"
+          },
+          "until": {
+            "type": "string",
+            "description": "only events before this, written like since"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "the most events to return, up to 1000; 50 by default"
+          }
+        },
+        "required": [
+          "zone"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "time": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "host": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string"
+                },
+                "client_ip": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "asn": {
+                  "type": "string"
+                },
+                "user_agent": {
+                  "type": "string"
+                },
+                "ray": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "defaults": {
+        "since": null,
+        "until": null,
+        "limit": 50
+      },
+      "require": [
+        "zone"
+      ],
+      "checks": [
+        {
+          "if": "(present(input.since) && !text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))?$')) || (present(input.until) && !text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))?$'))",
+          "error": "'Give since and until as a day, such as 2026-12-01, or a time with its time zone, such as 2026-12-01T09:00:00Z.'"
+        },
+        {
+          "if": "int(input.limit) < 1 || int(input.limit) > 1000",
+          "error": "'limit is between 1 and 1000.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "clock",
+          "when": "!present(input.since)",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!present(input.since) && size(text(get(r.clock.headers, 'date')).split(' ')) < 5",
+              "error": "'Cloudflare did not say what time it is: give since, such as 2026-12-01.'"
+            }
+          ]
+        },
+        {
+          "name": "q",
+          "method": "POST",
+          "path": "'/graphql'",
+          "json": "{'query': 'query FirewallEvents($zoneTag: string, $filter: FirewallEventsAdaptiveFilter_InputObject) { viewer { zones(filter: {zoneTag: $zoneTag}) { firewallEventsAdaptive(filter: $filter, limit: ' + string(int(input.limit)) + ', orderBy: [datetime_DESC]) { action clientAsn clientCountryName clientIP clientRequestHTTPHost clientRequestPath clientRequestQuery datetime source ruleId rayName userAgent } } } }', 'variables': {'zoneTag': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'filter': compact({'datetime_geq': present(input.since) ? (size(text(input.since)) == 10 ? text(input.since) + 'T00:00:00Z' : text(input.since)) : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), string(timestamp(p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z') - duration('24h'))), 'datetime_leq': present(input.until) ? dyn((size(text(input.until)) == 10 ? text(input.until) + 'T00:00:00Z' : text(input.until))) : null})}}",
+          "after": [
+            {
+              "if": "type(get(r.q.body, 'errors')) == list && size(asList(get(r.q.body, 'errors'))) > 0",
+              "error": "'Cloudflare said: ' + text(get(objects(r.q.body.errors)[0], 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(zs, objects(get(r.q.body, 'data.viewer.zones')), cel.bind(rows, size(zs) > 0 ? objects(get(zs[0], 'firewallEventsAdaptive')) : [], {'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'events': rows.map(e, {'time': get(e, 'datetime'), 'action': get(e, 'action'), 'source': get(e, 'source'), 'rule': get(e, 'ruleId'), 'host': get(e, 'clientRequestHTTPHost'), 'path': get(e, 'clientRequestPath'), 'query': get(e, 'clientRequestQuery'), 'client_ip': get(e, 'clientIP'), 'country': get(e, 'clientCountryName'), 'asn': get(e, 'clientAsn'), 'user_agent': get(e, 'userAgent'), 'ray': get(e, 'rayName')}), 'count': size(rows)}))"
+    },
+    "get_security_level": {
+      "title": "Show the security level",
+      "description": "Shows a domain's security level: off, essentially_off, low, medium, high or under_attack.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          }
+        },
+        "required": [
+          "zone"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "editable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "zone"
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/settings/security_level'"
+        }
+      ],
+      "output": "{'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'level': r.get.body.result.value, 'editable': get(r.get.body, 'result.editable') != false}"
+    },
+    "set_security_level": {
+      "title": "Set the security level",
+      "description": "Sets how strictly Cloudflare challenges visitors: essentially_off, low, medium (the usual), high or under_attack, which shows every visitor a check page and is meant for an attack in progress. off is only for some plans. Returns the level it was before.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "the domain, such as example.org, or its zone id as list_domains gives it"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "off",
+              "essentially_off",
+              "low",
+              "medium",
+              "high",
+              "under_attack"
+            ],
+            "description": "the new level"
+          }
+        },
+        "required": [
+          "zone",
+          "level"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "zone",
+        "level"
+      ],
+      "checks": [
+        {
+          "if": "!(text(input.level) in ['off', 'essentially_off', 'low', 'medium', 'high', 'under_attack'])",
+          "error": "'The level is off, essentially_off, low, medium, high or under_attack.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "zone",
+          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "name": "text(input.zone)",
+            "per_page": "5"
+          },
+          "after": [
+            {
+              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/settings/security_level'"
+        },
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/settings/security_level'",
+          "json": "{'value': text(input.level)}"
+        }
+      ],
+      "output": "{'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'level': r.set.body.result.value, 'previous': r.get.body.result.value}",
+      "preview": {
+        "read": "get_security_level",
+        "input": "{'zone': input.zone}",
+        "target": "text(input.zone)",
+        "rows": "[{'field': 'Security level', 'before': before == null ? '' : text(before.level), 'after': text(input.level)}]"
+      },
+      "undo": false,
+      "undo_note": "Set the level back with Set the security level, giving the previous level this action returned."
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.api_token)",
+      "error": "'A Cloudflare connection needs an API token.'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.api_url, 'https://api.cloudflare.com/client/v4'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "retry": {
+    "status": [
+      429,
+      503
+    ],
+    "max_retries": 3,
+    "backoff_s": 2,
+    "max_wait_s": 60
+  },
+  "auth": [
+    {
+      "type": "header",
+      "header": "Authorization",
+      "value": "'Bearer ' + text(conn.api_token)"
+    }
+  ],
+  "error_message": "cel.bind(es, get(body, 'errors'), type(es) == list && size(es) > 0 ? text(get(objects(es)[0], 'message')) : '')",
+  "test": {
+    "requests": [
+      {
+        "name": "zones",
+        "method": "GET",
+        "path": "'/zones'",
+        "query": {
+          "per_page": "5"
+        }
+      }
+    ],
+    "output": "{'ok': true, 'domains_seen': int(get(r.zones.body, 'result_info.total_count', 0))}"
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "domain",
+        "label": "Domains",
+        "action": "list_domains",
+        "rows": "out.domains",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "row.name",
+          "state": "row.status",
+          "open": "row.status != 'active'",
+          "created": "row.created",
+          "updated": "row.modified"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Plan",
+            "value": "row.plan"
+          }
+        ]
+      },
+      {
+        "kind": "dns_record",
+        "label": "DNS records",
+        "action": "list_dns_records",
+        "input": {
+          "max": "1000"
+        },
+        "rows": "out.records",
+        "fields": {
+          "id": "row.id",
+          "title": "row.type + ' ' + row.name"
+        },
+        "facts": [
+          {
+            "label": "Type",
+            "value": "row.type"
+          },
+          {
+            "label": "Content",
+            "value": "text(row.content)"
+          },
+          {
+            "label": "Proxied",
+            "value": "row.proxied ? 'yes' : 'no'"
+          }
+        ],
+        "links": [
+          {
+            "label": "Domain",
+            "kind": "domain",
+            "value": "row.zone_id"
+          }
+        ]
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "key": "domains_status",
+      "title": "See my domains and their status",
+      "request": "In {system}, list my domains with their status, plan and name servers, and point out any that are not active.",
+      "actions": [
+        "list_domains"
+      ]
+    },
+    {
+      "key": "records_of",
+      "title": "List the records of a domain",
+      "request": "In {system}, list the DNS records of example.org. Don't change anything.",
+      "actions": [
+        "list_dns_records"
+      ]
+    },
+    {
+      "key": "add_record",
+      "title": "Point a name at a server",
+      "request": "In {system}, add an A record that points www.example.org to 203.0.113.10, proxied through Cloudflare.",
+      "actions": [
+        "create_dns_record"
+      ]
+    },
+    {
+      "key": "unproxied",
+      "title": "Find records that are not proxied",
+      "request": "In {system}, list the A and CNAME records of every domain that are not proxied through Cloudflare. Don't change anything.",
+      "actions": [
+        "list_dns_records"
+      ]
+    },
+    {
+      "key": "expiring_certificates",
+      "title": "Check certificates before they expire",
+      "request": "In {system}, list the certificates of example.org with their status and expiry date, and say which expire within 30 days.",
+      "actions": [
+        "list_certificates"
+      ]
+    },
+    {
+      "key": "clear_page",
+      "title": "Clear the cached copy of a page",
+      "request": "In {system}, clear the cached copy of https://www.example.org/pricing.",
+      "actions": [
+        "purge_cache"
+      ]
+    },
+    {
+      "key": "firewall_day",
+      "title": "See what the firewall stopped today",
+      "request": "In {system}, show what the firewall blocked or challenged on example.org in the last 24 hours, and which countries and pages it came from.",
+      "actions": [
+        "firewall_events"
+      ]
+    },
+    {
+      "key": "under_attack",
+      "title": "Turn on Under Attack mode",
+      "request": "In {system}, set the security level of example.org to under_attack.",
+      "actions": [
+        "set_security_level"
+      ]
+    }
+  ],
+  "translations": {
+    "ro": {
+      "Domains": "Domenii",
+      "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.": "Vezi domeniile, înregistrările DNS și certificatele din Cloudflare, schimbă înregistrări DNS, golește memoria cache și citește evenimentele firewall-ului.",
+      "API token": "Token API",
+      "A Cloudflare API token that may read your domains and, for the actions you want, change DNS records, clear the cache and change settings.": "Un token API Cloudflare care poate citi domeniile tale și, pentru acțiunile dorite, poate schimba înregistrări DNS, goli memoria cache și modifica setări.",
+      "Profile → API Tokens → Create Token → Create Custom Token": "Profil → Tokenuri API → Creează token → Creează token personalizat",
+      "paste the token here": "lipește tokenul aici",
+      "Open API Tokens in Cloudflare": "Deschide Tokenurile API în Cloudflare",
+      "API address": "Adresa API",
+      "Only when Cloudflare gives you another API address. Leave as it is otherwise.": "Doar dacă Cloudflare îți dă o altă adresă API. Altfel, las-o așa cum este.",
+      "https://api.cloudflare.com/client/v4": "https://api.cloudflare.com/client/v4",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepte un răspuns înainte să renunțe, în secunde.",
+      "Sign in to Cloudflare and open My Profile → API Tokens.": "Autentifică-te în Cloudflare și deschide Profilul meu → Tokenuri API.",
+      "Click Create Token, then Get started next to Create Custom Token. Type incentru as the token name.": "Apasă Creează token, apoi Începe lângă Creează token personalizat. Scrie incentru ca nume al tokenului.",
+      "Under Permissions add these, one row each: Zone → Zone → Read, Zone → DNS → Edit, Zone → SSL and Certificates → Read, Zone → Cache Purge → Purge, Zone → Analytics → Read and Zone → Zone Settings → Edit. Leave out the ones you do not want your AI to use: DNS → Edit lets it change DNS records, Zone Settings → Edit lets it change the security level.": "La Permisiuni adaugă acestea, câte un rând: Zonă → Zonă → Citire, Zonă → DNS → Editare, Zonă → SSL și certificate → Citire, Zonă → Golire cache → Golire, Zonă → Analiză → Citire și Zonă → Setări zonă → Editare. Lasă deoparte ce nu vrei să folosească AI-ul tău: DNS → Editare îi permite să schimbe înregistrări DNS, Setări zonă → Editare îi permite să schimbe nivelul de securitate.",
+      "Under Zone Resources choose Include → All zones, or only the domains your AI may work with.": "La Resurse zonă alege Include → Toate zonele sau doar domeniile cu care are voie să lucreze AI-ul tău.",
+      "Click Continue to summary, then Create Token, copy the token and paste it here. Cloudflare shows it only once.": "Apasă Continuă la rezumat, apoi Creează token, copiază tokenul și lipește-l aici. Cloudflare îl arată o singură dată.",
+      "Cloudflare did not accept the token, or the token may not do this.": "Cloudflare nu a acceptat tokenul sau tokenul nu are voie să facă asta.",
+      "Check that you pasted the whole token. If it is right, open My Profile → API Tokens, edit the token and make sure it has the permission this needs (DNS → Edit for DNS records, Cache Purge → Purge for clearing the cache, Analytics → Read for firewall events) and includes the domain.": "Verifică dacă ai lipit tot tokenul. Dacă este corect, deschide Profilul meu → Tokenuri API, editează tokenul și asigură-te că are permisiunea necesară (DNS → Editare pentru înregistrări DNS, Golire cache → Golire pentru golirea memoriei cache, Analiză → Citire pentru evenimentele firewall-ului) și că include domeniul.",
+      "The API token is missing.": "Tokenul API lipsește.",
+      "Create an API token under My Profile → API Tokens and paste it here.": "Creează un token API la Profilul meu → Tokenuri API și lipește-l aici.",
+      "Cloudflare has no such domain or record.": "Cloudflare nu are un astfel de domeniu sau o astfel de înregistrare.",
+      "Check the domain name, and that the token's Zone Resources include it. A list of your domains shows the ones the token can see.": "Verifică numele domeniului și dacă Resursele zonă ale tokenului îl includ. O listă a domeniilor tale le arată pe cele pe care tokenul le poate vedea.",
+      "Cloudflare is asking for fewer requests.": "Cloudflare cere mai puține cereri.",
+      "Wait a few minutes and try again.": "Așteaptă câteva minute și încearcă din nou.",
+      "See my domains and their status": "Vezi domeniile mele și starea lor",
+      "In {system}, list my domains with their status, plan and name servers, and point out any that are not active.": "În {system}, listează domeniile mele cu starea, planul și serverele de nume și arată-le pe cele care nu sunt active.",
+      "List the records of a domain": "Listează înregistrările unui domeniu",
+      "In {system}, list the DNS records of example.org. Don't change anything.": "În {system}, listează înregistrările DNS ale domeniului example.org. Nu schimba nimic.",
+      "Point a name at a server": "Îndreaptă un nume spre un server",
+      "In {system}, add an A record that points www.example.org to 203.0.113.10, proxied through Cloudflare.": "În {system}, adaugă o înregistrare A care îndreaptă www.example.org către 203.0.113.10, trecută prin Cloudflare.",
+      "Find records that are not proxied": "Găsește înregistrările care nu trec prin Cloudflare",
+      "In {system}, list the A and CNAME records of every domain that are not proxied through Cloudflare. Don't change anything.": "În {system}, listează înregistrările A și CNAME din toate domeniile care nu trec prin Cloudflare. Nu schimba nimic.",
+      "Check certificates before they expire": "Verifică certificatele înainte să expire",
+      "In {system}, list the certificates of example.org with their status and expiry date, and say which expire within 30 days.": "În {system}, listează certificatele domeniului example.org cu starea și data expirării și spune-mi care expiră în 30 de zile.",
+      "Clear the cached copy of a page": "Golește copia păstrată a unei pagini",
+      "In {system}, clear the cached copy of https://www.example.org/pricing.": "În {system}, golește copia păstrată în memoria cache a paginii https://www.example.org/pricing.",
+      "See what the firewall stopped today": "Vezi ce a oprit firewall-ul astăzi",
+      "In {system}, show what the firewall blocked or challenged on example.org in the last 24 hours, and which countries and pages it came from.": "În {system}, arată ce a blocat sau a provocat firewall-ul pe example.org în ultimele 24 de ore și din ce țări și pagini au venit cererile.",
+      "Turn on Under Attack mode": "Pornește modul Under Attack",
+      "In {system}, set the security level of example.org to under_attack.": "În {system}, setează nivelul de securitate al domeniului example.org la under_attack.",
+      "Add a DNS record": "Adaugă o înregistrare DNS",
+      "Remove it with Delete a DNS record, using the id this action returned.": "Șterge-o cu Șterge o înregistrare DNS, folosind id-ul returnat de această acțiune.",
+      "Content": "Conținut",
+      "Proxied by Cloudflare": "Trecută prin Cloudflare",
+      "yes": "da",
+      "no": "nu",
+      "Time to live": "Timp de viață",
+      "automatic": "automat",
+      "Delete a DNS record": "Șterge o înregistrare DNS",
+      "Add it again with Add a DNS record, using the values this action returned under was. A new record gets a new id.": "Adaug-o la loc cu Adaugă o înregistrare DNS, folosind valorile returnate de această acțiune la was. O înregistrare nouă primește un id nou.",
+      "deleted": "ștearsă",
+      "Show firewall events": "Arată evenimentele firewall-ului",
+      "Show a DNS record": "Arată o înregistrare DNS",
+      "Show the security level": "Arată nivelul de securitate",
+      "List certificates": "Listează certificatele",
+      "List DNS records": "Listează înregistrările DNS",
+      "List domains": "Listează domeniile",
+      "Clear cached pages": "Golește paginile păstrate",
+      "Nothing to undo: the cached copies fill up again the next time a visitor asks for the page.": "Nu e nimic de anulat: copiile din memoria cache se umplu din nou data viitoare când un vizitator cere pagina.",
+      "Addresses": "Adrese",
+      "Clear the whole cache": "Golește toată memoria cache",
+      "Nothing to undo: the cache fills up again as visitors come.": "Nu e nimic de anulat: memoria cache se umple din nou pe măsură ce vin vizitatori.",
+      "Cache": "Memoria cache",
+      "cleared completely": "golită complet",
+      "Set the security level": "Setează nivelul de securitate",
+      "Set the level back with Set the security level, giving the previous level this action returned.": "Pune nivelul înapoi cu Setează nivelul de securitate, dând nivelul anterior returnat de această acțiune.",
+      "Security level": "Nivel de securitate",
+      "Change a DNS record": "Schimbă o înregistrare DNS",
+      "Change it back with Change a DNS record, giving the old values shown in the approval.": "Schimb-o înapoi cu Schimbă o înregistrare DNS, dând valorile vechi arătate la aprobare.",
+      "Type": "Tip",
+      "Name": "Nume",
+      "Priority": "Prioritate",
+      "Comment": "Comentariu",
+      "Status": "Stare",
+      "Plan": "Plan",
+      "DNS records": "Înregistrări DNS",
+      "Proxied": "Trecută prin Cloudflare",
+      "Domain": "Domeniu"
+    }
+  }
+}
