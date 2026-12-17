@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -2157,17 +2157,153 @@
       "title": "Find spam accounts",
       "request": "In {system}, list the subscribers who signed up in the last 30 days and tell me which look like spam accounts. Don't remove anyone yet. If their usernames and emails are only placeholders, tell me that choosing Sign-ups: Hidden, with hints in incentru's privacy settings lets you see whether they use throwaway mail or random-looking usernames.",
       "actions": [
-        "find_users"
+        "find_users",
+        "remove_user"
+      ],
+      "description": "List the subscribers who signed up in a period and, if you choose, remove them.",
+      "family": "website",
+      "inputs": [
+        {
+          "key": "when",
+          "label": "When they signed up",
+          "type": "period",
+          "default": "last_30_days"
+        },
+        {
+          "key": "contains",
+          "label": "Username or email contains",
+          "help": "Leave it empty to list everyone who signed up in that period.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the subscribers who signed up",
+          "action": "find_users",
+          "input": {
+            "role": "'subscriber'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Subscribers who signed up",
+            "rows": "out.users.filter(u, u.registered >= input.when.from && (input.contains == '' || u.email.contains(input.contains) || u.username.contains(input.contains)))",
+            "columns": [
+              {
+                "label": "Username",
+                "value": "row.username"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Signed up",
+                "value": "row.registered"
+              }
+            ]
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove these accounts",
+          "action": "remove_user",
+          "optional": true,
+          "off": true,
+          "when": "steps.find.ok",
+          "each": "steps.find.out.users.filter(u, u.registered >= input.when.from && (input.contains == '' || u.email.contains(input.contains) || u.username.contains(input.contains)))",
+          "input": {
+            "user_id": "item.user_id",
+            "delete_their_content": "true"
+          }
+        }
       ]
     },
     {
       "key": "moderate_comments",
-      "title": "Moderate today's comments",
+      "title": "Moderate comments waiting for approval",
       "request": "In {system}, show me today's comments that are waiting for approval. Approve the genuine ones and mark the obvious spam as spam.",
       "actions": [
         "list_comments",
         "approve_comment",
         "spam_comment"
+      ],
+      "description": "Approve the comments waiting for approval, or mark them as spam.",
+      "family": "website",
+      "inputs": [
+        {
+          "key": "what",
+          "label": "What to do with them",
+          "type": "choice",
+          "default": "spam",
+          "options": [
+            {
+              "value": "spam",
+              "label": "Mark them as spam"
+            },
+            {
+              "value": "approve",
+              "label": "Approve them"
+            }
+          ]
+        },
+        {
+          "key": "contains",
+          "label": "Only comments that contain",
+          "help": "Words in the comment or the writer's name or email. Leave it empty for every waiting comment.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the comments waiting for approval",
+          "action": "list_comments",
+          "input": {
+            "status": "'hold'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Comments waiting for approval",
+            "rows": "out.comments.filter(c, input.contains == '' || c.comment_text.contains(input.contains) || c.author_name.contains(input.contains) || c.author_email.contains(input.contains))",
+            "columns": [
+              {
+                "label": "Written by",
+                "value": "row.author_name"
+              },
+              {
+                "label": "Comment",
+                "value": "row.comment_text"
+              },
+              {
+                "label": "Date",
+                "value": "row.date"
+              }
+            ]
+          }
+        },
+        {
+          "key": "spam",
+          "title": "Mark them as spam",
+          "action": "spam_comment",
+          "optional": true,
+          "when": "input.what == 'spam' && steps.find.ok",
+          "each": "steps.find.out.comments.filter(c, input.contains == '' || c.comment_text.contains(input.contains) || c.author_name.contains(input.contains) || c.author_email.contains(input.contains))",
+          "input": {
+            "comment_id": "item.comment_id"
+          }
+        },
+        {
+          "key": "approve",
+          "title": "Approve them",
+          "action": "approve_comment",
+          "optional": true,
+          "when": "input.what == 'approve' && steps.find.ok",
+          "each": "steps.find.out.comments.filter(c, input.contains == '' || c.comment_text.contains(input.contains) || c.author_name.contains(input.contains) || c.author_email.contains(input.contains))",
+          "input": {
+            "comment_id": "item.comment_id"
+          }
+        }
       ]
     },
     {
@@ -2197,11 +2333,67 @@
     },
     {
       "key": "make_editor",
-      "title": "Give someone editor rights",
+      "title": "Change what someone can do",
       "request": "In {system}, make Jordan Example an editor.",
       "actions": [
         "find_users",
         "change_role"
+      ],
+      "description": "Give a person a new role on the website, such as editor or author.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose role",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "role",
+          "label": "New role",
+          "type": "choice",
+          "default": "editor",
+          "options": [
+            {
+              "value": "administrator",
+              "label": "Administrator: can change everything"
+            },
+            {
+              "value": "editor",
+              "label": "Editor: can publish and change anyone's posts and pages"
+            },
+            {
+              "value": "author",
+              "label": "Author: can publish their own posts"
+            },
+            {
+              "value": "contributor",
+              "label": "Contributor: can write posts but not publish them"
+            },
+            {
+              "value": "subscriber",
+              "label": "Subscriber: can only read and keep a profile"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "key": "role",
+          "title": "Give them the new role",
+          "action": "change_role",
+          "input": {
+            "user_id": "int(input.person.id)",
+            "role": "input.role"
+          },
+          "undo": {
+            "action": "change_role",
+            "input": {
+              "user_id": "input.user_id",
+              "role": "size(before.roles) > 0 ? before.roles[0] : 'subscriber'"
+            }
+          }
+        }
       ]
     },
     {
@@ -2211,6 +2403,34 @@
       "actions": [
         "find_users",
         "reset_password"
+      ],
+      "description": "Give a person's website account a new password.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "set",
+          "title": "Set the new password",
+          "action": "reset_password",
+          "input": {
+            "user_id": "int(input.person.id)",
+            "password": "input.password"
+          }
+        }
       ]
     },
     {
@@ -2220,6 +2440,130 @@
       "actions": [
         "find_users",
         "remove_user"
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Take away their access to the website",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "role",
+          "title": "Take away their editing rights",
+          "action": "change_role",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "int(input.person.id)",
+            "role": "'subscriber'"
+          },
+          "undo": {
+            "action": "change_role",
+            "input": {
+              "user_id": "input.user_id",
+              "role": "size(before.roles) > 0 ? before.roles[0] : 'subscriber'"
+            }
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove the account and pass on their posts",
+          "action": "remove_user",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found && input.successor.found",
+          "input": {
+            "user_id": "int(input.person.id)",
+            "reassign_to": "int(input.successor.id)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "publish_page",
+      "title": "Publish a page",
+      "description": "Put a draft or hidden page on the website.",
+      "family": "website",
+      "inputs": [
+        {
+          "key": "page",
+          "label": "Which page",
+          "type": "page",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "publish",
+          "title": "Publish the page",
+          "action": "update_post",
+          "input": {
+            "post_id": "int(input.page.id)",
+            "type": "'page'",
+            "status": "'publish'"
+          },
+          "expect": "out.status == 'publish'",
+          "undo": {
+            "action": "update_post",
+            "input": {
+              "post_id": "input.post_id",
+              "type": "'page'",
+              "status": "before.status"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "hide_page",
+      "title": "Hide a page",
+      "description": "Take a page off the website and keep it as a draft, so you can publish it again later.",
+      "family": "website",
+      "inputs": [
+        {
+          "key": "page",
+          "label": "Which page",
+          "type": "page",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "hide",
+          "title": "Turn the page back into a draft",
+          "action": "update_post",
+          "input": {
+            "post_id": "int(input.page.id)",
+            "type": "'page'",
+            "status": "'draft'"
+          },
+          "expect": "out.status == 'draft'",
+          "undo": {
+            "action": "update_post",
+            "input": {
+              "post_id": "input.post_id",
+              "type": "'page'",
+              "status": "before.status"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "announcement",
+      "title": "Put the announcement on the website",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "draft",
+          "title": "Write it as a draft post",
+          "action": "create_draft",
+          "optional": true,
+          "off": true,
+          "input": {
+            "title": "input.title != '' ? input.title : 'Announcement'",
+            "content": "input.message"
+          }
+        }
       ]
     }
   ],
@@ -2263,7 +2607,6 @@
       "How your AI reads the usernames and email addresses of the people with an account on your site. Choose Hidden, with hints to help it spot spam sign-ups: it still sees neither, only whether an address is at a throwaway mail provider and whether a username looks random.": "Cum citește AI-ul tău numele de utilizator și adresele de e-mail ale persoanelor care au un cont pe site-ul tău. Alege Ascuns, cu indicii ca să-l ajuți să recunoască înscrierile de spam: tot nu vede niciuna dintre ele, doar dacă o adresă este la un furnizor de e-mail de unică folosință și dacă un nume de utilizator pare aleatoriu.",
       "Find spam accounts": "Găsește conturi de spam",
       "In {system}, list the subscribers who signed up in the last 30 days and tell me which look like spam accounts. Don't remove anyone yet. If their usernames and emails are only placeholders, tell me that choosing Sign-ups: Hidden, with hints in incentru's privacy settings lets you see whether they use throwaway mail or random-looking usernames.": "În {system}, listează abonații care s-au înscris în ultimele 30 de zile și spune-mi care par conturi de spam. Nu elimina pe nimeni deocamdată. Dacă numele de utilizator și e-mailurile sunt doar substituenți, spune-mi că alegând Înscrieri: Ascuns, cu indicii în setările de confidențialitate ale incentru poți vedea dacă folosesc e-mail de unică folosință sau nume de utilizator aleatorii.",
-      "Moderate today's comments": "Moderează comentariile de azi",
       "In {system}, show me today's comments that are waiting for approval. Approve the genuine ones and mark the obvious spam as spam.": "În {system}, arată-mi comentariile de azi care așteaptă aprobare. Aprobă-le pe cele autentice și marchează ca spam spamul evident.",
       "Check plugins and themes": "Verifică pluginurile și temele",
       "In {system}, list my plugins and themes with their versions, and tell me which are turned off and could be removed.": "În {system}, listează pluginurile și temele mele cu versiunile lor și spune-mi care sunt oprite și ar putea fi eliminate.",
@@ -2271,7 +2614,6 @@
       "In {system}, run the site health checks and explain in plain words anything that needs my attention.": "În {system}, rulează verificările de sănătate ale site-ului și explică în cuvinte simple tot ce necesită atenția mea.",
       "Draft a post": "Scrie o ciornă de articol",
       "In {system}, write a draft post announcing our new opening hours, Monday to Friday from 9 to 5. Leave it as a draft so I can review it.": "În {system}, scrie o ciornă de articol care anunță noul nostru program, de luni până vineri, între 9 și 5. Lasă-o ca ciornă, ca să o pot verifica.",
-      "Give someone editor rights": "Dă cuiva drepturi de editor",
       "In {system}, make Jordan Example an editor.": "În {system}, fă-l pe Jordan Example editor.",
       "Set a new password for someone": "Setează o parolă nouă pentru cineva",
       "In {system}, give Jordan Example's account a new temporary password and tell me what it is.": "În {system}, dă contului lui Jordan Example o parolă temporară nouă și spune-mi care este.",
@@ -2350,7 +2692,52 @@
       "Attached to": "Atașat la",
       "Plugins": "Pluginuri",
       "Version": "Versiune",
-      "Active": "Activ"
+      "Active": "Activ",
+      "List the subscribers who signed up in a period and, if you choose, remove them.": "Listează abonații care s-au înscris într-o perioadă și, dacă alegi, îi șterge.",
+      "When they signed up": "Când s-au înscris",
+      "Username or email contains": "Numele de utilizator sau e-mailul conține",
+      "Leave it empty to list everyone who signed up in that period.": "Lasă gol ca să vezi pe toți cei care s-au înscris în acea perioadă.",
+      "Find the subscribers who signed up": "Găsește abonații care s-au înscris",
+      "Subscribers who signed up": "Abonați care s-au înscris",
+      "Username": "Nume de utilizator",
+      "Signed up": "Înscris pe",
+      "Remove these accounts": "Șterge aceste conturi",
+      "Moderate comments waiting for approval": "Moderează comentariile care așteaptă aprobare",
+      "Approve the comments waiting for approval, or mark them as spam.": "Aprobă comentariile care așteaptă aprobare sau marchează-le ca spam.",
+      "What to do with them": "Ce să faci cu ele",
+      "Mark them as spam": "Marchează-le ca spam",
+      "Approve them": "Aprobă-le",
+      "Only comments that contain": "Doar comentariile care conțin",
+      "Words in the comment or the writer's name or email. Leave it empty for every waiting comment.": "Cuvinte din comentariu sau din numele ori e-mailul celui care l-a scris. Lasă gol pentru toate comentariile care așteaptă.",
+      "Find the comments waiting for approval": "Găsește comentariile care așteaptă aprobare",
+      "Comments waiting for approval": "Comentarii care așteaptă aprobare",
+      "Change what someone can do": "Schimbă ce poate face cineva",
+      "Give a person a new role on the website, such as editor or author.": "Dă unei persoane un rol nou pe site, de exemplu editor sau autor.",
+      "Whose role": "Rolul cui",
+      "New role": "Rolul nou",
+      "Administrator: can change everything": "Administrator: poate schimba orice",
+      "Editor: can publish and change anyone's posts and pages": "Editor: poate publica și schimba articolele și paginile oricui",
+      "Author: can publish their own posts": "Autor: își poate publica propriile articole",
+      "Contributor: can write posts but not publish them": "Colaborator: poate scrie articole, dar nu le poate publica",
+      "Subscriber: can only read and keep a profile": "Abonat: poate doar să citească și să-și păstreze profilul",
+      "Give them the new role": "Dă-i rolul nou",
+      "Give a person's website account a new password.": "Setează o parolă nouă pentru contul de pe site al unei persoane.",
+      "Whose account": "Contul cui",
+      "New password": "Parola nouă",
+      "Give it to them in person or by phone, never by email.": "Dă-i-o personal sau la telefon, niciodată prin e-mail.",
+      "Set the new password": "Setează parola nouă",
+      "Take away their access to the website": "Ia-i accesul la site",
+      "Take away their editing rights": "Ia-i dreptul de a modifica site-ul",
+      "Remove the account and pass on their posts": "Șterge contul și predă-i articolele",
+      "Publish a page": "Publică o pagină",
+      "Put a draft or hidden page on the website.": "Pune pe site o pagină ciornă sau ascunsă.",
+      "Which page": "Ce pagină",
+      "Publish the page": "Publică pagina",
+      "Hide a page": "Ascunde o pagină",
+      "Take a page off the website and keep it as a draft, so you can publish it again later.": "Scoate o pagină de pe site și păstreaz-o ca ciornă, ca s-o poți publica din nou mai târziu.",
+      "Turn the page back into a draft": "Transformă pagina înapoi în ciornă",
+      "Put the announcement on the website": "Pune anunțul pe site",
+      "Write it as a draft post": "Scrie-l ca articol ciornă"
     }
   },
   "index": {
