@@ -1,0 +1,24 @@
+{
+  "description": "Find warranties that end, audits that are due, licences and consumables that run low, and create assets",
+  "connection": {"base_url": "${SNIPEIT_URL}"},
+  "secrets": {"api_key": "${SNIPEIT_TOKEN}"},
+  "steps": [
+    {"action": "warranties_ending", "input": {"before": "2025-12-31"},
+     "expect": {"output": {"count": 1, "more": false, "/assets/0/asset_tag": "EX-0002", "/assets/0/warranty_expires": "2025-01-01", "/assets/0/purchase_date": "2024-01-01"}}},
+    {"action": "warranties_ending", "input": {"before": "2025-12-31", "after": "2025-01-02"}, "expect": {"output": {"count": 0}}},
+    {"action": "audits_due", "input": {}, "expect": {"output": {"count": 1, "/assets/0/asset_tag": "EX-0002", "/assets/0/audit": "overdue", "/assets/0/next_audit_date": "2020-01-01"}}},
+    {"action": "audits_due", "input": {"which": "due"}, "expect": {"output": {"count": 0}}},
+    {"action": "list_licences", "input": {}, "expect": {"output": {"count": 1, "/licences/0/licence": "Example Office", "/licences/0/seats": 5, "/licences/0/free": 5, "/licences/0/expires": "2030-06-30"}}},
+    {"action": "list_licences", "input": {"expires_before": "2030-06-30"}, "expect": {"output": {"count": 1}}},
+    {"action": "list_licences", "input": {"expires_before": "2030-06-29"}, "expect": {"output": {"count": 0}}},
+    {"action": "low_consumables", "input": {}, "expect": {"output": {"count": 1, "not_judged": 0, "/consumables/0/consumable": "Example Toner", "/consumables/0/remaining": 2, "/consumables/0/minimum": 5}}},
+    {"action": "list_models", "input": {"query": "Example Laptop"}, "expect": {"output": {"count": 1, "/models/0/model_id": "${SNIPEIT_MODEL_ID}", "/models/0/model": "Example Laptop 14"}}},
+    {"action": "list_status_labels", "input": {}, "expect": {"output": {"/labels/1/label": "Ready to Deploy", "/labels/1/status_id": "${SNIPEIT_STATUS_ID}", "/labels/1/type": "deployable"}}},
+    {"action": "create_assets",
+     "input": {"assets": [
+       {"asset_tag": "EX-${run}", "model_id": "${SNIPEIT_MODEL_ID}", "status_id": "${SNIPEIT_STATUS_ID}", "name": "Loan ${run}", "purchase_date": "2026-01-01", "warranty_months": 24},
+       {"asset_tag": "EX-0001", "model_id": "${SNIPEIT_MODEL_ID}", "status_id": "${SNIPEIT_STATUS_ID}"}]},
+     "expect": {"output": {"count": 1, "/created/0/asset_tag": "EX-${run}", "/failed/0/asset_tag": "EX-0001", "/failed/0/reason": "The asset tag must be unique."}}},
+    {"action": "warranties_ending", "input": {"before": "2028-01-01", "after": "2028-01-01"}, "expect": {"output": {"count": 1, "/assets/0/name": "Loan ${run}"}}}
+  ]
+}

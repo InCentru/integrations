@@ -4,7 +4,7 @@
   "language": 5,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -67,7 +67,8 @@
       "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.",
       "Sign in as that user, click the name at the top right and choose Manage API Keys.",
       "Click Create New Token, type incentru as the name and click Create.",
-      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address."
+      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.",
+      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets."
     ],
     "problems": {
       "denied": {
@@ -517,6 +518,451 @@
       "require": ["user_id"],
       "requests": [{"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/assets'"}],
       "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'user_id': input.user_id, 'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name')}), 'count': size(xs)})"
+    },
+    "warranties_ending": {
+      "title": "Find warranties that end soon",
+      "description": "Lists the assets whose warranty ends on or before a day, and on or after another when given, the soonest first, at most 500. Without after it includes warranties that have already ended. Assets without a warranty end date (no purchase date or warranty months) are not listed. It reads up to 10000 assets; more says that some were left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "before": {"type": "string", "description": "the last day, such as 2026-12-31"},
+          "after": {"type": "string", "description": "the first day, such as 2026-10-01; no lower limit when empty"}
+        },
+        "required": ["before"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {"type": "string"},
+                "asset_tag": {"type": "string"},
+                "name": {"type": "string"},
+                "model": {"type": "string"},
+                "assigned_to": {"type": "string"},
+                "warranty_expires": {"type": "string"},
+                "purchase_date": {"type": "string"}
+              }
+            }
+          },
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "name": "personal",
+        "model": "organisational",
+        "assigned_to": "personal",
+        "warranty_expires": "organisational",
+        "purchase_date": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"after": null},
+      "require": ["before"],
+      "checks": [
+        {
+          "if": "!text(input.before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give before as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "present(input.after) && !text(input.after).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give after as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/hardware'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "10000"}
+        }
+      ],
+      "output": "cel.bind(xs, r.list.items.filter(a, text(get(a, 'warranty_expires.date', '')) != '' && text(get(a, 'warranty_expires.date')) <= input.before && (!present(input.after) || text(get(a, 'warranty_expires.date')) >= text(input.after))).sortBy(a, text(get(a, 'warranty_expires.date'))), cel.bind(top, xs.size() > 500 ? xs.slice(0, 500) : xs, {'assets': top.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'model': get(a, 'model.name'), 'assigned_to': get(a, 'assigned_to.name'), 'warranty_expires': get(a, 'warranty_expires.date'), 'purchase_date': get(a, 'purchase_date.date')}), 'more': xs.size() > 500 || r.list.more, 'count': size(top)}))"
+    },
+    "audits_due": {
+      "title": "Find assets due for an audit",
+      "description": "Lists the assets whose audit is overdue (the next audit date has passed) or due (it falls within the warning days set in Snipe-IT under Admin → Settings → Notifications), with who has them and where. which picks overdue, due or both. It reads up to 1000 of each; more says that some were left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "which": {
+            "type": "string",
+            "enum": ["overdue", "due", "both"],
+            "description": "overdue, due or both; both when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {"type": "string"},
+                "asset_tag": {"type": "string"},
+                "name": {"type": "string"},
+                "model": {"type": "string"},
+                "assigned_to": {"type": "string"},
+                "audit": {"type": "string", "description": "overdue or due"},
+                "next_audit_date": {"type": "string"},
+                "last_audit_date": {"type": "string"},
+                "location": {"type": "string"}
+              }
+            }
+          },
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "name": "personal",
+        "model": "organisational",
+        "assigned_to": "personal",
+        "audit": "organisational",
+        "next_audit_date": "organisational",
+        "last_audit_date": "organisational",
+        "location": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"which": "both"},
+      "checks": [
+        {"if": "!(input.which in ['overdue', 'due', 'both'])", "error": "\"'which' must be overdue, due or both\""}
+      ],
+      "requests": [
+        {
+          "name": "overdue",
+          "method": "GET",
+          "path": "'/hardware/audit/overdue'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "when": "input.which != 'due'"
+        },
+        {
+          "name": "due",
+          "method": "GET",
+          "path": "'/hardware/audit/due'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "when": "input.which != 'overdue'"
+        }
+      ],
+      "output": "cel.bind(row, [('overdue' in r ? r.overdue.items.map(a, {'a': a, 'k': 'overdue'}) : []), ('due' in r ? r.due.items.map(a, {'a': a, 'k': 'due'}) : [])], cel.bind(xs, (row[0] + row[1]).map(x, cel.bind(a, x.a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'model': get(a, 'model.name'), 'assigned_to': get(a, 'assigned_to.name'), 'audit': x.k, 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': get(a, 'location.name')})).sortBy(a, text(a.next_audit_date)), {'assets': xs, 'more': ('overdue' in r && r.overdue.more) || ('due' in r && r.due.more), 'count': size(xs)}))"
+    },
+    "list_licences": {
+      "title": "List software licences",
+      "description": "Lists software licences with their seats, how many are free and when they expire, 100 a page. With expires_before it reads up to 2000 licences and keeps those that expire on or before that day, the soonest first. Product keys are left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for in the name and other fields"},
+          "expires_before": {
+            "type": "string",
+            "description": "only licences that expire on or before this day, such as 2026-12-31"
+          },
+          "offset": {"type": "integer", "description": "how many licences to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "licences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "licence_id": {"type": "string"},
+                "licence": {"type": "string"},
+                "category": {"type": "string"},
+                "seats": {"type": "integer"},
+                "free": {"type": "integer"},
+                "expires": {"type": "string"},
+                "terminates": {"type": "string"},
+                "manufacturer": {"type": "string"},
+                "supplier": {"type": "string"},
+                "minimum": {"type": "integer"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "licence_id": "identifier",
+        "licence": "organisational",
+        "category": "organisational",
+        "seats": "organisational",
+        "free": "organisational",
+        "expires": "organisational",
+        "terminates": "organisational",
+        "manufacturer": "organisational",
+        "supplier": "organisational",
+        "minimum": "organisational",
+        "next_offset": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"query": null, "expires_before": null, "offset": 0},
+      "checks": [
+        {
+          "if": "present(input.expires_before) && !text(input.expires_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give expires_before as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/licenses'",
+          "query": {"limit": "page.size", "offset": "int(input.offset) + page.offset", "search": "input.query"},
+          "paginate": {
+            "type": "offset",
+            "items": "objects(get(resp.body, 'rows'))",
+            "size": "500",
+            "limit": "present(input.expires_before) ? 2000 : 100"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, r.list.items.filter(l, !present(input.expires_before) || (text(get(l, 'expiration_date.date', '')) != '' && text(get(l, 'expiration_date.date')) <= text(input.expires_before))), cel.bind(ys, present(input.expires_before) ? xs.sortBy(l, text(get(l, 'expiration_date.date'))) : xs, {'licences': ys.map(l, {'licence_id': text(get(l, 'id', '')), 'licence': get(l, 'name'), 'category': get(l, 'category.name'), 'seats': get(l, 'seats'), 'free': get(l, 'free_seats_count'), 'expires': get(l, 'expiration_date.date'), 'terminates': get(l, 'termination_date.date'), 'manufacturer': get(l, 'manufacturer.name'), 'supplier': get(l, 'supplier.name'), 'minimum': get(l, 'min_amt')}), 'next_offset': !present(input.expires_before) && r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null, 'more': r.list.more, 'count': size(ys)}))"
+    },
+    "low_consumables": {
+      "title": "Find consumables that are running low",
+      "description": "Lists the consumables, such as toner or cables, with as many or fewer left than their minimum quantity. Consumables without a minimum are not judged: not_judged says how many there are. It reads up to 5000; more says that some were left out.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "consumables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "consumable_id": {"type": "string"},
+                "consumable": {"type": "string"},
+                "category": {"type": "string"},
+                "location": {"type": "string"},
+                "remaining": {"type": "integer"},
+                "minimum": {"type": "integer"},
+                "total": {"type": "integer"}
+              }
+            }
+          },
+          "not_judged": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "consumable_id": "identifier",
+        "consumable": "organisational",
+        "category": "organisational",
+        "location": "organisational",
+        "remaining": "organisational",
+        "minimum": "organisational",
+        "total": "organisational",
+        "not_judged": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/consumables'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "5000"}
+        }
+      ],
+      "output": "cel.bind(xs, r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) > 0 && int(first([get(c, 'remaining'), 0])) <= int(get(c, 'min_amt'))), {'consumables': xs.map(c, {'consumable_id': text(get(c, 'id', '')), 'consumable': get(c, 'name'), 'category': get(c, 'category.name'), 'location': get(c, 'location.name'), 'remaining': get(c, 'remaining'), 'minimum': get(c, 'min_amt'), 'total': get(c, 'qty')}), 'not_judged': size(r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) <= 0)), 'more': r.list.more, 'count': size(xs)})"
+    },
+    "list_models": {
+      "title": "List asset models",
+      "description": "Lists the asset models, such as a laptop model, with their IDs, 100 a page. create_assets needs a model ID.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for in the name or model number"},
+          "offset": {"type": "integer", "description": "how many models to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model_id": {"type": "string"},
+                "model": {"type": "string"},
+                "model_number": {"type": "string"},
+                "category": {"type": "string"},
+                "manufacturer": {"type": "string"},
+                "assets": {"type": "integer"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "model_id": "identifier",
+        "model": "organisational",
+        "model_number": "identifier",
+        "category": "organisational",
+        "manufacturer": "organisational",
+        "assets": "organisational",
+        "next_offset": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"query": null, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/models'",
+          "query": {"search": "input.query", "limit": "100", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'models': xs.map(x, {'model_id': text(get(x, 'id', '')), 'model': get(x, 'name'), 'model_number': get(x, 'model_number'), 'category': get(x, 'category.name'), 'manufacturer': get(x, 'manufacturer.name'), 'assets': get(x, 'assets_count')}), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
+    "list_status_labels": {
+      "title": "List status labels",
+      "description": "Lists the status labels an asset can have, such as Ready to Deploy, with their IDs and type: deployable, pending, undeployable or archived. create_assets needs a status ID.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"status_id": {"type": "string"}, "label": {"type": "string"}, "type": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "status_id": "identifier",
+        "label": "organisational",
+        "type": "organisational",
+        "count": "organisational"
+      },
+      "requests": [{"name": "list", "method": "GET", "path": "'/statuslabels'", "query": {"limit": "500"}}],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'labels': xs.map(x, {'status_id': text(get(x, 'id', '')), 'label': get(x, 'name'), 'type': get(x, 'type')}), 'count': size(xs)})"
+    },
+    "create_assets": {
+      "title": "Create assets",
+      "description": "Creates up to 100 assets, each with an asset tag, a model ID (list_models) and a status ID (list_status_labels), and optionally a name, a serial number, a purchase date and the warranty in months. The asset tag may be empty only when Snipe-IT numbers assets itself (Admin → Settings → Asset Tags). Snipe-IT checks each asset on its own: created lists those it made, failed the others with the reason, such as a tag that is already used.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_tag": {"type": "string", "description": "the asset tag, such as EX-0101; unique"},
+                "model_id": {"type": "integer", "description": "the model ID, from list_models"},
+                "status_id": {"type": "integer", "description": "the status ID, from list_status_labels"},
+                "name": {"type": "string", "description": "a name for the asset"},
+                "serial": {"type": "string", "description": "the serial number"},
+                "purchase_date": {"type": "string", "description": "the purchase date, such as 2026-12-01"},
+                "warranty_months": {
+                  "type": "integer",
+                  "description": "the warranty in months, counted from the purchase date"
+                }
+              },
+              "required": ["model_id", "status_id"]
+            },
+            "description": "the assets to create, 1 to 100"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"asset_id": {"type": "string"}, "asset_tag": {"type": "string"}}
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"asset_tag": {"type": "string"}, "reason": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"asset_id": "identifier", "asset_tag": "identifier", "reason": "text", "count": "organisational"},
+      "defaults": {"assets": []},
+      "checks": [
+        {"if": "size(input.assets) < 1 || size(input.assets) > 100", "error": "'Give 1 to 100 assets at a time.'"},
+        {
+          "if": "input.assets.exists(a, !present(get(a, 'model_id')) || !present(get(a, 'status_id')))",
+          "error": "'Every asset needs a model_id (list_models gives them) and a status_id (list_status_labels gives them).'"
+        },
+        {
+          "if": "input.assets.exists(a, present(get(a, 'purchase_date')) && !text(get(a, 'purchase_date')).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give purchase_date as year-month-day, such as 2026-12-01.'"
+        },
+        {
+          "if": "input.assets.exists(a, present(get(a, 'asset_tag')) && size(input.assets.filter(b, text(get(b, 'asset_tag', '')) == text(get(a, 'asset_tag')))) > 1)",
+          "error": "'The same asset tag is given twice: each asset needs its own tag.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "for_each": "input.assets",
+          "max_items": 100,
+          "concurrency": 2,
+          "method": "POST",
+          "path": "'/hardware'",
+          "json": "compact({'asset_tag': get(item, 'asset_tag'), 'model_id': int(get(item, 'model_id')), 'status_id': int(get(item, 'status_id')), 'name': get(item, 'name'), 'serial': get(item, 'serial'), 'purchase_date': get(item, 'purchase_date'), 'warranty_months': present(get(item, 'warranty_months')) ? dyn(int(get(item, 'warranty_months'))) : null})",
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.create) > 0 && r.create.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Snipe-IT did not let this user create assets: give it the permission to create assets under Admin → People (or its group), then try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(done, r.create.filter(x, get(x.body, 'status') == 'success'), {'created': done.map(x, {'asset_id': text(get(x.body, 'payload.id', '')), 'asset_tag': get(x.body, 'payload.asset_tag')}), 'failed': r.create.filter(x, !(get(x.body, 'status') == 'success')).map(x, {'asset_tag': get(x.item, 'asset_tag'), 'reason': cel.bind(ms, get(x.body, 'messages'), type(ms) == map ? ms.map(k, cel.bind(v, ms[k], type(v) == list ? v.map(t, text(t)).join(' ') : text(v))).join(' ') : (type(ms) == string && ms != '' ? ms : 'status ' + string(x.status)))}) + input.assets.filter(a, !r.create.exists(x, text(get(x.item, 'asset_tag', '')) == text(get(a, 'asset_tag', '')))).map(a, {'asset_tag': get(a, 'asset_tag'), 'reason': 'no answer from Snipe-IT'}), 'count': size(done)})",
+      "preview": {
+        "target": "size(input.assets) == 1 ? '1 asset' : string(size(input.assets)) + ' assets'",
+        "rows": "input.assets.map(a, {'field': present(get(a, 'asset_tag')) ? text(get(a, 'asset_tag')) : 'New asset', 'before': '', 'after': joinPresent([get(a, 'name'), get(a, 'serial'), present(get(a, 'model_id')) ? dyn('model ' + string(int(get(a, 'model_id')))) : null, present(get(a, 'status_id')) ? dyn('status ' + string(int(get(a, 'status_id')))) : null], ', ')})"
+      },
+      "undo": false,
+      "undo_note": "Delete the assets in Snipe-IT to undo it: open each one and click Delete."
     }
   },
   "checks": [
@@ -530,6 +976,7 @@
   "timeout_s": "first([conn.timeout_s, 30])",
   "verify_tls": "conn.verify_tls != false",
   "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "retry": {"status": [429], "max_retries": 3, "max_wait_s": 60},
   "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.api_key)"}],
   "error_message": "cel.bind(m, get(body, 'messages', get(body, 'message')), type(m) == string ? m : (m == null ? '' : toJSON(m)))",
   "test": {
@@ -594,6 +1041,23 @@
         "find_user",
         "check_out_asset"
       ]
+    },
+    {
+      "key": "warranties_ending",
+      "title": "Check warranties that end soon",
+      "request": "In {system}, list the assets whose warranty ends before the end of next quarter, and who has each one.",
+      "actions": [
+        "warranties_ending"
+      ]
+    },
+    {
+      "key": "stock_check",
+      "title": "Check audits and supplies",
+      "request": "In {system}, list the assets whose audit is overdue and the consumables that are running low.",
+      "actions": [
+        "audits_due",
+        "low_consumables"
+      ]
     }
   ],
   "translations": {
@@ -642,7 +1106,21 @@
       "Warranty ends": "Garanția expiră",
       "Assigned to": "Predat lui",
       "List the assets of a person": "Listează activele unei persoane",
-      "Allow or block sign-in": "Permite sau blochează autentificarea"
+      "Allow or block sign-in": "Permite sau blochează autentificarea",
+      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets.": "Ca să găsești garanții, inventarieri, licențe și consumabile și să creezi active, dă-i acelui utilizator și permisiunea de a vedea licențele, consumabilele, modelele și etichetele de stare și de a crea active.",
+      "Check warranties that end soon": "Verifică garanțiile care se termină curând",
+      "In {system}, list the assets whose warranty ends before the end of next quarter, and who has each one.": "În {system}, listează activele a căror garanție se termină înainte de sfârșitul trimestrului următor și cine are fiecare activ.",
+      "Check audits and supplies": "Verifică inventarierile și consumabilele",
+      "In {system}, list the assets whose audit is overdue and the consumables that are running low.": "În {system}, listează activele a căror inventariere a întârziat și consumabilele pe terminate.",
+      "Find assets due for an audit": "Găsește activele de inventariat",
+      "Create assets": "Creează active",
+      "Delete the assets in Snipe-IT to undo it: open each one and click Delete.": "Șterge activele în Snipe-IT ca să anulezi: deschide-le pe fiecare și apasă Delete.",
+      "New asset": "Activ nou",
+      "List software licences": "Listează licențele software",
+      "List asset models": "Listează modelele de active",
+      "List status labels": "Listează etichetele de stare",
+      "Find consumables that are running low": "Găsește consumabilele pe terminate",
+      "Find warranties that end soon": "Găsește garanțiile care se termină curând"
     }
   }
 }

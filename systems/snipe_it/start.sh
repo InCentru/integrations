@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Starts Snipe-IT with a MariaDB database, an administrator (example-admin) and its API key, an asset
-# category, the model "Example Laptop 14" and one asset with the tag EX-0001.
+# category, the model "Example Laptop 14", the assets EX-0001 and EX-0002 (bought 2024-01-01 with a
+# 12-month warranty and an audit due since 2020-01-01), the consumable "Example Toner" with fewer left than
+# its minimum, and the licence "Example Office" that expires on 2030-06-30.
 # Usage: start.sh <image> <env-file>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -73,5 +75,13 @@ status=$(curl -fsS -H "Authorization: Bearer $token" -H 'Accept: application/jso
 category=$(api /categories '{"name": "Laptops", "category_type": "asset"}')
 model=$(api /models "{\"name\": \"Example Laptop 14\", \"category_id\": $category}")
 api /hardware "{\"asset_tag\": \"EX-0001\", \"status_id\": $status, \"model_id\": $model, \"serial\": \"C02XK1EXAMPLE\"}" >/dev/null
+api /hardware "{\"asset_tag\": \"EX-0002\", \"status_id\": $status, \"model_id\": $model, \"serial\": \"C02XK2EXAMPLE\",
+  \"purchase_date\": \"2024-01-01\", \"warranty_months\": 12, \"next_audit_date\": \"2020-01-01\"}" >/dev/null
+supplies=$(api /categories '{"name": "Supplies", "category_type": "consumable"}')
+api /consumables "{\"name\": \"Example Toner\", \"category_id\": $supplies, \"qty\": 2, \"min_amt\": 5}" >/dev/null
+software=$(api /categories '{"name": "Software", "category_type": "license"}')
+api /licenses "{\"name\": \"Example Office\", \"seats\": 5, \"category_id\": $software, \"serial\": \"EXAMPLE-KEY-0000\",
+  \"expiration_date\": \"2030-06-30\"}" >/dev/null
 
-printf 'SNIPEIT_URL=%s\nSNIPEIT_TOKEN=%s\nSNIPEIT_ASSET_TAG=EX-0001\n' "$url" "$token" > "$env_out"
+printf 'SNIPEIT_URL=%s\nSNIPEIT_TOKEN=%s\nSNIPEIT_ASSET_TAG=EX-0001\nSNIPEIT_MODEL_ID=%s\nSNIPEIT_STATUS_ID=%s\n' \
+  "$url" "$token" "$model" "$status" > "$env_out"
