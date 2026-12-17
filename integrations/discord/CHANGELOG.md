@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- With a bot token in the connection, lists the server's channels, finds channels where nobody has written for a while, reads one channel, changes a channel's topic and lists the members with their roles. Posting messages still needs only the webhook address.
+
 ## 1.3.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
