@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Lists the alerts of Grafana's alert rules that fire now, silences one until a time (only its notifications stop) and removes a silence. Lists silences.
+- Lists dashboards with their folder and tags.
+- Checks every data source and says which work, which have a problem and which have no health check.
+
 ## 1.3.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
