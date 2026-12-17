@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- New actions to sign someone out everywhere, list failed sign-ins, list apps, see an app and who has it, list a person's apps, and give or take away someone's app access.
+- Two new tasks: sign someone out after a lost laptop, and check who can use an app.
+- When you connect with an app, it asks for the extra scopes okta.logs.read, okta.apps.read and okta.apps.manage only for failed sign-ins and app access. All other actions ask for the same scopes as before.
+
 ## 1.4.0
 
 - incentru can now list your Okta people and groups, with each group's members, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
