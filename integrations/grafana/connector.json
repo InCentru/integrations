@@ -4,10 +4,10 @@
   "language": 4,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "monitoring",
-  "description": "Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.",
+  "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#grafana",
   "logo": "logo.svg",
   "connection": {
@@ -479,6 +479,319 @@
         }
       ],
       "output": "{'team': input.team, 'user_id': input.user_id, 'removed': true}"
+    },
+    "firing_alerts": {
+      "title": "List firing alerts",
+      "description": "Lists the alerts of Grafana's own alert rules that fire now, with the rule, its folder, labels, summary and since when it fires. Silenced alerts are left out unless include_silenced is on. Alerts of other Alertmanagers, such as a Prometheus one, are not shown.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include_silenced": {
+            "type": "boolean",
+            "description": "also list alerts that a silence mutes; off when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "alert": {"type": "string"},
+                "rule_uid": {"type": "string"},
+                "folder": {"type": "string"},
+                "labels": {"type": "array", "items": {"type": "string"}},
+                "summary": {"type": "string"},
+                "since": {"type": "string"},
+                "fingerprint": {"type": "string"},
+                "silenced": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "alert": "organisational",
+        "rule_uid": "identifier",
+        "folder": "organisational",
+        "labels": "organisational",
+        "summary": "text",
+        "since": "organisational",
+        "fingerprint": "identifier",
+        "silenced": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"include_silenced": false},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/alertmanager/grafana/api/v2/alerts'",
+          "query": {
+            "active": "'true'",
+            "silenced": "input.include_silenced == true ? 'true' : 'false'",
+            "inhibited": "'false'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body).map(a, {'alert': get(a, 'labels.alertname'), 'rule_uid': get(a, 'labels.__alert_rule_uid__'), 'folder': get(a, 'labels.grafana_folder'), 'labels': cel.bind(l, obj(get(a, 'labels')), l.filter(k, !k.startsWith('__') && !(k in ['alertname', 'grafana_folder'])).map(k, k + '=' + text(l[k])).sortBy(x, x)), 'summary': get(a, 'annotations.summary'), 'since': get(a, 'startsAt'), 'fingerprint': get(a, 'fingerprint'), 'silenced': size(get(a, 'status.silencedBy', [])) > 0}).sortBy(a, text(a.alert) + '/' + text(a.since)), {'alerts': xs, 'count': size(xs)})"
+    },
+    "list_silences": {
+      "title": "List silences",
+      "description": "Lists the silences of Grafana's own Alertmanager: what they match, until when, why and who made them. Ended silences are left out unless include_ended is on.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include_ended": {"type": "boolean", "description": "also list silences that have ended; off when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "silences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "silence_id": {"type": "string"},
+                "matchers": {"type": "array", "items": {"type": "string"}},
+                "state": {"type": "string", "description": "active, pending or expired"},
+                "since": {"type": "string"},
+                "until": {"type": "string"},
+                "comment": {"type": "string"},
+                "created_by": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "silence_id": "identifier",
+        "matchers": "organisational",
+        "state": "organisational",
+        "since": "organisational",
+        "until": "organisational",
+        "comment": "text",
+        "created_by": "personal",
+        "count": "organisational"
+      },
+      "defaults": {"include_ended": false},
+      "requests": [{"name": "list", "method": "GET", "path": "'/alertmanager/grafana/api/v2/silences'"}],
+      "output": "cel.bind(xs, objects(r.list.body).filter(s, input.include_ended == true || get(s, 'status.state') != 'expired').map(s, {'silence_id': get(s, 'id'), 'matchers': objects(get(s, 'matchers', [])).map(x, text(get(x, 'name')) + (get(x, 'isEqual', true) == false ? (get(x, 'isRegex', false) == true ? '!~' : '!=') : (get(x, 'isRegex', false) == true ? '=~' : '=')) + text(get(x, 'value'))), 'state': get(s, 'status.state'), 'since': get(s, 'startsAt'), 'until': get(s, 'endsAt'), 'comment': get(s, 'comment'), 'created_by': get(s, 'createdBy')}).sortBy(s, text(s.until)), {'silences': xs, 'count': size(xs)})"
+    },
+    "silence_alert": {
+      "title": "Silence an alert",
+      "description": "Stops the notifications of one alert rule until a time, optionally only for the instances with some labels. The alert still fires and shows in Grafana; only its notifications stop. firing_alerts gives the rule_uid.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "rule_uid": {"type": "string", "description": "the alert rule's UID, from firing_alerts"},
+          "until": {
+            "type": "string",
+            "description": "when the silence ends, with seconds and the time zone, such as 2026-12-18T09:00:00+02:00"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {"type": "string"},
+            "description": "only instances with these labels, such as {\"instance\": \"db-1\"}; all instances when empty"
+          },
+          "comment": {"type": "string", "description": "why, such as Planned database upgrade"}
+        },
+        "required": ["rule_uid", "until"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"silence_id": {"type": "string"}, "rule_uid": {"type": "string"}, "until": {"type": "string"}}
+      },
+      "classes": {"silence_id": "identifier", "rule_uid": "identifier", "until": "organisational"},
+      "defaults": {"labels": {}, "comment": "Silenced through incentru"},
+      "require": ["rule_uid", "until"],
+      "checks": [
+        {
+          "if": "!text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$')",
+          "error": "'Give until with seconds and the time zone, such as 2026-12-18T09:00:00+02:00.'"
+        },
+        {
+          "if": "!text(input.rule_uid).matches('^[A-Za-z0-9_-]+$')",
+          "error": "'Give the rule_uid that firing_alerts shows.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/alertmanager/grafana/api/v2/silences'",
+          "json": "{'matchers': [{'name': '__alert_rule_uid__', 'value': input.rule_uid, 'isRegex': false, 'isEqual': true}] + obj(input.labels).map(k, {'name': k, 'value': text(input.labels[k]), 'isRegex': false, 'isEqual': true}), 'startsAt': '2020-01-01T00:00:00Z', 'endsAt': input.until, 'createdBy': 'incentru', 'comment': text(first([input.comment, 'Silenced through incentru']))}",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.create.status == 400 && text(get(r.create.body, 'message', '')).contains('past')",
+              "error": "'until is in the past: give a time that is still ahead.'"
+            },
+            {
+              "if": "r.create.status == 400",
+              "error": "'Grafana refused the silence: ' + text(get(r.create.body, 'message', 'bad request'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'silence_id': get(r.create.body, 'silenceID'), 'rule_uid': input.rule_uid, 'until': input.until}",
+      "preview": {
+        "read": "firing_alerts",
+        "input": "{'include_silenced': true}",
+        "target": "cel.bind(xs, before == null ? [] : objects(get(before, 'alerts', [])).filter(a, get(a, 'rule_uid') == input.rule_uid), size(xs) > 0 ? text(get(xs[0], 'alert')) : text(input.rule_uid))",
+        "rows": "cel.bind(xs, before == null ? [] : objects(get(before, 'alerts', [])).filter(a, get(a, 'rule_uid') == input.rule_uid), (before != null && size(xs) == 0 ? [{'field': 'Alert', 'before': 'Not firing now', 'after': 'Not firing now'}] : (size(xs) > 0 ? [{'field': 'Firing now', 'before': string(size(xs)), 'after': string(size(xs))}] : [])) + (size(input.labels) > 0 ? [{'field': 'Only', 'before': '', 'after': obj(input.labels).map(k, k + '=' + text(input.labels[k]))}] : []) + [{'field': 'Notifications off until', 'before': '', 'after': input.until}])"
+      },
+      "undo": "remove_silence"
+    },
+    "remove_silence": {
+      "title": "Remove a silence",
+      "description": "Ends a silence, so the alerts it muted send notifications again at once. list_silences gives the silence_id.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "silence_id": {"type": "string", "description": "the silence ID, from list_silences or silence_alert"}
+        },
+        "required": ["silence_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"silence_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"silence_id": "identifier", "removed": "organisational"},
+      "require": ["silence_id"],
+      "requests": [
+        {
+          "name": "remove",
+          "method": "DELETE",
+          "path": "'/alertmanager/grafana/api/v2/silence/' + seg(input.silence_id)"
+        }
+      ],
+      "output": "{'silence_id': input.silence_id, 'removed': true}",
+      "preview": {
+        "read": "list_silences",
+        "input": "{'include_ended': true}",
+        "target": "text(input.silence_id)",
+        "rows": "cel.bind(xs, before == null ? [] : objects(get(before, 'silences', [])).filter(s, get(s, 'silence_id') == input.silence_id), before == null ? [] : (size(xs) == 0 ? [{'field': 'Silence', 'before': 'Not found', 'after': 'Not found'}] : [{'field': 'Matches', 'before': get(xs[0], 'matchers'), 'after': get(xs[0], 'matchers')}, {'field': 'Notifications off until', 'before': get(xs[0], 'until'), 'after': 'Now'}]))"
+      },
+      "undo": false,
+      "undo_note": "Silence the alert again to undo it."
+    },
+    "list_dashboards": {
+      "title": "List dashboards",
+      "description": "Lists dashboards with their folder and tags, 100 a page, optionally those whose title contains a text or that have a tag.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text the title contains"},
+          "tag": {"type": "string", "description": "only dashboards with this tag"},
+          "page": {"type": "integer", "description": "the page, from 1; 1 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dashboards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uid": {"type": "string"},
+                "title": {"type": "string"},
+                "folder": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "uid": "identifier",
+        "title": "organisational",
+        "folder": "organisational",
+        "tags": "organisational",
+        "url": "identifier",
+        "next_page": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"query": null, "tag": null, "page": 1},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/search'",
+          "query": {
+            "type": "'dash-db'",
+            "query": "input.query",
+            "tag": "input.tag",
+            "limit": "100",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'dashboards': xs.map(d, {'uid': get(d, 'uid'), 'title': get(d, 'title'), 'folder': get(d, 'folderTitle'), 'tags': get(d, 'tags', []), 'url': get(d, 'url')}), 'next_page': size(xs) >= 100 ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
+    },
+    "data_source_health": {
+      "title": "Check data sources",
+      "description": "Runs the health check of every data source, up to 100, and says for each whether it works: ok, problem (with Grafana's message), no health check (the plugin has none) or no answer. problems counts those that are not ok.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uid": {"type": "string"},
+                "source": {"type": "string"},
+                "type": {"type": "string"},
+                "health": {"type": "string"},
+                "message": {"type": "string"}
+              }
+            }
+          },
+          "problems": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "uid": "identifier",
+        "source": "organisational",
+        "type": "organisational",
+        "health": "organisational",
+        "message": "text",
+        "problems": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/datasources'"},
+        {
+          "name": "health",
+          "for_each": "objects(r.list.body)",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/datasources/uid/' + seg(text(get(item, 'uid'))) + '/health'",
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ds, objects(r.list.body), cel.bind(xs, (size(ds) > 100 ? ds.slice(0, 100) : ds).map(d, cel.bind(h, r.health.filter(x, get(x.item, 'uid') == get(d, 'uid')), {'uid': get(d, 'uid'), 'source': get(d, 'name'), 'type': get(d, 'type'), 'health': size(h) == 0 ? 'no answer' : (h[0].status == 200 && get(h[0].body, 'status') == 'OK' ? 'ok' : (get(h[0].body, 'messageId') == 'plugin.unavailable' || h[0].status == 404 ? 'no health check' : 'problem')), 'message': size(h) == 0 ? null : get(h[0].body, 'message')})), {'sources': xs, 'problems': size(xs.filter(x, x.health != 'ok' && x.health != 'no health check')), 'more': size(ds) > 100, 'count': size(xs)}))"
     }
   },
   "checks": [
@@ -535,12 +848,29 @@
         "find_user",
         "disable_user"
       ]
+    },
+    {
+      "key": "firing_alerts",
+      "title": "Check what is firing",
+      "request": "In {system}, list the alerts that fire now and check that every data source works.",
+      "actions": [
+        "firing_alerts",
+        "data_source_health"
+      ]
+    },
+    {
+      "key": "silence_for_maintenance",
+      "title": "Silence an alert during maintenance",
+      "request": "In {system}, silence the alert Example disk almost full until 22:00 tonight because of a planned database upgrade.",
+      "actions": [
+        "firing_alerts",
+        "silence_alert"
+      ]
     }
   ],
   "translations": {
     "ro": {
-      "Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.": "Găsește și adaugă persoane în Grafana, setează-le rolurile, oprește sau elimină conturi și gestionează echipe.",
-      "Server address": "Adresa serverului",
+            "Server address": "Adresa serverului",
       "The address you open Grafana at in your browser, without /api.": "Adresa la care deschizi Grafana în browser, fără /api.",
       "https://grafana.example.org": "https://grafana.example.org",
       "Service account token": "Token de cont de serviciu",
@@ -584,7 +914,28 @@
       "List people": "Listează persoanele",
       "Remove a person from the organisation": "Elimină o persoană din organizație",
       "Remove a person from a team": "Scoate o persoană dintr-o echipă",
-      "Set a role": "Setează un rol"
+      "Set a role": "Setează un rol",
+      "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.": "Gestionează persoanele, rolurile și echipele din Grafana, vezi alertele active și pune-le pe silențios, listează panourile și verifică sursele de date.",
+      "Check what is firing": "Verifică ce alerte sunt active",
+      "In {system}, list the alerts that fire now and check that every data source works.": "În {system}, listează alertele active acum și verifică dacă fiecare sursă de date funcționează.",
+      "Silence an alert during maintenance": "Pune o alertă pe silențios în timpul mentenanței",
+      "In {system}, silence the alert Example disk almost full until 22:00 tonight because of a planned database upgrade.": "În {system}, pune alerta Example disk almost full pe silențios până diseară la 22:00 din cauza unei actualizări planificate a bazei de date.",
+      "Check data sources": "Verifică sursele de date",
+      "List firing alerts": "Listează alertele active",
+      "List dashboards": "Listează panourile",
+      "List silences": "Listează perioadele de silențios",
+      "Remove a silence": "Elimină o perioadă de silențios",
+      "Silence the alert again to undo it.": "Pune din nou alerta pe silențios ca să anulezi.",
+      "Silence": "Silențios",
+      "Not found": "Nu există",
+      "Matches": "Se potrivește cu",
+      "Notifications off until": "Notificări oprite până la",
+      "Now": "Acum",
+      "Silence an alert": "Pune o alertă pe silențios",
+      "Alert": "Alertă",
+      "Not firing now": "Nu este activă acum",
+      "Firing now": "Active acum",
+      "Only": "Doar"
     }
   }
 }

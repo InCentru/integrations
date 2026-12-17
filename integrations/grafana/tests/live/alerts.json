@@ -1,0 +1,22 @@
+{
+  "description": "List firing alerts, silence one and remove the silence, list dashboards and check data sources",
+  "connection": {"base_url": "${GRAFANA_URL}"},
+  "secrets": {"token": "${GRAFANA_TOKEN}"},
+  "steps": [
+    {"action": "firing_alerts", "input": {}, "save": {"rule": "/alerts/0/rule_uid"},
+     "expect": {"output": {"count": 1, "/alerts/0/alert": "Example disk almost full", "/alerts/0/folder": "Example Alerts", "/alerts/0/labels": ["team=platform"], "/alerts/0/summary": "Disk almost full on db-1", "/alerts/0/silenced": false}}},
+    {"action": "silence_alert", "input": {"rule_uid": "${rule}", "until": "2020-01-01T00:00:00Z"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "silence_alert", "input": {"rule_uid": "${rule}", "until": "2099-01-01T00:00:00Z", "comment": "Test ${run}"}, "save": {"silence": "/silence_id"},
+     "expect": {"output": {"rule_uid": "${rule}"}}},
+    {"action": "list_silences", "input": {}, "expect": {"output": {"count": 1, "/silences/0/silence_id": "${silence}", "/silences/0/matchers": ["__alert_rule_uid__=${rule}"], "/silences/0/state": "active", "/silences/0/comment": "Test ${run}"}}},
+    {"action": "firing_alerts", "input": {}, "expect": {"output": {"count": 0}}},
+    {"action": "firing_alerts", "input": {"include_silenced": true}, "expect": {"output": {"count": 1, "/alerts/0/silenced": true}}},
+    {"action": "remove_silence", "input": {"silence_id": "${silence}"}, "expect": {"output": {"removed": true}}},
+    {"action": "list_silences", "input": {}, "expect": {"output": {"count": 0}}},
+    {"action": "list_silences", "input": {"include_ended": true}, "expect": {"output": {"count": 1, "/silences/0/state": "expired"}}},
+    {"action": "remove_silence", "input": {"silence_id": "00000000-0000-0000-0000-000000000000"}, "expect": {"error_code": "not_found"}},
+    {"action": "list_dashboards", "input": {"query": "Example"}, "expect": {"output": {"count": 1, "/dashboards/0/title": "Example Overview", "/dashboards/0/folder": "Example Alerts", "/dashboards/0/tags": ["example"]}}},
+    {"action": "list_dashboards", "input": {"tag": "nothing-${run}"}, "expect": {"output": {"count": 0}}},
+    {"action": "data_source_health", "input": {}, "expect": {"output": {"count": 2, "problems": 1, "/sources/0/source": "Example Prometheus", "/sources/0/health": "problem", "/sources/1/source": "Example TestData", "/sources/1/health": "ok"}}}
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "action": "data_source_health",
+  "input": {},
+  "connection": {"base_url": "{{target}}"},
+  "secrets": {"token": "test-token"},
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/datasources",
+      "body": [
+        {"uid": "ds1", "name": "Example TestData", "type": "grafana-testdata-datasource"},
+        {"uid": "ds2", "name": "Example Prometheus", "type": "prometheus"},
+        {"uid": "ds3", "name": "Example Plugin", "type": "example-plugin"}
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/datasources/uid/ds1/health",
+      "body": {"status": "OK", "message": "Data source is working"}
+    },
+    {
+      "method": "GET",
+      "path": "/api/datasources/uid/ds2/health",
+      "status": 400,
+      "body": {"status": "ERROR", "message": "connection refused"}
+    },
+    {
+      "method": "GET",
+      "path": "/api/datasources/uid/ds3/health",
+      "status": 500,
+      "body": {"message": "Plugin unavailable", "messageId": "plugin.unavailable"}
+    }
+  ],
+  "expect": {
+    "output": {
+      "count": 3,
+      "problems": 1,
+      "more": false,
+      "sources": [
+        {
+          "uid": "ds1",
+          "source": "Example TestData",
+          "type": "grafana-testdata-datasource",
+          "health": "ok",
+          "message": "Data source is working"
+        },
+        {
+          "uid": "ds2",
+          "source": "Example Prometheus",
+          "type": "prometheus",
+          "health": "problem",
+          "message": "connection refused"
+        },
+        {
+          "uid": "ds3",
+          "source": "Example Plugin",
+          "type": "example-plugin",
+          "health": "no health check",
+          "message": "Plugin unavailable"
+        }
+      ]
+    }
+  }
+}
