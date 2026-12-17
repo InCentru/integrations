@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -2298,6 +2298,50 @@
       "actions": [
         "search_tickets",
         "list_groups"
+      ],
+      "description": "List the unsolved tickets nobody has changed for some days.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "days",
+          "label": "Unchanged for at least (days)",
+          "type": "number",
+          "default": 3
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets waiting",
+          "action": "search_tickets",
+          "input": {
+            "status": "'unsolved'",
+            "not_updated_days": "int(input.days)",
+            "max": "100"
+          },
+          "show": {
+            "label": "Tickets waiting",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2307,6 +2351,252 @@
       "actions": [
         "satisfaction_ratings",
         "get_ticket"
+      ],
+      "description": "List the bad satisfaction ratings of a period with their comments.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "period",
+          "label": "Period",
+          "type": "period",
+          "default": "this_month"
+        }
+      ],
+      "steps": [
+        {
+          "key": "bad",
+          "title": "Find the bad ratings",
+          "action": "satisfaction_ratings",
+          "input": {
+            "score": "'bad'",
+            "since": "input.period.from",
+            "max": "100"
+          },
+          "show": {
+            "label": "Bad ratings",
+            "rows": "out.ratings.filter(r, r.created >= input.period.from && r.created <= input.period.to + 'T23:59:59Z')",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Comment",
+                "value": "row.comment"
+              },
+              {
+                "label": "Reason",
+                "value": "row.reason"
+              },
+              {
+                "label": "Date",
+                "value": "row.created"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "hand_over",
+      "title": "Hand someone's tickets to a colleague",
+      "description": "Assign every unsolved ticket of one agent to another, for a holiday or a new role.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "from",
+          "label": "Whose tickets",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "to",
+          "label": "Who takes them over",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets assigned to them",
+          "action": "search_tickets",
+          "input": {
+            "assignee": "input.from.email",
+            "status": "'unsolved'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Their unsolved tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Assign the tickets to who takes over",
+          "action": "assign_tickets",
+          "when": "steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))",
+            "assignee": "input.to.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "close_solved",
+      "title": "Close solved tickets",
+      "description": "Close the tickets marked solved, so they leave the queues. A closed ticket can't be opened again.",
+      "family": "helpdesk",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the solved tickets",
+          "action": "search_tickets",
+          "input": {
+            "status": "'solved'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Solved tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        },
+        {
+          "key": "close",
+          "title": "Close them",
+          "action": "close_solved_tickets",
+          "optional": true,
+          "when": "steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Hand over their tickets",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets assigned to them",
+          "action": "search_tickets",
+          "input": {
+            "assignee": "input.person.email",
+            "status": "'unsolved'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Their unsolved tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Assign the tickets to who takes over",
+          "action": "assign_tickets",
+          "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))",
+            "assignee": "input.successor.email"
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend their account",
+          "action": "suspend_user",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "ratings",
+      "title": "Customer satisfaction",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "ratings",
+          "title": "Count the ratings",
+          "action": "satisfaction_ratings",
+          "input": {
+            "since": "input.period.from",
+            "max": "100"
+          },
+          "show": {
+            "label": "Ratings",
+            "rows": "[out.ratings.filter(r, r.created >= input.period.from && r.created <= input.period.to + 'T23:59:59Z')]",
+            "columns": [
+              {
+                "label": "Good",
+                "value": "size(row.filter(r, r.score.startsWith('good')))"
+              },
+              {
+                "label": "Bad",
+                "value": "size(row.filter(r, r.score.startsWith('bad')))"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
@@ -2417,7 +2707,38 @@
       "Articles": "Articole",
       "Type": "Tip",
       "Assigned to": "Atribuit lui",
-      "Author": "Autor"
+      "Author": "Autor",
+      "List the unsolved tickets nobody has changed for some days.": "Listează tichetele nerezolvate pe care nu le-a mai schimbat nimeni de câteva zile.",
+      "Unchanged for at least (days)": "Neschimbate de cel puțin (zile)",
+      "Find the tickets waiting": "Găsește tichetele care așteaptă",
+      "Tickets waiting": "Tichete care așteaptă",
+      "Ticket": "Tichet",
+      "Subject": "Subiect",
+      "Last changed": "Ultima schimbare",
+      "List the bad satisfaction ratings of a period with their comments.": "Listează evaluările negative dintr-o perioadă, cu comentariile lor.",
+      "Period": "Perioada",
+      "Find the bad ratings": "Găsește evaluările negative",
+      "Bad ratings": "Evaluări negative",
+      "Reason": "Motiv",
+      "Date": "Data",
+      "Hand someone's tickets to a colleague": "Predă tichetele cuiva unui coleg",
+      "Assign every unsolved ticket of one agent to another, for a holiday or a new role.": "Atribuie toate tichetele nerezolvate ale unui agent altuia, pentru un concediu sau un rol nou.",
+      "Whose tickets": "Tichetele cui",
+      "Who takes them over": "Cine le preia",
+      "Find the tickets assigned to them": "Găsește tichetele atribuite lor",
+      "Their unsolved tickets": "Tichetele lor nerezolvate",
+      "Assign the tickets to who takes over": "Atribuie tichetele celui care preia",
+      "Close the tickets marked solved, so they leave the queues. A closed ticket can't be opened again.": "Închide tichetele marcate ca rezolvate, ca să iasă din cozi. Un tichet închis nu mai poate fi redeschis.",
+      "Find the solved tickets": "Găsește tichetele rezolvate",
+      "Solved tickets": "Tichete rezolvate",
+      "Close them": "Închide-le",
+      "Hand over their tickets": "Predă-le tichetele",
+      "Suspend their account": "Suspendă-le contul",
+      "Customer satisfaction": "Satisfacția clienților",
+      "Count the ratings": "Numără evaluările",
+      "Ratings": "Evaluări",
+      "Good": "Bune",
+      "Bad": "Negative"
     }
   },
   "index": {
