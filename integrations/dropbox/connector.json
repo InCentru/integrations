@@ -1,0 +1,1360 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 5,
+  "key": "dropbox",
+  "name": "Dropbox",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "documents",
+  "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
+  "docs": "https://github.com/InCentru/integrations/blob/main/integrations/dropbox/README.md",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "app_key",
+        "label": "App key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "help": "The App key of the Dropbox app you made for incentru. It is a short line of letters and numbers, not a password.",
+        "where": "Dropbox App Console → your app → Settings → App key",
+        "link": {
+          "label": "Open your Dropbox apps",
+          "url": "https://www.dropbox.com/developers/apps"
+        }
+      },
+      {
+        "key": "refresh_token",
+        "label": "Sign-in key",
+        "type": "string",
+        "secret": true,
+        "required": true,
+        "group": "simple",
+        "help": "Filled in for you when you click Sign in with Dropbox. You do not need to type it."
+      },
+      {
+        "key": "api_url",
+        "label": "Dropbox API address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://api.dropboxapi.com/2",
+        "pattern": "^https://",
+        "help": "Leave as it is. Dropbox always answers at this address.",
+        "placeholder": "https://api.dropboxapi.com/2"
+      },
+      {
+        "key": "login_url",
+        "label": "Dropbox sign-in address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://api.dropbox.com/oauth2/token",
+        "pattern": "^https://",
+        "help": "Leave as it is. incentru gets its short-lived access keys from this address.",
+        "placeholder": "https://api.dropbox.com/oauth2/token"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "min": 1,
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
+      }
+    ],
+    "sign_in": {
+      "label": "Sign in with Dropbox",
+      "authorize_url": "https://www.dropbox.com/oauth2/authorize",
+      "token_url": "https://api.dropbox.com/oauth2/token",
+      "client_id": "{app_key}",
+      "scopes": [
+        "team_info.read",
+        "members.read",
+        "members.write",
+        "members.delete",
+        "team_data.member",
+        "sharing.read",
+        "sharing.write",
+        "files.metadata.read",
+        "account_info.read"
+      ],
+      "params": {
+        "token_access_type": "offline"
+      },
+      "store": {
+        "refresh_token": "refresh_token"
+      }
+    },
+    "setup": [
+      "You need to be an admin of a Dropbox Business team. Sign in at dropbox.com/developers/apps with your admin account.",
+      "Click Create app. Choose Scoped access, then Full Dropbox, give the app a name such as Example Org incentru, and click Create app.",
+      "On the Permissions tab, tick team_info.read, members.read, members.write, members.delete, team_data.member, sharing.read, sharing.write, files.metadata.read and account_info.read, then click Submit.",
+      "On the Settings tab, under Redirect URIs, add http://localhost:7437/signed-in and click Add.",
+      "Copy the App key from the Settings tab and paste it here. There is no need for the App secret.",
+      "Open the Client at http://localhost:7437 on this computer, then click Sign in with Dropbox and allow the app. Sign in as a team admin."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Dropbox did not accept the sign-in, or the app may not do this.",
+        "fix": "Click Sign in with Dropbox again and sign in as a team admin. Then check on the app's Permissions tab in the Dropbox App Console that every permission listed in the setup steps is ticked and submitted, and sign in again after you add one."
+      },
+      "not_found": {
+        "title": "Dropbox did not answer as expected.",
+        "fix": "Leave the Dropbox API address and sign-in address as they are, and check that this computer can reach dropbox.com."
+      },
+      "rate_limited": {
+        "title": "Dropbox asks incentru to slow down.",
+        "fix": "Wait a minute and try again. Asking for fewer members at once helps."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Paste the App key of your Dropbox app, then click Sign in with Dropbox."
+      }
+    }
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "outside_content": true,
+    "preset": "hide-people"
+  },
+  "checks": [
+    {
+      "if": "!present(conn.refresh_token)",
+      "error": "'Sign in with Dropbox first: the connection has no sign-in key yet.'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.api_url, 'https://api.dropboxapi.com/2'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "type": "oauth2_refresh_token",
+      "token_url": "text(first([conn.login_url, 'https://api.dropbox.com/oauth2/token']))",
+      "client_id": "text(conn.app_key)",
+      "client_secret": "''",
+      "refresh_token": "text(conn.refresh_token)"
+    }
+  ],
+  "error_message": "type(body) == string ? body : (type(get(body, 'error_summary')) == string ? body.error_summary : '')",
+  "test": {
+    "requests": [
+      {
+        "name": "info",
+        "method": "POST",
+        "path": "'/team/get_info'"
+      }
+    ],
+    "output": "{'ok': true, 'team': r.info.body.name, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Dropbox'}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in to the team ' + r.info.body.name}]}"
+  },
+  "actions": {
+    "list_members": {
+      "title": "List team members",
+      "description": "Lists the members of the Dropbox team: email, name, status (active, invited or suspended), role and whether they are an admin. with_storage adds the space each active member uses, for up to 100 members at a time. Pages of up to 1000; pass next_cursor as cursor to continue.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "invited",
+              "suspended"
+            ],
+            "description": "only members with this status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "members per page; 100 by default"
+          },
+          "with_storage": {
+            "type": "boolean",
+            "description": "also read the space each active member uses; at most 100 members a page"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "the next_cursor of the previous page"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_id": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "admin": {
+                  "type": "boolean"
+                },
+                "joined": {
+                  "type": "string"
+                },
+                "invited": {
+                  "type": "string"
+                },
+                "suspended_on": {
+                  "type": "string"
+                },
+                "used_bytes": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "member_id": "identifier",
+        "email": "personal",
+        "name": "personal",
+        "status": "organisational",
+        "roles": "organisational",
+        "admin": "organisational",
+        "joined": "organisational",
+        "invited": "organisational",
+        "suspended_on": "organisational",
+        "used_bytes": "organisational",
+        "next_cursor": "identifier",
+        "count": "organisational"
+      },
+      "defaults": {
+        "status": null,
+        "limit": 100,
+        "with_storage": false,
+        "cursor": null
+      },
+      "checks": [
+        {
+          "if": "input.limit < 1 || input.limit > 1000",
+          "error": "'limit is a number from 1 to 1000'"
+        },
+        {
+          "if": "present(input.status) && !(input.status in ['active', 'invited', 'suspended'])",
+          "error": "'status is active, invited or suspended'"
+        },
+        {
+          "if": "input.with_storage && input.limit > 100",
+          "error": "'Reading the space of every member takes one request each, so with_storage works for at most 100 members a page. Give limit 100 or less.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "page",
+          "method": "POST",
+          "path": "present(input.cursor) ? '/team/members/list/continue_v2' : '/team/members/list_v2'",
+          "json": "present(input.cursor) ? {'cursor': input.cursor} : {'limit': input.limit}"
+        },
+        {
+          "name": "space",
+          "for_each": "input.with_storage ? r.page.body.members.filter(m, m.profile.status['.tag'] == 'active') : []",
+          "max_items": 100,
+          "concurrency": 4,
+          "optional": true,
+          "when": "input.with_storage",
+          "method": "POST",
+          "path": "'/users/get_space_usage'",
+          "headers": {
+            "Dropbox-API-Select-User": "item.profile.team_member_id"
+          }
+        }
+      ],
+      "output": "cel.bind(sp, 'space' in r ? r.space : [], cel.bind(rows, r.page.body.members.filter(m, !present(input.status) || m.profile.status['.tag'] == input.status), {'members': rows.map(m, cel.bind(m, m, cel.bind(p, m.profile, compact({'member_id': p.team_member_id, 'email': p.email, 'name': get(p, 'name.display_name'), 'status': p.status['.tag'], 'roles': asList(get(m, 'roles', [])).map(x, x.name), 'admin': asList(get(m, 'roles', [])).exists(x, x.name.lowerAscii().contains('admin')), 'joined': get(p, 'joined_on'), 'invited': get(p, 'invited_on'), 'suspended_on': get(p, 'suspended_on'), 'used_bytes': cel.bind(s, sp.filter(x, x.item.profile.team_member_id == m.profile.team_member_id), size(s) > 0 ? get(s[0].body, 'used') : null)})))), 'next_cursor': r.page.body.has_more ? r.page.body.cursor : null, 'count': size(rows)}))"
+    },
+    "get_member": {
+      "title": "Get a team member",
+      "description": "Shows one member of the Dropbox team: status, roles, admin, when they joined and the number of groups they are in.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+          }
+        },
+        "required": [
+          "member"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "joined": {
+            "type": "string"
+          },
+          "invited": {
+            "type": "string"
+          },
+          "suspended_on": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "member_id": "identifier",
+        "email": "personal",
+        "name": "personal",
+        "status": "organisational",
+        "roles": "organisational",
+        "admin": "organisational",
+        "joined": "organisational",
+        "invited": "organisational",
+        "suspended_on": "organisational",
+        "groups": "organisational"
+      },
+      "require": [
+        "member"
+      ],
+      "requests": [
+        {
+          "name": "info",
+          "method": "POST",
+          "path": "'/team/members/get_info_v2'",
+          "json": "{'members': [input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}]}",
+          "after": [
+            {
+              "if": "r.info.body.members_info[0]['.tag'] != 'member_info'",
+              "code": "not_found",
+              "error": "'No one with ' + input.member + ' is in the Dropbox team. list_members shows the team.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(m, r.info.body.members_info[0], cel.bind(p, m.profile, compact({'member_id': p.team_member_id, 'email': p.email, 'name': get(p, 'name.display_name'), 'status': p.status['.tag'], 'roles': asList(get(m, 'roles', [])).map(x, x.name), 'admin': asList(get(m, 'roles', [])).exists(x, x.name.lowerAscii().contains('admin')), 'joined': get(p, 'joined_on'), 'invited': get(p, 'invited_on'), 'suspended_on': get(p, 'suspended_on'), 'groups': size(get(p, 'groups', []))})))"
+    },
+    "team_storage": {
+      "title": "Show the team's storage",
+      "description": "Shows how much of the team's Dropbox space is used and how much the plan allows, and how many licences are used.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team": {
+            "type": "string"
+          },
+          "used_bytes": {
+            "type": "integer"
+          },
+          "quota_bytes": {
+            "type": "integer"
+          },
+          "free_bytes": {
+            "type": "integer"
+          },
+          "percent_used": {
+            "type": "integer"
+          },
+          "licences_used": {
+            "type": "integer"
+          },
+          "licences": {
+            "type": "integer"
+          },
+          "members": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "team": "organisational",
+        "used_bytes": "organisational",
+        "quota_bytes": "organisational",
+        "free_bytes": "organisational",
+        "percent_used": "organisational",
+        "licences_used": "organisational",
+        "licences": "organisational",
+        "members": "organisational"
+      },
+      "requests": [
+        {
+          "name": "info",
+          "method": "POST",
+          "path": "'/team/get_info'"
+        },
+        {
+          "name": "admin",
+          "method": "POST",
+          "path": "'/team/token/get_authenticated_admin'"
+        },
+        {
+          "name": "space",
+          "method": "POST",
+          "path": "'/users/get_space_usage'",
+          "headers": {
+            "Dropbox-API-Select-User": "r.admin.body.admin_profile.team_member_id"
+          }
+        }
+      ],
+      "output": "cel.bind(a, r.space.body.allocation, cel.bind(isteam, a['.tag'] == 'team', cel.bind(used, int(isteam ? a.used : r.space.body.used), cel.bind(quota, int(a.allocated), compact({'team': r.info.body.name, 'used_bytes': used, 'quota_bytes': quota, 'free_bytes': quota > used ? quota - used : 0, 'percent_used': quota > 0 ? dyn(int(used * 100 / quota)) : null, 'licences_used': get(r.info.body, 'num_used_licenses'), 'licences': r.info.body.num_licensed_users, 'members': r.info.body.num_provisioned_users})))))"
+    },
+    "member_storage": {
+      "title": "Show a member's storage",
+      "description": "Shows how much space one member uses, the limit the team set for them (0 means none) and the team's total use.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+          }
+        },
+        "required": [
+          "member"
+        ]
+      },
+      "require": [
+        "member"
+      ],
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string"
+          },
+          "used_bytes": {
+            "type": "integer"
+          },
+          "limit_bytes": {
+            "type": "integer"
+          },
+          "limit_type": {
+            "type": "string"
+          },
+          "team_used_bytes": {
+            "type": "integer"
+          },
+          "team_quota_bytes": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "member": "personal",
+        "used_bytes": "organisational",
+        "limit_bytes": "organisational",
+        "limit_type": "organisational",
+        "team_used_bytes": "organisational",
+        "team_quota_bytes": "organisational"
+      },
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/team/members/get_info_v2'",
+          "when": "!input.member.startsWith('dbmid:')",
+          "json": "{'members': [{'.tag': 'email', 'email': input.member}]}",
+          "after": [
+            {
+              "if": "r.who.body.members_info[0]['.tag'] != 'member_info'",
+              "code": "not_found",
+              "error": "'No one with the address ' + input.member + ' is in the Dropbox team. list_members shows the team.'"
+            }
+          ]
+        },
+        {
+          "name": "space",
+          "method": "POST",
+          "path": "'/users/get_space_usage'",
+          "headers": {
+            "Dropbox-API-Select-User": "input.member.startsWith('dbmid:') ? input.member : r.who.body.members_info[0].profile.team_member_id"
+          }
+        }
+      ],
+      "output": "cel.bind(a, r.space.body.allocation, cel.bind(isteam, a['.tag'] == 'team', compact({'member': input.member, 'used_bytes': r.space.body.used, 'limit_bytes': isteam ? a.user_within_team_space_allocated : a.allocated, 'limit_type': isteam ? a.user_within_team_space_limit_type['.tag'] : 'off', 'team_used_bytes': isteam ? a.used : null, 'team_quota_bytes': isteam ? a.allocated : null})))"
+    },
+    "list_shared_links": {
+      "title": "List shared links",
+      "description": "Lists the shared links of one member, or of every active member (up to max_members), with who made each, whether anyone with the link can open it (public) or only the team, and when it expires. incomplete lists members who have more links than one page shows; give such a member to see the rest with the cursor.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:; every active member when empty"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "team",
+              "invited people only"
+            ],
+            "description": "only links with this visibility"
+          },
+          "max_members": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "how many members to read when no member is given; 50 by default"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "the next_cursor of the previous page; for one member"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_email": {
+                  "type": "string"
+                },
+                "member_id": {
+                  "type": "string"
+                },
+                "file_name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "expires": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "can_remove": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "incomplete": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "member_email": "personal",
+        "member_id": "identifier",
+        "file_name": "text",
+        "url": "identifier",
+        "kind": "organisational",
+        "path": "text",
+        "visibility": "organisational",
+        "expires": "organisational",
+        "created": "organisational",
+        "can_remove": "organisational",
+        "next_cursor": "identifier",
+        "incomplete": "personal",
+        "count": "organisational"
+      },
+      "defaults": {
+        "member": null,
+        "visibility": null,
+        "max_members": 50,
+        "cursor": null
+      },
+      "checks": [
+        {
+          "if": "present(input.visibility) && !(input.visibility in ['public', 'team', 'invited people only'])",
+          "error": "'visibility is public, team or invited people only'"
+        },
+        {
+          "if": "input.max_members < 1 || input.max_members > 1000",
+          "error": "'max_members is a number from 1 to 1000'"
+        },
+        {
+          "if": "present(input.cursor) && !present(input.member)",
+          "error": "'Give the member whose links the cursor continues.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/team/members/get_info_v2'",
+          "when": "present(input.member) && !input.member.startsWith('dbmid:')",
+          "json": "{'members': [{'.tag': 'email', 'email': input.member}]}",
+          "after": [
+            {
+              "if": "r.who.body.members_info[0]['.tag'] != 'member_info'",
+              "code": "not_found",
+              "error": "'No one with the address ' + input.member + ' is in the Dropbox team. list_members shows the team.'"
+            }
+          ]
+        },
+        {
+          "name": "members",
+          "method": "POST",
+          "path": "'/team/members/list_v2'",
+          "when": "!present(input.member)",
+          "json": "{'limit': input.max_members}"
+        },
+        {
+          "name": "links",
+          "for_each": "present(input.member) ? [{'id': input.member.startsWith('dbmid:') ? input.member : r.who.body.members_info[0].profile.team_member_id, 'email': input.member.startsWith('dbmid:') ? '' : input.member}] : r.members.body.members.filter(m, m.profile.status['.tag'] == 'active').map(m, {'id': m.profile.team_member_id, 'email': m.profile.email})",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "POST",
+          "path": "'/sharing/list_shared_links'",
+          "json": "compact({'cursor': input.cursor})",
+          "headers": {
+            "Dropbox-API-Select-User": "item.id"
+          }
+        }
+      ],
+      "output": "cel.bind(all, r.links.map(x, x.body.links.map(l, {'x': x, 'l': l})), cel.bind(flat, all.flatten(), cel.bind(rows, flat.filter(e, cel.bind(x, e.x, cel.bind(l, e.l, !present(input.visibility) || cel.bind(v, get(l, 'link_permissions.resolved_visibility', get(l, 'link_permissions.effective_audience', {'.tag': 'unknown'})), v['.tag'] in ['team_only', 'team_and_password', 'team'] ? 'team' : (v['.tag'] in ['shared_folder_only', 'no_one', 'only_you', 'members'] ? 'invited people only' : v['.tag'])) == input.visibility))).map(e, cel.bind(x, e.x, cel.bind(l, e.l, compact({'member_email': x.item.email, 'member_id': x.item.id, 'file_name': l.name, 'url': l.url, 'kind': l['.tag'], 'path': get(l, 'path_lower'), 'visibility': cel.bind(v, get(l, 'link_permissions.resolved_visibility', get(l, 'link_permissions.effective_audience', {'.tag': 'unknown'})), v['.tag'] in ['team_only', 'team_and_password', 'team'] ? 'team' : (v['.tag'] in ['shared_folder_only', 'no_one', 'only_you', 'members'] ? 'invited people only' : v['.tag'])), 'expires': get(l, 'expires'), 'created': get(l, 'created_timestamp'), 'can_remove': get(l, 'link_permissions.can_revoke')})))), {'links': rows, 'next_cursor': present(input.member) && size(r.links) > 0 && r.links[0].body.has_more ? r.links[0].body.cursor : null, 'incomplete': r.links.filter(x, x.body.has_more).map(x, text(first([x.item.email, x.item.id]))), 'count': size(rows)})))"
+    },
+    "remove_shared_link": {
+      "title": "Remove a shared link",
+      "description": "Removes a member's shared link, so the address stops working for everyone who has it. The file or folder itself stays where it is. list_shared_links gives the address.",
+      "undo": false,
+      "undo_note": "A removed link stays dead. Make a new link in Dropbox and share that.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the owner of the link: the person's work email address, or their team member ID that starts with dbmid:"
+          },
+          "url": {
+            "type": "string",
+            "description": "the link's address, such as https://www.dropbox.com/s/abc123/plan.pdf?dl=0"
+          }
+        },
+        "required": [
+          "member",
+          "url"
+        ]
+      },
+      "require": [
+        "member",
+        "url"
+      ],
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "member": "personal",
+        "url": "identifier",
+        "removed": "organisational"
+      },
+      "checks": [
+        {
+          "if": "!text(input.url).matches('^https://(www[.])?dropbox[.]com/')",
+          "error": "'Give the link as it was shared, starting with https://www.dropbox.com/.'"
+        }
+      ],
+      "preview": {
+        "target": "input.url",
+        "rows": "[{'field': 'Link', 'before': 'works', 'after': 'removed'}]"
+      },
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/team/members/get_info_v2'",
+          "when": "!input.member.startsWith('dbmid:')",
+          "json": "{'members': [{'.tag': 'email', 'email': input.member}]}",
+          "after": [
+            {
+              "if": "r.who.body.members_info[0]['.tag'] != 'member_info'",
+              "code": "not_found",
+              "error": "'No one with the address ' + input.member + ' is in the Dropbox team. list_members shows the team.'"
+            }
+          ]
+        },
+        {
+          "name": "revoke",
+          "method": "POST",
+          "path": "'/sharing/revoke_shared_link'",
+          "json": "{'url': input.url}",
+          "headers": {
+            "Dropbox-API-Select-User": "input.member.startsWith('dbmid:') ? input.member : r.who.body.members_info[0].profile.team_member_id"
+          },
+          "ok_status": [
+            409
+          ],
+          "after": [
+            {
+              "if": "r.revoke.status == 409",
+              "code": "not_found",
+              "error": "'Dropbox has no shared link ' + input.url + ' for ' + input.member + ', or the member cannot remove it. list_shared_links shows their links.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'member': input.member, 'url': input.url, 'removed': true}"
+    },
+    "find_files": {
+      "title": "Find files by name",
+      "description": "Searches a member's Dropbox for files and folders whose name contains the query, most relevant first. Gives name, path, size and when it was last changed. Recent changes can take a moment to show.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+          },
+          "query": {
+            "type": "string",
+            "description": "part of the file name"
+          },
+          "folder": {
+            "type": "string",
+            "description": "only inside this folder, such as /Finance; the whole Dropbox when empty"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "most matches; 25 by default"
+          }
+        },
+        "required": [
+          "member",
+          "query"
+        ]
+      },
+      "require": [
+        "member",
+        "query"
+      ],
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "file_name": "text",
+        "path": "text",
+        "kind": "organisational",
+        "size": "organisational",
+        "modified": "organisational",
+        "id": "identifier",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "folder": null,
+        "max": 25
+      },
+      "checks": [
+        {
+          "if": "text(input.query).trim() == ''",
+          "error": "'Give part of the file name to look for.'"
+        },
+        {
+          "if": "input.max < 1 || input.max > 100",
+          "error": "'max is a number from 1 to 100'"
+        },
+        {
+          "if": "present(input.folder) && !text(input.folder).startsWith('/')",
+          "error": "'Give the folder with a / in front, such as /Finance.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/team/members/get_info_v2'",
+          "when": "!input.member.startsWith('dbmid:')",
+          "json": "{'members': [{'.tag': 'email', 'email': input.member}]}",
+          "after": [
+            {
+              "if": "r.who.body.members_info[0]['.tag'] != 'member_info'",
+              "code": "not_found",
+              "error": "'No one with the address ' + input.member + ' is in the Dropbox team. list_members shows the team.'"
+            }
+          ]
+        },
+        {
+          "name": "search",
+          "method": "POST",
+          "path": "'/files/search_v2'",
+          "headers": {
+            "Dropbox-API-Select-User": "input.member.startsWith('dbmid:') ? input.member : r.who.body.members_info[0].profile.team_member_id"
+          },
+          "json": "{'query': input.query, 'options': compact({'path': input.folder, 'max_results': input.max, 'filename_only': true, 'file_status': 'active'})}"
+        }
+      ],
+      "output": "cel.bind(ms, r.search.body.matches.map(m, m.metadata.metadata), {'files': ms.map(f, compact({'file_name': f.name, 'path': get(f, 'path_display'), 'kind': f['.tag'], 'size': get(f, 'size'), 'modified': get(f, 'server_modified'), 'id': get(f, 'id')})), 'more': r.search.body.has_more, 'count': size(ms)})"
+    },
+    "suspend_member": {
+      "title": "Suspend a team member",
+      "description": "Suspends a member: they can no longer sign in to Dropbox and their files stay in their account. Pass wipe_devices true to also delete the Dropbox files from their linked computers and phones the next time those connect.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+          },
+          "wipe_devices": {
+            "type": "boolean",
+            "description": "also delete the synced files from their devices; false by default"
+          }
+        },
+        "required": [
+          "member"
+        ]
+      },
+      "require": [
+        "member"
+      ],
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string"
+          },
+          "suspended": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "member": "personal",
+        "suspended": "organisational"
+      },
+      "defaults": {
+        "wipe_devices": false
+      },
+      "preview": {
+        "read": "get_member",
+        "input": "{'member': input.member}",
+        "target": "text(first([before.name, input.member]))",
+        "rows": "[{'field': 'Account', 'before': text(before.status) == 'suspended' ? 'suspended' : 'active', 'after': 'suspended'}, {'field': 'Files on their devices', 'before': 'kept', 'after': input.wipe_devices ? 'deleted' : 'kept'}]"
+      },
+      "undo": "unsuspend_member",
+      "requests": [
+        {
+          "name": "suspend",
+          "method": "POST",
+          "path": "'/team/members/suspend'",
+          "json": "{'user': input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}, 'wipe_data': input.wipe_devices}",
+          "ok_status": [
+            409
+          ],
+          "after": [
+            {
+              "if": "r.suspend.status == 409",
+              "code": "conflict",
+              "error": "'Dropbox did not suspend ' + input.member + ': ' + text(get(r.suspend.body, 'error_summary', 'the member is not active or is the last admin')) + '. get_member shows their status.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'member': input.member, 'suspended': true}"
+    },
+    "unsuspend_member": {
+      "title": "Unsuspend a team member",
+      "description": "Lets a suspended member sign in to Dropbox again. Files that were deleted from their devices when they were suspended are synced back.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+          }
+        },
+        "required": [
+          "member"
+        ]
+      },
+      "require": [
+        "member"
+      ],
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string"
+          },
+          "suspended": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "member": "personal",
+        "suspended": "organisational"
+      },
+      "preview": {
+        "read": "get_member",
+        "input": "{'member': input.member}",
+        "target": "text(first([before.name, input.member]))",
+        "rows": "[{'field': 'Account', 'before': text(before.status) == 'suspended' ? 'suspended' : 'active', 'after': 'active'}]"
+      },
+      "undo": "suspend_member",
+      "requests": [
+        {
+          "name": "unsuspend",
+          "method": "POST",
+          "path": "'/team/members/unsuspend'",
+          "json": "{'user': input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}}",
+          "ok_status": [
+            409
+          ],
+          "after": [
+            {
+              "if": "r.unsuspend.status == 409",
+              "code": "conflict",
+              "error": "'Dropbox did not unsuspend ' + input.member + ': ' + text(get(r.unsuspend.body, 'error_summary', 'the member is not suspended')) + '. get_member shows their status.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'member': input.member, 'suspended': false}"
+    },
+    "remove_member": {
+      "title": "Remove a team member",
+      "description": "Removes a member from the Dropbox team and frees their licence. Either give transfer_to, a colleague who receives the member's files, or keep_account true, which turns them into a free Basic account that keeps their files (Dropbox does not allow both). With neither, the files stay in the removed account, which an admin can still transfer or recover for a limited time. Always waits for the owner's approval.",
+      "always_approve": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+          },
+          "transfer_to": {
+            "type": "string",
+            "description": "a colleague who receives the files: their email address or team member ID"
+          },
+          "keep_account": {
+            "type": "boolean",
+            "description": "turn the member into a free Basic account that keeps their own files; false by default"
+          },
+          "wipe_devices": {
+            "type": "boolean",
+            "description": "delete the synced files from their devices; false by default, and not possible with keep_account"
+          }
+        },
+        "required": [
+          "member"
+        ]
+      },
+      "require": [
+        "member"
+      ],
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "files_to": {
+            "type": "string"
+          },
+          "kept_as_basic": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "member": "personal",
+        "removed": "organisational",
+        "finished": "organisational",
+        "job_id": "identifier",
+        "files_to": "personal",
+        "kept_as_basic": "organisational"
+      },
+      "defaults": {
+        "transfer_to": null,
+        "keep_account": false,
+        "wipe_devices": false
+      },
+      "checks": [
+        {
+          "if": "present(input.transfer_to) && input.keep_account",
+          "error": "'Dropbox cannot move the files to a colleague and keep the account as a Basic account at once. Give transfer_to or keep_account true, not both.'"
+        },
+        {
+          "if": "input.keep_account && input.wipe_devices",
+          "error": "'A Basic account keeps its files, so wipe_devices cannot be true with keep_account.'"
+        },
+        {
+          "if": "present(input.transfer_to) && text(input.transfer_to).lowerAscii() == text(input.member).lowerAscii()",
+          "error": "'The files cannot be moved to the member who is being removed.'"
+        }
+      ],
+      "preview": {
+        "read": "get_member",
+        "input": "{'member': input.member}",
+        "target": "text(first([before.name, input.member]))",
+        "rows": "[{'field': 'Account', 'before': text(before.status) == 'suspended' ? 'suspended' : 'active', 'after': input.keep_account ? 'Basic account' : 'removed from the team'}, {'field': 'Files', 'before': 'in the account', 'after': present(input.transfer_to) ? 'moved to ' + input.transfer_to : (input.keep_account ? 'stay in the account' : 'stay in the removed account')}]"
+      },
+      "undo": false,
+      "undo_note": "An admin can bring a removed account back within 7 days in the Dropbox Admin Console, under Members; after that it cannot be undone. A Basic account can be invited to the team again.",
+      "requests": [
+        {
+          "name": "admin",
+          "method": "POST",
+          "path": "'/team/token/get_authenticated_admin'",
+          "when": "present(input.transfer_to)"
+        },
+        {
+          "name": "remove",
+          "method": "POST",
+          "path": "'/team/members/remove'",
+          "ok_status": [
+            409
+          ],
+          "json": "compact({'user': input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}, 'wipe_data': input.wipe_devices, 'keep_account': input.keep_account, 'transfer_dest_id': present(input.transfer_to) ? dyn(input.transfer_to.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.transfer_to} : {'.tag': 'email', 'email': input.transfer_to}) : null, 'transfer_admin_id': present(input.transfer_to) ? dyn({'.tag': 'team_member_id', 'team_member_id': r.admin.body.admin_profile.team_member_id}) : null})",
+          "after": [
+            {
+              "if": "r.remove.status == 409",
+              "code": "conflict",
+              "error": "'Dropbox did not remove ' + input.member + ': ' + text(get(r.remove.body, 'error_summary', 'it refused')) + '. get_member shows their status.'"
+            }
+          ]
+        }
+      ],
+      "output": "compact({'member': input.member, 'removed': true, 'finished': r.remove.body['.tag'] == 'complete', 'job_id': get(r.remove.body, 'async_job_id'), 'files_to': input.transfer_to, 'kept_as_basic': input.keep_account})"
+    }
+  },
+  "tasks": [
+    {
+      "key": "storage",
+      "title": "Check how full our Dropbox is",
+      "request": "In {system}, show how much team space is used and how much we have, then list the five members who use the most space. Don't change anything.",
+      "actions": [
+        "team_storage",
+        "list_members"
+      ]
+    },
+    {
+      "key": "public_links",
+      "title": "Find links anyone can open",
+      "request": "In {system}, list every shared link that anyone with the link can open, with its owner and when it expires. Don't change anything yet.",
+      "actions": [
+        "list_shared_links"
+      ]
+    },
+    {
+      "key": "remove_link",
+      "title": "Remove someone's shared link",
+      "request": "In {system}, remove the shared link https://www.dropbox.com/s/abc123/plan.pdf?dl=0 that belongs to jordan@example.org.",
+      "actions": [
+        "list_shared_links",
+        "remove_shared_link"
+      ]
+    },
+    {
+      "key": "find_file",
+      "title": "Find a file in someone's Dropbox",
+      "request": "In {system}, find files with budget in the name in jordan@example.org's Dropbox and tell me where they are.",
+      "actions": [
+        "find_files"
+      ]
+    },
+    {
+      "key": "suspend",
+      "title": "Suspend someone who left",
+      "request": "In {system}, suspend sam@example.org, who has left, and keep their files.",
+      "actions": [
+        "get_member",
+        "suspend_member"
+      ]
+    },
+    {
+      "key": "unsuspend",
+      "title": "Let a suspended person back in",
+      "request": "In {system}, unsuspend sam@example.org so they can sign in to Dropbox again.",
+      "actions": [
+        "get_member",
+        "unsuspend_member"
+      ]
+    },
+    {
+      "key": "remove",
+      "title": "Remove someone and give their files to a colleague",
+      "request": "In {system}, remove sam@example.org from the team and move their files to jordan@example.org.",
+      "actions": [
+        "get_member",
+        "remove_member"
+      ]
+    }
+  ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Team members",
+        "action": "list_members",
+        "input": {
+          "limit": "1000"
+        },
+        "rows": "out.members",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "fields": {
+          "id": "row.member_id",
+          "title": "text(first([get(row, 'name'), row.email]))",
+          "email": "row.email",
+          "state": "row.status",
+          "off": "row.status == 'suspended'",
+          "admin": "row.admin",
+          "roles": "row.roles",
+          "created": "get(row, 'joined')"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ]
+      },
+      {
+        "kind": "file",
+        "label": "Shared links",
+        "action": "list_shared_links",
+        "input": {
+          "max_members": "200"
+        },
+        "rows": "out.links",
+        "fields": {
+          "id": "row.url",
+          "title": "row.file_name",
+          "created": "get(row, 'created')",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Visibility",
+            "value": "row.visibility"
+          },
+          {
+            "label": "Expires",
+            "value": "get(row, 'expires') == null ? 'never' : row.expires"
+          }
+        ],
+        "links": [
+          {
+            "label": "Link owner",
+            "kind": "person",
+            "value": "get(row, 'member_email')"
+          }
+        ]
+      }
+    ]
+  },
+  "translations": {
+    "ro": {
+      "List team members": "Listează membrii echipei",
+      "Get a team member": "Arată un membru al echipei",
+      "Show the team's storage": "Arată spațiul de stocare al echipei",
+      "Show a member's storage": "Arată spațiul de stocare al unui membru",
+      "List shared links": "Listează linkurile partajate",
+      "Remove a shared link": "Elimină un link partajat",
+      "A removed link stays dead. Make a new link in Dropbox and share that.": "Un link eliminat rămâne inactiv. Fă un link nou în Dropbox și distribuie-l pe acela.",
+      "Link": "Link",
+      "works": "funcționează",
+      "removed": "eliminat",
+      "Find files by name": "Caută fișiere după nume",
+      "Suspend a team member": "Suspendă un membru al echipei",
+      "Unsuspend a team member": "Reactivează un membru al echipei",
+      "Account": "Cont",
+      "active": "activ",
+      "suspended": "suspendat",
+      "Files on their devices": "Fișiere pe dispozitivele lor",
+      "kept": "păstrate",
+      "deleted": "șterse",
+      "Remove a team member": "Elimină un membru din echipă",
+      "An admin can bring a removed account back within 7 days in the Dropbox Admin Console, under Members; after that it cannot be undone. A Basic account can be invited to the team again.": "Un administrator poate readuce un cont eliminat în 7 zile din Dropbox Admin Console, la Members; după aceea nu se mai poate anula. Un cont Basic poate fi invitat din nou în echipă.",
+      "Basic account": "Cont Basic",
+      "removed from the team": "eliminat din echipă",
+      "Files": "Fișiere",
+      "in the account": "în cont",
+      "stay in the account": "rămân în cont",
+      "stay in the removed account": "rămân în contul eliminat",
+      "The App key of the Dropbox app you made for incentru. It is a short line of letters and numbers, not a password.": "Cheia aplicației (App key) din aplicația Dropbox pe care ai creat-o pentru incentru. Este un șir scurt de litere și cifre, nu o parolă.",
+      "Dropbox App Console → your app → Settings → App key": "Dropbox App Console → aplicația ta → Settings → App key",
+      "App key": "Cheia aplicației (App key)",
+      "Open your Dropbox apps": "Deschide aplicațiile tale Dropbox",
+      "Sign-in key": "Cheie de conectare",
+      "Filled in for you when you click Sign in with Dropbox. You do not need to type it.": "Se completează singură când apeși Sign in with Dropbox. Nu trebuie să o scrii.",
+      "Dropbox API address": "Adresa API Dropbox",
+      "Leave as it is. Dropbox always answers at this address.": "Las-o așa cum este. Dropbox răspunde mereu la această adresă.",
+      "Dropbox sign-in address": "Adresa de conectare Dropbox",
+      "Leave as it is. incentru gets its short-lived access keys from this address.": "Las-o așa cum este. incentru primește cheile de acces de scurtă durată de la această adresă.",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "You need to be an admin of a Dropbox Business team. Sign in at dropbox.com/developers/apps with your admin account.": "Trebuie să fii administrator al unei echipe Dropbox Business. Conectează-te la dropbox.com/developers/apps cu contul de administrator.",
+      "Click Create app. Choose Scoped access, then Full Dropbox, give the app a name such as Example Org incentru, and click Create app.": "Apasă Create app. Alege Scoped access, apoi Full Dropbox, dă aplicației un nume, de exemplu Example Org incentru, și apasă Create app.",
+      "On the Permissions tab, tick team_info.read, members.read, members.write, members.delete, team_data.member, sharing.read, sharing.write, files.metadata.read and account_info.read, then click Submit.": "În fila Permissions, bifează team_info.read, members.read, members.write, members.delete, team_data.member, sharing.read, sharing.write, files.metadata.read și account_info.read, apoi apasă Submit.",
+      "On the Settings tab, under Redirect URIs, add http://localhost:7437/signed-in and click Add.": "În fila Settings, la Redirect URIs, adaugă http://localhost:7437/signed-in și apasă Add.",
+      "Copy the App key from the Settings tab and paste it here. There is no need for the App secret.": "Copiază App key din fila Settings și lipește-o aici. App secret nu este necesar.",
+      "Open the Client at http://localhost:7437 on this computer, then click Sign in with Dropbox and allow the app. Sign in as a team admin.": "Deschide Client la http://localhost:7437 pe acest calculator, apoi apasă Sign in with Dropbox și permite aplicația. Conectează-te ca administrator al echipei.",
+      "Dropbox did not accept the sign-in, or the app may not do this.": "Dropbox nu a acceptat conectarea sau aplicația nu are voie să facă asta.",
+      "Click Sign in with Dropbox again and sign in as a team admin. Then check on the app's Permissions tab in the Dropbox App Console that every permission listed in the setup steps is ticked and submitted, and sign in again after you add one.": "Apasă din nou Sign in with Dropbox și conectează-te ca administrator al echipei. Apoi verifică în fila Permissions a aplicației din Dropbox App Console că toate permisiunile din pașii de configurare sunt bifate și trimise, și conectează-te din nou după ce adaugi una.",
+      "Dropbox did not answer as expected.": "Dropbox nu a răspuns cum trebuia.",
+      "Leave the Dropbox API address and sign-in address as they are, and check that this computer can reach dropbox.com.": "Lasă adresa API și adresa de conectare Dropbox așa cum sunt și verifică dacă acest calculator ajunge la dropbox.com.",
+      "Dropbox asks incentru to slow down.": "Dropbox cere ca incentru să încetinească.",
+      "Wait a minute and try again. Asking for fewer members at once helps.": "Așteaptă un minut și încearcă din nou. Ajută dacă ceri mai puțini membri deodată.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Paste the App key of your Dropbox app, then click Sign in with Dropbox.": "Lipește App key din aplicația ta Dropbox, apoi apasă Sign in with Dropbox.",
+      "Sign in with Dropbox": "Conectează-te cu Dropbox",
+      "Team members": "Membrii echipei",
+      "Status": "Stare",
+      "Shared links": "Linkuri partajate",
+      "Visibility": "Vizibilitate",
+      "Expires": "Expiră",
+      "Link owner": "Proprietarul linkului",
+      "never": "niciodată",
+      "public": "public",
+      "team": "echipă",
+      "invited people only": "doar persoanele invitate",
+      "invited": "invitat",
+      "Check how full our Dropbox is": "Verifică cât de plin este Dropbox-ul nostru",
+      "In {system}, show how much team space is used and how much we have, then list the five members who use the most space. Don't change anything.": "În {system}, arată cât spațiu al echipei este folosit și cât avem, apoi listează cei cinci membri care folosesc cel mai mult spațiu. Nu schimba nimic.",
+      "Find links anyone can open": "Găsește linkurile pe care le poate deschide oricine",
+      "In {system}, list every shared link that anyone with the link can open, with its owner and when it expires. Don't change anything yet.": "În {system}, listează fiecare link partajat pe care îl poate deschide oricine are linkul, cu proprietarul și data expirării. Nu schimba nimic încă.",
+      "Remove someone's shared link": "Elimină linkul partajat al cuiva",
+      "In {system}, remove the shared link https://www.dropbox.com/s/abc123/plan.pdf?dl=0 that belongs to jordan@example.org.": "În {system}, elimină linkul partajat https://www.dropbox.com/s/abc123/plan.pdf?dl=0 care aparține lui jordan@example.org.",
+      "Find a file in someone's Dropbox": "Găsește un fișier în Dropbox-ul cuiva",
+      "In {system}, find files with budget in the name in jordan@example.org's Dropbox and tell me where they are.": "În {system}, găsește fișierele cu budget în nume din Dropbox-ul lui jordan@example.org și spune-mi unde sunt.",
+      "Suspend someone who left": "Suspendă pe cineva care a plecat",
+      "In {system}, suspend sam@example.org, who has left, and keep their files.": "În {system}, suspendă-l pe sam@example.org, care a plecat, și păstrează-i fișierele.",
+      "Let a suspended person back in": "Lasă din nou înăuntru o persoană suspendată",
+      "In {system}, unsuspend sam@example.org so they can sign in to Dropbox again.": "În {system}, reactivează-l pe sam@example.org ca să se poată conecta din nou la Dropbox.",
+      "Remove someone and give their files to a colleague": "Elimină pe cineva și dă fișierele unui coleg",
+      "In {system}, remove sam@example.org from the team and move their files to jordan@example.org.": "În {system}, elimină-l pe sam@example.org din echipă și mută-i fișierele lui jordan@example.org.",
+      "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.": "Vezi și administrează o echipă Dropbox Business: membrii, spațiul lor și linkurile partajate, suspendă sau elimină persoane și elimină linkuri partajate.",
+      "Reached Dropbox": "S-a ajuns la Dropbox"
+    }
+  }
+}

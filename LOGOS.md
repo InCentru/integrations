@@ -12,6 +12,7 @@ work with; this implies no endorsement or affiliation.
 | bamboohr | monogram | drawn for this repository | Apache-2.0 | |
 | confluence | brand | Simple Icons 16.40.0, slug `confluence` | CC0-1.0 | https://www.atlassian.com/company/news/press-kit |
 | discord | brand | Simple Icons 16.40.0, slug `discord` | CC0-1.0 | https://discord.com/branding |
+| dropbox | brand | Simple Icons 16.40.0, slug `dropbox` | CC0-1.0 | https://www.dropbox.com/branding |
 | entra_id | monogram | drawn for this repository | Apache-2.0 | |
 | freshdesk | monogram | drawn for this repository | Apache-2.0 | |
 | gitea | brand | Simple Icons 16.40.0, slug `gitea` | CC0-1.0 | |
