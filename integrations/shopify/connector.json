@@ -1,0 +1,2886 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 5,
+  "key": "shopify",
+  "name": "Shopify",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "shop",
+  "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.",
+  "logo": "logo.svg",
+  "capabilities": [
+    "test"
+  ],
+  "connection": {
+    "fields": [
+      {
+        "key": "shop",
+        "label": "Store address",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "help": "Your store's address that ends in .myshopify.com, such as example-org.myshopify.com. The address of your store's admin page works too.",
+        "placeholder": "example-org.myshopify.com",
+        "where": "Shopify admin → Settings → Domains, the address that ends in .myshopify.com"
+      },
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The Client ID of the app you made for incentru in the Shopify Dev Dashboard and installed on your store.",
+        "where": "Dev Dashboard → Apps → your app → Settings → Credentials",
+        "link": {
+          "label": "Open the Shopify Dev Dashboard",
+          "url": "https://dev.shopify.com/dashboard/"
+        }
+      },
+      {
+        "key": "client_secret",
+        "label": "Client secret",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "Shown next to the Client ID. incentru uses it to get a fresh access key from your store each day.",
+        "where": "Dev Dashboard → Apps → your app → Settings → Credentials"
+      },
+      {
+        "key": "access_token",
+        "label": "Admin API access token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "Only instead of the Client ID and secret: the token of an app made earlier in the Shopify admin. It starts with shpat_.",
+        "where": "Shopify admin → Settings → Apps → Develop apps → your app → API credentials"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "help": "How long to wait for an answer before giving up, in seconds.",
+        "min": 1,
+        "max": 300
+      }
+    ],
+    "setup": [
+      "Open the Shopify Dev Dashboard and sign in with the account that owns your store.",
+      "Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.",
+      "On the app's Versions page, under Scopes, add: read_orders, write_orders, read_customers, read_products, write_products, read_inventory, write_inventory, read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Add read_all_orders too to see orders older than 60 days. Then click Release.",
+      "Click Install app, choose your store and click Install.",
+      "In the app's Settings → Access requests, open Protected customer data access, click Manage, choose the customer details (name, email, phone and address) and click Request access.",
+      "In the app's Settings, copy the Client ID and the Client secret and paste them here with your store's .myshopify.com address.",
+      "The app and the store must belong to the same organization in the Dev Dashboard.",
+      "Already have an app made in the Shopify admin under Settings → Apps → Develop apps? Paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Shopify did not accept the app's details, or the app may not do this.",
+        "fix": "Check that you copied the whole Client ID and Client secret from the app's Settings in the Dev Dashboard, that the app is installed on this store, and that the app and the store belong to the same organization. If Shopify names an access the app lacks, add it under Scopes in a new version of the app, release it and approve the update in your store."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a Shopify store.",
+        "fix": "Give the address that ends in .myshopify.com, as shown in Shopify admin → Settings → Domains, not your shop's own domain."
+      },
+      "rate_limited": {
+        "title": "Shopify is answering too many requests for this store.",
+        "fix": "Wait a minute and try again. Shopify shares a limit between every app on the store."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give your store's .myshopify.com address, and the Client ID and Client secret of your app, or an Admin API access token."
+      }
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.shop)",
+      "error": "'Give your store address, such as example-org.myshopify.com.'"
+    },
+    {
+      "if": "!present(conn.access_token) && !(present(conn.client_id) && present(conn.client_secret))",
+      "error": "'Give the Client ID and Client secret of your app from the Shopify Dev Dashboard, or an Admin API access token.'"
+    },
+    {
+      "if": "cel.bind(s, text(conn.shop).trim(), !s.startsWith('http://') && s.contains('.') && !s.contains('.myshopify.com') && !s.contains('admin.shopify.com'))",
+      "error": "'Give the store address that ends in .myshopify.com, not your shop\\'s own domain. Shopify admin shows it under Settings → Domains.'"
+    },
+    {
+      "if": "present(conn.access_token) && text(conn.access_token).trim().startsWith('shpss_')",
+      "error": "'This is an app\\'s secret, not its access token. The Admin API access token starts with shpat_.'"
+    }
+  ],
+  "base_url": "cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com')))",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "when": "present(conn.access_token)",
+      "type": "header",
+      "header": "X-Shopify-Access-Token",
+      "value": "text(conn.access_token).trim()"
+    },
+    {
+      "type": "session",
+      "login": {
+        "path": "'/admin/oauth/access_token'",
+        "form": {
+          "grant_type": "'client_credentials'",
+          "client_id": "text(conn.client_id).trim()",
+          "client_secret": "text(conn.client_secret).trim()"
+        }
+      },
+      "token": "text(get(resp.body, 'access_token'))",
+      "header": "X-Shopify-Access-Token",
+      "value": "session.token",
+      "expires_s": "get(resp.body, 'expires_in')"
+    }
+  ],
+  "retry": {
+    "status": [
+      429,
+      503
+    ],
+    "max_retries": 3,
+    "backoff_s": 2,
+    "max_wait_s": 60
+  },
+  "error_message": "cel.bind(e, get(body, 'errors'), type(e) == string ? e : (type(e) == list && size(e) > 0 ? text(get(e[0], 'message')) : text(first([get(body, 'error_description'), get(body, 'error')]))))",
+  "test": {
+    "requests": [
+      {
+        "name": "shop",
+        "method": "POST",
+        "path": "'/admin/api/2026-10/graphql.json'",
+        "json": "{'query': 'query { shop { name myshopifyDomain currencyCode plan { publicDisplayName partnerDevelopment } } }', 'variables': {}}",
+        "after": [
+          {
+            "if": "asList(get(r.shop.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+            "code": "rate_limited",
+            "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+          },
+          {
+            "if": "asList(get(r.shop.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+            "code": "permission_denied",
+            "error": "text(get(asList(get(r.shop.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+          },
+          {
+            "if": "asList(get(r.shop.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+            "code": "permission_denied",
+            "error": "text(get(asList(get(r.shop.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+          },
+          {
+            "if": "size(asList(get(r.shop.body, 'errors'))) > 0",
+            "error": "asList(get(r.shop.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+          }
+        ]
+      }
+    ],
+    "output": "cel.bind(s, get(r.shop.body, 'data.shop'), {'ok': s != null, 'shop': text(get(s, 'name')), 'address': text(get(s, 'myshopifyDomain')), 'currency': text(get(s, 'currencyCode')), 'plan': text(get(s, 'plan.publicDisplayName')), 'development_store': get(s, 'plan.partnerDevelopment') == true})"
+  },
+  "actions": {
+    "find_orders": {
+      "title": "Find orders",
+      "description": "Lists orders, newest first or oldest first: all of them, or those still to be paid, still to be shipped, open, closed or cancelled, by a customer's email address or a search text, placed since a date. Shopify shows orders older than 60 days only to an app with the read_all_orders access.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "show": {
+            "type": "string",
+            "description": "which orders: all (when empty), unpaid, unfulfilled (still to be shipped), open, closed or cancelled",
+            "enum": [
+              "",
+              "unpaid",
+              "unfulfilled",
+              "open",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "description": "only the orders of the customer with this email address"
+          },
+          "search": {
+            "type": "string",
+            "description": "text to look for, in Shopify's search words: an order number such as #1001, a name, a product or a tag"
+          },
+          "since": {
+            "type": "string",
+            "description": "only orders placed on or after this date, such as 2026-12-01 or 2026-12-01T09:00:00Z"
+          },
+          "updated_since": {
+            "type": "string",
+            "description": "only orders changed on or after this date or time, such as 2026-12-01T09:00:00Z"
+          },
+          "oldest_first": {
+            "type": "boolean",
+            "description": "list the oldest orders first; newest first when false or empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "placed": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "payment": {
+                  "type": "string"
+                },
+                "fulfilment": {
+                  "type": "string"
+                },
+                "cancelled": {
+                  "type": "boolean"
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "customer_id": {
+                  "type": "string"
+                },
+                "customer_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "admin_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "give it as cursor to read on; null when there is nothing more"
+          }
+        }
+      },
+      "defaults": {
+        "show": "",
+        "email": "",
+        "search": "",
+        "since": "",
+        "updated_since": "",
+        "oldest_first": false,
+        "max": 50,
+        "cursor": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.since) != '' && !text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?$')",
+          "error": "'Give since as a date, such as 2026-12-01, or a date and time, such as 2026-12-01T09:00:00Z.'"
+        },
+        {
+          "if": "text(input.updated_since) != '' && !text(input.updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?$')",
+          "error": "'Give updated_since as a date, such as 2026-12-01, or a date and time, such as 2026-12-01T09:00:00Z.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Orders($first: Int!, $after: String, $query: String, $sortKey: OrderSortKeys, $reverse: Boolean) { orders(first: $first, after: $after, query: $query, sortKey: $sortKey, reverse: $reverse) { nodes { id name createdAt updatedAt cancelledAt closed displayFinancialStatus displayFulfillmentStatus email totalPriceSet { shopMoney { amount currencyCode } } customer { id displayName } } pageInfo { hasNextPage endCursor } } }', 'variables': {'first': page.size, 'after': page.cursor != null ? page.cursor : (text(input.cursor) != '' ? dyn(text(input.cursor)) : null), 'query': joinPresent([input.show == 'unpaid' ? '(financial_status:pending OR financial_status:authorized OR financial_status:partially_paid)' : '', input.show == 'unfulfilled' ? 'status:open (fulfillment_status:unshipped OR fulfillment_status:partial)' : '', input.show in ['open', 'closed', 'cancelled'] ? 'status:' + input.show : '', text(input.email) != '' ? 'email:\"' + text(input.email).trim() + '\"' : '', text(input.since) != '' ? \"created_at:>='\" + text(input.since) + \"'\" : '', text(input.updated_since) != '' ? \"updated_at:>='\" + text(input.updated_since) + \"'\" : '', text(input.search).trim()], ' '), 'sortKey': text(input.updated_since) != '' ? 'UPDATED_AT' : 'CREATED_AT', 'reverse': input.oldest_first != true}}",
+          "paginate": {
+            "type": "cursor",
+            "items": "asList(get(resp.body, 'data.orders.nodes'))",
+            "next": "get(resp.body, 'data.orders.pageInfo.hasNextPage') == true ? get(resp.body, 'data.orders.pageInfo.endCursor') : null",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          },
+          "after": [
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.list.body, 'errors'))) > 0",
+              "error": "asList(get(r.list.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "{'orders': r.list.items.map(o, {'order_id': o.id, 'number': text(get(o, 'name')), 'placed': text(get(o, 'createdAt')), 'updated': text(get(o, 'updatedAt')), 'payment': text(get(o, 'displayFinancialStatus')).lowerAscii(), 'fulfilment': text(get(o, 'displayFulfillmentStatus')).lowerAscii(), 'cancelled': get(o, 'cancelledAt') != null, 'closed': get(o, 'closed') == true, 'total': text(get(o, 'totalPriceSet.shopMoney.amount')), 'currency': text(get(o, 'totalPriceSet.shopMoney.currencyCode')), 'customer_id': text(get(o, 'customer.id')), 'customer_name': text(get(o, 'customer.displayName')), 'email': text(get(o, 'email')), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/orders/' + regexReplace(text(o.id), '^.*/', '')}), 'count': size(r.list.items), 'more': r.list.more, 'next_cursor': r.list.more ? r.list.next : null}"
+    },
+    "get_order": {
+      "title": "Look at an order",
+      "description": "Reads one order: what is in it, what was paid and refunded, how it is paid, where it ships, its shipments with tracking, and its note.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "the order's number, such as #1001, or its id from Find orders"
+          }
+        },
+        "required": [
+          "order"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "placed": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "payment": {
+            "type": "string"
+          },
+          "fulfilment": {
+            "type": "string"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "current_total": {
+            "type": "string"
+          },
+          "refunded": {
+            "type": "string"
+          },
+          "can_refund": {
+            "type": "boolean"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "shipping_name": {
+            "type": "string"
+          },
+          "shipping_address": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_item_id": {
+                  "type": "string"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "current_quantity": {
+                  "type": "integer"
+                },
+                "to_ship": {
+                  "type": "integer"
+                },
+                "refundable_quantity": {
+                  "type": "integer"
+                },
+                "price": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fulfilments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fulfilment_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "shipped": {
+                  "type": "string"
+                },
+                "carrier": {
+                  "type": "string"
+                },
+                "tracking_number": {
+                  "type": "string"
+                },
+                "tracking_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "admin_url": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "order"
+      ],
+      "checks": [
+        {
+          "if": "!cel.bind(x, text(input.order).trim(), x.startsWith('#') || x.matches('^[0-9]{1,9}$')) && !text(input.order).trim().matches('^(gid://shopify/Order/)?[0-9]+$')",
+          "error": "'Give the order as its number, such as #1001, or its id from Find orders.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "byid",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Order($id: ID!) { order(id: $id) { id name createdAt updatedAt cancelledAt closed displayFinancialStatus displayFulfillmentStatus email totalPriceSet { shopMoney { amount currencyCode } } customer { id displayName } processedAt note phone tags refundable totalRefundedSet { shopMoney { amount currencyCode } } currentTotalPriceSet { shopMoney { amount currencyCode } } shippingAddress { name address1 address2 city zip province country } transactions(first: 20) { kind status gateway } lineItems(first: 100) { nodes { id name sku quantity currentQuantity unfulfilledQuantity refundableQuantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 20) { id status createdAt trackingInfo(first: 5) { company number url } } } }', 'variables': {'id': cel.bind(g, text(input.order).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g)}}",
+          "when": "!cel.bind(x, text(input.order).trim(), x.startsWith('#') || x.matches('^[0-9]{1,9}$'))",
+          "after": [
+            {
+              "if": "asList(get(r.byid.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.byid.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byid.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.byid.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byid.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.byid.body, 'errors'))) > 0",
+              "error": "asList(get(r.byid.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.byid.body, 'data.order') == null",
+              "code": "not_found",
+              "error": "'There is no order ' + text(input.order) + ' in the store.'"
+            }
+          ]
+        },
+        {
+          "name": "byname",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Order($query: String!) { orders(first: 1, query: $query) { nodes { id name createdAt updatedAt cancelledAt closed displayFinancialStatus displayFulfillmentStatus email totalPriceSet { shopMoney { amount currencyCode } } customer { id displayName } processedAt note phone tags refundable totalRefundedSet { shopMoney { amount currencyCode } } currentTotalPriceSet { shopMoney { amount currencyCode } } shippingAddress { name address1 address2 city zip province country } transactions(first: 20) { kind status gateway } lineItems(first: 100) { nodes { id name sku quantity currentQuantity unfulfilledQuantity refundableQuantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 20) { id status createdAt trackingInfo(first: 5) { company number url } } } } }', 'variables': {'query': 'name:\"' + cel.bind(x, text(input.order).trim(), x.startsWith('#') ? x : '#' + x) + '\"'}}",
+          "when": "cel.bind(x, text(input.order).trim(), x.startsWith('#') || x.matches('^[0-9]{1,9}$'))",
+          "after": [
+            {
+              "if": "asList(get(r.byname.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.byname.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byname.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.byname.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byname.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.byname.body, 'errors'))) > 0",
+              "error": "asList(get(r.byname.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "size(asList(get(r.byname.body, 'data.orders.nodes'))) == 0",
+              "code": "not_found",
+              "error": "'There is no order ' + text(input.order) + ' in the store.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(o, ('byid' in r ? get(r.byid.body, 'data.order') : first(asList(get(r.byname.body, 'data.orders.nodes')))), {'found': true, 'order_id': o.id, 'number': text(get(o, 'name')), 'placed': text(get(o, 'createdAt')), 'updated': text(get(o, 'updatedAt')), 'payment': text(get(o, 'displayFinancialStatus')).lowerAscii(), 'fulfilment': text(get(o, 'displayFulfillmentStatus')).lowerAscii(), 'cancelled': get(o, 'cancelledAt') != null, 'closed': get(o, 'closed') == true, 'total': text(get(o, 'totalPriceSet.shopMoney.amount')), 'currency': text(get(o, 'totalPriceSet.shopMoney.currencyCode')), 'current_total': text(get(o, 'currentTotalPriceSet.shopMoney.amount')), 'refunded': text(get(o, 'totalRefundedSet.shopMoney.amount')), 'can_refund': get(o, 'refundable') == true, 'payment_method': text(get(first(asList(get(o, 'transactions')).filter(t, text(get(t, 'kind')) in ['SALE', 'CAPTURE', 'AUTHORIZATION'])), 'gateway')), 'customer_id': text(get(o, 'customer.id')), 'customer_name': text(get(o, 'customer.displayName')), 'email': text(get(o, 'email')), 'phone': text(get(o, 'phone')), 'note': text(get(o, 'note')), 'tags': asList(get(o, 'tags')), 'shipping_name': text(get(o, 'shippingAddress.name')), 'shipping_address': joinPresent([get(o, 'shippingAddress.address1'), get(o, 'shippingAddress.address2'), joinPresent([get(o, 'shippingAddress.zip'), get(o, 'shippingAddress.city')], ' '), get(o, 'shippingAddress.province'), get(o, 'shippingAddress.country')], ', '), 'items': asList(get(o, 'lineItems.nodes')).map(l, {'line_item_id': l.id, 'product': text(get(l, 'name')), 'sku': text(get(l, 'sku')), 'quantity': int(get(l, 'quantity')), 'current_quantity': int(get(l, 'currentQuantity')), 'to_ship': int(get(l, 'unfulfilledQuantity')), 'refundable_quantity': int(get(l, 'refundableQuantity')), 'price': text(get(l, 'originalUnitPriceSet.shopMoney.amount'))}), 'fulfilments': asList(get(o, 'fulfillments')).map(f, cel.bind(t, first(asList(get(f, 'trackingInfo'))), {'fulfilment_id': f.id, 'status': text(get(f, 'status')).lowerAscii(), 'shipped': text(get(f, 'createdAt')), 'carrier': text(get(t, 'company')), 'tracking_number': text(get(t, 'number')), 'tracking_url': text(get(t, 'url'))})), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/orders/' + regexReplace(text(o.id), '^.*/', '')})"
+    },
+    "orders_to_ship": {
+      "title": "List orders to ship",
+      "description": "Lists the open orders that still have items to ship, oldest first, with what is left to ship in each and where it goes. By default only paid orders.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include_unpaid": {
+            "type": "boolean",
+            "description": "also list orders that are not paid yet"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "placed": {
+                  "type": "string"
+                },
+                "payment": {
+                  "type": "string"
+                },
+                "fulfilment": {
+                  "type": "string"
+                },
+                "customer_name": {
+                  "type": "string"
+                },
+                "shipping_name": {
+                  "type": "string"
+                },
+                "ship_to": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "product": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "admin_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "give it as cursor to read on; null when there is nothing more"
+          }
+        }
+      },
+      "defaults": {
+        "include_unpaid": false,
+        "max": 50,
+        "cursor": ""
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query ToShip($first: Int!, $after: String, $query: String) { orders(first: $first, after: $after, query: $query, sortKey: CREATED_AT) { nodes { id name createdAt displayFinancialStatus displayFulfillmentStatus totalPriceSet { shopMoney { amount currencyCode } } customer { displayName } shippingAddress { name city country } lineItems(first: 100) { nodes { name sku unfulfilledQuantity } } } pageInfo { hasNextPage endCursor } } }', 'variables': {'first': page.size, 'after': page.cursor != null ? page.cursor : (text(input.cursor) != '' ? dyn(text(input.cursor)) : null), 'query': 'status:open (fulfillment_status:unshipped OR fulfillment_status:partial)' + (input.include_unpaid == true ? '' : ' (financial_status:paid OR financial_status:partially_refunded)')}}",
+          "paginate": {
+            "type": "cursor",
+            "items": "asList(get(resp.body, 'data.orders.nodes'))",
+            "next": "get(resp.body, 'data.orders.pageInfo.hasNextPage') == true ? get(resp.body, 'data.orders.pageInfo.endCursor') : null",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          },
+          "after": [
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.list.body, 'errors'))) > 0",
+              "error": "asList(get(r.list.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "{'orders': r.list.items.map(o, {'order_id': o.id, 'number': text(get(o, 'name')), 'placed': text(get(o, 'createdAt')), 'payment': text(get(o, 'displayFinancialStatus')).lowerAscii(), 'fulfilment': text(get(o, 'displayFulfillmentStatus')).lowerAscii(), 'customer_name': text(get(o, 'customer.displayName')), 'shipping_name': text(get(o, 'shippingAddress.name')), 'ship_to': joinPresent([get(o, 'shippingAddress.city'), get(o, 'shippingAddress.country')], ', '), 'total': text(get(o, 'totalPriceSet.shopMoney.amount')), 'currency': text(get(o, 'totalPriceSet.shopMoney.currencyCode')), 'items': asList(get(o, 'lineItems.nodes')).filter(l, int(get(l, 'unfulfilledQuantity')) > 0).map(l, {'product': text(get(l, 'name')), 'sku': text(get(l, 'sku')), 'quantity': int(get(l, 'unfulfilledQuantity'))}), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/orders/' + regexReplace(text(o.id), '^.*/', '')}), 'count': size(r.list.items), 'more': r.list.more, 'next_cursor': r.list.more ? r.list.next : null}"
+    },
+    "fulfil_order": {
+      "title": "Mark an order as shipped",
+      "description": "Marks everything still to ship on an order as shipped, with the carrier and tracking number when given. Shopify emails the customer the shipping confirmation when notify_customer is true.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890"
+          },
+          "tracking_number": {
+            "type": "string",
+            "description": "the parcel's tracking number"
+          },
+          "carrier": {
+            "type": "string",
+            "description": "the carrier, as Shopify names it, such as UPS, DHL Express, FedEx or Royal Mail"
+          },
+          "tracking_url": {
+            "type": "string",
+            "description": "the page where the parcel can be tracked; needs a tracking number"
+          },
+          "notify_customer": {
+            "type": "boolean",
+            "description": "email the customer the shipping confirmation; true when empty"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "fulfilment_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "carrier": {
+            "type": "string"
+          },
+          "tracking_number": {
+            "type": "string"
+          },
+          "tracking_url": {
+            "type": "string"
+          },
+          "customer_notified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "tracking_number": "",
+        "carrier": "",
+        "tracking_url": "",
+        "notify_customer": true
+      },
+      "require": [
+        "order_id"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.order_id).trim().matches('^(gid://shopify/Order/)?[0-9]+$')",
+          "error": "'Give the order as its id from Find orders, such as gid://shopify/Order/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "text(input.tracking_url) != '' && text(input.tracking_number) == ''",
+          "error": "'Give the tracking number too: Shopify keeps a tracking link only with its number.'"
+        },
+        {
+          "if": "text(input.tracking_url) != '' && !text(input.tracking_url).matches('^https?://')",
+          "error": "'Give the tracking link as a web address, starting with https://.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "order",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query ToFulfil($id: ID!) { order(id: $id) { id name fulfillmentOrders(first: 20) { nodes { id status } } } }', 'variables': {'id': cel.bind(g, text(input.order_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g)}}",
+          "after": [
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.order.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.order.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.order.body, 'errors'))) > 0",
+              "error": "asList(get(r.order.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.order.body, 'data.order') == null",
+              "code": "not_found",
+              "error": "'There is no order ' + text(input.order_id) + ' in the store.'"
+            },
+            {
+              "if": "size(asList(get(r.order.body, 'data.order.fulfillmentOrders.nodes')).filter(f, text(get(f, 'status')) in ['OPEN', 'IN_PROGRESS'])) == 0",
+              "code": "conflict",
+              "error": "'Order ' + text(get(r.order.body, 'data.order.name')) + ' has nothing left to ship.'"
+            }
+          ]
+        },
+        {
+          "name": "ship",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'mutation Ship($fulfillment: FulfillmentInput!) { fulfillmentCreate(fulfillment: $fulfillment) { fulfillment { id status trackingInfo(first: 5) { company number url } } userErrors { field message } } }', 'variables': {'fulfillment': {'lineItemsByFulfillmentOrder': asList(get(r.order.body, 'data.order.fulfillmentOrders.nodes')).filter(f, text(get(f, 'status')) in ['OPEN', 'IN_PROGRESS']).map(f, {'fulfillmentOrderId': f.id}), 'notifyCustomer': input.notify_customer != false, 'trackingInfo': text(input.tracking_number) == '' ? null : compact({'number': text(input.tracking_number).trim(), 'company': text(input.carrier).trim(), 'url': text(input.tracking_url).trim()})}}}",
+          "after": [
+            {
+              "if": "asList(get(r.ship.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.ship.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.ship.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.ship.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.ship.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.ship.body, 'errors'))) > 0",
+              "error": "asList(get(r.ship.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "size(asList(get(r.ship.body, 'data.fulfillmentCreate.userErrors'))) > 0",
+              "code": "conflict",
+              "error": "asList(get(r.ship.body, 'data.fulfillmentCreate.userErrors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(f, get(r.ship.body, 'data.fulfillmentCreate.fulfillment'), cel.bind(t, first(asList(get(f, 'trackingInfo'))), {'order_id': get(r.order.body, 'data.order.id'), 'number': text(get(r.order.body, 'data.order.name')), 'fulfilment_id': text(get(f, 'id')), 'status': text(get(f, 'status')).lowerAscii(), 'carrier': text(get(t, 'company')), 'tracking_number': text(get(t, 'number')), 'tracking_url': text(get(t, 'url')), 'customer_notified': input.notify_customer != false}))",
+      "preview": {
+        "read": "get_order",
+        "input": "{'order': input.order_id}",
+        "target": "before == null ? 'Order ' + text(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
+        "rows": "[{'field': 'Shipping', 'before': before == null ? '' : text(before.fulfilment), 'after': 'fulfilled'}, {'field': 'Tracking', 'before': '', 'after': joinPresent([text(input.carrier), text(input.tracking_number)], ' ')}, {'field': 'Email to the customer', 'before': '', 'after': input.notify_customer != false ? 'yes' : 'no'}]"
+      },
+      "undo": "cancel_fulfilment"
+    },
+    "cancel_fulfilment": {
+      "title": "Cancel a shipment",
+      "description": "Cancels a shipment made with Mark an order as shipped, so its items are to ship again. The customer is not emailed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fulfilment_id": {
+            "type": "string",
+            "description": "the shipment's id, from Mark an order as shipped or Look at an order, such as gid://shopify/Fulfillment/1234567890"
+          }
+        },
+        "required": [
+          "fulfilment_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "fulfilment_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "fulfilment_id"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.fulfilment_id).trim().matches('^(gid://shopify/Fulfillment/)?[0-9]+$')",
+          "error": "'Give the shipment as its id from Look at an order, such as gid://shopify/Fulfillment/1234567890 or 1234567890.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "cancel",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'mutation Cancel($id: ID!) { fulfillmentCancel(id: $id) { fulfillment { id status } userErrors { field message } } }', 'variables': {'id': cel.bind(g, text(input.fulfilment_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Fulfillment/' + g)}}",
+          "after": [
+            {
+              "if": "asList(get(r.cancel.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.cancel.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.cancel.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.cancel.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.cancel.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.cancel.body, 'errors'))) > 0",
+              "error": "asList(get(r.cancel.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "asList(get(r.cancel.body, 'data.fulfillmentCancel.userErrors')).exists(x, text(get(x, 'message')).lowerAscii().contains('not exist') || text(get(x, 'message')).lowerAscii().contains('not found'))",
+              "code": "not_found",
+              "error": "'There is no shipment ' + text(input.fulfilment_id) + ' in the store.'"
+            },
+            {
+              "if": "size(asList(get(r.cancel.body, 'data.fulfillmentCancel.userErrors'))) > 0",
+              "code": "conflict",
+              "error": "asList(get(r.cancel.body, 'data.fulfillmentCancel.userErrors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "{'fulfilment_id': text(get(r.cancel.body, 'data.fulfillmentCancel.fulfillment.id')), 'status': text(get(r.cancel.body, 'data.fulfillmentCancel.fulfillment.status')).lowerAscii()}",
+      "undo_note": "Mark the order as shipped again to undo it."
+    },
+    "refund_order": {
+      "title": "Refund an order",
+      "description": "Gives money back on a paid order, through the way the customer paid: an amount, or the price of some items (with their tax), and the shipping if asked. Stock is not changed: use Set how many are in stock for items that come back. It always waits for your approval, and can't be taken back.",
+      "always_approve": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890"
+          },
+          "amount": {
+            "type": "string",
+            "description": "how much to give back, such as 12.50, in the order's currency; empty to refund the price of the lines given"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_item_id": {
+                  "type": "string",
+                  "description": "the item's line_item_id, from Look at an order"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "description": "how many of it",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "line_item_id",
+                "quantity"
+              ]
+            }
+          },
+          "include_shipping": {
+            "type": "boolean",
+            "description": "also refund the shipping that was paid"
+          },
+          "reason": {
+            "type": "string",
+            "description": "why, kept with the refund on the order"
+          },
+          "notify_customer": {
+            "type": "boolean",
+            "description": "email the customer that they are refunded; false when empty"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "refund_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "refunded": {
+            "type": "string"
+          },
+          "payment": {
+            "type": "string"
+          },
+          "customer_notified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "amount": "",
+        "lines": [],
+        "include_shipping": false,
+        "reason": "",
+        "notify_customer": false
+      },
+      "require": [
+        "order_id"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.order_id).trim().matches('^(gid://shopify/Order/)?[0-9]+$')",
+          "error": "'Give the order as its id from Find orders, such as gid://shopify/Order/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "text(input.amount) == '' && size(asList(input.lines)) == 0 && input.include_shipping != true",
+          "error": "'Say how much to refund with amount, or which items with lines.'"
+        },
+        {
+          "if": "text(input.amount) != '' && !text(input.amount).trim().matches('^[0-9]+([.][0-9]{1,3})?$')",
+          "error": "'Give the amount as a number, such as 12.50.'"
+        },
+        {
+          "if": "text(input.amount).trim().matches('^[0-9]+([.][0-9]{1,3})?$') && double(text(input.amount).trim()) <= 0.0",
+          "error": "'Give an amount of more than 0.'"
+        },
+        {
+          "if": "asList(input.lines).exists(l, !text(get(l, 'line_item_id')).trim().matches('^(gid://shopify/LineItem/)?[0-9]+$') || int(first([get(l, 'quantity'), 0])) < 1)",
+          "error": "'Give each line as its line_item_id from Look at an order and a quantity of 1 or more.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "order",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query RefundPlan($id: ID!, $lines: [RefundLineItemInput!], $shipping: Boolean, $full: Boolean) { order(id: $id) { id name suggestedRefund(refundLineItems: $lines, refundShipping: $shipping, suggestFullRefund: $full) { amountSet { shopMoney { amount currencyCode } } suggestedTransactions { gateway amountSet { shopMoney { amount currencyCode } } maximumRefundableSet { shopMoney { amount currencyCode } } parentTransaction { id } } } } }', 'variables': {'id': cel.bind(g, text(input.order_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g), 'lines': asList(input.lines).map(l, {'lineItemId': cel.bind(g, text(l.line_item_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/LineItem/' + g), 'quantity': int(l.quantity), 'restockType': 'NO_RESTOCK'}), 'shipping': input.include_shipping == true, 'full': size(asList(input.lines)) == 0 && input.include_shipping != true}}",
+          "after": [
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.order.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.order.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.order.body, 'errors'))) > 0",
+              "error": "asList(get(r.order.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.order.body, 'data.order') == null",
+              "code": "not_found",
+              "error": "'There is no order ' + text(input.order_id) + ' in the store.'"
+            },
+            {
+              "if": "size(asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions'))) == 0",
+              "code": "conflict",
+              "error": "'Nothing can be refunded on order ' + text(get(r.order.body, 'data.order.name')) + ': it is not paid, or it is refunded already.'"
+            },
+            {
+              "if": "text(input.amount) != '' && double(text(input.amount).trim()) > double(text(first([get(asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions'))[0], 'maximumRefundableSet.shopMoney.amount'), get(asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions'))[0], 'amountSet.shopMoney.amount')])))",
+              "code": "invalid_input",
+              "error": "'At most ' + text(get(asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions'))[0], 'maximumRefundableSet.shopMoney.amount')) + ' ' + text(get(asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions'))[0], 'maximumRefundableSet.shopMoney.currencyCode')) + ' can be refunded on order ' + text(get(r.order.body, 'data.order.name')) + '.'"
+            }
+          ]
+        },
+        {
+          "name": "refund",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'mutation Refund($input: RefundInput!, $key: String!) { refundCreate(input: $input) @idempotent(key: $key) { refund { id totalRefundedSet { shopMoney { amount currencyCode } } } order { id name displayFinancialStatus totalRefundedSet { shopMoney { amount currencyCode } } } userErrors { field message } } }', 'variables': {'key': cel.bind(k, text(call.idempotency_key), k.matches('^[0-9a-f]{32}$') ? k.substring(0, 8) + '-' + k.substring(8, 12) + '-' + k.substring(12, 16) + '-' + k.substring(16, 20) + '-' + k.substring(20, 32) : k), 'input': compact({'orderId': cel.bind(g, text(input.order_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g), 'note': text(input.reason).trim() == '' ? null : dyn(text(input.reason).trim()), 'notify': input.notify_customer == true, 'refundLineItems': size(asList(input.lines)) == 0 ? null : dyn(asList(input.lines).map(l, {'lineItemId': cel.bind(g, text(l.line_item_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/LineItem/' + g), 'quantity': int(l.quantity), 'restockType': 'NO_RESTOCK'})), 'shipping': input.include_shipping == true ? dyn({'fullRefund': true}) : null, 'transactions': text(input.amount) == '' ? asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions')).map(t, {'orderId': cel.bind(g, text(input.order_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g), 'gateway': text(get(t, 'gateway')), 'kind': 'REFUND', 'amount': text(get(t, 'amountSet.shopMoney.amount')), 'parentId': get(t, 'parentTransaction.id')}) : [{'orderId': cel.bind(g, text(input.order_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g), 'gateway': text(get(asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions'))[0], 'gateway')), 'kind': 'REFUND', 'amount': text(input.amount).trim(), 'parentId': get(asList(get(r.order.body, 'data.order.suggestedRefund.suggestedTransactions'))[0], 'parentTransaction.id')}]})}}",
+          "after": [
+            {
+              "if": "asList(get(r.refund.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.refund.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.refund.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.refund.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.refund.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.refund.body, 'errors'))) > 0",
+              "error": "asList(get(r.refund.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "size(asList(get(r.refund.body, 'data.refundCreate.userErrors'))) > 0",
+              "code": "invalid_input",
+              "error": "asList(get(r.refund.body, 'data.refundCreate.userErrors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(d, get(r.refund.body, 'data.refundCreate'), {'order_id': text(get(d, 'order.id')), 'number': text(get(d, 'order.name')), 'refund_id': text(get(d, 'refund.id')), 'amount': text(get(d, 'refund.totalRefundedSet.shopMoney.amount')), 'currency': text(get(d, 'refund.totalRefundedSet.shopMoney.currencyCode')), 'refunded': text(get(d, 'order.totalRefundedSet.shopMoney.amount')), 'payment': text(get(d, 'order.displayFinancialStatus')).lowerAscii(), 'customer_notified': input.notify_customer == true})",
+      "preview": {
+        "read": "get_order",
+        "input": "{'order': input.order_id}",
+        "target": "before == null ? 'Order ' + text(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
+        "rows": "[{'field': 'Refund', 'before': '', 'after': joinPresent([text(input.amount) != '' ? text(input.amount) + (before == null ? '' : ' ' + text(before.currency)) : '', size(asList(input.lines)) > 0 ? (text(input.amount) != '' ? 'for ' : 'the price of ') + string(size(asList(input.lines))) + ' item line(s)' : '', input.include_shipping == true ? 'with the shipping' : ''], ' ')}, {'field': 'Refunded so far', 'before': before == null ? '' : text(before.refunded) + ' ' + text(before.currency), 'after': ''}, {'field': 'Money back', 'before': '', 'after': before == null ? 'the way the customer paid' : 'through ' + text(before.payment_method)}, {'field': 'Email to the customer', 'before': '', 'after': input.notify_customer == true ? 'yes' : 'no'}, {'field': 'Reason', 'before': '', 'after': text(input.reason)}]"
+      },
+      "undo": false,
+      "undo_note": "A refund can't be taken back: the money goes back to the customer."
+    },
+    "add_order_note": {
+      "title": "Add to an order's note",
+      "description": "Adds a line to the end of an order's note, which staff see on the order in Shopify admin. The customer does not see it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890"
+          },
+          "note": {
+            "type": "string",
+            "description": "the text to add"
+          }
+        },
+        "required": [
+          "order_id",
+          "note"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "order_id",
+        "note"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.order_id).trim().matches('^(gid://shopify/Order/)?[0-9]+$')",
+          "error": "'Give the order as its id from Find orders, such as gid://shopify/Order/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "text(input.note).trim() == ''",
+          "error": "'Give the text to add to the note.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "order",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Note($id: ID!) { order(id: $id) { id name note } }', 'variables': {'id': cel.bind(g, text(input.order_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g)}}",
+          "after": [
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.order.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.order.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.order.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.order.body, 'errors'))) > 0",
+              "error": "asList(get(r.order.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.order.body, 'data.order') == null",
+              "code": "not_found",
+              "error": "'There is no order ' + text(input.order_id) + ' in the store.'"
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'mutation Note($input: OrderInput!) { orderUpdate(input: $input) { order { id name note } userErrors { field message } } }', 'variables': {'input': {'id': cel.bind(g, text(input.order_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g), 'note': cel.bind(old, text(get(r.order.body, 'data.order.note')), old == '' ? text(input.note).trim() : old + '\\n' + text(input.note).trim())}}}",
+          "after": [
+            {
+              "if": "asList(get(r.update.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.update.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.update.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.update.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.update.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.update.body, 'errors'))) > 0",
+              "error": "asList(get(r.update.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "size(asList(get(r.update.body, 'data.orderUpdate.userErrors'))) > 0",
+              "code": "invalid_input",
+              "error": "asList(get(r.update.body, 'data.orderUpdate.userErrors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(o, get(r.update.body, 'data.orderUpdate.order'), {'order_id': text(get(o, 'id')), 'number': text(get(o, 'name')), 'note': text(get(o, 'note'))})",
+      "preview": {
+        "read": "get_order",
+        "input": "{'order': input.order_id}",
+        "target": "before == null ? 'Order ' + text(input.order_id) : 'Order ' + text(before.number)",
+        "rows": "[{'field': 'Note', 'before': before == null ? '' : text(before.note), 'after': before == null || text(before.note) == '' ? text(input.note) : text(before.note) + ' ' + text(input.note)}]"
+      },
+      "undo_note": "Edit the note on the order in Shopify admin to take the line out."
+    },
+    "find_products": {
+      "title": "Find products",
+      "description": "Lists products by name, by a search text in Shopify's search words (such as sku:EX-MUG or vendor:Example) or changed since a date, with their price range and how many are in stock. Every status when status is empty.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "words in the product's name, or Shopify's search words such as sku:EX-MUG, vendor:Example or tag:sale"
+          },
+          "status": {
+            "type": "string",
+            "description": "only products in this status; every status when empty",
+            "enum": [
+              "",
+              "active",
+              "draft",
+              "archived",
+              "unlisted"
+            ]
+          },
+          "updated_since": {
+            "type": "string",
+            "description": "only products changed on or after this date or time, such as 2026-12-01T09:00:00Z"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "string"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "vendor": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "stock": {
+                  "type": "integer"
+                },
+                "tracks_stock": {
+                  "type": "boolean"
+                },
+                "price_from": {
+                  "type": "string"
+                },
+                "price_to": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "integer"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "admin_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "give it as cursor to read on; null when there is nothing more"
+          }
+        }
+      },
+      "defaults": {
+        "search": "",
+        "status": "",
+        "updated_since": "",
+        "max": 50,
+        "cursor": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.updated_since) != '' && !text(input.updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?$')",
+          "error": "'Give updated_since as a date, such as 2026-12-01, or a date and time, such as 2026-12-01T09:00:00Z.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Products($first: Int!, $after: String, $query: String, $sortKey: ProductSortKeys) { products(first: $first, after: $after, query: $query, sortKey: $sortKey) { nodes { id title handle status vendor productType totalInventory tracksInventory createdAt updatedAt onlineStoreUrl priceRangeV2 { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } } variantsCount { count } } pageInfo { hasNextPage endCursor } } }', 'variables': {'first': page.size, 'after': page.cursor != null ? page.cursor : (text(input.cursor) != '' ? dyn(text(input.cursor)) : null), 'query': joinPresent([text(input.search).trim(), 'status:' + (text(input.status) != '' ? text(input.status) : 'active,draft,archived,unlisted'), text(input.updated_since) != '' ? \"updated_at:>='\" + text(input.updated_since) + \"'\" : ''], ' '), 'sortKey': text(input.updated_since) != '' ? 'UPDATED_AT' : 'TITLE'}}",
+          "paginate": {
+            "type": "cursor",
+            "items": "asList(get(resp.body, 'data.products.nodes'))",
+            "next": "get(resp.body, 'data.products.pageInfo.hasNextPage') == true ? get(resp.body, 'data.products.pageInfo.endCursor') : null",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          },
+          "after": [
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.list.body, 'errors'))) > 0",
+              "error": "asList(get(r.list.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "{'products': r.list.items.map(p, {'product_id': p.id, 'product': text(get(p, 'title')), 'status': text(get(p, 'status')).lowerAscii(), 'vendor': text(get(p, 'vendor')), 'type': text(get(p, 'productType')), 'stock': int(first([get(p, 'totalInventory'), 0])), 'tracks_stock': get(p, 'tracksInventory') == true, 'price_from': text(get(p, 'priceRangeV2.minVariantPrice.amount')), 'price_to': text(get(p, 'priceRangeV2.maxVariantPrice.amount')), 'currency': text(get(p, 'priceRangeV2.minVariantPrice.currencyCode')), 'options': int(first([get(p, 'variantsCount.count'), 0])), 'created': text(get(p, 'createdAt')), 'updated': text(get(p, 'updatedAt')), 'url': text(get(p, 'onlineStoreUrl')), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/products/' + regexReplace(text(p.id), '^.*/', '')}), 'count': size(r.list.items), 'more': r.list.more, 'next_cursor': r.list.more ? r.list.next : null}"
+    },
+    "get_product": {
+      "title": "Look at a product",
+      "description": "Reads one product with each of its options (sizes, colours and so on): price, the price shown crossed out, SKU, and how many are in stock at each location. Give the product, or one option of it with variant_id.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "description": "the product's id, from Find products, such as gid://shopify/Product/1234567890"
+          },
+          "variant_id": {
+            "type": "string",
+            "description": "instead of product_id: one option's id, from Find products, Look at a product or List what is running low"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "product_id": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "tracks_stock": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "admin_url": {
+            "type": "string"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant_id": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "string"
+                },
+                "compare_at_price": {
+                  "type": "string"
+                },
+                "stock": {
+                  "type": "integer"
+                },
+                "tracked": {
+                  "type": "boolean"
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "location_id": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "available": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "variant": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "variant_id": {
+                "type": "string"
+              },
+              "variant": {
+                "type": "string"
+              },
+              "sku": {
+                "type": "string"
+              },
+              "price": {
+                "type": "string"
+              },
+              "compare_at_price": {
+                "type": "string"
+              },
+              "stock": {
+                "type": "integer"
+              },
+              "tracked": {
+                "type": "boolean"
+              },
+              "locations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "location_id": {
+                      "type": "string"
+                    },
+                    "location": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "the option asked for with variant_id; null otherwise"
+          }
+        }
+      },
+      "defaults": {
+        "product_id": "",
+        "variant_id": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.product_id).trim() == '' && text(input.variant_id).trim() == ''",
+          "error": "'Give the product with product_id, or one option of it with variant_id.'"
+        },
+        {
+          "if": "text(input.product_id).trim() != '' && !text(input.product_id).trim().matches('^(gid://shopify/Product/)?[0-9]+$')",
+          "error": "'Give the product as its id from Find products, such as gid://shopify/Product/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "text(input.variant_id).trim() != '' && !text(input.variant_id).trim().matches('^(gid://shopify/ProductVariant/)?[0-9]+$')",
+          "error": "'Give the option as its id from Look at a product, such as gid://shopify/ProductVariant/1234567890 or 1234567890.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "p",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Product($id: ID!) { product(id: $id) { id title handle status vendor productType totalInventory tracksInventory createdAt updatedAt onlineStoreUrl variants(first: 100) { nodes { id title sku price compareAtPrice inventoryQuantity inventoryItem { id tracked inventoryLevels(first: 20) { nodes { location { id name } quantities(names: [\"available\"]) { name quantity } } } } } } } }', 'variables': {'id': cel.bind(g, text(input.product_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Product/' + g)}}",
+          "when": "text(input.product_id).trim() != ''",
+          "after": [
+            {
+              "if": "asList(get(r.p.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.p.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.p.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.p.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.p.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.p.body, 'errors'))) > 0",
+              "error": "asList(get(r.p.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.p.body, 'data.product') == null",
+              "code": "not_found",
+              "error": "'There is no product ' + text(input.product_id) + ' in the store.'"
+            }
+          ]
+        },
+        {
+          "name": "v",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Variant($id: ID!) { productVariant(id: $id) { id title sku price compareAtPrice inventoryQuantity inventoryItem { id tracked inventoryLevels(first: 20) { nodes { location { id name } quantities(names: [\"available\"]) { name quantity } } } } product { id title handle status vendor productType totalInventory tracksInventory createdAt updatedAt onlineStoreUrl variants(first: 100) { nodes { id title sku price compareAtPrice inventoryQuantity inventoryItem { id tracked inventoryLevels(first: 20) { nodes { location { id name } quantities(names: [\"available\"]) { name quantity } } } } } } } } }', 'variables': {'id': cel.bind(g, text(input.variant_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/ProductVariant/' + g)}}",
+          "when": "text(input.product_id).trim() == ''",
+          "after": [
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.v.body, 'errors'))) > 0",
+              "error": "asList(get(r.v.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.v.body, 'data.productVariant') == null",
+              "code": "not_found",
+              "error": "'There is no product option ' + text(input.variant_id) + ' in the store.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(p, ('p' in r ? get(r.p.body, 'data.product') : get(r.v.body, 'data.productVariant.product')), {'found': true, 'product_id': text(get(p, 'id')), 'product': text(get(p, 'title')), 'status': text(get(p, 'status')).lowerAscii(), 'vendor': text(get(p, 'vendor')), 'type': text(get(p, 'productType')), 'stock': int(first([get(p, 'totalInventory'), 0])), 'tracks_stock': get(p, 'tracksInventory') == true, 'url': text(get(p, 'onlineStoreUrl')), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/products/' + regexReplace(text(get(p, 'id')), '^.*/', ''), 'variants': asList(get(p, 'variants.nodes')).map(x, {'variant_id': x.id, 'variant': text(get(x, 'title')), 'sku': text(get(x, 'sku')), 'price': text(get(x, 'price')), 'compare_at_price': text(get(x, 'compareAtPrice')), 'stock': int(first([get(x, 'inventoryQuantity'), 0])), 'tracked': get(x, 'inventoryItem.tracked') == true, 'locations': asList(get(x, 'inventoryItem.inventoryLevels.nodes')).map(l, {'location_id': text(get(l, 'location.id')), 'location': text(get(l, 'location.name')), 'available': int(first(asList(get(l, 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity')) + [0]))})}), 'variant': 'v' in r ? dyn(cel.bind(x, get(r.v.body, 'data.productVariant'), {'variant_id': x.id, 'variant': text(get(x, 'title')), 'sku': text(get(x, 'sku')), 'price': text(get(x, 'price')), 'compare_at_price': text(get(x, 'compareAtPrice')), 'stock': int(first([get(x, 'inventoryQuantity'), 0])), 'tracked': get(x, 'inventoryItem.tracked') == true, 'locations': asList(get(x, 'inventoryItem.inventoryLevels.nodes')).map(l, {'location_id': text(get(l, 'location.id')), 'location': text(get(l, 'location.name')), 'available': int(first(asList(get(l, 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity')) + [0]))})})) : null})"
+    },
+    "set_stock": {
+      "title": "Set how many are in stock",
+      "description": "Sets how many of a product option are available to sell at a location. A product with one option has one variant_id too: find it with Look at a product. When the option is stocked at more than one location, say which with location_id.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "description": "the option's id, from Look at a product, such as gid://shopify/ProductVariant/1234567890"
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "how many are available to sell now",
+            "minimum": 0
+          },
+          "location_id": {
+            "type": "string",
+            "description": "the location's id, from Look at a product; may be empty when the option is stocked at one location only"
+          }
+        },
+        "required": [
+          "variant_id",
+          "quantity"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "variant_id": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "before": {
+            "type": "integer"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "change": {
+            "type": "integer"
+          }
+        }
+      },
+      "defaults": {
+        "location_id": ""
+      },
+      "require": [
+        "variant_id",
+        "quantity"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.variant_id).trim().matches('^(gid://shopify/ProductVariant/)?[0-9]+$')",
+          "error": "'Give the option as its id from Look at a product, such as gid://shopify/ProductVariant/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "text(input.location_id).trim() != '' && !text(input.location_id).trim().matches('^(gid://shopify/Location/)?[0-9]+$')",
+          "error": "'Give the location as its id from Look at a product, such as gid://shopify/Location/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "int(input.quantity) < 0",
+          "error": "'Give a stock of 0 or more.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "v",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Stock($id: ID!) { productVariant(id: $id) { id title sku product { title } inventoryItem { id tracked inventoryLevels(first: 50) { nodes { location { id name } quantities(names: [\"available\"]) { name quantity } } } } } }', 'variables': {'id': cel.bind(g, text(input.variant_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/ProductVariant/' + g)}}",
+          "after": [
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.v.body, 'errors'))) > 0",
+              "error": "asList(get(r.v.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.v.body, 'data.productVariant') == null",
+              "code": "not_found",
+              "error": "'There is no product option ' + text(input.variant_id) + ' in the store.'"
+            },
+            {
+              "if": "get(get(r.v.body, 'data.productVariant'), 'inventoryItem.tracked') != true",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' does not track its stock. Turn on Track quantity for it in Shopify admin first.'"
+            },
+            {
+              "if": "size(asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes'))) == 0",
+              "code": "conflict",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' is not stocked at any location. Choose a location for it in Shopify admin first.'"
+            },
+            {
+              "if": "text(input.location_id).trim() == '' && size(asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes'))) > 1",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' is stocked at more than one location. Say which with location_id: ' + asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).map(l, text(get(l, 'location.name')) + ' (' + text(get(l, 'location.id')) + ')').join(', ') + '.'"
+            },
+            {
+              "if": "size((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))) == 0",
+              "code": "not_found",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' is not stocked at location ' + text(input.location_id) + '.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'mutation SetStock($input: InventorySetQuantitiesInput!, $key: String!) { inventorySetQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id reason changes { name delta quantityAfterChange location { id name } } } userErrors { code field message } } }', 'variables': {'key': cel.bind(k, text(call.idempotency_key), k.matches('^[0-9a-f]{32}$') ? k.substring(0, 8) + '-' + k.substring(8, 12) + '-' + k.substring(12, 16) + '-' + k.substring(16, 20) + '-' + k.substring(20, 32) : k), 'input': {'name': 'available', 'reason': 'correction', 'quantities': [{'inventoryItemId': get(get(r.v.body, 'data.productVariant'), 'inventoryItem.id'), 'locationId': get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.id'), 'quantity': int(input.quantity), 'changeFromQuantity': first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity')))}]}}}",
+          "after": [
+            {
+              "if": "asList(get(r.set.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.set.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.set.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.set.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.set.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.set.body, 'errors'))) > 0",
+              "error": "asList(get(r.set.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "asList(get(r.set.body, 'data.inventorySetQuantities.userErrors')).exists(x, text(get(x, 'code')) == 'CHANGE_FROM_QUANTITY_STALE')",
+              "code": "conflict",
+              "error": "'The stock changed while it was being set. Look at the product again and set it once more.'"
+            },
+            {
+              "if": "size(asList(get(r.set.body, 'data.inventorySetQuantities.userErrors'))) > 0",
+              "code": "invalid_input",
+              "error": "asList(get(r.set.body, 'data.inventorySetQuantities.userErrors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "{'variant_id': text(get(get(r.v.body, 'data.productVariant'), 'id')), 'product': text(get(get(r.v.body, 'data.productVariant'), 'product.title')), 'variant': text(get(get(r.v.body, 'data.productVariant'), 'title')), 'location': text(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.name')), 'before': int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0])), 'stock': int(input.quantity), 'change': int(input.quantity) - int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0]))}",
+      "preview": {
+        "read": "get_product",
+        "input": "{'variant_id': input.variant_id}",
+        "target": "before == null || before.variant == null ? 'Product option ' + text(input.variant_id) : text(before.product) + (text(before.variant.variant) != 'Default Title' ? ' (' + text(before.variant.variant) + ')' : '')",
+        "rows": "[{'field': 'In stock', 'before': before == null || before.variant == null ? '' : cel.bind(ls, text(input.location_id) != '' ? before.variant.locations.filter(l, l.location_id == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : before.variant.locations, size(ls) == 1 ? string(ls[0].available) : string(before.variant.stock)), 'after': string(int(input.quantity))}]"
+      },
+      "undo_note": "Set the stock back to the number it had to undo it."
+    },
+    "set_price": {
+      "title": "Set a price",
+      "description": "Sets the price of a product option, and optionally the price shown crossed out next to it (compare_at_price) to show it on sale. A product with one option has one variant_id too: find it with Look at a product.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "description": "the option's id, from Look at a product, such as gid://shopify/ProductVariant/1234567890"
+          },
+          "price": {
+            "type": "string",
+            "description": "the new price, such as 19.90, in the store's currency"
+          },
+          "compare_at_price": {
+            "type": "string",
+            "description": "the price shown crossed out, such as 24.90; none to take it away; empty to leave it as it is"
+          }
+        },
+        "required": [
+          "variant_id",
+          "price"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "variant_id": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "compare_at_price": {
+            "type": "string"
+          },
+          "price_before": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "compare_at_price": ""
+      },
+      "require": [
+        "variant_id",
+        "price"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.variant_id).trim().matches('^(gid://shopify/ProductVariant/)?[0-9]+$')",
+          "error": "'Give the option as its id from Look at a product, such as gid://shopify/ProductVariant/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "!text(input.price).trim().matches('^[0-9]+([.][0-9]{1,3})?$')",
+          "error": "'Give the price as a number, such as 19.90.'"
+        },
+        {
+          "if": "text(input.compare_at_price).trim() != '' && text(input.compare_at_price).trim() != 'none' && !text(input.compare_at_price).trim().matches('^[0-9]+([.][0-9]{1,3})?$')",
+          "error": "'Give compare_at_price as a number, such as 24.90, or none to take it away.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "v",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Price($id: ID!) { productVariant(id: $id) { id title price compareAtPrice product { id title } } }', 'variables': {'id': cel.bind(g, text(input.variant_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/ProductVariant/' + g)}}",
+          "after": [
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.v.body, 'errors'))) > 0",
+              "error": "asList(get(r.v.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.v.body, 'data.productVariant') == null",
+              "code": "not_found",
+              "error": "'There is no product option ' + text(input.variant_id) + ' in the store.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'mutation SetPrice($productId: ID!, $variants: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $productId, variants: $variants) { productVariants { id title price compareAtPrice } userErrors { code field message } } }', 'variables': {'productId': get(r.v.body, 'data.productVariant.product.id'), 'variants': [merge({'id': get(r.v.body, 'data.productVariant.id'), 'price': text(input.price).trim()}, text(input.compare_at_price).trim() == '' ? {} : {'compareAtPrice': text(input.compare_at_price).trim() == 'none' ? null : dyn(text(input.compare_at_price).trim())})]}}",
+          "after": [
+            {
+              "if": "asList(get(r.set.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.set.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.set.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.set.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.set.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.set.body, 'errors'))) > 0",
+              "error": "asList(get(r.set.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "size(asList(get(r.set.body, 'data.productVariantsBulkUpdate.userErrors'))) > 0",
+              "code": "invalid_input",
+              "error": "asList(get(r.set.body, 'data.productVariantsBulkUpdate.userErrors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, first(asList(get(r.set.body, 'data.productVariantsBulkUpdate.productVariants'))), {'variant_id': text(get(x, 'id')), 'product': text(get(r.v.body, 'data.productVariant.product.title')), 'variant': text(get(x, 'title')), 'price': text(get(x, 'price')), 'compare_at_price': text(get(x, 'compareAtPrice')), 'price_before': text(get(r.v.body, 'data.productVariant.price'))})",
+      "preview": {
+        "read": "get_product",
+        "input": "{'variant_id': input.variant_id}",
+        "target": "before == null || before.variant == null ? 'Product option ' + text(input.variant_id) : text(before.product) + (text(before.variant.variant) != 'Default Title' ? ' (' + text(before.variant.variant) + ')' : '')",
+        "rows": "[{'field': 'Price', 'before': before == null || before.variant == null ? '' : text(before.variant.price), 'after': text(input.price)}] + (text(input.compare_at_price) == '' ? [] : [{'field': 'Crossed-out price', 'before': before == null || before.variant == null ? '' : text(before.variant.compare_at_price), 'after': text(input.compare_at_price) == 'none' ? '' : text(input.compare_at_price)}])"
+      },
+      "undo_note": "Set the price back to the one it had to undo it."
+    },
+    "low_stock": {
+      "title": "List what is running low",
+      "description": "Lists the options of active products whose stock Shopify tracks and that have at most a number left (5 when empty) across all locations, fewest first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "at_most": {
+            "type": "integer",
+            "description": "list those with this many or fewer left; 5 when empty",
+            "minimum": 0
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant_id": {
+                  "type": "string"
+                },
+                "product_id": {
+                  "type": "string"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "stock": {
+                  "type": "integer"
+                },
+                "sold_out": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "give it as cursor to read on; null when there is nothing more"
+          }
+        }
+      },
+      "defaults": {
+        "at_most": 5,
+        "max": 50,
+        "cursor": ""
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Low($first: Int!, $after: String, $query: String) { productVariants(first: $first, after: $after, query: $query, sortKey: INVENTORY_QUANTITY) { nodes { id title sku inventoryQuantity inventoryItem { tracked } product { id title } } pageInfo { hasNextPage endCursor } } }', 'variables': {'first': page.size, 'after': page.cursor != null ? page.cursor : (text(input.cursor) != '' ? dyn(text(input.cursor)) : null), 'query': 'inventory_quantity:<=' + string(int(input.at_most)) + ' product_status:active'}}",
+          "paginate": {
+            "type": "cursor",
+            "items": "asList(get(resp.body, 'data.productVariants.nodes'))",
+            "next": "get(resp.body, 'data.productVariants.pageInfo.hasNextPage') == true ? get(resp.body, 'data.productVariants.pageInfo.endCursor') : null",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          },
+          "after": [
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.list.body, 'errors'))) > 0",
+              "error": "asList(get(r.list.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(low, r.list.items.filter(x, get(x, 'inventoryItem.tracked') == true && int(first([get(x, 'inventoryQuantity'), 0])) <= int(input.at_most)), {'variants': low.map(x, {'variant_id': x.id, 'product_id': text(get(x, 'product.id')), 'product': text(get(x, 'product.title')), 'variant': text(get(x, 'title')), 'sku': text(get(x, 'sku')), 'stock': int(first([get(x, 'inventoryQuantity'), 0])), 'sold_out': int(first([get(x, 'inventoryQuantity'), 0])) <= 0}), 'count': size(low), 'more': r.list.more, 'next_cursor': r.list.more ? r.list.next : null})"
+    },
+    "find_customers": {
+      "title": "Find customers",
+      "description": "Lists customers by name, email address or a search text in Shopify's search words (such as country:Romania or tag:wholesale), or changed since a date, with how many orders they placed and what they spent.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "a name, or Shopify's search words such as country:Romania, tag:wholesale or orders_count:>5"
+          },
+          "email": {
+            "type": "string",
+            "description": "only the customer with this email address"
+          },
+          "updated_since": {
+            "type": "string",
+            "description": "only customers changed on or after this date or time, such as 2026-12-01T09:00:00Z"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "customer_id": {
+                  "type": "string"
+                },
+                "customer_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "orders_count": {
+                  "type": "integer"
+                },
+                "spent": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "marketing": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "admin_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "give it as cursor to read on; null when there is nothing more"
+          }
+        }
+      },
+      "defaults": {
+        "search": "",
+        "email": "",
+        "updated_since": "",
+        "max": 50,
+        "cursor": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.updated_since) != '' && !text(input.updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?$')",
+          "error": "'Give updated_since as a date, such as 2026-12-01, or a date and time, such as 2026-12-01T09:00:00Z.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Customers($first: Int!, $after: String, $query: String, $sortKey: CustomerSortKeys) { customers(first: $first, after: $after, query: $query, sortKey: $sortKey) { nodes { id displayName firstName lastName defaultEmailAddress { emailAddress marketingState } defaultPhoneNumber { phoneNumber } numberOfOrders amountSpent { amount currencyCode } createdAt updatedAt state tags defaultAddress { city country } } pageInfo { hasNextPage endCursor } } }', 'variables': {'first': page.size, 'after': page.cursor != null ? page.cursor : (text(input.cursor) != '' ? dyn(text(input.cursor)) : null), 'query': joinPresent([text(input.search).trim(), text(input.email) != '' ? 'email:\"' + text(input.email).trim() + '\"' : '', text(input.updated_since) != '' ? \"updated_at:>='\" + text(input.updated_since) + \"'\" : ''], ' '), 'sortKey': text(input.updated_since) != '' ? 'UPDATED_AT' : 'NAME'}}",
+          "paginate": {
+            "type": "cursor",
+            "items": "asList(get(resp.body, 'data.customers.nodes'))",
+            "next": "get(resp.body, 'data.customers.pageInfo.hasNextPage') == true ? get(resp.body, 'data.customers.pageInfo.endCursor') : null",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          },
+          "after": [
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.list.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.list.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.list.body, 'errors'))) > 0",
+              "error": "asList(get(r.list.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'customer_name': text(get(c, 'displayName')), 'email': text(get(c, 'defaultEmailAddress.emailAddress')), 'phone': text(get(c, 'defaultPhoneNumber.phoneNumber')), 'orders_count': int(text(first([get(c, 'numberOfOrders'), '0']))), 'spent': text(get(c, 'amountSpent.amount')), 'currency': text(get(c, 'amountSpent.currencyCode')), 'state': text(get(c, 'state')).lowerAscii(), 'marketing': text(get(c, 'defaultEmailAddress.marketingState')).lowerAscii(), 'city': text(get(c, 'defaultAddress.city')), 'country': text(get(c, 'defaultAddress.country')), 'tags': asList(get(c, 'tags')), 'created': text(get(c, 'createdAt')), 'updated': text(get(c, 'updatedAt')), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/customers/' + regexReplace(text(c.id), '^.*/', '')}), 'count': size(r.list.items), 'more': r.list.more, 'next_cursor': r.list.more ? r.list.next : null}"
+    },
+    "get_customer": {
+      "title": "Look at a customer",
+      "description": "Reads one customer, by id or email address: contact details, address, whether they agreed to marketing email, their note, and their 10 latest orders.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "description": "the customer's id, from Find customers or an order, such as gid://shopify/Customer/1234567890"
+          },
+          "email": {
+            "type": "string",
+            "description": "instead of customer_id: the customer's email address"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "orders_count": {
+            "type": "integer"
+          },
+          "spent": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "marketing": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "admin_url": {
+            "type": "string"
+          },
+          "recent_orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "placed": {
+                  "type": "string"
+                },
+                "payment": {
+                  "type": "string"
+                },
+                "fulfilment": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "defaults": {
+        "customer_id": "",
+        "email": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.customer_id).trim() == '' && text(input.email).trim() == ''",
+          "error": "'Give the customer with customer_id or email.'"
+        },
+        {
+          "if": "text(input.customer_id).trim() != '' && !text(input.customer_id).trim().matches('^(gid://shopify/Customer/)?[0-9]+$')",
+          "error": "'Give the customer as its id from Find customers, such as gid://shopify/Customer/1234567890 or 1234567890.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "byid",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Customer($id: ID!) { customer(id: $id) { id displayName firstName lastName defaultEmailAddress { emailAddress marketingState } defaultPhoneNumber { phoneNumber } numberOfOrders amountSpent { amount currencyCode } createdAt updatedAt state tags note verifiedEmail defaultAddress { company address1 address2 city zip province country } orders(first: 10, sortKey: CREATED_AT, reverse: true) { nodes { id name createdAt displayFinancialStatus displayFulfillmentStatus totalPriceSet { shopMoney { amount currencyCode } } } } } }', 'variables': {'id': cel.bind(g, text(input.customer_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Customer/' + g)}}",
+          "when": "text(input.customer_id).trim() != ''",
+          "after": [
+            {
+              "if": "asList(get(r.byid.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.byid.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byid.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.byid.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byid.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.byid.body, 'errors'))) > 0",
+              "error": "asList(get(r.byid.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.byid.body, 'data.customer') == null",
+              "code": "not_found",
+              "error": "'There is no customer ' + text(input.customer_id) + ' in the store.'"
+            }
+          ]
+        },
+        {
+          "name": "byemail",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Customer($query: String!) { customers(first: 1, query: $query) { nodes { id displayName firstName lastName defaultEmailAddress { emailAddress marketingState } defaultPhoneNumber { phoneNumber } numberOfOrders amountSpent { amount currencyCode } createdAt updatedAt state tags note verifiedEmail defaultAddress { company address1 address2 city zip province country } orders(first: 10, sortKey: CREATED_AT, reverse: true) { nodes { id name createdAt displayFinancialStatus displayFulfillmentStatus totalPriceSet { shopMoney { amount currencyCode } } } } } } }', 'variables': {'query': 'email:\"' + text(input.email).trim() + '\"'}}",
+          "when": "text(input.customer_id).trim() == ''",
+          "after": [
+            {
+              "if": "asList(get(r.byemail.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.byemail.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byemail.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.byemail.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.byemail.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.byemail.body, 'errors'))) > 0",
+              "error": "asList(get(r.byemail.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "size(asList(get(r.byemail.body, 'data.customers.nodes'))) == 0",
+              "code": "not_found",
+              "error": "'There is no customer with the email address ' + text(input.email) + ' in the store.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(c, ('byid' in r ? get(r.byid.body, 'data.customer') : first(asList(get(r.byemail.body, 'data.customers.nodes')))), {'found': true, 'customer_id': c.id, 'customer_name': text(get(c, 'displayName')), 'first_name': text(get(c, 'firstName')), 'last_name': text(get(c, 'lastName')), 'email': text(get(c, 'defaultEmailAddress.emailAddress')), 'verified': get(c, 'verifiedEmail') == true, 'phone': text(get(c, 'defaultPhoneNumber.phoneNumber')), 'company': text(get(c, 'defaultAddress.company')), 'address': joinPresent([get(c, 'defaultAddress.address1'), get(c, 'defaultAddress.address2'), joinPresent([get(c, 'defaultAddress.zip'), get(c, 'defaultAddress.city')], ' '), get(c, 'defaultAddress.province'), get(c, 'defaultAddress.country')], ', '), 'city': text(get(c, 'defaultAddress.city')), 'country': text(get(c, 'defaultAddress.country')), 'orders_count': int(text(first([get(c, 'numberOfOrders'), '0']))), 'spent': text(get(c, 'amountSpent.amount')), 'currency': text(get(c, 'amountSpent.currencyCode')), 'state': text(get(c, 'state')).lowerAscii(), 'marketing': text(get(c, 'defaultEmailAddress.marketingState')).lowerAscii(), 'tags': asList(get(c, 'tags')), 'note': text(get(c, 'note')), 'created': text(get(c, 'createdAt')), 'updated': text(get(c, 'updatedAt')), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/customers/' + regexReplace(text(c.id), '^.*/', ''), 'recent_orders': asList(get(c, 'orders.nodes')).map(o, {'order_id': o.id, 'number': text(get(o, 'name')), 'placed': text(get(o, 'createdAt')), 'payment': text(get(o, 'displayFinancialStatus')).lowerAscii(), 'fulfilment': text(get(o, 'displayFulfillmentStatus')).lowerAscii(), 'total': text(get(o, 'totalPriceSet.shopMoney.amount')), 'currency': text(get(o, 'totalPriceSet.shopMoney.currencyCode'))})})"
+    }
+  },
+  "privacy": {
+    "classes": {
+      "customer_name": "personal",
+      "email": "personal",
+      "phone": "personal",
+      "shipping_name": "personal",
+      "shipping_address": "personal",
+      "address": "personal",
+      "first_name": "personal",
+      "last_name": "personal",
+      "company": "personal",
+      "customer_id": "identifier",
+      "admin_url": "identifier",
+      "tracking_number": "identifier",
+      "tracking_url": "identifier",
+      "note": "text",
+      "reason": "text",
+      "amount": "organisational",
+      "available": "organisational",
+      "before": "organisational",
+      "can_refund": "organisational",
+      "cancelled": "organisational",
+      "carrier": "organisational",
+      "change": "organisational",
+      "city": "organisational",
+      "closed": "organisational",
+      "compare_at_price": "organisational",
+      "count": "organisational",
+      "country": "organisational",
+      "created": "organisational",
+      "currency": "organisational",
+      "current_quantity": "organisational",
+      "current_total": "organisational",
+      "customer_notified": "organisational",
+      "development_store": "organisational",
+      "found": "organisational",
+      "fulfilment": "organisational",
+      "fulfilment_id": "organisational",
+      "line_item_id": "organisational",
+      "location": "organisational",
+      "location_id": "organisational",
+      "marketing": "organisational",
+      "more": "organisational",
+      "next_cursor": "organisational",
+      "number": "organisational",
+      "ok": "organisational",
+      "options": "organisational",
+      "order_id": "organisational",
+      "orders_count": "organisational",
+      "payment": "organisational",
+      "payment_method": "organisational",
+      "placed": "organisational",
+      "plan": "organisational",
+      "price": "organisational",
+      "price_before": "organisational",
+      "price_from": "organisational",
+      "price_to": "organisational",
+      "product": "organisational",
+      "product_id": "organisational",
+      "quantity": "organisational",
+      "refund_id": "organisational",
+      "refundable_quantity": "organisational",
+      "refunded": "organisational",
+      "ship_to": "organisational",
+      "shipped": "organisational",
+      "shop": "organisational",
+      "sku": "organisational",
+      "sold_out": "organisational",
+      "spent": "organisational",
+      "state": "organisational",
+      "status": "organisational",
+      "stock": "organisational",
+      "tags": "organisational",
+      "to_ship": "organisational",
+      "total": "organisational",
+      "tracked": "organisational",
+      "tracks_stock": "organisational",
+      "type": "organisational",
+      "updated": "organisational",
+      "url": "organisational",
+      "variant": "organisational",
+      "variant_id": "organisational",
+      "vendor": "organisational",
+      "verified": "organisational"
+    },
+    "kinds": {
+      "customer_name": "name",
+      "shipping_name": "name",
+      "first_name": "name",
+      "last_name": "name",
+      "email": "email",
+      "phone": "phone",
+      "shipping_address": "value",
+      "address": "value",
+      "company": "value"
+    },
+    "outside_content": true,
+    "controls": [
+      {
+        "key": "notes",
+        "title": "Order and customer notes",
+        "help": "How your AI reads the notes on orders and customers and the reasons given for refunds. Customers write some of them at checkout, so the names in them are hidden unless you choose otherwise.",
+        "fields": [
+          "note",
+          "reason"
+        ],
+        "rules": [
+          "standin",
+          "summary",
+          "record",
+          "real"
+        ],
+        "default": "record"
+      }
+    ],
+    "preset": "hide-people"
+  },
+  "tasks": [
+    {
+      "key": "to_ship",
+      "title": "See what still needs to ship",
+      "request": "In {system}, list the paid orders that still need to be shipped, oldest first, with what is in each one and where it goes. Don't change anything yet.",
+      "actions": [
+        "orders_to_ship"
+      ]
+    },
+    {
+      "key": "low_stock",
+      "title": "See what is running low",
+      "request": "In {system}, list the products with 5 or fewer left in stock, fewest first, so I know what to reorder.",
+      "actions": [
+        "low_stock"
+      ]
+    },
+    {
+      "key": "todays_orders",
+      "title": "Sum up today's orders",
+      "request": "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.",
+      "actions": [
+        "find_orders"
+      ]
+    },
+    {
+      "key": "partial_refund",
+      "title": "Refund part of an order",
+      "request": "In {system}, refund 12.50 on order #1001 because an item arrived damaged, and email the customer about it.",
+      "actions": [
+        "get_order",
+        "refund_order"
+      ]
+    },
+    {
+      "key": "ship_order",
+      "title": "Mark an order as shipped",
+      "request": "In {system}, order #1001 went out with UPS, tracking number 1Z999AA10123456784: mark it as shipped and let the customer know.",
+      "actions": [
+        "get_order",
+        "fulfil_order"
+      ]
+    },
+    {
+      "key": "restock",
+      "title": "Update stock after a delivery",
+      "request": "In {system}, a delivery came in: set the stock of Example Mug to 40.",
+      "actions": [
+        "find_products",
+        "get_product",
+        "set_stock"
+      ]
+    },
+    {
+      "key": "put_on_sale",
+      "title": "Put a product on sale",
+      "request": "In {system}, put Example Poster on sale at 6.50, with its current price shown crossed out.",
+      "actions": [
+        "find_products",
+        "get_product",
+        "set_price"
+      ]
+    },
+    {
+      "key": "customer_orders",
+      "title": "Look up a customer's orders",
+      "request": "In {system}, find the customer jane.doe@example.com and list their latest orders with what each cost and whether it has shipped.",
+      "actions": [
+        "get_customer"
+      ]
+    }
+  ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Customers",
+        "action": "find_customers",
+        "input": {
+          "max": "250"
+        },
+        "rows": "out.customers",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "since": {
+          "input": "updated_since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.customer_id",
+          "title": "row.customer_name != '' ? row.customer_name : row.email",
+          "email": "row.email",
+          "state": "row.state",
+          "off": "row.state == 'disabled'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.admin_url"
+        },
+        "facts": [
+          {
+            "label": "Orders",
+            "value": "string(row.orders_count)"
+          },
+          {
+            "label": "Spent",
+            "value": "row.spent + ' ' + row.currency"
+          }
+        ]
+      },
+      {
+        "kind": "order",
+        "label": "Orders",
+        "action": "find_orders",
+        "input": {
+          "max": "250"
+        },
+        "rows": "out.orders",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "since": {
+          "input": "updated_since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.order_id",
+          "title": "'Order ' + row.number",
+          "state": "row.cancelled ? 'cancelled' : row.fulfilment",
+          "open": "!row.cancelled && !row.closed",
+          "created": "row.placed",
+          "updated": "row.updated",
+          "url": "row.admin_url"
+        },
+        "facts": [
+          {
+            "label": "Total",
+            "value": "row.total + ' ' + row.currency"
+          },
+          {
+            "label": "Payment",
+            "value": "row.payment"
+          },
+          {
+            "label": "Shipping",
+            "value": "row.fulfilment"
+          }
+        ],
+        "links": [
+          {
+            "label": "Customer",
+            "kind": "person",
+            "value": "row.email"
+          }
+        ]
+      },
+      {
+        "kind": "product",
+        "label": "Products",
+        "action": "find_products",
+        "input": {
+          "max": "250"
+        },
+        "rows": "out.products",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "since": {
+          "input": "updated_since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.product_id",
+          "title": "row.product != '' ? row.product : '(no name)'",
+          "state": "row.status",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.admin_url"
+        },
+        "facts": [
+          {
+            "label": "Price",
+            "value": "(row.price_from == row.price_to ? row.price_from : row.price_from + ' to ' + row.price_to) + ' ' + row.currency"
+          },
+          {
+            "label": "Stock",
+            "value": "row.tracks_stock ? string(row.stock) : 'not tracked'"
+          }
+        ]
+      }
+    ]
+  },
+  "translations": {
+    "ro": {
+      "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.": "Ai grijă de comenzile, livrările, rambursările, produsele, prețurile, stocul și clienții magazinului tău Shopify.",
+      "Store address": "Adresa magazinului",
+      "Your store's address that ends in .myshopify.com, such as example-org.myshopify.com. The address of your store's admin page works too.": "Adresa magazinului tău care se termină în .myshopify.com, de exemplu example-org.myshopify.com. Merge și adresa paginii de administrare a magazinului.",
+      "Shopify admin → Settings → Domains, the address that ends in .myshopify.com": "Shopify admin → Settings → Domains, adresa care se termină în .myshopify.com",
+      "example-org.myshopify.com": "example-org.myshopify.com",
+      "Client ID": "Client ID",
+      "The Client ID of the app you made for incentru in the Shopify Dev Dashboard and installed on your store.": "Client ID al aplicației create pentru incentru în Shopify Dev Dashboard și instalate în magazinul tău.",
+      "Dev Dashboard → Apps → your app → Settings → Credentials": "Dev Dashboard → Apps → aplicația ta → Settings → Credentials",
+      "Open the Shopify Dev Dashboard": "Deschide Shopify Dev Dashboard",
+      "Client secret": "Client secret",
+      "Shown next to the Client ID. incentru uses it to get a fresh access key from your store each day.": "Apare lângă Client ID. incentru îl folosește ca să obțină zilnic o cheie de acces nouă de la magazinul tău.",
+      "Admin API access token": "Admin API access token",
+      "Only instead of the Client ID and secret: the token of an app made earlier in the Shopify admin. It starts with shpat_.": "Doar în loc de Client ID și secret: tokenul unei aplicații create mai demult în Shopify admin. Începe cu shpat_.",
+      "Shopify admin → Settings → Apps → Develop apps → your app → API credentials": "Shopify admin → Settings → Apps → Develop apps → aplicația ta → API credentials",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Open the Shopify Dev Dashboard and sign in with the account that owns your store.": "Deschide Shopify Dev Dashboard și conectează-te cu contul care deține magazinul tău.",
+      "Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.": "Fă clic pe Apps → Create app, alege Start from Dev Dashboard, scrie incentru ca nume și fă clic pe Create.",
+      "On the app's Versions page, under Scopes, add: read_orders, write_orders, read_customers, read_products, write_products, read_inventory, write_inventory, read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Add read_all_orders too to see orders older than 60 days. Then click Release.": "Pe pagina Versions a aplicației, la Scopes, adaugă: read_orders, write_orders, read_customers, read_products, write_products, read_inventory, write_inventory, read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Adaugă și read_all_orders ca să vezi comenzile mai vechi de 60 de zile. Apoi fă clic pe Release.",
+      "Click Install app, choose your store and click Install.": "Fă clic pe Install app, alege magazinul tău și fă clic pe Install.",
+      "In the app's Settings → Access requests, open Protected customer data access, click Manage, choose the customer details (name, email, phone and address) and click Request access.": "În Settings → Access requests al aplicației, deschide Protected customer data access, fă clic pe Manage, alege datele clienților (nume, e-mail, telefon și adresă) și fă clic pe Request access.",
+      "In the app's Settings, copy the Client ID and the Client secret and paste them here with your store's .myshopify.com address.": "În Settings al aplicației, copiază Client ID și Client secret și lipește-le aici, împreună cu adresa .myshopify.com a magazinului tău.",
+      "The app and the store must belong to the same organization in the Dev Dashboard.": "Aplicația și magazinul trebuie să aparțină aceleiași organizații din Dev Dashboard.",
+      "Already have an app made in the Shopify admin under Settings → Apps → Develop apps? Paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret.": "Ai deja o aplicație creată în Shopify admin, la Settings → Apps → Develop apps? Lipește Admin API access token al ei (începe cu shpat_) în locul Client ID și secret.",
+      "Shopify did not accept the app's details, or the app may not do this.": "Shopify nu a acceptat datele aplicației sau este posibil ca aplicația să nu poată face acest lucru.",
+      "Check that you copied the whole Client ID and Client secret from the app's Settings in the Dev Dashboard, that the app is installed on this store, and that the app and the store belong to the same organization. If Shopify names an access the app lacks, add it under Scopes in a new version of the app, release it and approve the update in your store.": "Verifică dacă ai copiat întregul Client ID și Client secret din Settings al aplicației în Dev Dashboard, dacă aplicația este instalată în acest magazin și dacă aplicația și magazinul aparțin aceleiași organizații. Dacă Shopify numește un acces pe care aplicația nu îl are, adaugă-l la Scopes într-o versiune nouă a aplicației, publică-o cu Release și aprobă actualizarea în magazinul tău.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give your store's .myshopify.com address, and the Client ID and Client secret of your app, or an Admin API access token.": "Dă adresa .myshopify.com a magazinului tău, precum și Client ID și Client secret ale aplicației tale, sau un Admin API access token.",
+      "This address doesn't answer as a Shopify store.": "Această adresă nu răspunde ca un magazin Shopify.",
+      "Give the address that ends in .myshopify.com, as shown in Shopify admin → Settings → Domains, not your shop's own domain.": "Dă adresa care se termină în .myshopify.com, așa cum apare în Shopify admin → Settings → Domains, nu propriul domeniu al magazinului.",
+      "Shopify is answering too many requests for this store.": "Shopify primește prea multe cereri pentru acest magazin.",
+      "Wait a minute and try again. Shopify shares a limit between every app on the store.": "Așteaptă un minut și încearcă din nou. Shopify împarte o limită între toate aplicațiile din magazin.",
+      "Order and customer notes": "Notițele comenzilor și ale clienților",
+      "How your AI reads the notes on orders and customers and the reasons given for refunds. Customers write some of them at checkout, so the names in them are hidden unless you choose otherwise.": "Cum citește AI-ul tău notițele de pe comenzi și de la clienți și motivele date pentru rambursări. Unele sunt scrise de clienți la finalizarea comenzii, așa că numele din ele sunt ascunse, dacă nu alegi altfel.",
+      "See what still needs to ship": "Vezi ce mai trebuie expediat",
+      "In {system}, list the paid orders that still need to be shipped, oldest first, with what is in each one and where it goes. Don't change anything yet.": "În {system}, listează comenzile plătite care mai trebuie expediate, începând cu cele mai vechi, cu ce conține fiecare și unde merge. Nu schimba nimic deocamdată.",
+      "See what is running low": "Vezi ce se epuizează",
+      "In {system}, list the products with 5 or fewer left in stock, fewest first, so I know what to reorder.": "În {system}, listează produsele cu cel mult 5 bucăți rămase în stoc, începând cu cele mai puține, ca să știu ce să comand din nou.",
+      "Sum up today's orders": "Rezumă comenzile de azi",
+      "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.": "În {system}, rezumă comenzile de azi: câte sunt, la cât se ridică și care mai trebuie plătite sau expediate.",
+      "Refund part of an order": "Rambursează o parte dintr-o comandă",
+      "In {system}, refund 12.50 on order #1001 because an item arrived damaged, and email the customer about it.": "În {system}, rambursează 12.50 din comanda #1001 pentru că un articol a ajuns deteriorat și trimite clientului un e-mail despre asta.",
+      "Mark an order as shipped": "Marchează o comandă ca expediată",
+      "In {system}, order #1001 went out with UPS, tracking number 1Z999AA10123456784: mark it as shipped and let the customer know.": "În {system}, comanda #1001 a plecat cu UPS, număr de urmărire 1Z999AA10123456784: marcheaz-o ca expediată și anunță clientul.",
+      "Update stock after a delivery": "Actualizează stocul după o livrare",
+      "In {system}, a delivery came in: set the stock of Example Mug to 40.": "În {system}, a venit o livrare: setează stocul pentru Example Mug la 40.",
+      "Put a product on sale": "Pune un produs la reducere",
+      "In {system}, put Example Poster on sale at 6.50, with its current price shown crossed out.": "În {system}, pune Example Poster la reducere la 6.50, cu prețul actual afișat tăiat.",
+      "Look up a customer's orders": "Caută comenzile unui client",
+      "In {system}, find the customer jane.doe@example.com and list their latest orders with what each cost and whether it has shipped.": "În {system}, găsește clientul jane.doe@example.com și listează ultimele lui comenzi, cu cât a costat fiecare și dacă a fost expediată.",
+      "Add to an order's note": "Adaugă la notița unei comenzi",
+      "Edit the note on the order in Shopify admin to take the line out.": "Editează notița comenzii în Shopify admin ca să elimini rândul.",
+      "Note": "Notiță",
+      "Cancel a shipment": "Anulează o expediere",
+      "Mark the order as shipped again to undo it.": "Ca să anulezi, marchează din nou comanda ca expediată.",
+      "Find customers": "Găsește clienți",
+      "Find orders": "Găsește comenzi",
+      "Find products": "Găsește produse",
+      "Shipping": "Livrare",
+      "fulfilled": "expediată",
+      "Tracking": "Urmărire",
+      "Email to the customer": "E-mail către client",
+      "yes": "da",
+      "no": "nu",
+      "Look at a customer": "Vezi un client",
+      "Look at an order": "Vezi o comandă",
+      "Look at a product": "Vezi un produs",
+      "List what is running low": "Listează ce se epuizează",
+      "List orders to ship": "Listează comenzile de expediat",
+      "Refund an order": "Rambursează o comandă",
+      "A refund can't be taken back: the money goes back to the customer.": "O rambursare nu poate fi anulată: banii se întorc la client.",
+      "Refund": "Rambursare",
+      "Refunded so far": "Rambursat până acum",
+      "Money back": "Bani înapoi",
+      "the way the customer paid": "în modul în care a plătit clientul",
+      "Reason": "Motiv",
+      "Set a price": "Setează un preț",
+      "Set the price back to the one it had to undo it.": "Setează prețul înapoi la cel pe care îl avea ca să anulezi.",
+      "Price": "Preț",
+      "Crossed-out price": "Preț tăiat",
+      "Set how many are in stock": "Setează câte sunt în stoc",
+      "Set the stock back to the number it had to undo it.": "Setează stocul înapoi la numărul pe care îl avea ca să anulezi.",
+      "In stock": "În stoc",
+      "Customers": "Clienți",
+      "Orders": "Comenzi",
+      "Spent": "Cheltuit",
+      "Total": "Total",
+      "Payment": "Plată",
+      "Customer": "Client",
+      "Products": "Produse",
+      "Stock": "Stoc"
+    }
+  }
+}

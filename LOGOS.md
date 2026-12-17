@@ -31,6 +31,7 @@ work with; this implies no endorsement or affiliation.
 | pagerduty | brand | Simple Icons 16.40.0, slug `pagerduty` | CC0-1.0 | https://www.pagerduty.com/brand/ |
 | redmine | brand | Simple Icons 16.40.0, slug `redmine`, adapted from the Redmine logo, Copyright (C) 2009 Martin Herr | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) (this file stays under that licence) | https://www.redmine.org/projects/redmine/wiki/logo |
 | servicenow | monogram | drawn for this repository | Apache-2.0 | |
+| shopify | brand | Simple Icons 16.40.0, slug `shopify` | CC0-1.0 | https://www.shopify.com/brand-assets |
 | slack | monogram | drawn for this repository | Apache-2.0 | |
 | snipe_it | monogram | drawn for this repository | Apache-2.0 | |
 | woocommerce | monogram | drawn for this repository | Apache-2.0 | https://woocommerce.com/trademark-guidelines/ |
