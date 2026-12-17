@@ -1,0 +1,959 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 5,
+  "key": "plausible",
+  "name": "Plausible",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "website",
+  "description": "See visitors, top pages, where visitors come from, countries and visits over time in Plausible Analytics. Read only.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#plausible",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "site",
+        "label": "Website",
+        "type": "string",
+        "group": "simple",
+        "help": "The website to read, written as it is in Plausible, without https:// and without a path.",
+        "placeholder": "example.org",
+        "where": "Plausible → the site name at the top left of your dashboard; or Plausible → Settings → General → Site domain."
+      },
+      {
+        "key": "api_key",
+        "label": "Stats API key",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "A key that lets incentru read your website's numbers. It cannot change anything.",
+        "where": "Plausible → your account name at the top right → Settings → API Keys → New API Key → choose Stats API → Create API Key. Copy it at once: Plausible shows it only once.",
+        "link": {
+          "label": "Open API keys in Plausible",
+          "url": "https://plausible.io/settings/api-keys"
+        }
+      },
+      {
+        "key": "base_url",
+        "label": "Plausible address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://plausible.io",
+        "pattern": "^https?://",
+        "help": "Only when you run Plausible on your own server: its address, such as https://stats.example.org. Leave as it is for plausible.io.",
+        "placeholder": "https://plausible.io"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "min": 1,
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
+      }
+    ],
+    "setup": [
+      "Sign in to Plausible, click your account name at the top right and open Settings → API Keys.",
+      "Click New API Key, choose Stats API, give it a name such as incentru and click Create API Key.",
+      "Copy the key at once and paste it here. Plausible shows it only once.",
+      "Type the website as Plausible shows it, such as example.org.",
+      "If you run Plausible on your own server, open Advanced and give its address."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Plausible did not accept the key, or the key cannot see this website.",
+        "fix": "Create a new Stats API key under your account name → Settings → API Keys, and paste it here. Make sure the website is written as it is in Plausible, and that it belongs to the same team as the key. On plausible.io, the Stats API needs a Business plan."
+      },
+      "not_found": {
+        "title": "Plausible could not find that address.",
+        "fix": "Check the Plausible address under Advanced. For plausible.io leave it as https://plausible.io."
+      },
+      "rate_limited": {
+        "title": "Plausible has had too many requests this hour.",
+        "fix": "Wait a while and try again. On plausible.io a Business plan allows 600 requests an hour."
+      }
+    }
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "outside_content": true,
+    "preset": "hide-personal"
+  },
+  "checks": [],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://plausible.io'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "type": "header",
+      "header": "Authorization",
+      "value": "'Bearer ' + text(conn.api_key)"
+    }
+  ],
+  "error_message": "cel.bind(m, get(body, 'error'), type(m) == string ? m : '')",
+  "test": {
+    "requests": [
+      {
+        "name": "check",
+        "method": "POST",
+        "path": "'/api/v2/query'",
+        "json": "{'site_id': text(conn.site), 'metrics': ['visitors'], 'date_range': 'day'}",
+        "after": [
+          {
+            "if": "r.check.status == 401",
+            "code": "permission_denied",
+            "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+          },
+          {
+            "if": "r.check.status == 429",
+            "code": "rate_limited",
+            "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+          }
+        ]
+      }
+    ],
+    "output": "{'ok': true, 'site': text(conn.site)}"
+  },
+  "actions": {
+    "visitors": {
+      "title": "See visitors",
+      "description": "Shows how many people visited the website over a stretch of time: visitors, visits, page views, bounce rate (the share of visits that left after one page, in percent) and the average visit duration in seconds. It also gives the same numbers for the stretch of the same length just before, to compare with.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "7d",
+              "30d",
+              "6mo",
+              "12mo"
+            ],
+            "description": "the stretch to look at: day is today so far, 7d and 30d are the last 7 or 30 whole days before today, 6mo and 12mo are the last 6 or 12 whole months before this one; 30d when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "first day of a custom stretch, such as 2026-11-01; give to with it, and it replaces period"
+          },
+          "to": {
+            "type": "string",
+            "description": "last day of a custom stretch, such as 2026-11-30; give from with it"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "visitors": {
+                "type": "integer"
+              },
+              "visits": {
+                "type": "integer"
+              },
+              "pageviews": {
+                "type": "integer"
+              },
+              "bounce_rate": {
+                "type": "number"
+              },
+              "visit_duration": {
+                "type": "integer"
+              }
+            }
+          },
+          "previous_period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "visitors": {
+                "type": "integer"
+              },
+              "visits": {
+                "type": "integer"
+              },
+              "pageviews": {
+                "type": "integer"
+              },
+              "bounce_rate": {
+                "type": "number"
+              },
+              "visit_duration": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "classes": {
+        "from": "organisational",
+        "to": "organisational",
+        "visitors": "organisational",
+        "visits": "organisational",
+        "pageviews": "organisational",
+        "bounce_rate": "organisational",
+        "visit_duration": "organisational"
+      },
+      "defaults": {
+        "period": "30d",
+        "from": null,
+        "to": null
+      },
+      "checks": [
+        {
+          "if": "!present(conn.api_key)",
+          "error": "'This needs a Plausible API key in the connection: create a Stats API key under your account name → Settings → API Keys.'"
+        },
+        {
+          "if": "!present(conn.site)",
+          "error": "'This needs the website in the connection, written as it is in Plausible, such as example.org.'"
+        },
+        {
+          "if": "!(text(input.period) in ['day', '7d', '30d', '6mo', '12mo'])",
+          "error": "'period is day, 7d, 30d, 6mo or 12mo'"
+        },
+        {
+          "if": "present(input.from) != present(input.to)",
+          "error": "'Give from and to together, or neither.'"
+        },
+        {
+          "if": "(present(input.from) && !text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (present(input.to) && !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give from and to as days, such as 2026-11-01.'"
+        },
+        {
+          "if": "present(input.from) && text(input.from) > text(input.to)",
+          "error": "'from must not be after to.'"
+        }
+      ],
+      "vars": [],
+      "requests": [
+        {
+          "name": "current",
+          "method": "POST",
+          "path": "'/api/v2/query'",
+          "json": "compact({'site_id': text(conn.site), 'metrics': ['visitors', 'visits', 'pageviews', 'bounce_rate', 'visit_duration'], 'date_range': present(input.from) ? dyn([input.from, input.to]) : dyn(input.period)})",
+          "after": [
+            {
+              "if": "r.current.status == 401",
+              "code": "permission_denied",
+              "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+            },
+            {
+              "if": "r.current.status == 429",
+              "code": "rate_limited",
+              "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+            }
+          ]
+        },
+        {
+          "name": "previous",
+          "method": "POST",
+          "path": "'/api/v2/query'",
+          "json": "compact({'site_id': text(conn.site), 'metrics': ['visitors', 'visits', 'pageviews', 'bounce_rate', 'visit_duration'], 'date_range': [string(timestamp(r.current.body.query.date_range[0]) - (timestamp(r.current.body.query.date_range[1]) - timestamp(r.current.body.query.date_range[0])) - duration('1s')), string(timestamp(r.current.body.query.date_range[0]) - duration('1s'))]})",
+          "after": [
+            {
+              "if": "r.previous.status == 401",
+              "code": "permission_denied",
+              "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+            },
+            {
+              "if": "r.previous.status == 429",
+              "code": "rate_limited",
+              "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(cur, (size(r.current.body.results) > 0 ? r.current.body.results[0].metrics : [0, 0, 0, 0, 0]), cel.bind(prev, (size(r.previous.body.results) > 0 ? r.previous.body.results[0].metrics : [0, 0, 0, 0, 0]), {'period': merge({'from': r.current.body.query.date_range[0], 'to': r.current.body.query.date_range[1]}, {'visitors': cur[0], 'visits': cur[1], 'pageviews': cur[2], 'bounce_rate': cur[3], 'visit_duration': cur[4]}), 'previous_period': merge({'from': r.previous.body.query.date_range[0], 'to': r.previous.body.query.date_range[1]}, {'visitors': prev[0], 'visits': prev[1], 'pageviews': prev[2], 'bounce_rate': prev[3], 'visit_duration': prev[4]})}))"
+    },
+    "top_pages": {
+      "title": "See the most visited pages",
+      "description": "Lists the pages of the website that were visited most over a stretch of time, with the number of visitors and page views of each. The page is its path, such as /pricing.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "7d",
+              "30d",
+              "6mo",
+              "12mo"
+            ],
+            "description": "the stretch to look at: day is today so far, 7d and 30d are the last 7 or 30 whole days before today, 6mo and 12mo are the last 6 or 12 whole months before this one; 30d when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "first day of a custom stretch, such as 2026-11-01; give to with it, and it replaces period"
+          },
+          "to": {
+            "type": "string",
+            "description": "last day of a custom stretch, such as 2026-11-30; give from with it"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "how many to show, the busiest first; 10 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "string"
+                },
+                "visitors": {
+                  "type": "integer"
+                },
+                "pageviews": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "from": "organisational",
+        "to": "organisational",
+        "page": "text",
+        "visitors": "organisational",
+        "pageviews": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "period": "30d",
+        "from": null,
+        "to": null,
+        "limit": 10
+      },
+      "checks": [
+        {
+          "if": "!present(conn.api_key)",
+          "error": "'This needs a Plausible API key in the connection: create a Stats API key under your account name → Settings → API Keys.'"
+        },
+        {
+          "if": "!present(conn.site)",
+          "error": "'This needs the website in the connection, written as it is in Plausible, such as example.org.'"
+        },
+        {
+          "if": "!(text(input.period) in ['day', '7d', '30d', '6mo', '12mo'])",
+          "error": "'period is day, 7d, 30d, 6mo or 12mo'"
+        },
+        {
+          "if": "present(input.from) != present(input.to)",
+          "error": "'Give from and to together, or neither.'"
+        },
+        {
+          "if": "(present(input.from) && !text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (present(input.to) && !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give from and to as days, such as 2026-11-01.'"
+        },
+        {
+          "if": "present(input.from) && text(input.from) > text(input.to)",
+          "error": "'from must not be after to.'"
+        },
+        {
+          "if": "int(input.limit) < 1 || int(input.limit) > 100",
+          "error": "'limit is from 1 to 100'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "query",
+          "method": "POST",
+          "path": "'/api/v2/query'",
+          "json": "compact({'site_id': text(conn.site), 'metrics': ['visitors', 'pageviews'], 'date_range': present(input.from) ? dyn([input.from, input.to]) : dyn(input.period), 'dimensions': ['event:page'], 'order_by': [['visitors', 'desc']], 'pagination': {'limit': int(input.limit), 'offset': 0}})",
+          "after": [
+            {
+              "if": "r.query.status == 401",
+              "code": "permission_denied",
+              "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+            },
+            {
+              "if": "r.query.status == 429",
+              "code": "rate_limited",
+              "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, objects(r.query.body.results).map(x, {'page': x.dimensions[0], 'visitors': x.metrics[0], 'pageviews': x.metrics[1]}), {'from': r.query.body.query.date_range[0], 'to': r.query.body.query.date_range[1], 'rows': rows, 'count': size(rows)})"
+    },
+    "top_sources": {
+      "title": "See where visitors come from",
+      "description": "Lists where visitors came from over a stretch of time, busiest first, such as Google, another website, or Direct / None for people who typed the address or used a bookmark.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "7d",
+              "30d",
+              "6mo",
+              "12mo"
+            ],
+            "description": "the stretch to look at: day is today so far, 7d and 30d are the last 7 or 30 whole days before today, 6mo and 12mo are the last 6 or 12 whole months before this one; 30d when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "first day of a custom stretch, such as 2026-11-01; give to with it, and it replaces period"
+          },
+          "to": {
+            "type": "string",
+            "description": "last day of a custom stretch, such as 2026-11-30; give from with it"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "how many to show, the busiest first; 10 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "visitors": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "from": "organisational",
+        "to": "organisational",
+        "source": "organisational",
+        "visitors": "organisational",
+        "pageviews": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "period": "30d",
+        "from": null,
+        "to": null,
+        "limit": 10
+      },
+      "checks": [
+        {
+          "if": "!present(conn.api_key)",
+          "error": "'This needs a Plausible API key in the connection: create a Stats API key under your account name → Settings → API Keys.'"
+        },
+        {
+          "if": "!present(conn.site)",
+          "error": "'This needs the website in the connection, written as it is in Plausible, such as example.org.'"
+        },
+        {
+          "if": "!(text(input.period) in ['day', '7d', '30d', '6mo', '12mo'])",
+          "error": "'period is day, 7d, 30d, 6mo or 12mo'"
+        },
+        {
+          "if": "present(input.from) != present(input.to)",
+          "error": "'Give from and to together, or neither.'"
+        },
+        {
+          "if": "(present(input.from) && !text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (present(input.to) && !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give from and to as days, such as 2026-11-01.'"
+        },
+        {
+          "if": "present(input.from) && text(input.from) > text(input.to)",
+          "error": "'from must not be after to.'"
+        },
+        {
+          "if": "int(input.limit) < 1 || int(input.limit) > 100",
+          "error": "'limit is from 1 to 100'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "query",
+          "method": "POST",
+          "path": "'/api/v2/query'",
+          "json": "compact({'site_id': text(conn.site), 'metrics': ['visitors'], 'date_range': present(input.from) ? dyn([input.from, input.to]) : dyn(input.period), 'dimensions': ['visit:source'], 'order_by': [['visitors', 'desc']], 'pagination': {'limit': int(input.limit), 'offset': 0}})",
+          "after": [
+            {
+              "if": "r.query.status == 401",
+              "code": "permission_denied",
+              "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+            },
+            {
+              "if": "r.query.status == 429",
+              "code": "rate_limited",
+              "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, objects(r.query.body.results).map(x, {'source': x.dimensions[0], 'visitors': x.metrics[0]}), {'from': r.query.body.query.date_range[0], 'to': r.query.body.query.date_range[1], 'rows': rows, 'count': size(rows)})"
+    },
+    "top_countries": {
+      "title": "See which countries visitors are in",
+      "description": "Lists the countries visitors were in over a stretch of time, busiest first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "7d",
+              "30d",
+              "6mo",
+              "12mo"
+            ],
+            "description": "the stretch to look at: day is today so far, 7d and 30d are the last 7 or 30 whole days before today, 6mo and 12mo are the last 6 or 12 whole months before this one; 30d when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "first day of a custom stretch, such as 2026-11-01; give to with it, and it replaces period"
+          },
+          "to": {
+            "type": "string",
+            "description": "last day of a custom stretch, such as 2026-11-30; give from with it"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "how many to show, the busiest first; 10 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "country": {
+                  "type": "string"
+                },
+                "visitors": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "from": "organisational",
+        "to": "organisational",
+        "country": "organisational",
+        "visitors": "organisational",
+        "pageviews": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "period": "30d",
+        "from": null,
+        "to": null,
+        "limit": 10
+      },
+      "checks": [
+        {
+          "if": "!present(conn.api_key)",
+          "error": "'This needs a Plausible API key in the connection: create a Stats API key under your account name → Settings → API Keys.'"
+        },
+        {
+          "if": "!present(conn.site)",
+          "error": "'This needs the website in the connection, written as it is in Plausible, such as example.org.'"
+        },
+        {
+          "if": "!(text(input.period) in ['day', '7d', '30d', '6mo', '12mo'])",
+          "error": "'period is day, 7d, 30d, 6mo or 12mo'"
+        },
+        {
+          "if": "present(input.from) != present(input.to)",
+          "error": "'Give from and to together, or neither.'"
+        },
+        {
+          "if": "(present(input.from) && !text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (present(input.to) && !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give from and to as days, such as 2026-11-01.'"
+        },
+        {
+          "if": "present(input.from) && text(input.from) > text(input.to)",
+          "error": "'from must not be after to.'"
+        },
+        {
+          "if": "int(input.limit) < 1 || int(input.limit) > 100",
+          "error": "'limit is from 1 to 100'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "query",
+          "method": "POST",
+          "path": "'/api/v2/query'",
+          "json": "compact({'site_id': text(conn.site), 'metrics': ['visitors'], 'date_range': present(input.from) ? dyn([input.from, input.to]) : dyn(input.period), 'dimensions': ['visit:country_name'], 'order_by': [['visitors', 'desc']], 'pagination': {'limit': int(input.limit), 'offset': 0}})",
+          "after": [
+            {
+              "if": "r.query.status == 401",
+              "code": "permission_denied",
+              "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+            },
+            {
+              "if": "r.query.status == 429",
+              "code": "rate_limited",
+              "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, objects(r.query.body.results).map(x, {'country': x.dimensions[0], 'visitors': x.metrics[0]}), {'from': r.query.body.query.date_range[0], 'to': r.query.body.query.date_range[1], 'rows': rows, 'count': size(rows)})"
+    },
+    "visits_over_time": {
+      "title": "See visits over time",
+      "description": "Shows visitors, visits and page views for each day, week or month of a stretch of time, oldest first. Days with no visits show zeros. A week is named by its first day (Monday), a month by its first day.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "7d",
+              "30d",
+              "6mo",
+              "12mo"
+            ],
+            "description": "the stretch to look at: day is today so far, 7d and 30d are the last 7 or 30 whole days before today, 6mo and 12mo are the last 6 or 12 whole months before this one; 30d when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "first day of a custom stretch, such as 2026-11-01; give to with it, and it replaces period"
+          },
+          "to": {
+            "type": "string",
+            "description": "last day of a custom stretch, such as 2026-11-30; give from with it"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "description": "how to group the numbers: day, week or month; day when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "visitors": {
+                  "type": "integer"
+                },
+                "visits": {
+                  "type": "integer"
+                },
+                "pageviews": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "from": "organisational",
+        "to": "organisational",
+        "interval": "organisational",
+        "date": "organisational",
+        "visitors": "organisational",
+        "visits": "organisational",
+        "pageviews": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "period": "30d",
+        "from": null,
+        "to": null,
+        "interval": "day"
+      },
+      "checks": [
+        {
+          "if": "!present(conn.api_key)",
+          "error": "'This needs a Plausible API key in the connection: create a Stats API key under your account name → Settings → API Keys.'"
+        },
+        {
+          "if": "!present(conn.site)",
+          "error": "'This needs the website in the connection, written as it is in Plausible, such as example.org.'"
+        },
+        {
+          "if": "!(text(input.period) in ['day', '7d', '30d', '6mo', '12mo'])",
+          "error": "'period is day, 7d, 30d, 6mo or 12mo'"
+        },
+        {
+          "if": "present(input.from) != present(input.to)",
+          "error": "'Give from and to together, or neither.'"
+        },
+        {
+          "if": "(present(input.from) && !text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (present(input.to) && !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give from and to as days, such as 2026-11-01.'"
+        },
+        {
+          "if": "present(input.from) && text(input.from) > text(input.to)",
+          "error": "'from must not be after to.'"
+        },
+        {
+          "if": "!(text(input.interval) in ['day', 'week', 'month'])",
+          "error": "'interval is day, week or month'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "query",
+          "method": "POST",
+          "path": "'/api/v2/query'",
+          "json": "compact({'site_id': text(conn.site), 'metrics': ['visitors', 'visits', 'pageviews'], 'date_range': present(input.from) ? dyn([input.from, input.to]) : dyn(input.period), 'dimensions': ['time:' + text(input.interval)], 'include': {'time_labels': true}})",
+          "after": [
+            {
+              "if": "r.query.status == 401",
+              "code": "permission_denied",
+              "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+            },
+            {
+              "if": "r.query.status == 429",
+              "code": "rate_limited",
+              "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, objects(r.query.body.results), cel.bind(pts, r.query.body.meta.time_labels.map(d, cel.bind(m, rows.filter(x, x.dimensions[0] == d).map(x, x.metrics), {'date': d, 'visitors': size(m) > 0 ? m[0][0] : 0, 'visits': size(m) > 0 ? m[0][1] : 0, 'pageviews': size(m) > 0 ? m[0][2] : 0})), {'from': r.query.body.query.date_range[0], 'to': r.query.body.query.date_range[1], 'interval': text(input.interval), 'points': pts, 'count': size(pts)}))"
+    },
+    "current_visitors": {
+      "title": "See who is on the website now",
+      "description": "Shows how many people are on the website right now: visitors who viewed a page in the last 5 minutes.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "visitors": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "visitors": "organisational"
+      },
+      "checks": [
+        {
+          "if": "!present(conn.api_key)",
+          "error": "'This needs a Plausible API key in the connection: create a Stats API key under your account name → Settings → API Keys.'"
+        },
+        {
+          "if": "!present(conn.site)",
+          "error": "'This needs the website in the connection, written as it is in Plausible, such as example.org.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/api/v1/stats/realtime/visitors'",
+          "query": {
+            "site_id": "text(conn.site)"
+          },
+          "after": [
+            {
+              "if": "r.now.status == 401",
+              "code": "permission_denied",
+              "error": "'Plausible did not accept the API key, or the key has no access to this website. Create a Stats API key under your account name → Settings → API Keys, and check the website is written as it is in Plausible.'"
+            },
+            {
+              "if": "r.now.status == 429",
+              "code": "rate_limited",
+              "error": "'Plausible has had too many requests this hour. Wait a while and try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'visitors': int(r.now.body)}"
+    }
+  },
+  "tasks": [
+    {
+      "key": "this_month",
+      "title": "How is the website doing?",
+      "request": "In {system}, show the visitors, visits and page views of the last 30 days and compare them with the 30 days before.",
+      "actions": [
+        "visitors"
+      ]
+    },
+    {
+      "key": "top_pages",
+      "title": "Most visited pages",
+      "request": "In {system}, list the 10 most visited pages of the last 30 days.",
+      "actions": [
+        "top_pages"
+      ]
+    },
+    {
+      "key": "sources",
+      "title": "Where do visitors come from?",
+      "request": "In {system}, show where visitors came from in the last 30 days and which countries they were in.",
+      "actions": [
+        "top_sources",
+        "top_countries"
+      ]
+    },
+    {
+      "key": "trend",
+      "title": "Visits week by week",
+      "request": "In {system}, show the visits of each week over the last 6 months.",
+      "actions": [
+        "visits_over_time"
+      ]
+    },
+    {
+      "key": "now",
+      "title": "Who is on the site now?",
+      "request": "In {system}, show how many people are on the website right now.",
+      "actions": [
+        "current_visitors"
+      ]
+    }
+  ],
+  "translations": {
+    "ro": {
+      "See visitors, top pages, where visitors come from, countries and visits over time in Plausible Analytics. Read only.": "Vezi vizitatorii, cele mai vizitate pagini, de unde vin vizitatorii, țările și vizitele în timp în Plausible Analytics. Doar citire.",
+      "Website": "Site web",
+      "The website to read, written as it is in Plausible, without https:// and without a path.": "Site-ul de citit, scris așa cum apare în Plausible, fără https:// și fără cale.",
+      "Plausible → the site name at the top left of your dashboard; or Plausible → Settings → General → Site domain.": "Plausible → numele site-ului din stânga sus a panoului; sau Plausible → Settings → General → Site domain.",
+      "example.org": "example.org",
+      "Stats API key": "Cheie Stats API",
+      "A key that lets incentru read your website's numbers. It cannot change anything.": "O cheie care îi permite lui incentru să citească cifrele site-ului tău. Nu poate schimba nimic.",
+      "Plausible → your account name at the top right → Settings → API Keys → New API Key → choose Stats API → Create API Key. Copy it at once: Plausible shows it only once.": "Plausible → numele contului tău din dreapta sus → Settings → API Keys → New API Key → alege Stats API → Create API Key. Copiaz-o imediat: Plausible o arată o singură dată.",
+      "Open API keys in Plausible": "Deschide cheile API în Plausible",
+      "Plausible address": "Adresa Plausible",
+      "Only when you run Plausible on your own server: its address, such as https://stats.example.org. Leave as it is for plausible.io.": "Doar dacă rulezi Plausible pe propriul server: adresa lui, de exemplu https://stats.example.org. Lasă-o așa cum este pentru plausible.io.",
+      "https://plausible.io": "https://plausible.io",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepte un răspuns înainte de a renunța, în secunde.",
+      "Sign in to Plausible, click your account name at the top right and open Settings → API Keys.": "Intră în Plausible, apasă pe numele contului din dreapta sus și deschide Settings → API Keys.",
+      "Click New API Key, choose Stats API, give it a name such as incentru and click Create API Key.": "Apasă New API Key, alege Stats API, dă-i un nume, de exemplu incentru, și apasă Create API Key.",
+      "Copy the key at once and paste it here. Plausible shows it only once.": "Copiază cheia imediat și lipește-o aici. Plausible o arată o singură dată.",
+      "Type the website as Plausible shows it, such as example.org.": "Scrie site-ul așa cum îl arată Plausible, de exemplu example.org.",
+      "If you run Plausible on your own server, open Advanced and give its address.": "Dacă rulezi Plausible pe propriul server, deschide Advanced și dă adresa lui.",
+      "Plausible did not accept the key, or the key cannot see this website.": "Plausible nu a acceptat cheia sau cheia nu vede acest site.",
+      "Create a new Stats API key under your account name → Settings → API Keys, and paste it here. Make sure the website is written as it is in Plausible, and that it belongs to the same team as the key. On plausible.io, the Stats API needs a Business plan.": "Creează o cheie Stats API nouă la numele contului → Settings → API Keys și lipește-o aici. Verifică dacă site-ul este scris așa cum apare în Plausible și dacă ține de aceeași echipă ca și cheia. Pe plausible.io, Stats API necesită un plan Business.",
+      "Plausible could not find that address.": "Plausible nu a găsit această adresă.",
+      "Check the Plausible address under Advanced. For plausible.io leave it as https://plausible.io.": "Verifică adresa Plausible din Advanced. Pentru plausible.io las-o https://plausible.io.",
+      "Plausible has had too many requests this hour.": "Plausible a primit prea multe cereri în ultima oră.",
+      "Wait a while and try again. On plausible.io a Business plan allows 600 requests an hour.": "Așteaptă puțin și încearcă din nou. Pe plausible.io un plan Business permite 600 de cereri pe oră.",
+      "How is the website doing?": "Cum merge site-ul?",
+      "In {system}, show the visitors, visits and page views of the last 30 days and compare them with the 30 days before.": "În {system}, arată vizitatorii, vizitele și vizualizările de pagini din ultimele 30 de zile și compară-le cu cele 30 de zile dinainte.",
+      "Most visited pages": "Cele mai vizitate pagini",
+      "In {system}, list the 10 most visited pages of the last 30 days.": "În {system}, listează cele mai vizitate 10 pagini din ultimele 30 de zile.",
+      "Where do visitors come from?": "De unde vin vizitatorii?",
+      "In {system}, show where visitors came from in the last 30 days and which countries they were in.": "În {system}, arată de unde au venit vizitatorii în ultimele 30 de zile și în ce țări se aflau.",
+      "Visits week by week": "Vizite săptămână de săptămână",
+      "In {system}, show the visits of each week over the last 6 months.": "În {system}, arată vizitele din fiecare săptămână din ultimele 6 luni.",
+      "Who is on the site now?": "Cine este pe site acum?",
+      "In {system}, show how many people are on the website right now.": "În {system}, arată câte persoane sunt acum pe site.",
+      "See who is on the website now": "Vezi cine este acum pe site",
+      "See which countries visitors are in": "Vezi în ce țări se află vizitatorii",
+      "See the most visited pages": "Vezi cele mai vizitate pagini",
+      "See where visitors come from": "Vezi de unde vin vizitatorii",
+      "See visitors": "Vezi vizitatorii",
+      "See visits over time": "Vezi vizitele în timp"
+    }
+  }
+}
