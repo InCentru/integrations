@@ -1,0 +1,118 @@
+{
+  "action": "sign_out_everywhere",
+  "input": {
+    "user_id": "11111111-1111-4111-8111-111111111111"
+  },
+  "connection": {
+    "server_url": "{{target}}",
+    "realm": "example",
+    "client_id": "incentru"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/realms/example/protocol/openid-connect/token",
+      "body": {
+        "access_token": "test-access-token",
+        "token_type": "Bearer",
+        "expires_in": 300
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/admin/realms/example/users/11111111-1111-4111-8111-111111111111/logout",
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/admin/realms/example/users/11111111-1111-4111-8111-111111111111/consents",
+      "body": [
+        {
+          "clientId": "example-app",
+          "grantedClientScopes": [],
+          "additionalGrants": [
+            {
+              "client": "22222222-2222-4222-8222-222222222222",
+              "key": "Offline Token"
+            }
+          ]
+        },
+        {
+          "clientId": "example-app",
+          "grantedClientScopes": [],
+          "additionalGrants": [
+            {
+              "client": "33333333-3333-4333-8333-333333333333",
+              "key": "Offline Token"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/realms/example/users/11111111-1111-4111-8111-111111111111/offline-sessions/22222222-2222-4222-8222-222222222222",
+      "body": [
+        {
+          "id": "off-1",
+          "username": "sam.example",
+          "userId": "11111111-1111-4111-8111-111111111111",
+          "ipAddress": "172.17.0.1",
+          "start": 1797534038000,
+          "lastAccess": 1797534098000,
+          "rememberMe": false,
+          "clients": {
+            "22222222-2222-4222-8222-222222222222": "example-app"
+          },
+          "transientUser": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/realms/example/users/11111111-1111-4111-8111-111111111111/offline-sessions/33333333-3333-4333-8333-333333333333",
+      "body": [
+        {
+          "id": "off-2",
+          "username": "sam.example",
+          "userId": "11111111-1111-4111-8111-111111111111",
+          "ipAddress": "172.17.0.1",
+          "start": 1797534038000,
+          "lastAccess": 1797534098000,
+          "rememberMe": false,
+          "clients": {
+            "33333333-3333-4333-8333-333333333333": "example-app"
+          },
+          "transientUser": false
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/admin/realms/example/sessions/off-1",
+      "status": 204
+    },
+    {
+      "method": "DELETE",
+      "path": "/admin/realms/example/sessions/off-2",
+      "status": 404,
+      "body": {
+        "error": "Session not found"
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "ended_offline": 1,
+      "failed": [
+        {
+          "session_id": "off-2",
+          "reason": "Session not found"
+        }
+      ]
+    }
+  }
+}

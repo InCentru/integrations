@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- New actions to list a person's sessions (also the offline ones), to sign someone out everywhere (also ending their offline sessions), to list failed sign-ins, to list clients (without their secrets) and to list who is signed in to a client.
+- Failed sign-ins and clients need the realm-management roles view-events and view-clients; the other actions need no new role.
+- Two new ready-made requests: see who failed to sign in, and sign someone out everywhere.
+
 ## 1.4.0
 
 - incentru can now list your Keycloak users and groups, and each group's members, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
