@@ -4,7 +4,7 @@
   "language": 6,
   "key": "slack",
   "name": "Slack",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
@@ -58,7 +58,7 @@
     ],
     "setup": [
       "Open your Slack apps and create an app for your workspace (Create New App → From scratch).",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.",
+      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.",
       "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.",
       "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.",
       "In Slack, invite the bot to the channels it should post in or manage."
@@ -219,6 +219,11 @@
             "exclude_archived": "truthy(input.exclude_archived) ? 'true' : 'false'"
           },
           "after": [
+            {
+              "if": "get(r.list.body, 'ok') != true && get(r.list.body, 'error') in ['missing_scope', 'not_allowed_token_type']",
+              "code": "permission_denied",
+              "error": "'Slack would not list the channels: the app needs the ' + text(get(r.list.body, 'needed', 'missing')) + ' scope'"
+            },
             {
               "if": "get(r.list.body, 'ok') != true",
               "error": "'Slack would not list the channels: ' + text(get(r.list.body, 'error', 'unknown error'))"
@@ -1009,6 +1014,114 @@
         }
       ],
       "output": "cel.bind(ids, asList(get(r.list.body, 'members')), {'members': ids.map(id, cel.bind(us, r.people.filter(p, p.item == id && get(p.body, 'ok') == true).map(p, obj(get(p.body, 'user'))), cel.bind(u, size(us) > 0 ? us[0] : {}, {'user_id': id, 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'is_bot': get(u, 'is_bot'), 'deleted': get(u, 'deleted')}))), 'incomplete': ids.exists(id, !r.people.exists(p, p.item == id && get(p.body, 'ok') == true)), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(ids)})"
+    },
+    "list_users": {
+      "title": "List people",
+      "description": "Lists the workspace's people, with their email addresses when the app has the users:read.email scope, a page at a time. Needs the users:read scope.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "how many people to return at most; 200 by default"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "the next_cursor of the previous page"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "real_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "deleted": {
+                  "type": "boolean"
+                },
+                "is_admin": {
+                  "type": "boolean"
+                },
+                "is_owner": {
+                  "type": "boolean"
+                },
+                "is_bot": {
+                  "type": "boolean"
+                },
+                "has_2fa": {
+                  "type": "boolean"
+                },
+                "updated": {
+                  "type": "integer",
+                  "description": "when the profile last changed, in seconds since 1970"
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "real_name": "personal",
+        "email": "personal",
+        "deleted": "organisational",
+        "is_admin": "organisational",
+        "is_owner": "organisational",
+        "is_bot": "organisational",
+        "has_2fa": "organisational",
+        "updated": "organisational",
+        "next_cursor": "credential"
+      },
+      "defaults": {
+        "limit": 200,
+        "cursor": null
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users.list'",
+          "query": {
+            "limit": "int(input.limit)",
+            "cursor": "input.cursor"
+          },
+          "after": [
+            {
+              "if": "get(r.list.body, 'ok') != true && get(r.list.body, 'error') in ['missing_scope', 'not_allowed_token_type']",
+              "code": "permission_denied",
+              "error": "'Slack would not list the people: the app needs the ' + text(get(r.list.body, 'needed', 'missing')) + ' scope'"
+            },
+            {
+              "if": "get(r.list.body, 'ok') != true",
+              "error": "'Slack would not list the people: ' + text(get(r.list.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.list.body, 'members', [])), {'users': us.map(u, {'user_id': get(u, 'id'), 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'deleted': get(u, 'deleted', false), 'is_admin': get(u, 'is_admin', false), 'is_owner': get(u, 'is_owner', false), 'is_bot': get(u, 'is_bot', false) || get(u, 'id') == 'USLACKBOT', 'has_2fa': get(u, 'has_2fa'), 'updated': get(u, 'updated')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(us)})"
     }
   },
   "checks": [
@@ -1150,6 +1263,66 @@
           {"label": "Members", "value": "string(row.num_members)"},
           {"label": "Archived", "value": "row.is_archived ? 'yes' : 'no'"}
         ]
+      },
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "limit": "200"
+        },
+        "rows": "out.users.filter(u, !u.is_bot)",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "fields": {
+          "id": "row.user_id",
+          "title": "text(first([row.real_name, row.name]))",
+          "email": "row.email",
+          "login": "row.name",
+          "off": "row.deleted",
+          "admin": "row.is_admin || row.is_owner",
+          "two_step": "row.has_2fa",
+          "updated": "row.updated"
+        },
+        "facts": [
+          {
+            "label": "Role",
+            "value": "row.is_owner ? 'owner' : row.is_admin ? 'admin' : 'member'"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Private channels",
+        "action": "list_channels",
+        "input": {
+          "types": "'private_channel'",
+          "limit": "1000",
+          "exclude_archived": "false"
+        },
+        "rows": "out.channels",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "row.name",
+          "state": "row.is_archived ? 'archived' : 'active'",
+          "created": "row.created"
+        },
+        "facts": [
+          {
+            "label": "Members",
+            "value": "string(row.num_members)"
+          },
+          {
+            "label": "Archived",
+            "value": "row.is_archived ? 'yes' : 'no'"
+          }
+        ]
       }
     ]
   },
@@ -1189,7 +1362,7 @@
       "Members": "Membri",
       "Archived": "Arhivat",
       "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.": "Trimite și programează mesaje în Slack, găsește persoane după e-mail, creează, arhivează și descrie canale și schimbă cine face parte din ele.",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.": "Deschide OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Adaugă chat:write ca să trimiți și să programezi mesaje, users:read.email ca să găsești persoane, users:read ca să vezi după nume cine este într-un canal, channels:read (și groups:read pentru canalele private) ca să listezi canalele, channels:history (groups:history pentru canalele private) ca să găsești canalele liniștite și channels:manage (groups:write pentru canalele private) ca să creezi, să arhivezi și să descrii canale și să schimbi membrii.",
+      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.": "Deschide OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Adaugă chat:write ca să trimiți și să programezi mesaje, users:read.email ca să găsești persoane, users:read ca să vezi după nume cine este într-un canal și ca să listezi persoanele, channels:read (și groups:read pentru canalele private) ca să listezi canalele, channels:history (groups:history pentru canalele private) ca să găsești canalele liniștite și channels:manage (groups:write pentru canalele private) ca să creezi, să arhivezi și să descrii canale și să schimbi membrii.",
       "Schedule a message": "Programează un mesaj",
       "List scheduled messages": "Listează mesajele programate",
       "Cancel a scheduled message": "Anulează un mesaj programat",
@@ -1222,7 +1395,15 @@
       "Post the message": "Postează mesajul",
       "Post it in the Slack channel": "Postează-l în canalul Slack",
       "Post the announcement": "Postează anunțul",
-      "general": "general"
+      "general": "general",
+      "List people": "Listează persoanele",
+      "Lists the workspace's people, with their email addresses when the app has the users:read.email scope, a page at a time. Needs the users:read scope.": "Listează persoanele din workspace, cu adresele lor de e-mail când aplicația are scope-ul users:read.email, câte o pagină. Are nevoie de scope-ul users:read.",
+      "People": "Persoane",
+      "Private channels": "Canale private",
+      "Role": "Rol",
+      "owner": "proprietar",
+      "admin": "administrator",
+      "member": "membru"
     }
   }
 }
