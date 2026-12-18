@@ -4,7 +4,7 @@
   "language": 7,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -2149,6 +2149,79 @@
         }
       ],
       "output": "cel.bind(b, type(r.feed.body) == string ? r.feed.body : '', cel.bind(i, b.indexOf('wordpress.org/?v='), i < 0 ? {'version': null, 'note': 'The site does not show its WordPress version: a security plugin may hide it, or its feed is turned off.'} : {'version': b.substring(i + 17).split('<')[0].trim(), 'note': ''}))"
+    },
+    "site_activity": {
+      "title": "Count posts and comments",
+      "description": "Counts the posts published and the approved comments written in a period, by the site's time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, a date such as 2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, included, a date such as 2026-12-31"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "posts": {
+            "type": "integer"
+          },
+          "comments": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "posts": "organisational",
+        "comments": "organisational"
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') || !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give from and to as dates, such as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "posts",
+          "method": "GET",
+          "path": "'/wp/v2/posts'",
+          "query": {
+            "after": "text(input.from) + 'T00:00:00'",
+            "before": "text(input.to) + 'T23:59:59'",
+            "per_page": "'1'",
+            "_fields": "'id'",
+            "status": "'publish'"
+          }
+        },
+        {
+          "name": "comments",
+          "method": "GET",
+          "path": "'/wp/v2/comments'",
+          "query": {
+            "after": "text(input.from) + 'T00:00:00'",
+            "before": "text(input.to) + 'T23:59:59'",
+            "per_page": "'1'",
+            "_fields": "'id'"
+          }
+        }
+      ],
+      "output": "{'posts': int(get(r.posts.headers, 'x-wp-total', '0')), 'comments': int(get(r.comments.headers, 'x-wp-total', '0'))}"
     }
   },
   "tasks": [
@@ -2565,6 +2638,37 @@
           }
         }
       ]
+    },
+    {
+      "key": "site_activity",
+      "title": "Posts and comments",
+      "family": "website",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "activity",
+          "title": "Count the posts and comments",
+          "action": "site_activity",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Website",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Posts published",
+                "value": "row.posts"
+              },
+              {
+                "label": "Comments",
+                "value": "row.comments"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -2739,7 +2843,12 @@
       "Take a page off the website and keep it as a draft, so you can publish it again later.": "Scoate o pagină de pe site și păstreaz-o ca ciornă, ca s-o poți publica din nou mai târziu.",
       "Turn the page back into a draft": "Transformă pagina înapoi în ciornă",
       "Put the announcement on the website": "Pune anunțul pe site",
-      "Write it as a draft post": "Scrie-l ca articol ciornă"
+      "Write it as a draft post": "Scrie-l ca articol ciornă",
+      "Posts published": "Articole publicate",
+      "Website": "Site",
+      "Count the posts and comments": "Numără articolele și comentariile",
+      "Posts and comments": "Articole și comentarii",
+      "Count posts and comments": "Numără articolele și comentariile"
     }
   },
   "index": {

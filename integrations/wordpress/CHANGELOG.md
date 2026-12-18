@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Joins the ready-made reports with the posts published and the comments written in the period.
+- Count posts and comments in a period.
+
 ## 1.6.0
 
 - A watch for routines: people who were made admins.
