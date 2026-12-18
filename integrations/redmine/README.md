@@ -10,12 +10,12 @@ Create and update Redmine issues, manage users and who is in each project, and l
 
 Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.
-2. Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.
+2. Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage or list users; otherwise add it as a member of the projects it works in.
 3. To let incentru create and change versions, give its role in the project the permission Manage versions under Administration → Roles and permissions.
 4. Sign in as that user and open My account.
 5. In the right-hand column, under API access key, click Show and copy the key.
@@ -44,6 +44,7 @@ Key `redmine`, declarative module, version 1.4.0, published by incentru. Capabil
 | `get_version` (Get a version) | reads | Reads one version (milestone): its name, project, status and due date. |
 | `list_issues` (List issues) | reads | Lists the issues of every project the key can see, open and closed, a page at a time. It can list only those that are open or closed, in one project, assigned to one person, planned for one version, or not changed since a date, for issues nobody has touched. |
 | `list_projects` (List projects) | reads | Lists the projects, a page at a time. |
+| `list_users` (List users) | reads | Lists the user accounts, active, registered and locked, a page at a time. Needs an administrator's API key. |
 | `list_versions` (List a project's versions) | reads | Lists the versions (milestones) issues of a project can be planned for, with their status and due date. Versions that another project shares with it are listed too, with the project they belong to. |
 | `lock_user` (Lock a user) | changes | Locks a user so that they can no longer sign in. |
 | `remove_project_member` (Remove a project member) | changes | Removes a user from a project. Nothing changes if they are not a member. |
@@ -54,10 +55,10 @@ Key `redmine`, declarative module, version 1.4.0, published by incentru. Capabil
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assigned_to`, `author`, `email`, `first_name`, `last_name`, `name`
+- personal: `assigned_to`, `author`, `email`, `first_name`, `firstname`, `last_name`, `lastname`, `mail`, `name`
 - identifier: `assigned_to_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
 - text: `description`, `error`, `subject`
-- organisational: `added`, `closed`, `count`, `created_on`, `created`, `done_ratio`, `due_date`, `failed`, `found`, `is_public`, `priority`, `removed`, `role`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
+- organisational: `added`, `admin`, `closed`, `count`, `created_on`, `created`, `done_ratio`, `due_date`, `failed`, `found`, `is_public`, `last_active`, `priority`, `removed`, `role`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
