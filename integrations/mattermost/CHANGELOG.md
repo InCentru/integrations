@@ -2,7 +2,7 @@
 
 ## 1.5.0
 
-- Tasks that incentru runs for you after showing every change: post a message in a channel, add someone to a channel, deactivate the account of someone who left, create an account, see who is in a channel, and list quiet channels, with a choice to archive them (off unless you turn it on).
+- Tasks that incentru runs for you after showing every change: post a message in a channel, add someone to a channel, deactivate the account of someone who left, create an account (undoing it deactivates that account), see who is in a channel, and list quiet channels, with a choice to archive them (off unless you turn it on).
 - Joins "Someone is leaving": deactivates their account, which can be undone.
 - Joins "Send an announcement": posts the title in bold and the message in the channel you choose under "Channel for announcements" in the connection's advanced settings. Leave it empty to keep Mattermost out of announcements.
 - Needs an incentru release that reads declarative language 6.
