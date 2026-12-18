@@ -4,7 +4,7 @@
   "language": 8,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -1142,7 +1142,7 @@
     },
     "list_shared_drives": {
       "title": "List shared drives",
-      "description": "Lists the organisation's shared drives, with their IDs. Needs the drive scope delegated.",
+      "description": "Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope delegated.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -1162,7 +1162,10 @@
                 "drive_id": {"type": "string"},
                 "drive_name": {"type": "string"},
                 "created": {"type": "string"},
-                "hidden": {"type": "boolean"}
+                "hidden": {"type": "boolean"},
+                "organisation_only": {"type": "boolean", "description": "only people in the organisation may be members or open its files"},
+                "members_only": {"type": "boolean", "description": "only members may open its files"},
+                "copy_needs_writer": {"type": "boolean", "description": "readers and commenters may not copy, print or download"}
               }
             }
           },
@@ -1175,7 +1178,7 @@
         "drive_id": "identifier",
         "drive_name": "organisational",
         "created": "organisational",
-        "hidden": "organisational",
+        "hidden": "organisational", "organisation_only": "organisational", "members_only": "organisational", "copy_needs_writer": "organisational",
         "count": "organisational",
         "more": "organisational"
       },
@@ -1192,7 +1195,7 @@
           "query": {
             "useDomainAdminAccess": "'true'",
             "q": "truthy(input.name) ? dyn(\"name contains '\" + text(input.name).replace(\"'\", '').replace('\\\\', '') + \"'\") : null",
-            "fields": "'nextPageToken,drives(id,name,createdTime,hidden)'",
+            "fields": "'nextPageToken,drives(id,name,createdTime,hidden,restrictions)'",
             "pageSize": "page.size",
             "pageToken": "page.cursor"
           },
@@ -1205,7 +1208,7 @@
           }
         }
       ],
-      "output": "cel.bind(drives, r.list.items.map(d, {'drive_id': get(d, 'id'), 'drive_name': get(d, 'name'), 'created': get(d, 'createdTime'), 'hidden': get(d, 'hidden', false)}), {'drives': drives, 'count': size(drives), 'more': r.list.more})"
+      "output": "cel.bind(drives, r.list.items.map(d, {'drive_id': get(d, 'id'), 'drive_name': get(d, 'name'), 'created': get(d, 'createdTime'), 'hidden': get(d, 'hidden', false), 'organisation_only': get(d, 'restrictions.domainUsersOnly', false), 'members_only': get(d, 'restrictions.driveMembersOnly', false), 'copy_needs_writer': get(d, 'restrictions.copyRequiresWriterPermission', false)}), {'drives': drives, 'count': size(drives), 'more': r.list.more})"
     },
     "list_shared_drive_members": {
       "title": "List who is in a shared drive",
@@ -3035,7 +3038,12 @@
       "In all": "În total",
       "Drive": "Drive",
       "Gmail": "Gmail",
-      "Allowed": "Permis"
+      "Allowed": "Permis",
+      "Shared drives": "Drive-uri partajate",
+      "Outside members allowed": "Membri din afară permiși",
+      "Only members open files": "Doar membrii deschid fișierele",
+      "Readers may copy and download": "Cititorii pot copia și descărca",
+      "Hidden": "Ascuns"
     }
   },
   "index": {
@@ -3075,6 +3083,39 @@
           "next": {"input": "page_token", "value": "out.next_page_token"},
           "member": "row.email"
         }
+      },
+      {
+        "kind": "other",
+        "label": "Shared drives",
+        "action": "list_shared_drives",
+        "input": {
+          "max_results": "10000"
+        },
+        "rows": "out.drives",
+        "fields": {
+          "id": "row.drive_id",
+          "title": "row.drive_name",
+          "created": "row.created",
+          "url": "'https://drive.google.com/drive/folders/' + row.drive_id"
+        },
+        "facts": [
+          {
+            "label": "Outside members allowed",
+            "value": "row.organisation_only ? 'no' : 'yes'"
+          },
+          {
+            "label": "Only members open files",
+            "value": "row.members_only ? 'yes' : 'no'"
+          },
+          {
+            "label": "Readers may copy and download",
+            "value": "row.copy_needs_writer ? 'no' : 'yes'"
+          },
+          {
+            "label": "Hidden",
+            "value": "row.hidden ? 'yes' : 'no'"
+          }
+        ]
       }
     ]
   },
