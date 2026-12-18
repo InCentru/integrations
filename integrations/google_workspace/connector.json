@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -2388,6 +2388,35 @@
       "actions": [
         "get_user",
         "set_password"
+      ],
+      "description": "Give someone a new password; Google asks them to choose their own when they next sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "set",
+          "title": "Set the new password",
+          "action": "set_password",
+          "input": {
+            "user_key": "input.person.id",
+            "password": "input.password",
+            "change_password_at_next_login": "true"
+          }
+        }
       ]
     },
     {
@@ -2414,19 +2443,368 @@
       "key": "public_files",
       "title": "Find files anyone can open",
       "request": "In {system}, list the files shared with anyone who has the link or with people outside the organisation since 2026-11-01, with their owners. Don't change anything yet.",
-      "actions": ["find_shared_files", "list_file_shares"]
+      "actions": [
+        "find_shared_files",
+        "list_file_shares"
+      ],
+      "description": "List the files shared by link or with people outside the organisation, and turn off the links if you choose.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Changed since",
+          "type": "date",
+          "help": "Leave it empty to look as far back as Google keeps the record."
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the shared files",
+          "action": "find_shared_files",
+          "input": {
+            "since": "input.since"
+          },
+          "show": {
+            "label": "Shared files",
+            "rows": "out.files",
+            "columns": [
+              {
+                "label": "File",
+                "value": "row.title"
+              },
+              {
+                "label": "Owner",
+                "value": "row.owner"
+              },
+              {
+                "label": "Who can open it",
+                "value": "text(get({'people_with_link': 'anyone with the link', 'public_on_the_web': 'anyone on the web', 'shared_externally': 'people outside the organisation'}, row.visibility, row.visibility))"
+              },
+              {
+                "label": "Shared with",
+                "value": "row.shared_with"
+              },
+              {
+                "label": "Changed",
+                "value": "row.changed_at"
+              }
+            ]
+          }
+        },
+        {
+          "key": "shares",
+          "title": "Look up the links on each file",
+          "action": "list_file_shares",
+          "each": "cel.bind(l, steps.find.out.files.filter(f, f.visibility in ['people_with_link', 'public_on_the_web']), l.slice(0, math.least([size(l), 200])))",
+          "input": {
+            "file_id": "item.file_id",
+            "owner": "item.owner"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Turn off the link on each file",
+          "action": "remove_file_share",
+          "optional": true,
+          "off": true,
+          "each": "steps.shares.out.map(o, o.shares.filter(s, s.type == 'anyone').map(s, {'file_id': o.file_id, 'owner': text(first(o.owners)), 'permission_id': s.permission_id})).flatten()",
+          "input": {
+            "file_id": "item.file_id",
+            "owner": "item.owner",
+            "permission_id": "item.permission_id"
+          }
+        }
+      ]
     },
     {
       "key": "leaver_files",
       "title": "Hand over the files of someone who left",
       "request": "In {system}, give sam@example.org's Drive files to jordan@example.org and turn off any forwarding on Sam's mailbox.",
-      "actions": ["get_mail_settings", "turn_off_forwarding", "transfer_files", "get_transfer"]
+      "actions": [
+        "get_mail_settings",
+        "turn_off_forwarding",
+        "transfer_files",
+        "get_transfer"
+      ],
+      "description": "Give every Drive file one person owns to a colleague, for example when they leave.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose files",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "colleague",
+          "label": "Who gets them",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "transfer",
+          "title": "Give their files to the colleague",
+          "action": "transfer_files",
+          "when": "input.person.found && input.colleague.found",
+          "input": {
+            "from_user": "input.person.email",
+            "to_user": "input.colleague.email"
+          }
+        },
+        {
+          "key": "forwarding",
+          "title": "Turn off forwarding on their mailbox",
+          "action": "turn_off_forwarding",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "input": {
+            "user": "input.person.email"
+          }
+        }
+      ]
     },
     {
       "key": "out_of_office",
       "title": "Set someone's out-of-office reply",
       "request": "In {system}, turn on an out-of-office reply for ada@example.org from 2026-12-22 to 2027-01-02 saying Ada is away and to write to team@example.org.",
-      "actions": ["get_mail_settings", "set_out_of_office"]
+      "actions": [
+        "get_mail_settings",
+        "set_out_of_office"
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Suspend their Google account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "suspend",
+          "title": "Suspend their account",
+          "action": "suspend_user",
+          "when": "input.person.found",
+          "input": {
+            "user_key": "input.person.id"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from their groups",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "group_key": "item",
+            "member_key": "input.person.email"
+          }
+        },
+        {
+          "key": "files",
+          "title": "Give their Drive files to who takes over",
+          "action": "transfer_files",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found && input.successor.found",
+          "input": {
+            "from_user": "input.person.email",
+            "to_user": "input.successor.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Add a person",
+      "description": "Create a Google account for someone new and, if you choose, add them to a group.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "given_name",
+          "label": "First name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "family_name",
+          "label": "Last name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Their new email address",
+          "help": "Such as ada@example.org.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "Password for the first sign-in",
+          "help": "They choose their own when they first sign in. Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Add them to a group",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "primary_email": "input.email",
+            "given_name": "input.given_name",
+            "family_name": "input.family_name",
+            "password": "input.password",
+            "change_password_at_next_login": "true"
+          },
+          "undo": {
+            "action": "delete_user",
+            "input": {
+              "user_key": "input.primary_email"
+            }
+          }
+        },
+        {
+          "key": "group",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_key": "input.group.id",
+            "member_key": "input.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Turn a suspended account back on",
+      "description": "Let someone whose account is suspended sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "unsuspend",
+          "title": "Turn the account back on",
+          "action": "unsuspend_user",
+          "input": {
+            "user_key": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add someone to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose groups",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add_to",
+          "label": "Add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove_from",
+          "label": "Take them out of",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.add_to.id != ''",
+          "input": {
+            "group_key": "input.add_to.id",
+            "member_key": "input.person.email"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of the group",
+          "action": "group_remove_member",
+          "when": "input.remove_from.id != ''",
+          "input": {
+            "group_key": "input.remove_from.id",
+            "member_key": "input.person.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "storage",
+      "title": "See who uses the most storage",
+      "description": "List how much storage each person uses in Drive and Gmail on a given day, most first.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "date",
+          "label": "Which day",
+          "type": "date",
+          "required": true,
+          "help": "Pick a day at least three days ago: Google adds each day's figures two to three days later."
+        }
+      ],
+      "steps": [
+        {
+          "key": "usage",
+          "title": "Read the storage used",
+          "action": "storage_per_person",
+          "input": {
+            "date": "input.date"
+          },
+          "show": {
+            "label": "Storage used, in MB",
+            "rows": "out.people.sortBy(p, -p.used_mb)",
+            "columns": [
+              {
+                "label": "Person",
+                "value": "row.email"
+              },
+              {
+                "label": "In all",
+                "value": "row.used_mb"
+              },
+              {
+                "label": "Drive",
+                "value": "row.drive_mb"
+              },
+              {
+                "label": "Gmail",
+                "value": "row.gmail_mb"
+              },
+              {
+                "label": "Allowed",
+                "value": "row.quota_mb"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -2593,7 +2971,64 @@
       "nobody": "nimeni",
       "invited people": "persoanele invitate",
       "people who ask and are accepted": "persoanele care cer și sunt acceptate",
-      "Share": "Partajare"
+      "Share": "Partajare",
+      "Give someone a new password; Google asks them to choose their own when they next sign in.": "Dă cuiva o parolă nouă; Google îi cere să-și aleagă propria parolă la următoarea conectare.",
+      "Whose account": "Contul cui",
+      "New password": "Parola nouă",
+      "Give it to them in person or by phone, never by email.": "Spune-i-o personal sau la telefon, niciodată prin email.",
+      "Set the new password": "Setează parola nouă",
+      "List the files shared by link or with people outside the organisation, and turn off the links if you choose.": "Listează fișierele partajate prin link sau cu persoane din afara organizației și, dacă vrei, dezactivează linkurile.",
+      "Changed since": "Schimbate din",
+      "Leave it empty to look as far back as Google keeps the record.": "Lasă gol ca să cauți cât de departe în trecut păstrează Google evidența.",
+      "Find the shared files": "Găsește fișierele partajate",
+      "Shared files": "Fișiere partajate",
+      "File": "Fișier",
+      "Owner": "Proprietar",
+      "Who can open it": "Cine îl poate deschide",
+      "Shared with": "Partajat cu",
+      "Changed": "Schimbat",
+      "Look up the links on each file": "Verifică linkurile fiecărui fișier",
+      "Turn off the link on each file": "Dezactivează linkul fiecărui fișier",
+      "Give every Drive file one person owns to a colleague, for example when they leave.": "Dă unui coleg toate fișierele Drive ale unei persoane, de exemplu când pleacă.",
+      "Whose files": "Fișierele cui",
+      "Who gets them": "Cine le primește",
+      "Give their files to the colleague": "Dă fișierele lor colegului",
+      "Turn off forwarding on their mailbox": "Oprește redirecționarea din căsuța lor de email",
+      "Suspend their Google account": "Suspendă-le contul Google",
+      "Suspend their account": "Suspendă-le contul",
+      "Remove them from their groups": "Scoate-i din grupurile lor",
+      "Give their Drive files to who takes over": "Dă fișierele lor Drive celui care preia",
+      "Add a person": "Adaugă o persoană",
+      "Create a Google account for someone new and, if you choose, add them to a group.": "Creează un cont Google pentru cineva nou și, dacă vrei, adaugă-l într-un grup.",
+      "First name": "Prenume",
+      "Last name": "Nume",
+      "Their new email address": "Noua lor adresă de email",
+      "Such as ada@example.org.": "De exemplu ada@example.org.",
+      "Password for the first sign-in": "Parola pentru prima conectare",
+      "They choose their own when they first sign in. Give it to them in person or by phone, never by email.": "La prima conectare își aleg propria parolă. Spune-i-o personal sau la telefon, niciodată prin email.",
+      "Add them to a group": "Adaugă-i într-un grup",
+      "Create the account": "Creează contul",
+      "Add them to the group": "Adaugă-i în grup",
+      "Turn a suspended account back on": "Reactivează un cont suspendat",
+      "Let someone whose account is suspended sign in again.": "Permite cuiva cu contul suspendat să se conecteze din nou.",
+      "Turn the account back on": "Reactivează contul",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add someone to a group, take them out of another, or both.": "Adaugă pe cineva într-un grup, scoate-l din altul sau amândouă.",
+      "Whose groups": "Grupurile cui",
+      "Add them to": "Adaugă-i în",
+      "Take them out of": "Scoate-i din",
+      "Take them out of the group": "Scoate-i din grup",
+      "See who uses the most storage": "Vezi cine folosește cel mai mult spațiu",
+      "List how much storage each person uses in Drive and Gmail on a given day, most first.": "Listează cât spațiu folosește fiecare persoană în Drive și Gmail într-o anumită zi, de la cel mai mult.",
+      "Which day": "Ce zi",
+      "Pick a day at least three days ago: Google adds each day's figures two to three days later.": "Alege o zi de acum cel puțin trei zile: Google adaugă cifrele fiecărei zile după două-trei zile.",
+      "Read the storage used": "Citește spațiul folosit",
+      "Storage used, in MB": "Spațiu folosit, în MB",
+      "Person": "Persoană",
+      "In all": "În total",
+      "Drive": "Drive",
+      "Gmail": "Gmail",
+      "Allowed": "Permis"
     }
   },
   "index": {

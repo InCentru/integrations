@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add a person, set a new password, turn a suspended account back on, change someone's groups, give someone's files to a colleague, find files anyone can open and, if you choose, turn off their links, and see who uses the most storage.
+- Joins the "Someone is leaving" task: suspends their account, removes them from their groups and, if you choose, gives their Drive files to the person who takes over.
+- Suspending an account, adding a person and changing groups can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.6.0
 
 - incentru can now list your Google Workspace people and groups, with who is in each group, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
