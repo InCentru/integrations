@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.5.0
 
 - Tasks that incentru runs for you after showing every change: post a message in a channel, add someone to a channel, deactivate the account of someone who left, create an account (undoing it deactivates that account), see who is in a channel, and list quiet channels, with a choice to archive them (off unless you turn it on).

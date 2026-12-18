@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.7.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: add a person, set a new password, turn a suspended account back on, change someone's groups, give someone's files to a colleague, find files anyone can open and, if you choose, turn off their links, and see who uses the most storage.

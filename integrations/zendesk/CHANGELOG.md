@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.7.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: hand someone's unsolved tickets to a colleague, close the solved tickets, list the tickets waiting for some days, and list a period's bad ratings with their comments.

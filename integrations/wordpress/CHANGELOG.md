@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.5.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: change what someone can do, set a new password, publish or hide a page, remove spam sign-ups, and approve or mark as spam the comments waiting for approval.

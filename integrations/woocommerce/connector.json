@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 6,
+  "language": 7,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -2546,7 +2546,7 @@
     },
     "orders_to_ship": {
       "title": "List orders to ship",
-      "description": "Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, and a packing list that adds up each product across them.",
+      "description": "Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, how many days each has waited since it was paid, and a packing list that adds up each product across them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -2586,6 +2586,13 @@
                 },
                 "placed": {
                   "type": "string"
+                },
+                "waiting_days": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "whole days since the order was paid, by the shop's clock; empty when unknown"
                 },
                 "shipping_name": {
                   "type": "string"
@@ -2668,7 +2675,7 @@
           }
         }
       ],
-      "output": "cel.bind(os, r.list.items, cel.bind(ls, os.map(o, get(o, 'line_items', []).map(l, {'product_id': get(l, 'product_id'), 'variation_id': get(l, 'variation_id'), 'product': htmlText(text(get(l, 'name'))), 'sku': get(l, 'sku'), 'quantity': get(l, 'quantity'), 'k': string(get(l, 'product_id')) + '/' + string(get(l, 'variation_id'))})).flatten(), {'orders': os.map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'shipping_name': first([joinPresent([get(o, 'shipping.first_name'), get(o, 'shipping.last_name')], ' '), joinPresent([get(o, 'billing.first_name'), get(o, 'billing.last_name')], ' ')]), 'shipping_address': first([joinPresent([get(o, 'shipping.company'), get(o, 'shipping.address_1'), get(o, 'shipping.address_2'), joinPresent([get(o, 'shipping.postcode'), get(o, 'shipping.city')], ' '), get(o, 'shipping.state'), get(o, 'shipping.country')], ', ')]), 'phone': first([get(o, 'shipping.phone'), get(o, 'billing.phone')]), 'shipping_method': first([joinPresent(get(o, 'shipping_lines', []).map(s, text(get(s, 'method_title'))), ', ')]), 'customer_note': text(get(o, 'customer_note')), 'items': get(o, 'line_items', []).map(l, {'product_id': get(l, 'product_id'), 'variation_id': get(l, 'variation_id'), 'product': htmlText(text(get(l, 'name'))), 'sku': get(l, 'sku'), 'quantity': get(l, 'quantity')})}), 'packing_list': uniqueBy(ls, 'k').map(p, cel.bind(m, ls.filter(l, l.k == p.k), {'product_id': p.product_id, 'variation_id': p.variation_id, 'product': p.product, 'sku': p.sku, 'quantity': size(m.map(l, lists.range(int(l.quantity))).flatten()), 'orders_count': size(m)})), 'count': size(os), 'more': r.list.more}))"
+      "output": "cel.bind(srv, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[1].matches('^[0-9]{1,2}$') && p[2] in mon && p[3].matches('^[0-9]{4}$') && p[4].matches('^[0-9]{2}:[0-9]{2}:[0-9]{2}$') ? dyn(timestamp(p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')) : null)), cel.bind(os, r.list.items, cel.bind(ls, os.map(o, get(o, 'line_items', []).map(l, {'product_id': get(l, 'product_id'), 'variation_id': get(l, 'variation_id'), 'product': htmlText(text(get(l, 'name'))), 'sku': get(l, 'sku'), 'quantity': get(l, 'quantity'), 'k': string(get(l, 'product_id')) + '/' + string(get(l, 'variation_id'))})).flatten(), {'orders': os.map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'waiting_days': cel.bind(pd, text(first([get(o, 'date_paid_gmt'), get(o, 'date_created_gmt')])), srv == null || !pd.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$') ? null : dyn((srv - timestamp(pd + 'Z')).getHours() / 24)), 'shipping_name': first([joinPresent([get(o, 'shipping.first_name'), get(o, 'shipping.last_name')], ' '), joinPresent([get(o, 'billing.first_name'), get(o, 'billing.last_name')], ' ')]), 'shipping_address': first([joinPresent([get(o, 'shipping.company'), get(o, 'shipping.address_1'), get(o, 'shipping.address_2'), joinPresent([get(o, 'shipping.postcode'), get(o, 'shipping.city')], ' '), get(o, 'shipping.state'), get(o, 'shipping.country')], ', ')]), 'phone': first([get(o, 'shipping.phone'), get(o, 'billing.phone')]), 'shipping_method': first([joinPresent(get(o, 'shipping_lines', []).map(s, text(get(s, 'method_title'))), ', ')]), 'customer_note': text(get(o, 'customer_note')), 'items': get(o, 'line_items', []).map(l, {'product_id': get(l, 'product_id'), 'variation_id': get(l, 'variation_id'), 'product': htmlText(text(get(l, 'name'))), 'sku': get(l, 'sku'), 'quantity': get(l, 'quantity')})}), 'packing_list': uniqueBy(ls, 'k').map(p, cel.bind(m, ls.filter(l, l.k == p.k), {'product_id': p.product_id, 'variation_id': p.variation_id, 'product': p.product, 'sku': p.sku, 'quantity': size(m.map(l, lists.range(int(l.quantity))).flatten()), 'orders_count': size(m)})), 'count': size(os), 'more': r.list.more})))"
     },
     "mark_orders_shipped": {
       "title": "Mark orders as shipped",
@@ -2939,6 +2946,7 @@
       "type": "organisational",
       "variation": "organisational",
       "variation_id": "organisational",
+      "waiting_days": "organisational",
       "ok": "organisational",
       "coupon_id": "organisational",
       "code": "organisational",
@@ -3510,7 +3518,13 @@
       "Sales": "Vânzări",
       "Total sales": "Vânzări totale",
       "Net sales": "Vânzări nete",
-      "Refunds": "Rambursări"
+      "Refunds": "Rambursări",
+      "Paid orders not shipped": "Comenzi plătite neexpediate",
+      "{count} paid orders haven't shipped in 2 days": "{count} comenzi plătite nu au fost expediate de 2 zile",
+      "Paid orders": "Comenzi plătite",
+      "{count} new paid orders": "{count} comenzi plătite noi",
+      "Products running low": "Produse pe terminate",
+      "{count} products are sold out or running low": "{count} produse sunt epuizate sau pe terminate"
     }
   },
   "index": {
@@ -3654,5 +3668,47 @@
         ]
       }
     ]
-  }
+  },
+  "watches": [
+    {
+      "key": "orders_not_shipped",
+      "title": "Paid orders not shipped",
+      "topic": "orders_not_shipped",
+      "read": {
+        "action": "orders_to_ship",
+        "input": {
+          "max": "100"
+        },
+        "items": "out.orders.filter(o, o.waiting_days != null && o.waiting_days >= 2).map(o, {'id': string(o.order_id), 'title': 'Order ' + o.number})"
+      },
+      "says": "{count} paid orders haven't shipped in 2 days",
+      "fix": "orders_to_ship"
+    },
+    {
+      "key": "paid_order",
+      "title": "Paid orders",
+      "topic": "paid_order",
+      "index": {
+        "kind": "order",
+        "changes": [
+          "added",
+          "state_changed"
+        ],
+        "if": "item.state == 'processing'"
+      },
+      "says": "{count} new paid orders"
+    },
+    {
+      "key": "low_stock",
+      "title": "Products running low",
+      "topic": "low_stock",
+      "read": {
+        "action": "low_stock",
+        "input": {},
+        "items": "out.items.map(i, {'id': string(i.product_id) + '/' + string(i.variation_id), 'title': i.variation != '' ? i.product + ' - ' + i.variation : i.product})"
+      },
+      "says": "{count} products are sold out or running low",
+      "fix": "restock"
+    }
+  ]
 }
