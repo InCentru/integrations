@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Tasks incentru can run for you: see who uses the most OneDrive space, and find the files in a person's OneDrive or a SharePoint site that anyone, or anyone in the organisation, can open by link. Both only read; nothing is changed.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.1.0
 
 incentru can now list your shared mailboxes, SharePoint sites and Teams, with each team's members, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
