@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- New action: list a team's members.
+- "List people" also says when each person was last active.
+- Find lists Grafana's people, with their role, whether each is an admin or disabled and when they were last active, and the teams with their members.
+
 ## 1.5.0
 
 - A watch for routines: alerts that are firing.
