@@ -28,7 +28,7 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.9.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.10.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 

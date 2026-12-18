@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- The task that turns a disabled account back on is offered on that account's page while it is disabled. Needs an incentru release that reads declarative language 8.
+
 ## 1.6.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a temporary password they must change when they next sign in, turn a switched-off account back on, and add someone to a group or remove them from one.

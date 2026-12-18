@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- The task that turns a disabled account back on is offered on that account's page while it is disabled. Needs an incentru release that reads declarative language 8.
+
 ## 1.6.0
 
 - A watch for routines: licence plans with seats nobody uses. Free and trial plans, which Microsoft hands out with thousands of seats, are left out.
