@@ -4,7 +4,7 @@
   "language": 7,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -143,7 +143,7 @@
     },
     "list_users": {
       "title": "List people",
-      "description": "Lists the people in the organisation, a page at a time.",
+      "description": "Lists the people in the organisation, with their role and when they were last active, a page at a time.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -169,7 +169,8 @@
                 "email": {"type": "string"},
                 "name": {"type": "string"},
                 "role": {"type": "string"},
-                "disabled": {"type": "boolean"}
+                "disabled": {"type": "boolean"},
+                "last_seen": {"type": "string", "description": "when they were last active"}
               }
             }
           },
@@ -183,7 +184,7 @@
         "login": "identifier",
         "email": "personal",
         "name": "personal",
-        "role": "organisational",
+        "role": "organisational", "last_seen": "organisational",
         "next_page": "organisational"
       },
       "defaults": {"query": "", "per_page": 100, "page": 1},
@@ -195,7 +196,7 @@
           "query": {"query": "text(input.query)", "perpage": "int(input.per_page)", "page": "int(input.page)"}
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false)}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false), 'last_seen': get(u, 'lastSeenAt')}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
     },
     "create_user": {
       "title": "Create a person",
@@ -792,6 +793,68 @@
         }
       ],
       "output": "cel.bind(ds, objects(r.list.body), cel.bind(xs, (size(ds) > 100 ? ds.slice(0, 100) : ds).map(d, cel.bind(h, r.health.filter(x, get(x.item, 'uid') == get(d, 'uid')), {'uid': get(d, 'uid'), 'source': get(d, 'name'), 'type': get(d, 'type'), 'health': size(h) == 0 ? 'no answer' : (h[0].status == 200 && get(h[0].body, 'status') == 'OK' ? 'ok' : (get(h[0].body, 'messageId') == 'plugin.unavailable' || h[0].status == 404 ? 'no health check' : 'problem')), 'message': size(h) == 0 ? null : get(h[0].body, 'message')})), {'sources': xs, 'problems': size(xs.filter(x, x.health != 'ok' && x.health != 'no health check')), 'more': size(ds) > 100, 'count': size(xs)}))"
+    },
+    "list_team_members": {
+      "title": "List a team's members",
+      "description": "Lists the members of a team, with their login and email.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "description": "the team's id, from list_teams"
+          }
+        },
+        "required": [
+          "team_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "login": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "login": "identifier",
+        "email": "personal",
+        "name": "personal"
+      },
+      "require": [
+        "team_id"
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/teams/' + seg(text(input.team_id)) + '/members'"
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'user_id': text(get(m, 'userId', '')), 'login': get(m, 'login'), 'email': get(m, 'email'), 'name': get(m, 'name')}), 'count': size(ms)})"
     }
   },
   "checks": [
@@ -937,7 +1000,14 @@
       "Alert": "Alertă",
       "Not firing now": "Nu este activă acum",
       "Firing now": "Active acum",
-      "Only": "Doar"
+      "Only": "Doar",
+      "List a team's members": "Listează membrii unei echipe",
+      "Lists the members of a team, with their login and email.": "Listează membrii unei echipe, cu loginul și adresa lor de e-mail.",
+      "Lists the people in the organisation, with their role and when they were last active, a page at a time.": "Listează persoanele din organizație, cu rolul lor și momentul în care au fost active ultima dată, câte o pagină.",
+      "People": "Persoane",
+      "Teams": "Echipe",
+      "Role": "Rol",
+      "Members": "Membri"
     }
   },
   "watches": [
@@ -952,5 +1022,69 @@
       "says": "{count} alerts are firing in {system}",
       "fix": "firing_alerts"
     }
-  ]
+  ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "per_page": "1000"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "row.user_id",
+          "title": "text(first([row.name, row.login]))",
+          "email": "row.email",
+          "login": "row.login",
+          "off": "row.disabled",
+          "admin": "row.role == 'Admin'",
+          "roles": "[row.role]",
+          "last_sign_in": "row.last_seen"
+        },
+        "facts": [
+          {
+            "label": "Role",
+            "value": "row.role"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "label": "Teams",
+        "action": "list_teams",
+        "input": {
+          "per_page": "1000"
+        },
+        "rows": "out.teams",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "row.name",
+          "email": "row.email"
+        },
+        "facts": [
+          {
+            "label": "Members",
+            "value": "string(row.member_count)"
+          }
+        ],
+        "members": {
+          "action": "list_team_members",
+          "input": {
+            "team_id": "group.id"
+          },
+          "rows": "out.members",
+          "member": "text(first([row.email, row.login, row.user_id]))"
+        }
+      }]
+  }
 }
