@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- Undoing "Create a user" deletes the account it made, also when you created it outside a task.
+- Undoing "Change someone's groups" leaves alone a group membership that was already as asked before the task ran.
+- Needs an incentru release that reads declarative language 9.
+
 ## 1.7.0
 
 - The task that turns a disabled account back on is offered on that account's page while it is disabled. Needs an incentru release that reads declarative language 8.

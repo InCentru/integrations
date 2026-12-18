@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 8,
+  "language": 9,
   "key": "okta",
   "name": "Okta",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -240,7 +240,7 @@
         "target": "present(input.login) ? text(input.login) : text(input.email)",
         "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Status', 'before': '', 'after': input.activate == false ? 'staged' : 'active'}]"
       },
-      "undo": "delete_user"
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
     },
     "update_user": {
       "title": "Update a user",
@@ -610,7 +610,7 @@
     },
     "group_add_member": {
       "title": "Add a group member",
-      "description": "Adds a user to a group.",
+      "description": "Adds a user to a group. Does nothing when the user already is a member.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -625,8 +625,16 @@
       },
       "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
-      "requests": [{"method": "PUT", "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"}],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}",
+      "requests": [
+        {"name": "groups", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
+        {
+          "name": "add",
+          "when": "!objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)",
+          "method": "PUT",
+          "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': 'add' in r}",
       "preview": {
         "read": "get_group",
         "input": "{'group_id': input.group_id}",
@@ -1228,12 +1236,6 @@
           "key": "create",
           "title": "Create the account",
           "action": "create_user",
-          "undo": {
-            "action": "delete_user",
-            "input": {
-              "user_id": "out.user_id"
-            }
-          },
           "input": {
             "first_name": "input.first_name",
             "last_name": "input.last_name",
@@ -1282,7 +1284,7 @@
           "key": "add",
           "title": "Add them to the group",
           "action": "group_add_member",
-          "when": "input.add_to.id != '' && !(input.add_to.id in input.person.groups)",
+          "when": "input.add_to.id != ''",
           "input": {
             "group_id": "input.add_to.id",
             "user_id": "input.person.id"
@@ -1292,7 +1294,6 @@
           "key": "remove",
           "title": "Remove them from the group",
           "action": "group_remove_member",
-          "when": "input.remove_from.id in input.person.groups",
           "input": {
             "group_id": "input.remove_from.id",
             "user_id": "input.person.id"

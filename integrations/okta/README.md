@@ -10,7 +10,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.7.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.8.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -45,7 +45,7 @@ Key `okta`, declarative module, version 1.7.0, published by incentru. Capabiliti
 | `get_app` (Get an app) | reads | Reads an Okta app and, given a person, whether they have access to it, directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
 | `get_group` (Get a group) | reads | Reads one group's full Okta record. |
 | `get_user` (Get a user) | reads | Reads one user's full Okta record. |
-| `group_add_member` (Add a group member) | changes | Adds a user to a group. |
+| `group_add_member` (Add a group member) | changes | Adds a user to a group. Does nothing when the user already is a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. |
 | `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
 | `list_group_members` (List the members of a group) | reads | Lists the people in one Okta group. Returns a page and a cursor for the next one. |

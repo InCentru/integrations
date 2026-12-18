@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- "Create a user" can be undone: undoing it deactivates the account it made, also when you created it outside a task.
+- Needs an incentru release that reads declarative language 9.
+
 ## 1.6.0
 
 - A watch for routines: people who were made admins.
