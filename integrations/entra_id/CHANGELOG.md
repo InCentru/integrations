@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a new password they must change when they next sign in, turn a switched-off account back on, and add someone to a group or remove them from one.
+- Joins the "Someone is leaving" task: turns off their account and, if you leave that step on, removes them from each of their groups. Both can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - incentru can now list your Entra ID users and groups, and each group's members, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
