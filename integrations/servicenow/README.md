@@ -10,7 +10,7 @@ Open and update ServiceNow incidents, update records in bulk, see breached SLAs 
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -41,7 +41,7 @@ Key `servicenow`, declarative module, version 1.7.0, published by incentru. Capa
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
 | `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
-| `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time. |
+| `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored. |
 | `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
 | `ticket_counts` (Count tickets) | reads | Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
