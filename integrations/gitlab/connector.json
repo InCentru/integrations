@@ -4,7 +4,7 @@
   "language": 8,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -1349,6 +1349,144 @@
         "rows": "[{'field': 'Release', 'before': '', 'after': 'published'}] + (present(input.ref) ? [{'field': 'Made from', 'before': '', 'after': text(input.ref)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
       },
       "undo_note": "Delete the release in GitLab to undo it. People who follow the project's releases may have been notified, and its tag stays until you delete it too."
+    },
+    "list_all_merge_requests": {
+      "title": "List merge requests in every project",
+      "description": "Lists the merge requests, open, merged and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 merge requests of each project.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "description": "only merge requests updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "merge_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "iid": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "project_id": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "url": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "assignees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "draft": {
+                  "type": "boolean"
+                },
+                "target_branch": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "iid": "identifier",
+        "title": "text",
+        "reference": "identifier",
+        "state": "organisational",
+        "project_id": "identifier",
+        "labels": "organisational",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational",
+        "draft": "organisational",
+        "target_branch": "organisational"
+      },
+      "defaults": {
+        "since": null
+      },
+      "requests": [
+        {
+          "name": "projects",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "true",
+            "simple": "true",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "mrs",
+          "for_each": "r.projects.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/projects/' + seg(text(item.id)) + '/merge_requests'",
+          "query": {
+            "state": "'all'",
+            "updated_after": "input.since",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(xs, r.mrs.map(t, t.items).flatten(), {'merge_requests': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'draft': get(x, 'draft', false), 'target_branch': get(x, 'target_branch'), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs)})"
     }
   },
   "checks": [
@@ -1662,6 +1800,55 @@
           {"label": "Visibility", "value": "row.visibility"},
           {"label": "Archived", "value": "row.archived ? 'yes' : 'no'"}
         ]
+      },
+      {
+        "kind": "issue",
+        "label": "Merge requests",
+        "action": "list_all_merge_requests",
+        "rows": "out.merge_requests",
+        "since": {
+          "input": "since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.reference) ? row.reference + ': ' + row.title : row.title",
+          "state": "row.state",
+          "open": "row.state == 'opened'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Project",
+            "value": "present(row.reference) ? row.reference.split('!')[0] : text(row.project_id)"
+          },
+          {
+            "label": "Labels",
+            "value": "row.labels.join(', ')"
+          },
+          {
+            "label": "Draft",
+            "value": "row.draft ? 'yes' : 'no'"
+          },
+          {
+            "label": "Target branch",
+            "value": "row.target_branch"
+          }
+        ],
+        "links": [
+          {
+            "label": "Author",
+            "kind": "person",
+            "value": "row.author"
+          },
+          {
+            "label": "Assignees",
+            "kind": "person",
+            "value": "row.assignees"
+          }
+        ]
       }
     ]
   },
@@ -1777,7 +1964,14 @@
       "Find their groups": "Găsește grupurile persoanei",
       "Their groups": "Grupurile persoanei",
       "Block their account": "Blochează contul",
-      "Take them out of each group (no undo)": "Scoate persoana din fiecare grup (fără anulare)"
+      "Take them out of each group (no undo)": "Scoate persoana din fiecare grup (fără anulare)",
+      "List merge requests in every project": "Listează merge requesturile din toate proiectele",
+      "Lists the merge requests, open, merged and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 merge requests of each project.": "Listează merge requesturile, deschise, îmbinate și închise, din proiectele în care contul tokenului de acces este membru. Citește cel mult 1000 de proiecte și 10000 de merge requesturi din fiecare proiect.",
+      "Merge requests": "Merge requesturi",
+      "Draft": "Ciornă",
+      "Target branch": "Ramura țintă",
+      "yes": "da",
+      "no": "nu"
     }
   }
 }

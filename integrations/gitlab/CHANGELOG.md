@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- New action: list the merge requests, open, merged and closed, in every project the account is a member of.
+- Find lists merge requests next to issues, with their project, labels, whether each is a draft and its target branch, and links to their author and assignees.
+
 ## 1.6.0
 
 - The task that turns a blocked account back on is offered on that account's page while it is blocked. Needs an incentru release that reads declarative language 8.
