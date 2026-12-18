@@ -12,7 +12,7 @@ Security alerts are not covered: GitLab reports vulnerabilities only in its Ulti
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
