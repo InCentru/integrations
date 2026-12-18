@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -1532,13 +1532,120 @@
       "key": "outside_forwarding",
       "title": "Find mail forwarded outside the organisation",
       "request": "In {system}, find the inbox rules that forward or redirect mail to addresses outside our organisation, with the person and the address for each. Don't change anything yet.",
-      "actions": ["find_forwarding", "list_forwarding_rules"]
+      "actions": [
+        "find_forwarding",
+        "list_forwarding_rules"
+      ]
     },
     {
       "key": "teams_without_owner",
       "title": "Find teams without an owner",
       "request": "In {system}, list the teams that have no owner, with their members, so we can pick someone to own each one.",
-      "actions": ["list_teams", "list_team_members", "add_team_owner"]
+      "actions": [
+        "list_teams",
+        "list_team_members",
+        "add_team_owner"
+      ]
+    },
+    {
+      "key": "storage",
+      "title": "See who uses the most OneDrive space",
+      "description": "List every OneDrive with its owner, the space it uses and its files, most space first.",
+      "family": "files",
+      "steps": [
+        {
+          "key": "usage",
+          "title": "Read the OneDrive use",
+          "action": "onedrive_usage",
+          "input": {},
+          "show": {
+            "label": "OneDrive space used",
+            "rows": "out.drives.sortBy(r, -double(r.used_bytes))",
+            "columns": [
+              {
+                "label": "Owner",
+                "value": "row.owner"
+              },
+              {
+                "label": "Space used",
+                "value": "string(math.round(double(row.used_bytes) / 1000000000.0)) + ' GB'"
+              },
+              {
+                "label": "Files",
+                "value": "row.files"
+              },
+              {
+                "label": "Last used",
+                "value": "row.last_activity"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "sharing_links",
+      "title": "Find files shared by link",
+      "description": "List the links anyone, or anyone in the organisation, can open in a person's OneDrive or a SharePoint site.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "user",
+          "label": "Whose OneDrive",
+          "type": "text",
+          "help": "Their email address, such as ada@example.org. Leave it empty to look in a site instead."
+        },
+        {
+          "key": "site",
+          "label": "Or which SharePoint site",
+          "type": "site"
+        },
+        {
+          "key": "folder",
+          "label": "Folder",
+          "type": "text",
+          "help": "A folder inside, such as Projects/2026. Leave it empty to look at the top."
+        }
+      ],
+      "steps": [
+        {
+          "key": "links",
+          "title": "Find the sharing links",
+          "action": "list_sharing_links",
+          "when": "input.site.found || input.user != ''",
+          "input": {
+            "user": "input.site.found ? '' : input.user",
+            "site_id": "input.site.found ? input.site.id : ''",
+            "folder": "input.folder"
+          },
+          "show": {
+            "label": "Sharing links",
+            "rows": "out.links",
+            "columns": [
+              {
+                "label": "File",
+                "value": "row.item_name"
+              },
+              {
+                "label": "Who can open it",
+                "value": "row.scope"
+              },
+              {
+                "label": "Access",
+                "value": "row.access"
+              },
+              {
+                "label": "Ends",
+                "value": "row.expires"
+              },
+              {
+                "label": "Link",
+                "value": "row.link"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -1625,7 +1732,27 @@
       "Teams": "Echipe",
       "Visibility": "Vizibilitate",
       "Owners": "Proprietari",
-      "Space used": "Spațiu folosit"
+      "Space used": "Spațiu folosit",
+      "See who uses the most OneDrive space": "Vezi cine folosește cel mai mult spațiu OneDrive",
+      "List every OneDrive with its owner, the space it uses and its files, most space first.": "Listează fiecare OneDrive cu proprietarul, spațiul folosit și fișierele lui, de la cel mai mult spațiu.",
+      "Read the OneDrive use": "Citește folosirea OneDrive",
+      "OneDrive space used": "Spațiu OneDrive folosit",
+      "Owner": "Proprietar",
+      "Files": "Fișiere",
+      "Last used": "Ultima folosire",
+      "List the links anyone, or anyone in the organisation, can open in a person's OneDrive or a SharePoint site.": "Listează linkurile pe care le poate deschide oricine, sau oricine din organizație, din OneDrive-ul unei persoane sau dintr-un site SharePoint.",
+      "Whose OneDrive": "OneDrive-ul cui",
+      "Their email address, such as ada@example.org. Leave it empty to look in a site instead.": "Adresa lor de email, de exemplu ada@example.org. Lasă gol ca să cauți într-un site.",
+      "Or which SharePoint site": "Sau ce site SharePoint",
+      "Folder": "Dosar",
+      "A folder inside, such as Projects/2026. Leave it empty to look at the top.": "Un dosar din interior, de exemplu Projects/2026. Lasă gol ca să cauți la nivelul de sus.",
+      "Find the sharing links": "Găsește linkurile de partajare",
+      "Sharing links": "Linkuri de partajare",
+      "File": "Fișier",
+      "Who can open it": "Cine îl poate deschide",
+      "Access": "Acces",
+      "Ends": "Expiră",
+      "Link": "Link"
     }
   },
   "index": {
