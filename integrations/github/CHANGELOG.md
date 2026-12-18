@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- "List members" says whether each member is an owner of the organisation, and Find shows owners as admins.
+
 ## 1.6.0
 
 - A watch for routines: open security alerts in your code.
