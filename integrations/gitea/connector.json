@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
@@ -1631,6 +1631,41 @@
         "find_user",
         "list_teams",
         "add_to_team"
+      ],
+      "description": "Put a person in a team of the organisation, so they get the team's access to its repositories.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to add",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team name",
+          "help": "As Gitea shows it, such as developers.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the team",
+          "action": "add_to_team",
+          "input": {
+            "team": "input.team",
+            "username": "input.person.login"
+          },
+          "undo": {
+            "action": "remove_from_team",
+            "input": {
+              "team": "input.team",
+              "username": "input.username"
+            }
+          }
+        }
       ]
     },
     {
@@ -1646,13 +1681,205 @@
       "key": "old_pull_requests",
       "title": "Find forgotten pull requests",
       "request": "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.",
-      "actions": ["list_pull_requests"]
+      "actions": [
+        "list_pull_requests"
+      ]
     },
     {
       "key": "failed_runs",
       "title": "See what failed in the builds",
       "request": "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.",
-      "actions": ["failing_workflow_runs"]
+      "actions": [
+        "failing_workflow_runs"
+      ]
+    },
+    {
+      "key": "remove_from_team",
+      "title": "Take someone out of a team",
+      "description": "Remove a person from a team of the organisation. Their account stays as it is.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to take out",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team name",
+          "help": "As Gitea shows it, such as developers.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "remove",
+          "title": "Take them out of the team",
+          "action": "remove_from_team",
+          "input": {
+            "team": "input.team",
+            "username": "input.person.login"
+          },
+          "undo": {
+            "action": "add_to_team",
+            "input": {
+              "team": "input.team",
+              "username": "input.username"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Create an account for someone",
+      "description": "Make a Gitea account for a new colleague. They choose their own password the first time they sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "username",
+          "label": "Username",
+          "help": "What they type to sign in, such as ada.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "name",
+          "label": "Full name",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "label": "Email address",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email. Gitea asks them to change it when they first sign in.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.username",
+            "full_name": "input.name",
+            "email": "input.email",
+            "password": "input.password",
+            "must_change_password": "true",
+            "send_notify": "false"
+          },
+          "undo": {
+            "action": "delete_user",
+            "input": {
+              "username": "input.username"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let someone sign in again",
+      "description": "Lift the suspension of an account, so the person can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "unsuspend",
+          "title": "Let them sign in again",
+          "action": "unsuspend_user",
+          "input": {
+            "username": "input.person.login"
+          },
+          "undo": {
+            "action": "suspend_user",
+            "input": {
+              "username": "input.username"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Suspend their account and take them out of teams",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "input.person.found",
+          "input": {
+            "limit": "50",
+            "empty_without_organisation": "true"
+          },
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, text(t.id) in input.person.groups)",
+            "columns": [
+              {
+                "label": "Team",
+                "value": "row.name"
+              },
+              {
+                "label": "Permission",
+                "value": "row.permission"
+              }
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Block their sign-in",
+          "action": "suspend_user",
+          "when": "input.person.found",
+          "input": {
+            "username": "input.person.login"
+          },
+          "undo": {
+            "action": "unsuspend_user",
+            "input": {
+              "username": "input.username"
+            }
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each team",
+          "action": "remove_from_team",
+          "optional": true,
+          "when": "input.person.found && steps.teams.ok",
+          "each": "steps.teams.out.teams.filter(t, text(t.id) in input.person.groups)",
+          "input": {
+            "team": "item.name",
+            "username": "input.person.login"
+          },
+          "undo": {
+            "action": "add_to_team",
+            "input": {
+              "team": "input.team",
+              "username": "input.username"
+            }
+          }
+        }
+      ]
     }
   ],
   "index": {
@@ -1826,7 +2053,35 @@
       "Find forgotten pull requests": "Găsește cererile de îmbinare uitate",
       "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.": "În {system}, listează cererile de îmbinare deschise pe care nu le-a atins nimeni în ultima lună, cu depozitul și autorul lor. Propune ce să facem cu fiecare.",
       "See what failed in the builds": "Vezi ce a eșuat în rulări",
-      "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.": "În {system}, listează rulările eșuate din ultima săptămână, grupate pe depozite, și arată-mi fluxurile care eșuează mereu."
+      "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.": "În {system}, listează rulările eșuate din ultima săptămână, grupate pe depozite, și arată-mi fluxurile care eșuează mereu.",
+      "Put a person in a team of the organisation, so they get the team's access to its repositories.": "Pune o persoană într-o echipă a organizației, ca să primească accesul echipei la depozitele ei.",
+      "Who to add": "Pe cine adaugi",
+      "Team name": "Numele echipei",
+      "As Gitea shows it, such as developers.": "Așa cum îl arată Gitea, de exemplu developers.",
+      "Add them to the team": "Adaugă persoana în echipă",
+      "Take someone out of a team": "Scoate pe cineva dintr-o echipă",
+      "Remove a person from a team of the organisation. Their account stays as it is.": "Scoate o persoană dintr-o echipă a organizației. Contul ei rămâne neschimbat.",
+      "Who to take out": "Pe cine scoți",
+      "Take them out of the team": "Scoate persoana din echipă",
+      "Create an account for someone": "Creează un cont pentru cineva",
+      "Make a Gitea account for a new colleague. They choose their own password the first time they sign in.": "Creează un cont Gitea pentru un coleg nou. Își alege singur parola prima dată când se conectează.",
+      "Username": "Nume de utilizator",
+      "What they type to sign in, such as ada.": "Ce scrie ca să se conecteze, de exemplu ada.",
+      "Full name": "Nume complet",
+      "Email address": "Adresă de email",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email. Gitea asks them to change it when they first sign in.": "Spune-i-o personal sau la telefon, niciodată pe email. Gitea îi cere s-o schimbe la prima conectare.",
+      "Create the account": "Creează contul",
+      "Let someone sign in again": "Permite cuiva să se conecteze din nou",
+      "Lift the suspension of an account, so the person can sign in again.": "Ridică suspendarea unui cont, ca persoana să se poată conecta din nou.",
+      "Whose account": "Contul cui",
+      "Let them sign in again": "Permite din nou conectarea",
+      "Suspend their account and take them out of teams": "Suspendă contul și scoate persoana din echipe",
+      "Find their teams": "Găsește echipele persoanei",
+      "Their teams": "Echipele persoanei",
+      "Team": "Echipă",
+      "Block their sign-in": "Blochează conectarea",
+      "Take them out of each team": "Scoate persoana din fiecare echipă"
     }
   }
 }
