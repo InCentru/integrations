@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
@@ -58,6 +58,14 @@
         "group": "advanced",
         "help": "The PEM certificate of the authority that signed the server certificate, when it is not a public one.",
         "placeholder": "-----BEGIN CERTIFICATE-----"
+      },
+      {
+        "key": "announcement_channel",
+        "label": "Channel for announcements",
+        "type": "string",
+        "group": "advanced",
+        "help": "The id of the channel that Send an announcement posts to. Open the channel, click its name at the top, choose View Info and copy the ID. Leave it empty to keep Mattermost out of announcements.",
+        "placeholder": "Paste the channel ID here"
       }
     ],
     "setup": [
@@ -769,6 +777,33 @@
       "actions": [
         "list_channels",
         "post_message"
+      ],
+      "description": "Post a message in one channel.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "channel",
+          "label": "Channel",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the message",
+          "action": "post_message",
+          "input": {
+            "channel_id": "input.channel.id",
+            "message": "input.message"
+          }
+        }
       ]
     },
     {
@@ -779,6 +814,40 @@
         "find_user_by_email",
         "list_channels",
         "add_to_channel"
+      ],
+      "description": "Add a person to a channel.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "channel",
+          "label": "Channel",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the channel",
+          "action": "add_to_channel",
+          "input": {
+            "channel_id": "input.channel.id",
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "remove_from_channel",
+            "input": {
+              "channel_id": "input.channel_id",
+              "user_id": "input.user_id"
+            }
+          }
+        }
       ]
     },
     {
@@ -788,19 +857,241 @@
       "actions": [
         "find_user_by_email",
         "deactivate_user"
+      ],
+      "description": "Deactivate the account of someone who left. Their posts stay.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who left",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "off",
+          "title": "Deactivate the account",
+          "action": "deactivate_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "activate_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
       ]
     },
     {
       "key": "quiet_channels",
       "title": "Clean up quiet channels",
       "request": "In {system}, find the channels where nothing was posted for three months and suggest which ones to archive. Archive only the ones I agree to.",
-      "actions": ["quiet_channels", "archive_channel"]
+      "actions": [
+        "quiet_channels",
+        "archive_channel"
+      ],
+      "description": "List the channels where nothing was posted since a day and, if you choose, archive them.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Nothing posted since",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the quiet channels",
+          "action": "quiet_channels",
+          "input": {
+            "quiet_since": "input.since"
+          },
+          "show": {
+            "label": "Quiet channels",
+            "rows": "out.channels.filter(c, c.name != 'town-square')",
+            "columns": [
+              {
+                "label": "Channel",
+                "value": "row.display_name"
+              },
+              {
+                "label": "Team",
+                "value": "row.team"
+              },
+              {
+                "label": "Last post",
+                "value": "row.last_activity"
+              }
+            ]
+          }
+        },
+        {
+          "key": "archive",
+          "title": "Archive these channels",
+          "action": "archive_channel",
+          "optional": true,
+          "off": true,
+          "when": "steps.find.ok",
+          "each": "steps.find.out.channels.filter(c, c.name != 'town-square')",
+          "input": {
+            "channel_id": "item.id"
+          }
+        }
+      ]
     },
     {
       "key": "channel_members",
       "title": "See who is in a channel",
       "request": "In {system}, list who is in the project-example channel, and point out deactivated accounts.",
-      "actions": ["list_team_channels", "list_channel_members"]
+      "actions": [
+        "list_team_channels",
+        "list_channel_members"
+      ],
+      "description": "List the people in one channel, and whether their account is still active.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "channel",
+          "label": "Channel",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_channel_members",
+          "input": {
+            "channel_id": "input.channel.id"
+          },
+          "show": {
+            "label": "Members",
+            "rows": "out.members",
+            "columns": [
+              {
+                "label": "Username",
+                "value": "row.username"
+              },
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'first_name'), get(row, 'last_name')], ' ')"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Active",
+                "value": "row.active"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Create an account",
+      "description": "Make a Mattermost account for someone, with a first password.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "username",
+          "label": "Username",
+          "help": "What they type to sign in, such as jordan.example.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "first_name",
+          "label": "First name",
+          "type": "text"
+        },
+        {
+          "key": "last_name",
+          "label": "Last name",
+          "type": "text"
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.username",
+            "email": "input.email",
+            "password": "input.password",
+            "first_name": "input.first_name",
+            "last_name": "input.last_name"
+          },
+          "undo": {
+            "action": "deactivate_user",
+            "input": {
+              "user_id": "out.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Deactivate their Mattermost account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "off",
+          "title": "Deactivate the account",
+          "action": "deactivate_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "activate_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "announcement",
+      "title": "Post it in Mattermost",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "post_message",
+          "when": "has(conn.announcement_channel) && conn.announcement_channel != ''",
+          "input": {
+            "channel_id": "conn.announcement_channel",
+            "message": "input.title != '' ? '**' + input.title + '**\\n\\n' + input.message : input.message"
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -864,7 +1155,44 @@
       "Clean up quiet channels": "Fă curat în canalele liniștite",
       "In {system}, find the channels where nothing was posted for three months and suggest which ones to archive. Archive only the ones I agree to.": "În {system}, găsește canalele în care nu s-a mai publicat nimic de trei luni și sugerează pe care să le arhivăm. Arhivează doar ce aprob eu.",
       "See who is in a channel": "Vezi cine este într-un canal",
-      "In {system}, list who is in the project-example channel, and point out deactivated accounts.": "În {system}, listează cine este în canalul project-example și arată conturile dezactivate."
+      "In {system}, list who is in the project-example channel, and point out deactivated accounts.": "În {system}, listează cine este în canalul project-example și arată conturile dezactivate.",
+      "Channel for announcements": "Canalul pentru anunțuri",
+      "The id of the channel that Send an announcement posts to. Open the channel, click its name at the top, choose View Info and copy the ID. Leave it empty to keep Mattermost out of announcements.": "ID-ul canalului în care publică sarcina Trimite un anunț. Deschide canalul, apasă pe numele lui de sus, alege View Info și copiază ID-ul. Lasă gol ca Mattermost să nu primească anunțuri.",
+      "Paste the channel ID here": "Lipește aici ID-ul canalului",
+      "Post a message in one channel.": "Publică un mesaj într-un canal.",
+      "Channel": "Canal",
+      "Message": "Mesaj",
+      "Post the message": "Publică mesajul",
+      "Add a person to a channel.": "Adaugă o persoană într-un canal.",
+      "Who": "Cine",
+      "Add them to the channel": "Adaugă persoana în canal",
+      "Deactivate the account of someone who left. Their posts stay.": "Dezactivează contul cuiva care a plecat. Mesajele rămân.",
+      "Who left": "Cine a plecat",
+      "Deactivate the account": "Dezactivează contul",
+      "List the channels where nothing was posted since a day and, if you choose, archive them.": "Listează canalele în care nu s-a mai scris nimic de la o anumită zi și, dacă vrei, arhivează-le.",
+      "Nothing posted since": "Nimic publicat din",
+      "Find the quiet channels": "Găsește canalele liniștite",
+      "Quiet channels": "Canale liniștite",
+      "Last post": "Ultimul mesaj",
+      "Archive these channels": "Arhivează aceste canale",
+      "List the people in one channel, and whether their account is still active.": "Listează persoanele dintr-un canal și dacă au contul încă activ.",
+      "List the members": "Listează membrii",
+      "Members": "Membri",
+      "Username": "Nume de utilizator",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Active": "Activ",
+      "Create an account": "Creează un cont",
+      "Make a Mattermost account for someone, with a first password.": "Creează cuiva un cont Mattermost, cu o primă parolă.",
+      "What they type to sign in, such as jordan.example.": "Ce scrie persoana ca să se autentifice, de exemplu jordan.example.",
+      "First name": "Prenume",
+      "Last name": "Nume de familie",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email.": "Dă-i-o personal sau la telefon, niciodată prin e-mail.",
+      "Create the account": "Creează contul",
+      "Deactivate their Mattermost account": "Dezactivează-le contul Mattermost",
+      "Post it in Mattermost": "Publică-l în Mattermost",
+      "Post the announcement": "Publică anunțul"
     }
   },
   "index": {
