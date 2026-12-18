@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- A watch for routines: tickets that have waited over a day for an answer.
+
 ## 1.8.0
 
 - A watch for routines: people who were made admins.

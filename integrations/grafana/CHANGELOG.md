@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- A watch for routines: alerts that are firing.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.4.0
 
 - Lists the alerts of Grafana's alert rules that fire now, silences one until a time (only its notifications stop) and removes a silence. Lists silences.

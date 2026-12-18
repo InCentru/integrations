@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- A watch for routines: open incidents.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.3.0
 
 - With an API access key in the connection, lists incidents, shows who is on call, lists services, and lists, starts and ends maintenance windows. Sending alerts still needs only the integration key, and a connection may have either key or both.

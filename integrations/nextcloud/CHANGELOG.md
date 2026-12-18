@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- A watch for routines: people who have used nearly all their storage.
+
 ## 1.6.0
 
 - Watches for routines: new public links, which anyone with the link can open, and people who were made admins.
