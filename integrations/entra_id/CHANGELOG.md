@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- A watch for routines: licence plans with seats nobody uses.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.5.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a new password they must change when they next sign in, turn a switched-off account back on, and add someone to a group or remove them from one.

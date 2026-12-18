@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Watches for routines: assets due for an audit, licences with seats nobody uses, and licences running out of free seats.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.5.0
 
 - Tasks that incentru runs for you after showing every change: hand out a laptop or other device to someone (undone by checking it back in), take a device back, see what someone has, collect everything from someone who left and stop them from signing in, check the warranties that end before a day, and check the audits due and the supplies running low.

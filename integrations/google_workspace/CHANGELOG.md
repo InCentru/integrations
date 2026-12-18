@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Watches for routines: accounts that sign in without 2-step verification, and files anyone with the link can open.
+
 ## 1.8.0
 
 - A watch for routines: people who were made admins.

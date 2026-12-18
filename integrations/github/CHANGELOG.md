@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- A watch for routines: open security alerts in your code.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.5.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: invite someone to the organisation by email address or GitHub username, add someone to a team, and take someone out of a team.
