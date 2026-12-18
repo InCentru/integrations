@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "github",
   "name": "GitHub",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
@@ -1434,6 +1434,60 @@
         "invite_member",
         "list_teams",
         "add_to_team"
+      ],
+      "description": "Invite a person to the organisation by email address or GitHub username. They join once they accept.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "who",
+          "label": "Their email address or GitHub username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "role",
+          "label": "Role",
+          "type": "choice",
+          "default": "member",
+          "options": [
+            {
+              "value": "member",
+              "label": "Member: sees and works on the repositories their teams give them"
+            },
+            {
+              "value": "admin",
+              "label": "Owner: can change everything in the organisation"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "key": "by_email",
+          "title": "Send the invitation by email",
+          "action": "invite_member",
+          "when": "input.who.contains('@')",
+          "input": {
+            "email": "input.who",
+            "role": "input.role"
+          }
+        },
+        {
+          "key": "by_username",
+          "title": "Invite their GitHub account",
+          "action": "invite_member",
+          "when": "!input.who.contains('@')",
+          "input": {
+            "username": "input.who",
+            "role": "input.role"
+          },
+          "undo": {
+            "action": "remove_member",
+            "input": {
+              "username": "input.username"
+            }
+          }
+        }
       ]
     },
     {
@@ -1467,6 +1521,130 @@
       "request": "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.",
       "actions": [
         "security_alerts"
+      ]
+    },
+    {
+      "key": "add_to_team",
+      "title": "Add someone to a team",
+      "description": "Put a member of the organisation in a team, so they get the team's access to its repositories.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to add",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team",
+          "help": "As in the team's address, such as platform-team.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the team",
+          "action": "add_to_team",
+          "input": {
+            "team_slug": "input.team",
+            "username": "input.person.login"
+          },
+          "undo": {
+            "action": "remove_from_team",
+            "input": {
+              "team_slug": "input.team_slug",
+              "username": "input.username"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "remove_from_team",
+      "title": "Take someone out of a team",
+      "description": "Remove a person from a team. They stay in the organisation. Adding them back needs their team role again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to take out",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team",
+          "help": "As in the team's address, such as platform-team.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "remove",
+          "title": "Take them out of the team",
+          "action": "remove_from_team",
+          "input": {
+            "team_slug": "input.team",
+            "username": "input.person.login"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Remove them from the GitHub organisation",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "input.person.found",
+          "input": {
+            "per_page": "100"
+          },
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, t.slug in input.person.groups)",
+            "columns": [
+              {
+                "label": "Team",
+                "value": "row.name"
+              },
+              {
+                "label": "Visibility",
+                "value": "row.privacy"
+              }
+            ]
+          }
+        },
+        {
+          "key": "teams_out",
+          "title": "Take them out of each team (no undo)",
+          "action": "remove_from_team",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "team_slug": "item",
+            "username": "input.person.login"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "username": "input.person.login"
+          }
+        }
       ]
     }
   ],
@@ -1625,7 +1803,29 @@
       "See what failed in the builds": "Vezi ce a eșuat în rulări",
       "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.": "În {system}, listează rulările eșuate din ultima săptămână, grupate pe depozite, și arată-mi fluxurile care eșuează mereu.",
       "Review the open security alerts": "Verifică alertele de securitate deschise",
-      "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.": "În {system}, rezumă alertele de securitate deschise pe depozite și gravitate și spune pe care să le rezolvăm întâi."
+      "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.": "În {system}, rezumă alertele de securitate deschise pe depozite și gravitate și spune pe care să le rezolvăm întâi.",
+      "Invite a person to the organisation by email address or GitHub username. They join once they accept.": "Invită o persoană în organizație după adresa de email sau numele de utilizator GitHub. Intră după ce acceptă.",
+      "Their email address or GitHub username": "Adresa de email sau numele de utilizator GitHub",
+      "Role": "Rol",
+      "Member: sees and works on the repositories their teams give them": "Membru: vede și lucrează în depozitele la care îi dau acces echipele",
+      "Owner: can change everything in the organisation": "Proprietar: poate schimba orice în organizație",
+      "Send the invitation by email": "Trimite invitația pe email",
+      "Invite their GitHub account": "Invită contul GitHub al persoanei",
+      "Add someone to a team": "Adaugă pe cineva într-o echipă",
+      "Put a member of the organisation in a team, so they get the team's access to its repositories.": "Pune un membru al organizației într-o echipă, ca să primească accesul echipei la depozitele ei.",
+      "Who to add": "Pe cine adaugi",
+      "Team": "Echipă",
+      "As in the team's address, such as platform-team.": "Ca în adresa echipei, de exemplu platform-team.",
+      "Add them to the team": "Adaugă persoana în echipă",
+      "Take someone out of a team": "Scoate pe cineva dintr-o echipă",
+      "Remove a person from a team. They stay in the organisation. Adding them back needs their team role again.": "Scoate o persoană dintr-o echipă. Rămâne în organizație. Ca s-o adaugi înapoi, trebuie să-i alegi din nou rolul în echipă.",
+      "Who to take out": "Pe cine scoți",
+      "Take them out of the team": "Scoate persoana din echipă",
+      "Remove them from the GitHub organisation": "Elimină persoana din organizația GitHub",
+      "Find their teams": "Găsește echipele persoanei",
+      "Their teams": "Echipele persoanei",
+      "Take them out of each team (no undo)": "Scoate persoana din fiecare echipă (fără anulare)",
+      "Remove them from the organisation (no undo)": "Elimină persoana din organizație (fără anulare)"
     }
   }
 }
