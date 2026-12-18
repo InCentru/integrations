@@ -4,7 +4,7 @@
   "language": 9,
   "key": "okta",
   "name": "Okta",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -72,7 +72,7 @@
       "Sign in to the Okta Admin Console as an administrator.",
       "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.",
       "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
-      "Optional, only for failed sign-ins and app access: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.",
+      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.",
       "Paste your Okta address and either the token or the app's client ID and client secret here."
     ],
     "problems": {
@@ -1362,7 +1362,7 @@
       "Sign in to the Okta Admin Console as an administrator.": "Conectează-te la Okta Admin Console ca administrator.",
       "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.": "Fie creează un token API: Security → API → Tokens → Create token. Tokenul acționează cu drepturile administratorului care l-a creat, așa că acel administrator are nevoie de un rol care poate gestiona utilizatori și grupuri, cum ar fi administrator de grup pentru grupurile în cauză.",
       "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.": "Fie creează o aplicație: Applications → Applications → Create App Integration → API Services. La Admin Roles dă-i un rol care poate gestiona utilizatori și grupuri, apoi deschide fila Okta API Scopes și acordă okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage.",
-      "Optional, only for failed sign-ins and app access: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.": "Opțional, doar pentru autentificările eșuate și accesul la aplicații: în fila Okta API Scopes a aplicației acordă și okta.logs.read, okta.apps.read și okta.apps.manage. Celelalte acțiuni nu le cer. Un token API nu are nevoie de scope-uri, dar administratorul lui are nevoie de un rol care poate citi System Log și gestiona aplicații.",
+      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.": "Opțional, doar pentru autentificările eșuate, accesul la aplicații și lista aplicațiilor: în fila Okta API Scopes a aplicației acordă și okta.logs.read, okta.apps.read și okta.apps.manage. Celelalte acțiuni nu le cer. Un token API nu are nevoie de scope-uri, dar administratorul lui are nevoie de un rol care poate citi System Log și gestiona aplicații.",
       "Paste your Okta address and either the token or the app's client ID and client secret here.": "Lipește aici adresa ta Okta și fie tokenul, fie ID-ul și secretul clientului aplicației.",
       "Okta did not accept the token or the app, or it may not do this.": "Okta nu a acceptat tokenul sau aplicația, sau nu are voie să facă asta.",
       "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted, and for failed sign-ins and app access also okta.logs.read, okta.apps.read and okta.apps.manage. Only a super administrator can grant scopes.": "Pentru un token: creează unul nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri. Pentru o aplicație: verifică ID-ul și secretul clientului și dacă fila Okta API Scopes listează okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage ca acordate, iar pentru autentificările eșuate și accesul la aplicații și okta.logs.read, okta.apps.read și okta.apps.manage. Doar un super administrator poate acorda scope-uri.",
@@ -1462,7 +1462,9 @@
       "Create an active account for a new colleague, with a first password, and add them to a group.": "Creează un cont activ pentru un coleg nou, cu o primă parolă, și adaugă-l într-un grup.",
       "They also sign in with it.": "Se autentifică tot cu ea.",
       "Suspend their account": "Suspendă-le contul",
-      "Suspend the account": "Suspendă contul"
+      "Suspend the account": "Suspendă contul",
+      "Apps": "Aplicații",
+      "Sign-on mode": "Mod de autentificare"
     }
   },
   "index": {
@@ -1526,6 +1528,32 @@
           },
           "member": "text(first([row.email, row.login, row.id]))"
         }
+      },
+      {
+        "kind": "other",
+        "label": "Apps",
+        "action": "list_apps",
+        "rows": "out.rows",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.app_id",
+          "title": "text(first([row.label, row.integration, row.app_id]))",
+          "state": "row.status",
+          "created": "row.created"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Sign-on mode",
+            "value": "row.sign_on"
+          }
+        ]
       }
     ]
   }

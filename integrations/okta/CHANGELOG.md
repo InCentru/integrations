@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Find lists the apps in Okta, with their status and sign-on mode, when the connection may read apps (okta.apps.read for an app). A connection that may not is still indexed for people and groups.
+
 ## 1.8.0
 
 - Undoing "Create a user" deletes the account it made, also when you created it outside a task.

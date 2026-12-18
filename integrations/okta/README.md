@@ -10,14 +10,14 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.8.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.9.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
 1. Sign in to the Okta Admin Console as an administrator.
 2. Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.
 3. Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
-4. Optional, only for failed sign-ins and app access: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.
+4. Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.
 5. Paste your Okta address and either the token or the app's client ID and client secret here.
 
 **Connection fields**
