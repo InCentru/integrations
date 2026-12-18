@@ -12,7 +12,7 @@ Scheduling a message is not covered: Mattermost offers it only with a paid licen
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -32,6 +32,7 @@ Key `mattermost`, declarative module, version 1.4.0, published by incentru. Capa
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
+| `announcement_channel` (Channel for announcements) | string | advanced | The id of the channel that Send an announcement posts to. Open the channel, click its name at the top, choose View Info and copy the ID. Leave it empty to keep Mattermost out of announcements. |
 
 **Actions**
 
