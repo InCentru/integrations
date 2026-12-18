@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: hand one agent's open and pending tickets to a colleague, close the resolved tickets (a step you turn on yourself, since Freshdesk may email the customers; it can be undone), and list the tickets due by a day.
+- Joins the "Make a report" task with the happy, neutral and unhappy ratings of the period.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.5.0
 
 - incentru can now list your Freshdesk tickets, contacts and knowledge-base articles on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5. Freshdesk gives out at most the 30,000 newest tickets this way.

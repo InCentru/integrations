@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -1634,6 +1634,246 @@
         "list_tickets",
         "get_ticket"
       ]
+    },
+    {
+      "key": "hand_over",
+      "title": "Hand someone's tickets to a colleague",
+      "description": "Assign one agent's open and pending tickets to another, up to 30 at a time, for a holiday or a new role.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "from_email",
+          "label": "Whose tickets (their email)",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "to_email",
+          "label": "Who takes them over (their email)",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "agents",
+          "title": "Find the two agents",
+          "action": "list_agents",
+          "input": {
+            "max": "1000"
+          },
+          "show": {
+            "label": "Agents",
+            "rows": "out.agents.filter(a, text(a.email).lowerAscii() == input.from_email.trim().lowerAscii()) + out.agents.filter(a, text(a.email).lowerAscii() == input.to_email.trim().lowerAscii())",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              }
+            ]
+          }
+        },
+        {
+          "key": "find",
+          "title": "Find the tickets assigned to them",
+          "action": "search_tickets",
+          "when": "size(steps.agents.out.agents.filter(a, text(a.email).lowerAscii() == input.from_email.trim().lowerAscii())) > 0",
+          "input": {
+            "query": "'agent_id:' + steps.agents.out.agents.filter(a, text(a.email).lowerAscii() == input.from_email.trim().lowerAscii())[0].agent_id + ' AND (status:2 OR status:3)'"
+          },
+          "show": {
+            "label": "Their open and pending tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated_at"
+              }
+            ]
+          }
+        },
+        {
+          "key": "assign",
+          "title": "Assign the tickets to who takes over",
+          "action": "update_tickets",
+          "when": "size(steps.agents.out.agents.filter(a, text(a.email).lowerAscii() == input.to_email.trim().lowerAscii())) > 0 && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))",
+            "responder_id": "steps.agents.out.agents.filter(a, text(a.email).lowerAscii() == input.to_email.trim().lowerAscii())[0].agent_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "close_resolved",
+      "title": "Close resolved tickets",
+      "description": "Close the tickets marked resolved, up to 30 at a time. Freshdesk may email the customers that their ticket is closed.",
+      "family": "helpdesk",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the resolved tickets",
+          "action": "search_tickets",
+          "input": {
+            "query": "'status:4'"
+          },
+          "show": {
+            "label": "Resolved tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated_at"
+              }
+            ]
+          }
+        },
+        {
+          "key": "close",
+          "title": "Close them",
+          "action": "update_tickets",
+          "optional": true,
+          "off": true,
+          "when": "steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))",
+            "status": "'closed'"
+          },
+          "undo": {
+            "action": "update_tickets",
+            "input": {
+              "ticket_ids": "input.ticket_ids",
+              "status": "'resolved'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "overdue",
+      "title": "Tickets past their due date",
+      "description": "List the open and pending tickets that should be resolved by a day, with who has them.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "before",
+          "label": "Due on or before",
+          "type": "date",
+          "required": true,
+          "help": "Give today's date to see the tickets that are late or due today."
+        }
+      ],
+      "steps": [
+        {
+          "key": "agents",
+          "title": "Read the agents' names",
+          "action": "list_agents",
+          "input": {
+            "max": "1000"
+          }
+        },
+        {
+          "key": "find",
+          "title": "Find the tickets due",
+          "action": "overdue_tickets",
+          "input": {
+            "before": "input.before",
+            "max": "300"
+          },
+          "show": {
+            "label": "Tickets due",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Priority",
+                "value": "row.priority"
+              },
+              {
+                "label": "Agent",
+                "value": "cel.bind(m, steps.agents.out.agents.filter(a, a.agent_id == text(row.responder_id)), size(m) > 0 ? m[0].name : text(row.responder_id))"
+              },
+              {
+                "label": "Due",
+                "value": "row.due_by"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "satisfaction",
+      "title": "Customer satisfaction",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "ratings",
+          "title": "Count the ratings",
+          "action": "satisfaction_ratings",
+          "input": {
+            "since": "input.period.from",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Ratings",
+            "rows": "[out.ratings.filter(r, text(r.created_at) <= input.period.to + 'T23:59:59Z')]",
+            "columns": [
+              {
+                "label": "Happy",
+                "value": "size(row.filter(r, r.rating.endsWith('happy') && !r.rating.endsWith('unhappy')))"
+              },
+              {
+                "label": "Neutral",
+                "value": "size(row.filter(r, r.rating == 'neutral'))"
+              },
+              {
+                "label": "Unhappy",
+                "value": "size(row.filter(r, r.rating.endsWith('unhappy')))"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -1703,7 +1943,40 @@
       "Articles": "Articole",
       "Requester": "Solicitant",
       "List contacts": "Listează contactele",
-      "List all articles": "Listează toate articolele"
+      "List all articles": "Listează toate articolele",
+      "Hand someone's tickets to a colleague": "Predă tichetele cuiva unui coleg",
+      "Assign one agent's open and pending tickets to another, up to 30 at a time, for a holiday or a new role.": "Atribuie tichetele deschise și în așteptare ale unui agent altuia, câte cel mult 30 odată, pentru un concediu sau un rol nou.",
+      "Whose tickets (their email)": "Tichetele cui (e-mailul lor)",
+      "Who takes them over (their email)": "Cine le preia (e-mailul lor)",
+      "Find the two agents": "Găsește cei doi agenți",
+      "Agents": "Agenți",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Find the tickets assigned to them": "Găsește tichetele atribuite lor",
+      "Their open and pending tickets": "Tichetele lor deschise și în așteptare",
+      "Ticket": "Tichet",
+      "Subject": "Subiect",
+      "Last changed": "Ultima schimbare",
+      "Assign the tickets to who takes over": "Atribuie tichetele celui care preia",
+      "Close resolved tickets": "Închide tichetele rezolvate",
+      "Close the tickets marked resolved, up to 30 at a time. Freshdesk may email the customers that their ticket is closed.": "Închide tichetele marcate ca rezolvate, câte cel mult 30 odată. Freshdesk le poate trimite clienților un e-mail că tichetul lor e închis.",
+      "Find the resolved tickets": "Găsește tichetele rezolvate",
+      "Resolved tickets": "Tichete rezolvate",
+      "Close them": "Închide-le",
+      "Tickets past their due date": "Tichete care au depășit termenul",
+      "List the open and pending tickets that should be resolved by a day, with who has them.": "Listează tichetele deschise și în așteptare care trebuie rezolvate până la o zi, cu cine le are.",
+      "Due on or before": "Termen până la",
+      "Give today's date to see the tickets that are late or due today.": "Scrie data de azi ca să vezi tichetele întârziate sau cu termen azi.",
+      "Find the tickets due": "Găsește tichetele cu termen",
+      "Tickets due": "Tichete cu termen",
+      "Due": "Termen",
+      "Read the agents' names": "Citește numele agenților",
+      "Customer satisfaction": "Satisfacția clienților",
+      "Count the ratings": "Numără evaluările",
+      "Ratings": "Evaluări",
+      "Happy": "Mulțumiți",
+      "Neutral": "Neutri",
+      "Unhappy": "Nemulțumiți"
     }
   },
   "index": {
