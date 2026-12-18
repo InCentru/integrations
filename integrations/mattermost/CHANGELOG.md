@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- New action: list every channel on the server, private and archived ones included, with a system administrator's account.
+- Find lists private and archived channels next to the public ones, when the account is a system administrator. Other accounts are still indexed for people and public channels.
+
 ## 1.7.0
 
 - "Create a user" can be undone: undoing it deactivates the account it made, also when you created it outside a task.
