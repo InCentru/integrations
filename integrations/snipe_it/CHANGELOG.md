@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Joins the ready-made reports with the devices handed out and returned in the period, and a list of those handed out.
+- List devices handed out and returned in a period.
+
 ## 1.6.0
 
 - Watches for routines: assets due for an audit, licences with seats nobody uses, and licences running out of free seats.
