@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Joins the "Someone is leaving" task that incentru runs for you, after showing you every change and getting your OK: it lists the open incidents assigned to the person who is leaving, assigns them to the person who takes over, and turns off their account. Turning the account back on is done in ServiceNow.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - incentru can now list your ServiceNow incidents, users and knowledge articles on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.

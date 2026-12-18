@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -875,6 +875,67 @@
         "find_user",
         "deactivate_user"
       ]
+    },
+    {
+      "key": "leaving",
+      "title": "Hand over their incidents and turn off the account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the open incidents assigned to them",
+          "action": "query_table",
+          "when": "input.person.found",
+          "input": {
+            "table": "'incident'",
+            "query": "'active=true^assigned_to=' + input.person.id",
+            "fields": "'sys_id,number,short_description,state,priority'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Their open incidents",
+            "rows": "out.records",
+            "columns": [
+              {
+                "label": "Incident",
+                "value": "row.number"
+              },
+              {
+                "label": "Short description",
+                "value": "row.short_description"
+              },
+              {
+                "label": "State",
+                "value": "row.state"
+              },
+              {
+                "label": "Priority",
+                "value": "row.priority"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Assign the incidents to who takes over",
+          "action": "update_records",
+          "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.records) > 0",
+          "input": {
+            "table": "'incident'",
+            "sys_ids": "steps.find.out.records.map(r, text(r.sys_id))",
+            "assigned_to": "input.successor.name"
+          }
+        },
+        {
+          "key": "deactivate",
+          "title": "Turn off their account",
+          "action": "deactivate_user",
+          "when": "input.person.found",
+          "input": {
+            "sys_id": "input.person.id"
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -934,7 +995,14 @@
       "Incidents": "Incidente",
       "Users": "Utilizatori",
       "Articles": "Articole",
-      "Caller": "Solicitant"
+      "Caller": "Solicitant",
+      "Hand over their incidents and turn off the account": "Predă-le incidentele și oprește-le contul",
+      "Find the open incidents assigned to them": "Găsește incidentele deschise alocate lor",
+      "Their open incidents": "Incidentele lor deschise",
+      "Incident": "Incident",
+      "Short description": "Descriere scurtă",
+      "Assign the incidents to who takes over": "Alocă incidentele celui care preia",
+      "Turn off their account": "Oprește-le contul"
     }
   },
   "index": {
