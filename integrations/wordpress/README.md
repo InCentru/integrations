@@ -12,7 +12,7 @@ What it can't do: WordPress's REST API has no way to install updates, make backu
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 

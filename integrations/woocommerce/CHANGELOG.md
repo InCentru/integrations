@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- Watches for routines: paid orders that haven't shipped in 2 days, new paid orders (with their total, for routines about big orders), and products that are sold out or running low.
+- The list of orders to ship says how many days each order has waited since it was paid.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.4.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: see what is running low, set the stock of a product after a delivery (with undo), and see the orders waiting to ship with a packing list, then, if you choose, mark them as shipped (the shop emails each customer).

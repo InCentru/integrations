@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.5.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: create an account for a new colleague, let someone sign in again, and add someone to a team or take them out of one.

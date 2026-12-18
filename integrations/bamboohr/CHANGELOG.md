@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- A watch for routines: people who are marked as leaving, because a termination date was set or their status became Inactive.
+- Lists everyone in BambooHR, those who left included, with their status and the day they leave. The index now uses this list, so it also knows who has left and when someone leaves.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.4.0
 
 - Shows who is out between two days, with approved time off only, and the company holidays then.
