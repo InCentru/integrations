@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -1510,6 +1510,36 @@
       "actions": [
         "list_groups",
         "list_group_members"
+      ],
+      "description": "List the people in one group.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "group",
+          "label": "Which group",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_group_members",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_id": "input.group.id"
+          },
+          "show": {
+            "label": "Members",
+            "rows": "out.members",
+            "columns": [
+              {
+                "label": "Account",
+                "value": "row"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1519,6 +1549,74 @@
       "actions": [
         "create_user",
         "add_to_group"
+      ],
+      "description": "Make a Nextcloud account for someone, with a password or an email link, and put it in a group.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "user_id",
+          "label": "Username",
+          "help": "What they type to sign in, such as jordan.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "name",
+          "label": "Full name",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "type": "text"
+        },
+        {
+          "key": "password",
+          "label": "Password",
+          "help": "Leave it empty to have Nextcloud email them a link to set one. Otherwise give it to them in person or by phone, never by email.",
+          "type": "password"
+        },
+        {
+          "key": "group",
+          "label": "Group to put them in",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "user_id": "input.user_id",
+            "display_name": "input.name",
+            "email": "input.email",
+            "password": "input.password"
+          },
+          "undo": {
+            "action": "delete_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        },
+        {
+          "key": "group",
+          "title": "Put it in the group",
+          "action": "add_to_group",
+          "when": "input.group.id != ''",
+          "input": {
+            "user_id": "input.user_id",
+            "group_id": "input.group.id"
+          },
+          "undo": {
+            "action": "remove_from_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        }
       ]
     },
     {
@@ -1528,6 +1626,229 @@
       "actions": [
         "find_users",
         "disable_user"
+      ],
+      "description": "Disable the account of someone who left. Their files stay.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who left",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "off",
+          "title": "Disable the account",
+          "action": "disable_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "enable_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add a person to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add",
+          "label": "Group to add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove",
+          "label": "Group to take them out of",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "add_to_group",
+          "when": "input.add.id != ''",
+          "input": {
+            "user_id": "input.person.id",
+            "group_id": "input.add.id"
+          },
+          "undo": {
+            "action": "remove_from_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of the group",
+          "action": "remove_from_group",
+          "when": "input.remove.id != ''",
+          "input": {
+            "user_id": "input.person.id",
+            "group_id": "input.remove.id"
+          },
+          "undo": {
+            "action": "add_to_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "storage",
+      "title": "See who uses the most storage",
+      "description": "List the people closest to their storage limit, with how much they use.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "min_percent",
+          "label": "Using at least (% of their limit)",
+          "help": "0 lists everyone.",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "steps": [
+        {
+          "key": "usage",
+          "title": "Check the storage of each person",
+          "action": "quota_usage",
+          "input": {
+            "min_percent": "int(input.min_percent)"
+          },
+          "show": {
+            "label": "Storage per person",
+            "rows": "out.people",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.display_name"
+              },
+              {
+                "label": "Account",
+                "value": "row.user_id"
+              },
+              {
+                "label": "Used (GB)",
+                "value": "row.used_gb"
+              },
+              {
+                "label": "Limit (GB)",
+                "value": "row.quota_gb"
+              },
+              {
+                "label": "Used (%)",
+                "value": "row.percent"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "shared_links",
+      "title": "Files anyone can open",
+      "description": "List the public links of the connection's account and, if you choose, remove them.",
+      "family": "files",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the public links",
+          "action": "list_shares",
+          "input": {},
+          "show": {
+            "label": "Public links",
+            "rows": "out.shares.filter(s, s.kind == 'public link')",
+            "columns": [
+              {
+                "label": "File or folder",
+                "value": "row.path"
+              },
+              {
+                "label": "Link",
+                "value": "row.link"
+              },
+              {
+                "label": "Expires",
+                "value": "row.expires"
+              }
+            ]
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove these links",
+          "action": "remove_share",
+          "optional": true,
+          "off": true,
+          "when": "steps.find.ok",
+          "each": "steps.find.out.shares.filter(s, s.kind == 'public link')",
+          "input": {
+            "share_id": "item.share_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Turn off their Nextcloud account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "off",
+          "title": "Disable the account",
+          "action": "disable_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "enable_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from their groups",
+          "action": "remove_from_group",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "user_id": "input.person.id",
+            "group_id": "item"
+          },
+          "undo": {
+            "action": "add_to_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        }
       ]
     }
   ],
@@ -1642,7 +1963,49 @@
       "Share type": "Tipul partajării",
       "Permissions": "Permisiuni",
       "Expires": "Expiră",
-      "Owner": "Proprietar"
+      "Owner": "Proprietar",
+      "List the people in one group.": "Listează persoanele dintr-un grup.",
+      "Which group": "Ce grup",
+      "List the members": "Listează membrii",
+      "Members": "Membri",
+      "Account": "Cont",
+      "Make a Nextcloud account for someone, with a password or an email link, and put it in a group.": "Creează cuiva un cont Nextcloud, cu o parolă sau cu un link prin e-mail, și pune-l într-un grup.",
+      "What they type to sign in, such as jordan.": "Ce scrie persoana ca să se autentifice, de exemplu jordan.",
+      "Full name": "Nume complet",
+      "Email": "E-mail",
+      "Leave it empty to have Nextcloud email them a link to set one. Otherwise give it to them in person or by phone, never by email.": "Lasă gol ca Nextcloud să-i trimită prin e-mail un link pentru setarea parolei. Altfel, dă-i-o personal sau la telefon, niciodată prin e-mail.",
+      "Group to put them in": "Grupul în care să fie pus",
+      "Create the account": "Creează contul",
+      "Put it in the group": "Pune-l în grup",
+      "Disable the account of someone who left. Their files stay.": "Dezactivează contul cuiva care a plecat. Fișierele rămân.",
+      "Who left": "Cine a plecat",
+      "Disable the account": "Dezactivează contul",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add a person to a group, take them out of another, or both.": "Adaugă o persoană într-un grup, scoate-o din altul sau amândouă.",
+      "Whose account": "Contul cui",
+      "Group to add them to": "Grupul în care o adaugi",
+      "Group to take them out of": "Grupul din care o scoți",
+      "Add them to the group": "Adaugă persoana în grup",
+      "Take them out of the group": "Scoate persoana din grup",
+      "See who uses the most storage": "Vezi cine folosește cel mai mult spațiu",
+      "List the people closest to their storage limit, with how much they use.": "Listează persoanele cele mai apropiate de limita de spațiu, cu cât folosesc.",
+      "Using at least (% of their limit)": "Folosesc cel puțin (% din limită)",
+      "0 lists everyone.": "0 îi listează pe toți.",
+      "Check the storage of each person": "Verifică spațiul fiecărei persoane",
+      "Storage per person": "Spațiu per persoană",
+      "Name": "Nume",
+      "Used (GB)": "Folosit (GB)",
+      "Limit (GB)": "Limită (GB)",
+      "Used (%)": "Folosit (%)",
+      "Files anyone can open": "Fișiere pe care le poate deschide oricine",
+      "List the public links of the connection's account and, if you choose, remove them.": "Listează linkurile publice ale contului conexiunii și, dacă vrei, elimină-le.",
+      "Find the public links": "Găsește linkurile publice",
+      "Public links": "Linkuri publice",
+      "File or folder": "Fișier sau dosar",
+      "Link": "Link",
+      "Remove these links": "Elimină aceste linkuri",
+      "Turn off their Nextcloud account": "Oprește-le contul Nextcloud",
+      "Remove them from their groups": "Scoate-i din grupurile lor"
     }
   }
 }
