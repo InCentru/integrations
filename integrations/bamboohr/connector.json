@@ -4,7 +4,7 @@
   "language": 7,
   "key": "bamboohr",
   "name": "BambooHR",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "hr",
   "description": "Look up employees, see who joined, left or changed since a date, and see who is out.",
@@ -55,7 +55,7 @@
     ],
     "setup": [
       "Sign in to BambooHR as the user incentru should act as, or make a user for it first.",
-      "Check that user's access level can see the employee fields the actions read, hire and termination dates included. A key can see only what its user can see.",
+      "Check that user's access level can see the employee fields the actions read, hire and termination dates included, and, to list time off, everyone's time off requests. A key can see only what its user can see.",
       "Click your name in the lower left corner, choose API Keys and add a new key. Copy it.",
       "Paste your company domain and the key here."
     ],
@@ -652,10 +652,17 @@
       "Employees": "Angajați",
       "Job title": "Funcție",
       "Department": "Departament",
-      "Check that user's access level can see the employee fields the actions read, hire and termination dates included. A key can see only what its user can see.": "Verifică dacă nivelul de acces al acelui utilizator vede câmpurile de angajat pe care le citesc acțiunile, inclusiv datele de angajare și de plecare. O cheie vede doar ce vede utilizatorul ei.",
+      "Check that user's access level can see the employee fields the actions read, hire and termination dates included, and, to list time off, everyone's time off requests. A key can see only what its user can see.": "Verifică dacă nivelul de acces al acelui utilizator vede câmpurile de angajat pe care le citesc acțiunile, inclusiv datele de angajare și de plecare, iar pentru a lista concediile, cererile de concediu ale tuturor. O cheie vede doar ce vede utilizatorul ei.",
       "See who is out": "Vezi cine lipsește",
       "In {system}, show who is out over the next two weeks and which holidays fall then.": "În {system}, arată cine lipsește în următoarele două săptămâni și ce sărbători sunt atunci.",
-      "List starters and leavers": "Listează angajările și plecările"
+      "List starters and leavers": "Listează angajările și plecările",
+      "Time off": "Concedii",
+      "Type": "Tip",
+      "From": "De la",
+      "To": "Până la",
+      "Amount": "Durată",
+      "Status": "Stare",
+      "Employee": "Angajat"
     }
   },
   "index": {
@@ -665,6 +672,47 @@
         "rows": "out.people",
         "fields": {"id": "row.employee_id", "title": "first([row.name, row.employee_id])", "email": "row.work_email", "state": "row.employment_status", "off": "row.employment_status == 'Inactive'"},
         "facts": [{"label": "Job title", "value": "row.job_title"}, {"label": "Department", "value": "row.department"}, {"label": "Leaving on", "value": "first([row.leaving_on, ''])"}]
+      },
+      {
+        "kind": "event",
+        "label": "Time off",
+        "action": "list_time_off",
+        "rows": "out.requests",
+        "fields": {
+          "id": "row.request_id",
+          "title": "joinPresent([row.employee_name, row.type], ': ')",
+          "state": "row.status",
+          "open": "row.status == 'requested'"
+        },
+        "facts": [
+          {
+            "label": "Type",
+            "value": "row.type"
+          },
+          {
+            "label": "From",
+            "value": "row.start"
+          },
+          {
+            "label": "To",
+            "value": "row.end"
+          },
+          {
+            "label": "Amount",
+            "value": "joinPresent([row.amount, row.unit], ' ')"
+          },
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ],
+        "links": [
+          {
+            "label": "Employee",
+            "kind": "person",
+            "value": "row.employee_id"
+          }
+        ]
       }
     ]
   },

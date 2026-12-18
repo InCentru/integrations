@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- Find lists time off requests, with the kind of leave, the dates, the amount and whether each is approved, on the employee's page. A key whose user may not see time off is still indexed for employees.
+
 ## 1.5.0
 
 - A watch for routines: people who are marked as leaving, because a termination date was set or their status became Inactive.

@@ -10,12 +10,12 @@ Look up employees, see who joined, left or changed since a date, and see who is 
 
 Look up employees, see who joined, left or changed since a date, and see who is out.
 
-Key `bamboohr`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to BambooHR as the user incentru should act as, or make a user for it first.
-2. Check that user's access level can see the employee fields the actions read, hire and termination dates included. A key can see only what its user can see.
+2. Check that user's access level can see the employee fields the actions read, hire and termination dates included, and, to list time off, everyone's time off requests. A key can see only what its user can see.
 3. Click your name in the lower left corner, choose API Keys and add a new key. Copy it.
 4. Paste your company domain and the key here.
 
