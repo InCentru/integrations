@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Find shows when users, incidents and articles were created and last changed.
+- "Query a table" can give values as stored (times in UTC) or both ways, with display_value.
+
 ## 1.7.0
 
 - Joins the ready-made reports with the incidents opened and resolved in the period, the incidents still active now and the oldest active incidents.

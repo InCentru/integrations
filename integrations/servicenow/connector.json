@@ -4,7 +4,7 @@
   "language": 7,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -261,7 +261,7 @@
     },
     "query_table": {
       "title": "Query a table",
-      "description": "Lists records of any table that match an encoded query, a page at a time.",
+      "description": "Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -270,7 +270,8 @@
           "query": {"type": "string", "description": "an encoded query, such as active=true^priority=1"},
           "fields": {"type": "string", "description": "the fields to return, separated by commas; all when empty"},
           "limit": {"type": "integer", "description": "how many records to return; 100 when empty"},
-          "offset": {"type": "integer", "description": "how many records to skip; 0 when empty"}
+          "offset": {"type": "integer", "description": "how many records to skip; 0 when empty"},
+          "display_value": {"type": "string", "description": "true for values as people see them (the default), false for stored values (times in UTC), all for both, each field then an object with display_value and value"}
         },
         "required": ["table"]
       },
@@ -283,12 +284,16 @@
         }
       },
       "classes": {"records": "personal", "next_offset": "identifier"},
-      "defaults": {"query": null, "fields": null, "limit": 100, "offset": 0},
+      "defaults": {"query": null, "fields": null, "limit": 100, "offset": 0, "display_value": "true"},
       "require": ["table"],
       "checks": [
         {
           "if": "!input.table.matches('^[a-z0-9_]+$')",
           "error": "'a table name is lower-case letters, digits and underscores, e.g. incident or sys_user'"
+        },
+        {
+          "if": "!(text(input.display_value) in ['true', 'false', 'all'])",
+          "error": "'display_value is true, false or all'"
         }
       ],
       "requests": [
@@ -301,7 +306,7 @@
             "sysparm_fields": "input.fields",
             "sysparm_limit": "int(input.limit)",
             "sysparm_offset": "int(input.offset)",
-            "sysparm_display_value": "'true'",
+            "sysparm_display_value": "text(input.display_value)",
             "sysparm_exclude_reference_link": "'true'"
           }
         }
@@ -1186,8 +1191,9 @@
         "input": {
           "table": "'sys_user'",
           "query": "'ORDERBYsys_id'",
-          "fields": "'sys_id,name,email,user_name,active'",
-          "limit": "1000"
+          "fields": "'sys_id,name,email,user_name,active,sys_created_on,sys_updated_on'",
+          "limit": "1000",
+          "display_value": "'all'"
         },
         "rows": "out.records",
         "next": {
@@ -1195,11 +1201,13 @@
           "value": "out.next_offset"
         },
         "fields": {
-          "id": "row.sys_id",
-          "title": "row.name",
-          "email": "row.email",
-          "login": "row.user_name",
-          "off": "row.active == 'false'"
+          "id": "row.sys_id.value",
+          "title": "row.name.display_value",
+          "email": "row.email.display_value",
+          "login": "row.user_name.display_value",
+          "off": "row.active.value == 'false'",
+          "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
+          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
         }
       },
       {
@@ -1209,8 +1217,9 @@
         "input": {
           "table": "'incident'",
           "query": "'ORDERBYsys_id'",
-          "fields": "'sys_id,number,short_description,state,active,priority,caller_id.email,caller_id.user_name'",
-          "limit": "1000"
+          "fields": "'sys_id,number,short_description,state,active,priority,caller_id.email,caller_id.user_name,sys_created_on,sys_updated_on'",
+          "limit": "1000",
+          "display_value": "'all'"
         },
         "rows": "out.records",
         "next": {
@@ -1218,22 +1227,24 @@
           "value": "out.next_offset"
         },
         "fields": {
-          "id": "row.sys_id",
-          "title": "row.number + ': ' + row.short_description",
-          "state": "row.state",
-          "open": "row.active == 'true'"
+          "id": "row.sys_id.value",
+          "title": "row.number.display_value + ': ' + row.short_description.display_value",
+          "state": "row.state.display_value",
+          "open": "row.active.value == 'true'",
+          "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
+          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
         },
         "facts": [
           {
             "label": "Priority",
-            "value": "row.priority"
+            "value": "row.priority.display_value"
           }
         ],
         "links": [
           {
             "label": "Caller",
             "kind": "person",
-            "value": "first([('caller_id.email' in row ? text(row['caller_id.email']) : ''), ('caller_id.user_name' in row ? text(row['caller_id.user_name']) : '')])"
+            "value": "first([('caller_id.email' in row ? text(row['caller_id.email'].display_value) : ''), ('caller_id.user_name' in row ? text(row['caller_id.user_name'].display_value) : '')])"
           }
         ]
       },
@@ -1244,8 +1255,9 @@
         "input": {
           "table": "'kb_knowledge'",
           "query": "'ORDERBYsys_id'",
-          "fields": "'sys_id,number,short_description,workflow_state'",
-          "limit": "1000"
+          "fields": "'sys_id,number,short_description,workflow_state,sys_created_on,sys_updated_on'",
+          "limit": "1000",
+          "display_value": "'all'"
         },
         "rows": "out.records",
         "next": {
@@ -1253,10 +1265,12 @@
           "value": "out.next_offset"
         },
         "fields": {
-          "id": "row.sys_id",
-          "title": "row.short_description",
-          "state": "row.workflow_state",
-          "url": "trimRight(text(conn.base_url), '/') + '/kb_view.do?sysparm_article=' + row.number"
+          "id": "row.sys_id.value",
+          "title": "row.short_description.display_value",
+          "state": "row.workflow_state.display_value",
+          "url": "trimRight(text(conn.base_url), '/') + '/kb_view.do?sysparm_article=' + row.number.display_value",
+          "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
+          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
         }
       }
     ]
