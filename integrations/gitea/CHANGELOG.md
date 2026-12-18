@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- The task that turns a suspended account back on is offered on that account's page while it is suspended. Needs an incentru release that reads declarative language 8.
+
 ## 1.6.0
 
 - A watch for routines: people who were made admins.

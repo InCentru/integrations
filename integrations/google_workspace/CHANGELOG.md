@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- The task that turns a suspended account back on is offered on that account's page while it is suspended. Needs an incentru release that reads declarative language 8.
+
 ## 1.9.0
 
 - Watches for routines: accounts that sign in without 2-step verification, and files anyone with the link can open.

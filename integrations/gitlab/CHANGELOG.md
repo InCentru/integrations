@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- The task that turns a blocked account back on is offered on that account's page while it is blocked. Needs an incentru release that reads declarative language 8.
+
 ## 1.5.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: add someone to a group with the role you choose, take someone out of a group, and let a blocked person sign in again.
