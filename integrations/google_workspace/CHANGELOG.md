@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Find lists the shared drives, with whether people outside the organisation may be members, whether only members may open their files and whether readers may copy and download, when the drive scope is delegated. A connection without it is still indexed for people and groups.
+- "List shared drives" also says who may open each drive's files and whether readers may copy them.
+
 ## 1.10.0
 
 - The task that turns a suspended account back on is offered on that account's page while it is suspended. Needs an incentru release that reads declarative language 8.
