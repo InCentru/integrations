@@ -4,7 +4,7 @@
   "language": 7,
   "key": "github",
   "name": "GitHub",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
@@ -83,7 +83,7 @@
   "actions": {
     "list_members": {
       "title": "List members",
-      "description": "Lists the members of the organisation, a page at a time.",
+      "description": "Lists the members of the organisation, a page at a time, with whether each is an owner (admin). It reads at most 1000 owners.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -98,13 +98,13 @@
         "properties": {
           "members": {
             "type": "array",
-            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}}}
+            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}, "admin": {"type": "boolean"}}}
           },
           "next_page": {"type": "integer"},
           "count": {"type": "integer"}
         }
       },
-      "classes": {"login": "identifier", "id": "identifier", "next_page": "identifier"},
+      "classes": {"login": "identifier", "id": "identifier", "admin": "organisational", "next_page": "identifier"},
       "defaults": {"role": "all", "per_page": 100, "page": 1},
       "requests": [
         {
@@ -112,9 +112,17 @@
           "method": "GET",
           "path": "'/orgs/' + seg(conn.organisation) + '/members'",
           "query": {"role": "text(input.role)", "per_page": "int(input.per_page)", "page": "int(input.page)"}
+        },
+        {
+          "name": "admins",
+          "when": "text(input.role) == 'all'",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/members'",
+          "query": {"role": "'admin'", "per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "1000", "max_pages": 10}
         }
       ],
-      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id'), 'admin': text(input.role) == 'admin' || (text(input.role) == 'all' && r.admins.items.exists(a, get(a, 'id') == get(m, 'id')))}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
     },
     "invite_member": {
       "title": "Invite a member",
@@ -1656,7 +1664,7 @@
         "action": "list_members",
         "rows": "out.members",
         "next": {"input": "page", "value": "out.next_page"},
-        "fields": {"id": "row.id", "title": "row.login", "login": "row.login"}
+        "fields": {"id": "row.id", "title": "row.login", "login": "row.login", "admin": "row.admin"}
       },
       {
         "kind": "group",
