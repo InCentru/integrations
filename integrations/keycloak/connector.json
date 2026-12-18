@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -1339,6 +1339,35 @@
       "actions": [
         "list_users",
         "set_password"
+      ],
+      "description": "Give someone a temporary password that they must change when they next sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "set",
+          "title": "Set the new password",
+          "action": "set_password",
+          "input": {
+            "user_id": "input.person.id",
+            "password": "input.password",
+            "temporary": "true"
+          }
+        }
       ]
     },
     {
@@ -1370,6 +1399,199 @@
         "list_users",
         "list_sessions",
         "sign_out_everywhere"
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Add a person",
+      "description": "Create an account for a new colleague, with a first password they change when they first sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "username",
+          "label": "Username",
+          "help": "What they type to sign in, such as mei.chen.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "first_name",
+          "label": "First name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "last_name",
+          "label": "Last name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Email address",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group to add them to",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "undo": {
+            "action": "delete_user",
+            "input": {
+              "user_id": "out.user_id"
+            }
+          },
+          "input": {
+            "username": "input.username",
+            "first_name": "input.first_name",
+            "last_name": "input.last_name",
+            "email": "input.email"
+          }
+        },
+        {
+          "key": "password",
+          "title": "Set their first password",
+          "action": "set_password",
+          "input": {
+            "user_id": "steps.create.out.user_id",
+            "password": "input.password",
+            "temporary": "true"
+          }
+        },
+        {
+          "key": "group",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_id": "input.group.id",
+            "user_id": "steps.create.out.user_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Unlock an account",
+      "description": "Turn a switched-off account back on, so the person can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "enable",
+          "title": "Turn the account back on",
+          "action": "enable_user",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add a person to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose groups",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add_to",
+          "label": "Add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove_from",
+          "label": "Remove them from",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.add_to.id != '' && !(input.add_to.id in input.person.groups)",
+          "input": {
+            "group_id": "input.add_to.id",
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the group",
+          "action": "group_remove_member",
+          "when": "input.remove_from.id in input.person.groups",
+          "input": {
+            "group_id": "input.remove_from.id",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Turn off their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "group_id": "item",
+            "user_id": "input.person.id"
+          }
+        }
       ]
     }
   ],
@@ -1509,7 +1731,37 @@
       "Sessions": "Sesiuni",
       "none": "niciuna",
       "Offline sessions": "Sesiuni offline",
-      "Apps": "Aplicații"
+      "Apps": "Aplicații",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add a person to a group, take them out of another, or both.": "Adaugă o persoană într-un grup, scoate-o din altul sau amândouă.",
+      "Whose groups": "Grupurile cui",
+      "Add them to": "Adaugă-i în",
+      "Remove them from": "Scoate-i din",
+      "Add them to the group": "Adaugă-i în grup",
+      "Remove them from the group": "Scoate-i din grup",
+      "Group to add them to": "Grupul în care îi adaugi",
+      "Remove them from each group": "Scoate-i din fiecare grup",
+      "Whose account": "Contul cui",
+      "New password": "Parola nouă",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email.": "Dă-le-o personal sau la telefon, niciodată pe e-mail.",
+      "Set the new password": "Setează parola nouă",
+      "Add a person": "Adaugă o persoană",
+      "Create the account": "Creează contul",
+      "First name": "Prenume",
+      "Last name": "Nume",
+      "Email address": "Adresa de e-mail",
+      "Sign them out everywhere": "Deconectează-i de peste tot",
+      "Unlock an account": "Deblochează un cont",
+      "Turn the account back on": "Pornește din nou contul",
+      "Turn off their account": "Oprește-le contul",
+      "Turn off the account": "Oprește contul",
+      "Give someone a temporary password that they must change when they next sign in.": "Dă cuiva o parolă temporară, pe care trebuie s-o schimbe la următoarea autentificare.",
+      "Create an account for a new colleague, with a first password they change when they first sign in.": "Creează un cont pentru un coleg nou, cu o primă parolă pe care o schimbă la prima autentificare.",
+      "Username": "Nume de utilizator",
+      "What they type to sign in, such as mei.chen.": "Ce scriu ca să se autentifice, de exemplu mei.chen.",
+      "Set their first password": "Setează-le prima parolă",
+      "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar."
     }
   }
 }
