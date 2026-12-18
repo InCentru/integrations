@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Joins the ready-made reports with the incidents opened and resolved in the period, the incidents still active now and the oldest active incidents.
+- Count tickets: the records of a table opened and resolved in a period, and those still active.
+
 ## 1.6.0
 
 - A watch for routines: tickets past their deadline.
