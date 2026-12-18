@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Find lists the incidents that are triggered or acknowledged, with their urgency, priority, service and who they are assigned to, and the services with their status, when the connection has an API access key. A resolved incident leaves the list.
+- "List incidents" and "List services" can give an empty list instead of an error when the connection has no API access key.
+
 ## 1.4.0
 
 - A watch for routines: open incidents.
