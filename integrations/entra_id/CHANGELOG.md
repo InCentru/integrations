@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- New action: list the enterprise apps in the tenant. It needs the Application.Read.All application permission, which is optional.
+- Find lists the enterprise apps, with whether each is turned on, whether people must be assigned to it and its publisher, when the app may read them. A connection without Application.Read.All is still indexed for users and groups.
+
 ## 1.8.0
 
 - Undoing "Create a user" deletes the account it made, also when you created it outside a task.
