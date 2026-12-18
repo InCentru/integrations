@@ -12,13 +12,13 @@ Scheduling a message is not covered: Mattermost offers it only with a paid licen
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.
 2. Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.
-3. For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.
+3. For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.
 4. If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.
 5. Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.
 6. Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.
@@ -45,6 +45,7 @@ Key `mattermost`, declarative module, version 1.7.0, published by incentru. Capa
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so they cannot sign in. Their posts stay. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the user with the email address given. |
 | `get_channel` (Get a channel) | reads | Reads one channel: its name, header and purpose, whether it is archived, and when something was last posted in it. |
+| `list_all_channels` (List all channels) | reads | Lists every channel on the server, public and private, archived ones too, a page at a time. Needs a system administrator's account. |
 | `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel, 200 a page, with who administers it and whose account is deactivated. |
 | `list_channels` (List channels) | reads | Lists a team's public channels, or its archived ones, a page at a time. |
 | `list_team_channels` (List channels of every team) | reads | Lists the public channels of every team the account belongs to, all pages. |
