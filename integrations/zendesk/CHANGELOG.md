@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- The ready-made reports show the tickets opened and solved in the period, the tickets waiting now and the oldest open tickets, next to the satisfaction ratings.
+- Search tickets can list the oldest tickets first.
+
 ## 1.9.0
 
 - A watch for routines: tickets that have waited over a day for an answer.
