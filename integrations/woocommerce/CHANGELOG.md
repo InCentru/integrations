@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- The ready-made reports list the best-selling products of the period next to the sales.
+
 ## 1.5.0
 
 - Watches for routines: paid orders that haven't shipped in 2 days, new paid orders (with their total, for routines about big orders), and products that are sold out or running low.

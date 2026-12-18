@@ -4,7 +4,7 @@
   "language": 7,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -963,6 +963,158 @@
       },
       "undo": false,
       "undo_note": "Delete the assets in Snipe-IT to undo it: open each one and click Delete."
+    },
+    "asset_moves": {
+      "title": "List devices handed out and returned",
+      "description": "Lists the assets checked out and checked in during a period, from the activity report, newest first. It reads the latest moves each way, up to max; more is true when there were more in the period.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, a date such as 2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, included, a date such as 2026-12-31"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most moves to read each way; 500 when empty",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "handed_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {
+                  "type": "string"
+                },
+                "device": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "returned": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {
+                  "type": "string"
+                },
+                "device": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "handed_out_count": {
+            "type": "integer"
+          },
+          "returned_count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "handed_out": "personal",
+        "returned": "personal",
+        "asset_id": "identifier",
+        "device": "personal",
+        "to": "personal",
+        "from": "personal",
+        "date": "organisational",
+        "handed_out_count": "organisational",
+        "returned_count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {
+        "max": 500
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') || !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give from and to as dates, such as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "checkouts",
+          "method": "GET",
+          "path": "'/reports/activity'",
+          "query": {
+            "item_type": "'asset'",
+            "action_type": "'checkout'",
+            "limit": "int(input.max)",
+            "sort": "'created_at'",
+            "order": "'desc'"
+          }
+        },
+        {
+          "name": "checkins",
+          "method": "GET",
+          "path": "'/reports/activity'",
+          "query": {
+            "item_type": "'asset'",
+            "action_type": "'checkin from'",
+            "limit": "int(input.max)",
+            "sort": "'created_at'",
+            "order": "'desc'"
+          }
+        }
+      ],
+      "output": "cel.bind(lo, text(input.from), cel.bind(hi, text(input.to) + ' 23:59:59', cel.bind(outs, objects(get(r.checkouts.body, 'rows', [])), cel.bind(ins, objects(get(r.checkins.body, 'rows', [])), cel.bind(o, outs.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), cel.bind(i, ins.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), {'handed_out': o.map(x, {'asset_id': text(get(x, 'item.id', '')), 'device': get(x, 'item.name'), 'to': get(x, 'target.name'), 'date': get(x, 'created_at.datetime')}), 'returned': i.map(x, {'asset_id': text(get(x, 'item.id', '')), 'device': get(x, 'item.name'), 'from': get(x, 'target.name'), 'date': get(x, 'created_at.datetime')}), 'handed_out_count': size(o), 'returned_count': size(i), 'more': (size(outs) >= int(input.max) && text(get(outs[size(outs) - 1], 'created_at.datetime', '')) >= lo) || (size(ins) >= int(input.max) && text(get(ins[size(ins) - 1], 'created_at.datetime', '')) >= lo)}))))))"
     }
   },
   "checks": [
@@ -1487,6 +1639,64 @@
           }
         }
       ]
+    },
+    {
+      "key": "devices",
+      "title": "Devices handed out and returned",
+      "family": "devices",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "moves",
+          "title": "Count the devices handed out and returned",
+          "action": "asset_moves",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Devices",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Handed out",
+                "value": "row.handed_out_count"
+              },
+              {
+                "label": "Returned",
+                "value": "row.returned_count"
+              }
+            ]
+          }
+        },
+        {
+          "key": "handed_out",
+          "title": "List the devices handed out",
+          "action": "asset_moves",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Handed out",
+            "rows": "out.handed_out",
+            "columns": [
+              {
+                "label": "Device",
+                "value": "row.device"
+              },
+              {
+                "label": "To whom",
+                "value": "row.to"
+              },
+              {
+                "label": "Date",
+                "value": "row.date"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -1591,7 +1801,16 @@
       "Take back a device": "Primește înapoi un dispozitiv",
       "Check a laptop or other device back in, so it is free to hand out again.": "Primește înapoi un laptop sau alt dispozitiv, ca să poată fi dat din nou.",
       "Take it back": "Primește-l înapoi",
-      "Collect their equipment": "Strânge-le echipamentele"
+      "Collect their equipment": "Strânge-le echipamentele",
+      "Date": "Data",
+      "To whom": "Cui",
+      "Returned": "Returnate",
+      "Handed out": "Predate",
+      "Devices": "Dispozitive",
+      "List the devices handed out": "Listează dispozitivele predate",
+      "Count the devices handed out and returned": "Numără dispozitivele predate și returnate",
+      "Devices handed out and returned": "Dispozitive predate și returnate",
+      "List devices handed out and returned": "Listează dispozitivele predate și returnate"
     }
   },
   "watches": [
