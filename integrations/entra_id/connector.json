@@ -4,7 +4,7 @@
   "language": 9,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -74,7 +74,7 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here."
     ],
@@ -660,6 +660,94 @@
         "rows": "[{'field': 'Licence', 'before': text(input.sku_id), 'after': ''}]"
       },
       "undo": "assign_license"
+    },
+    "list_apps": {
+      "title": "List apps",
+      "description": "Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "integer",
+            "description": "how many apps to return at most in one call; 100 by default, 999 at most"
+          },
+          "next_link": {
+            "type": "string",
+            "description": "the next_link a previous call returned, to get the next apps; leave empty for the first"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "app_id": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "assignment_required": {
+                  "type": "boolean"
+                },
+                "publisher": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_link": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "app_id": "identifier",
+        "enabled": "organisational",
+        "assignment_required": "organisational",
+        "publisher": "organisational",
+        "next_link": "credential",
+        "label": "organisational"
+      },
+      "defaults": {
+        "top": 100,
+        "next_link": null
+      },
+      "vars": [
+        {
+          "name": "skip",
+          "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/servicePrincipals'",
+          "query": {
+            "$top": "int(input.top)",
+            "$select": "'id,appId,displayName,accountEnabled,appRoleAssignmentRequired,publisherName'",
+            "$filter": "\"tags/any(t:t eq 'WindowsAzureActiveDirectoryIntegratedApp')\"",
+            "$skiptoken": "v.skip"
+          }
+        }
+      ],
+      "output": "cel.bind(apps, objects(get(r.list.body, 'value', [])), {'rows': apps.map(a, {'id': get(a, 'id'), 'app_id': get(a, 'appId'), 'label': get(a, 'displayName'), 'enabled': get(a, 'accountEnabled'), 'assignment_required': get(a, 'appRoleAssignmentRequired'), 'publisher': get(a, 'publisherName')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(apps)})"
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Entra ID connection requires tenant_id'"}],
@@ -1001,6 +1089,38 @@
           "next": {"input": "next_link", "value": "out.next_link"},
           "member": "first([row.mail, row.userPrincipalName, row.id])"
         }
+      },
+      {
+        "kind": "other",
+        "label": "Apps",
+        "action": "list_apps",
+        "input": {
+          "top": "999"
+        },
+        "rows": "out.rows",
+        "next": {
+          "input": "next_link",
+          "value": "out.next_link"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "text(first([row.label, row.app_id]))",
+          "state": "row.enabled == false ? 'turned off' : 'turned on'"
+        },
+        "facts": [
+          {
+            "label": "Turned on",
+            "value": "row.enabled == false ? 'no' : 'yes'"
+          },
+          {
+            "label": "Assignment required",
+            "value": "row.assignment_required == true ? 'yes' : 'no'"
+          },
+          {
+            "label": "Publisher",
+            "value": "row.publisher"
+          }
+        ]
       }
     ]
   },
@@ -1029,7 +1149,7 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.": "Conectează-te în Microsoft Entra admin center ca administrator care poate înregistra aplicații.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.": "Deschide Entra ID → App registrations → New registration, dă-i numele incentru și apasă Register. Copiază Application (client) ID și Directory (tenant) ID de pe pagina Overview.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.": "Deschide Certificates & secrets → Client secrets → New client secret, apasă Add și copiază Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.": "Apasă Grant admin consent for your organisation. Pentru resetarea parolelor sau dezactivarea administratorilor, aplicația are nevoie și de un rol în director, precum User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here.": "Lipește aici ID-ul tenantului, ID-ul clientului și valoarea secretului.",
       "Microsoft did not accept the sign-in, or the app is not allowed to do this.": "Microsoft nu a acceptat autentificarea sau aplicația nu are voie să facă asta.",
@@ -1108,7 +1228,12 @@
       "Full name": "Numele complet",
       "Sign-in name": "Numele de autentificare",
       "Such as mei.chen@example.org. It must end with one of your organisation's domains.": "De exemplu mei.chen@example.org. Trebuie să se termine cu unul dintre domeniile organizației tale.",
-      "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar."
+      "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar.",
+      "List apps": "Listează aplicațiile",
+      "Apps": "Aplicații",
+      "Turned on": "Pornită",
+      "Assignment required": "Atribuire necesară",
+      "Publisher": "Editor"
     }
   },
   "watches": [
