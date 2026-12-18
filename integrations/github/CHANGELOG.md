@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: invite someone to the organisation by email address or GitHub username, add someone to a team, and take someone out of a team.
+- Joins the "Someone is leaving" task: shows their teams and, if you choose, takes them out of each team and removes them from the organisation. Both start turned off, because they can't be undone.
+- An invitation to a GitHub account and adding to a team can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - List the open pull requests, also only those nobody has touched since a day, and the workflow runs that failed.
