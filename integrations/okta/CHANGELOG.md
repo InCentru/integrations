@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a new password for someone, let a suspended person back in, and add someone to a group or remove them from one.
+- Joins the "Someone is leaving" task: suspends their account, signs them out everywhere and removes them from each of their groups (you can turn either step off). Suspending and the group changes can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.5.0
 
 - New actions to sign someone out everywhere, list failed sign-ins, list apps, see an app and who has it, list a person's apps, and give or take away someone's app access.
