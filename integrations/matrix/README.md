@@ -10,7 +10,7 @@ Send messages to Matrix rooms, find quiet rooms, invite or remove people, and ad
 
 Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -26,6 +26,7 @@ Key `matrix`, declarative module, version 1.4.0, published by incentru. Capabili
 | `base_url` (Homeserver address) | url | required | The address of your Matrix homeserver, as clients connect to it. |
 | `access_token` (Access token) | string | required, secret | The access token of the Matrix user incentru acts as. Keep it secret: it works like that user's password. |
 | `server_name` (Server name) | string |  | The part after the colon in your Matrix IDs. It lets actions accept a short user name such as ada instead of @ada:example.org. |
+| `announcement_channel` (Room for announcements) | string | advanced | The room the "Send an announcement" task posts in: its ID, such as !abc123:example.org, or its address, such as #general:example.org. Invite the incentru user to that room first. Leave it empty to leave Matrix out of announcements. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
