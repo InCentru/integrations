@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Find lists the realm's clients, with their client ID, type and protocol and whether each is turned on, when the account has the realm-management role view-clients. An account without it is still indexed for people and groups.
+
 ## 1.8.0
 
 - Undoing "Create a user" deletes the account it made, also when you created it outside a task.
