@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- "Post an announcement" is now a task incentru can run for you: pick the channel, write the message and an optional title, and incentru posts it after showing it to you and getting your OK.
+- Joins the "Send an announcement" task: incentru posts the message, with the title in bold on the first line, in the channel you give under "Channel for announcements" in the connection's advanced settings. Leave that empty to keep Slack out of announcements.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - Your AI can now schedule a message for later, list the messages it scheduled and cancel one.

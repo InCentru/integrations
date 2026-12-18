@@ -12,7 +12,7 @@ incentru can archive a channel but not unarchive it: Slack allows that only to p
 
 Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -27,6 +27,7 @@ Key `slack`, declarative module, version 1.4.0, published by incentru. Capabilit
 | Field | Type | | What it is |
 |---|---|---|---|
 | `bot_token` (Bot User OAuth Token) | string | required, secret | The token Slack gives your app's bot when you install the app. It starts with xoxb-. |
+| `announcement_channel` (Channel for announcements) | string | advanced | The channel the "Send an announcement" task posts in: its name, such as general, or its ID, such as C0123456789. Invite the bot to that channel first. Leave it empty to leave Slack out of announcements. |
 | `base_url` (API address) | url | advanced | Only when Slack gives your workspace another address for its API. Leave as it is otherwise. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
