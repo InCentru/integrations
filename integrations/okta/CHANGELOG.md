@@ -3,7 +3,7 @@
 ## 1.6.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a new password for someone, let a suspended person back in, and add someone to a group or remove them from one.
-- Joins the "Someone is leaving" task: suspends their account, removes them from each of their groups if you leave that step on, and signs them out everywhere if you turn that step on. Suspending and the group changes can be undone.
+- Joins the "Someone is leaving" task: suspends their account, signs them out everywhere and removes them from each of their groups (you can turn either step off). Suspending and the group changes can be undone.
 - Needs an incentru release that reads declarative language 6.
 
 ## 1.5.0
