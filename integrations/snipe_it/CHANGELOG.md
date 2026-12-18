@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- Find lists software licences, with their seats, free seats, expiry, category and manufacturer, when the user may view licences. A user without that permission is still indexed for assets and people.
+
 ## 1.7.0
 
 - Joins the ready-made reports with the devices handed out and returned in the period, and a list of those handed out.
