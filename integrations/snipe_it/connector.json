@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -1019,6 +1019,49 @@
       "actions": [
         "find_user",
         "list_user_assets"
+      ],
+      "description": "List the assets checked out to a person.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose assets",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List what they have",
+          "action": "list_user_assets",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "show": {
+            "label": "Their assets",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Serial",
+                "value": "row.serial"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1030,6 +1073,77 @@
         "list_user_assets",
         "check_in_asset",
         "set_sign_in"
+      ],
+      "description": "Check in everything checked out to someone who left, and stop them from signing in.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who left",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List what they have",
+          "action": "list_user_assets",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "show": {
+            "label": "Their assets",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Serial",
+                "value": "row.serial"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_in",
+          "title": "Take each one back",
+          "action": "check_in_asset",
+          "when": "input.person.found && steps.list.ok",
+          "each": "steps.list.out.assets",
+          "input": {
+            "asset_tag": "item.asset_tag"
+          }
+        },
+        {
+          "key": "sign_in",
+          "title": "Stop them from signing in to Snipe-IT",
+          "action": "set_sign_in",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id",
+            "can_sign_in": "false"
+          },
+          "undo": {
+            "action": "set_sign_in",
+            "input": {
+              "user_id": "input.user_id",
+              "can_sign_in": "true"
+            }
+          }
+        }
       ]
     },
     {
@@ -1040,6 +1154,82 @@
         "find_asset",
         "find_user",
         "check_out_asset"
+      ],
+      "description": "Check out a laptop or other device to a person.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "device",
+          "label": "Which device",
+          "type": "device",
+          "required": true
+        },
+        {
+          "key": "person",
+          "label": "Who gets it",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "due",
+          "label": "Due back on",
+          "help": "Leave it empty if they keep it.",
+          "type": "date"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the device",
+          "action": "list_assets",
+          "input": {
+            "query": "input.device.title",
+            "limit": "500"
+          },
+          "show": {
+            "label": "Device",
+            "rows": "out.assets.filter(a, a.asset_id == input.device.id)",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assigned to",
+                "value": "row.assigned_to"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_out",
+          "title": "Check it out to them",
+          "action": "check_out_asset",
+          "when": "steps.find.ok && size(steps.find.out.assets.filter(a, a.asset_id == input.device.id)) > 0",
+          "input": {
+            "asset_tag": "steps.find.out.assets.filter(a, a.asset_id == input.device.id)[0].asset_tag",
+            "user_id": "input.person.id",
+            "expected_checkin": "input.due"
+          },
+          "undo": {
+            "action": "check_in_asset",
+            "input": {
+              "asset_tag": "input.asset_tag"
+            }
+          }
+        }
       ]
     },
     {
@@ -1048,6 +1238,52 @@
       "request": "In {system}, list the assets whose warranty ends before the end of next quarter, and who has each one.",
       "actions": [
         "warranties_ending"
+      ],
+      "description": "List the assets whose warranty ends before a day, and who has each one.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "before",
+          "label": "Ends on or before",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the warranties that end",
+          "action": "warranties_ending",
+          "input": {
+            "before": "input.before"
+          },
+          "show": {
+            "label": "Warranties that end",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Assigned to",
+                "value": "row.assigned_to"
+              },
+              {
+                "label": "Warranty ends",
+                "value": "row.warranty_expires"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1057,6 +1293,199 @@
       "actions": [
         "audits_due",
         "low_consumables"
+      ],
+      "description": "List the assets whose audit is due or overdue, and the supplies that are running low.",
+      "family": "devices",
+      "steps": [
+        {
+          "key": "audits",
+          "title": "Find the audits due",
+          "action": "audits_due",
+          "input": {
+            "which": "'both'"
+          },
+          "show": {
+            "label": "Audits due",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Audit",
+                "value": "row.audit"
+              },
+              {
+                "label": "Next audit",
+                "value": "row.next_audit_date"
+              },
+              {
+                "label": "Location",
+                "value": "row.location"
+              }
+            ]
+          }
+        },
+        {
+          "key": "supplies",
+          "title": "Find the supplies running low",
+          "action": "low_consumables",
+          "input": {},
+          "show": {
+            "label": "Supplies running low",
+            "rows": "out.consumables",
+            "columns": [
+              {
+                "label": "Supply",
+                "value": "row.consumable"
+              },
+              {
+                "label": "Location",
+                "value": "row.location"
+              },
+              {
+                "label": "Left",
+                "value": "row.remaining"
+              },
+              {
+                "label": "Minimum",
+                "value": "row.minimum"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "take_back",
+      "title": "Take back a device",
+      "description": "Check a laptop or other device back in, so it is free to hand out again.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "device",
+          "label": "Which device",
+          "type": "device",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the device",
+          "action": "list_assets",
+          "input": {
+            "query": "input.device.title",
+            "limit": "500"
+          },
+          "show": {
+            "label": "Device",
+            "rows": "out.assets.filter(a, a.asset_id == input.device.id)",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assigned to",
+                "value": "row.assigned_to"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_in",
+          "title": "Take it back",
+          "action": "check_in_asset",
+          "when": "steps.find.ok && size(steps.find.out.assets.filter(a, a.asset_id == input.device.id)) > 0",
+          "input": {
+            "asset_tag": "steps.find.out.assets.filter(a, a.asset_id == input.device.id)[0].asset_tag"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Collect their equipment",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List what they have",
+          "action": "list_user_assets",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "show": {
+            "label": "Their assets",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Serial",
+                "value": "row.serial"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_in",
+          "title": "Take each one back",
+          "action": "check_in_asset",
+          "when": "input.person.found && steps.list.ok",
+          "each": "steps.list.out.assets",
+          "input": {
+            "asset_tag": "item.asset_tag"
+          },
+          "optional": true
+        },
+        {
+          "key": "sign_in",
+          "title": "Stop them from signing in to Snipe-IT",
+          "action": "set_sign_in",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id",
+            "can_sign_in": "false"
+          },
+          "undo": {
+            "action": "set_sign_in",
+            "input": {
+              "user_id": "input.user_id",
+              "can_sign_in": "true"
+            }
+          }
+        }
       ]
     }
   ],
@@ -1120,7 +1549,44 @@
       "List asset models": "Listează modelele de active",
       "List status labels": "Listează etichetele de stare",
       "Find consumables that are running low": "Găsește consumabilele pe terminate",
-      "Find warranties that end soon": "Găsește garanțiile care se termină curând"
+      "Find warranties that end soon": "Găsește garanțiile care se termină curând",
+      "Asset tag": "Etichetă de inventar",
+      "Name": "Nume",
+      "List the assets checked out to a person.": "Listează echipamentele date unei persoane.",
+      "Whose assets": "Echipamentele cui",
+      "List what they have": "Listează ce are",
+      "Their assets": "Echipamentele sale",
+      "Check in everything checked out to someone who left, and stop them from signing in.": "Primește înapoi tot ce i s-a dat cuiva care a plecat și blochează-i autentificarea.",
+      "Who left": "Cine a plecat",
+      "Take each one back": "Primește înapoi fiecare echipament",
+      "Stop them from signing in to Snipe-IT": "Blochează-i autentificarea în Snipe-IT",
+      "Check out a laptop or other device to a person.": "Dă unei persoane un laptop sau alt dispozitiv.",
+      "Which device": "Ce dispozitiv",
+      "Who gets it": "Cine îl primește",
+      "Due back on": "De returnat pe",
+      "Leave it empty if they keep it.": "Lasă gol dacă îl păstrează.",
+      "Find the device": "Găsește dispozitivul",
+      "Device": "Dispozitiv",
+      "Check it out to them": "Dă-i-l",
+      "List the assets whose warranty ends before a day, and who has each one.": "Listează echipamentele a căror garanție se termină până la o anumită zi și cine are fiecare echipament.",
+      "Ends on or before": "Se termină cel târziu pe",
+      "Find the warranties that end": "Găsește garanțiile care se termină",
+      "Warranties that end": "Garanții care se termină",
+      "List the assets whose audit is due or overdue, and the supplies that are running low.": "Listează echipamentele cu inventarierea scadentă sau întârziată și consumabilele pe terminate.",
+      "Find the audits due": "Găsește inventarierile scadente",
+      "Audits due": "Inventarieri scadente",
+      "Audit": "Inventariere",
+      "Next audit": "Următoarea inventariere",
+      "Location": "Locație",
+      "Find the supplies running low": "Găsește consumabilele pe terminate",
+      "Supplies running low": "Consumabile pe terminate",
+      "Supply": "Consumabil",
+      "Left": "Rămase",
+      "Minimum": "Minim",
+      "Take back a device": "Primește înapoi un dispozitiv",
+      "Check a laptop or other device back in, so it is free to hand out again.": "Primește înapoi un laptop sau alt dispozitiv, ca să poată fi dat din nou.",
+      "Take it back": "Primește-l înapoi",
+      "Collect their equipment": "Strânge-le echipamentele"
     }
   }
 }

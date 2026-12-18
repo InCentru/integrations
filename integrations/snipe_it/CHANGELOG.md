@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- Tasks that incentru runs for you after showing every change: hand out a laptop or other device to someone (undone by checking it back in), take a device back, see what someone has, collect everything from someone who left and stop them from signing in, check the warranties that end before a day, and check the audits due and the supplies running low.
+- Joins "Someone is leaving": lists what they have, checks each one back in and stops them from signing in to Snipe-IT. You can turn off the check-in or the sign-in step.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - Finds assets whose warranty ends soon or has ended, and assets whose audit is due or overdue.
