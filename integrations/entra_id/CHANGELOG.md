@@ -2,7 +2,7 @@
 
 ## 1.6.0
 
-- A watch for routines: licence plans with seats nobody uses.
+- A watch for routines: licence plans with seats nobody uses. Free and trial plans, which Microsoft hands out with thousands of seats, are left out.
 - Needs an incentru release that reads declarative language 7.
 
 ## 1.5.0
