@@ -3,7 +3,7 @@
 ## 1.6.0
 
 - Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a temporary password they must change when they next sign in, turn a switched-off account back on, and add someone to a group or remove them from one.
-- Joins the "Someone is leaving" task: turns off their account, removes them from each of their groups if you leave that step on, and signs them out everywhere if you turn that step on. Turning off the account and the group changes can be undone.
+- Joins the "Someone is leaving" task: turns off their account, signs them out everywhere and removes them from each of their groups (you can turn either step off). Turning off the account and the group changes can be undone.
 - Needs an incentru release that reads declarative language 6.
 
 ## 1.5.0
