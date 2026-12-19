@@ -10,7 +10,7 @@ Send push notifications to phones and computers through ntfy.
 
 Send push notifications to phones and computers through ntfy.
 
-Key `ntfy`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -28,6 +28,7 @@ Key `ntfy`, declarative module, version 1.2.0, published by incentru. Capabiliti
 | `token` (Access token) | string | secret | A token of the ntfy user to publish as. Use it, or a username and password, when the topic is protected. Leave empty for open topics. |
 | `username` (Username) | string |  | The ntfy user to publish as, with the password. Leave both empty for open topics or when you use a token. |
 | `password` (Password) | string | secret | The password of that ntfy user. |
+| `announcement_channel` (Topic for announcements) | string | advanced | The topic the "Send an announcement" task publishes to: just its name, such as announcements. Leave it empty to leave ntfy out of announcements. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate of the authority that signed the server certificate, when it is not a public one. |

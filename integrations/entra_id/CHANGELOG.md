@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.9.0
+
+- New action: list the enterprise apps in the tenant. It needs the Application.Read.All application permission, which is optional.
+- Find lists the enterprise apps, with whether each is turned on, whether people must be assigned to it and its publisher, when the app may read them. A connection without Application.Read.All is still indexed for users and groups.
+
+## 1.8.0
+
+- Undoing "Create a user" deletes the account it made, also when you created it outside a task.
+- Undoing "Change someone's groups" leaves alone a group membership that was already as asked before the task ran.
+- Needs an incentru release that reads declarative language 9.
+
+## 1.7.0
+
+- The task that turns a disabled account back on is offered on that account's page while it is disabled. Needs an incentru release that reads declarative language 8.
+
+## 1.6.0
+
+- A watch for routines: licence plans with seats nobody uses. Free and trial plans, which Microsoft hands out with thousands of seats, are left out.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.5.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a new password they must change when they next sign in, turn a switched-off account back on, and add someone to a group or remove them from one.
+- Joins the "Someone is leaving" task: turns off their account and, if you leave that step on, removes them from each of their groups. Both can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - incentru can now list your Entra ID users and groups, and each group's members, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.

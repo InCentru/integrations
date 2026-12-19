@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.0
+
+- Joins the ready-made reports with the posts published and the comments written in the period.
+- Count posts and comments in a period.
+
+## 1.6.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.5.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: change what someone can do, set a new password, publish or hide a page, remove spam sign-ups, and approve or mark as spam the comments waiting for approval.
+- Joins the "Someone is leaving" task: takes away their editing rights and, if you choose, removes their account and gives their posts to the person who takes over.
+- Joins the "Send an announcement" task: if you choose, writes the announcement as a draft post for you to review.
+- Changing a role, publishing a page and hiding a page can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - incentru can now list your WordPress pages, posts, comments, media, plugins and people on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.

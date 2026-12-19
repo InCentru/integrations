@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+
+- New action: list the workspace's people, with the users:read scope.
+- Find lists Slack's people, with their email address (with users:read.email), whether each is an admin, uses two-step sign-in or is deactivated, and the private channels the app is in (with groups:read). A connection without these scopes is still indexed for public channels.
+- Listing channels without the scope it needs says that the connection may not list them.
+
+## 1.5.0
+
+- "Post an announcement" is now a task incentru can run for you: pick the channel, write the message and an optional title, and incentru posts it after showing it to you and getting your OK.
+- Joins the "Send an announcement" task: incentru posts the message, with the title in bold on the first line, in the channel you give under "Channel for announcements" in the connection's advanced settings. Leave that empty to keep Slack out of announcements.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - Your AI can now schedule a message for later, list the messages it scheduled and cancel one.

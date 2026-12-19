@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.6.0
+
+- The ready-made reports list the best-selling products of the period next to the sales.
+
+## 1.5.0
+
+- Watches for routines: paid orders that haven't shipped in 2 days, new paid orders (with their total, for routines about big orders), and products that are sold out or running low.
+- The list of orders to ship says how many days each order has waited since it was paid.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.4.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: see what is running low, set the stock of a product after a delivery (with undo), and see the orders waiting to ship with a packing list, then, if you choose, mark them as shipped (the shop emails each customer).
+- Joins the "Refund an order" task: looks up the order, sends the money back through the payment provider and, if you choose, tells the customer in a note on the order. Leave the amount empty to refund everything that is left.
+- Joins the "Make a report" task with the shop's sales for the period.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.3.0
 
 - incentru can now list your WooCommerce customers, orders, products and coupons on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
