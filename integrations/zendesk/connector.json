@@ -2046,6 +2046,10 @@
             "after": {
               "type": "string",
               "description": "to continue a list, the next_after of the previous answer"
+            },
+            "staff_only": {
+              "type": "boolean",
+              "description": "only agents and admins, leaving out end users"
             }
           }
         },
@@ -2106,7 +2110,8 @@
         },
         "defaults": {
           "max": 100,
-          "after": null
+          "after": null,
+          "staff_only": false
         },
         "requests": [
           {
@@ -2115,7 +2120,8 @@
             "path": "'/users'",
             "query": {
               "page[size]": "page.size",
-              "page[after]": "page.index == 0 ? input.after : page.cursor"
+              "page[after]": "page.index == 0 ? input.after : page.cursor",
+              "role[]": "input.staff_only == true ? ['agent', 'admin'] : []"
             },
             "paginate": {
               "type": "cursor",
@@ -2885,7 +2891,11 @@
       "Opened": "Deschise",
       "Count tickets": "Numără tichetele",
       "Count the tickets": "Numără tichetele",
-      "Tickets and satisfaction": "Tichete și satisfacție"
+      "Tickets and satisfaction": "Tichete și satisfacție",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile",
+      "Bad ratings this week": "Evaluări proaste săptămâna aceasta",
+      "{count} customers rated {system} support badly in the last 7 days": "{count} clienți au evaluat prost asistența din {system} în ultimele 7 zile"
     }
   },
   "index": {
@@ -3017,6 +3027,36 @@
       },
       "says": "{count} tickets in {system} have waited over a day for an answer",
       "fix": "stale_tickets"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "staff_only": "true",
+          "max": "1000"
+        },
+        "items": "out.users.filter(u, !u.suspended && text(u.last_active) < day(now, -90) && text(u.created) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.email) != '' ? text(u.email) : text(u.name)})"
+      },
+      "says": "{count} accounts in {system} haven't been used for 90 days"
+    },
+    {
+      "key": "bad_ratings",
+      "title": "Bad ratings this week",
+      "topic": "unhappy_customers",
+      "read": {
+        "action": "satisfaction_ratings",
+        "input": {
+          "score": "'bad'",
+          "since": "day(now, -7)",
+          "max": "100"
+        },
+        "items": "out.ratings.map(r, {'id': text(r.rating_id), 'title': 'Ticket ' + text(r.ticket_id)})"
+      },
+      "says": "{count} customers rated {system} support badly in the last 7 days",
+      "fix": "unhappy_customers"
     }
   ]
 }
