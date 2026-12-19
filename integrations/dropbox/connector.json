@@ -92,9 +92,9 @@
       "You need to be an admin of a Dropbox Business team. Sign in at dropbox.com/developers/apps with your admin account.",
       "Click Create app. Choose Scoped access, then Full Dropbox, give the app a name such as Example Org incentru, and click Create app.",
       "On the Permissions tab, tick team_info.read, members.read, members.write, members.delete, team_data.member, sharing.read, sharing.write, files.metadata.read and account_info.read, then click Submit.",
-      "On the Settings tab, under Redirect URIs, add http://localhost:7437/signed-in and click Add.",
+      "On the Settings tab, under Redirect URIs, add http://localhost:7437/signed-in and click Add. Add http://127.0.0.1:7437/signed-in the same way, in case you open the Client at that address.",
       "Copy the App key from the Settings tab and paste it here. There is no need for the App secret.",
-      "Open the Client at http://localhost:7437 on this computer, then click Sign in with Dropbox and allow the app. Sign in as a team admin."
+      "Open the Client at http://localhost:7437 on this computer (or at http://127.0.0.1:7437 if you added that address), then click Sign in with Dropbox and allow the app. Sign in as a team admin."
     ],
     "problems": {
       "denied": {
@@ -525,7 +525,7 @@
     },
     "list_shared_links": {
       "title": "List shared links",
-      "description": "Lists the shared links of one member, or of every active member (up to max_members), with who made each, whether anyone with the link can open it (public) or only the team, and when it expires. incomplete lists members who have more links than one page shows; give such a member to see the rest with the cursor.",
+      "description": "Lists the shared links of one member, or of every active member (only the first max_members members of the team are read, 50 by default and at most 1000), with who made each, whether anyone with the link can open it (public) or only the team, and when it expires. incomplete lists members who have more links than one page shows; give such a member to see the rest with the cursor.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -547,7 +547,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000,
-            "description": "how many members to read when no member is given; 50 by default"
+            "description": "how many members to read when no member is given; 50 by default. Members beyond this number are left out, so raise it for a bigger team"
           },
           "cursor": {
             "type": "string",
@@ -684,7 +684,7 @@
     },
     "remove_shared_link": {
       "title": "Remove a shared link",
-      "description": "Removes a member's shared link, so the address stops working for everyone who has it. The file or folder itself stays where it is. list_shared_links gives the address.",
+      "description": "Removes a member's shared link, so the address stops working for everyone who has it. The file or folder itself stays where it is. list_shared_links gives the address. Always waits for the owner's approval.",
       "undo": false,
       "undo_note": "A removed link stays dead. Make a new link in Dropbox and share that.",
       "input_schema": {
@@ -772,7 +772,8 @@
           ]
         }
       ],
-      "output": "{'member': input.member, 'url': input.url, 'removed': true}"
+      "output": "{'member': input.member, 'url': input.url, 'removed': true}",
+      "always_approve": true
     },
     "find_files": {
       "title": "Find files by name",
@@ -896,7 +897,17 @@
           "headers": {
             "Dropbox-API-Select-User": "input.member.startsWith('dbmid:') ? input.member : r.who.body.members_info[0].profile.team_member_id"
           },
-          "json": "{'query': input.query, 'options': compact({'path': input.folder, 'max_results': input.max, 'filename_only': true, 'file_status': 'active'})}"
+          "json": "{'query': input.query, 'options': compact({'path': input.folder, 'max_results': input.max, 'filename_only': true, 'file_status': 'active'})}",
+          "ok_status": [
+            409
+          ],
+          "after": [
+            {
+              "if": "r.search.status == 409",
+              "code": "not_found",
+              "error": "'Dropbox could not search ' + input.member + ' for ' + input.query + (present(input.folder) ? ' in ' + input.folder : '') + ': ' + text(get(r.search.body, 'error_summary', 'the folder was not found')) + '. Check the folder name.'"
+            }
+          ]
         }
       ],
       "output": "cel.bind(ms, r.search.body.matches.map(m, m.metadata.metadata), {'files': ms.map(f, compact({'file_name': f.name, 'path': get(f, 'path_display'), 'kind': f['.tag'], 'size': get(f, 'size'), 'modified': get(f, 'server_modified'), 'id': get(f, 'id')})), 'more': r.search.body.has_more, 'count': size(ms)})"
@@ -1318,9 +1329,9 @@
       "You need to be an admin of a Dropbox Business team. Sign in at dropbox.com/developers/apps with your admin account.": "Trebuie să fii administrator al unei echipe Dropbox Business. Conectează-te la dropbox.com/developers/apps cu contul de administrator.",
       "Click Create app. Choose Scoped access, then Full Dropbox, give the app a name such as Example Org incentru, and click Create app.": "Apasă Create app. Alege Scoped access, apoi Full Dropbox, dă aplicației un nume, de exemplu Example Org incentru, și apasă Create app.",
       "On the Permissions tab, tick team_info.read, members.read, members.write, members.delete, team_data.member, sharing.read, sharing.write, files.metadata.read and account_info.read, then click Submit.": "În fila Permissions, bifează team_info.read, members.read, members.write, members.delete, team_data.member, sharing.read, sharing.write, files.metadata.read și account_info.read, apoi apasă Submit.",
-      "On the Settings tab, under Redirect URIs, add http://localhost:7437/signed-in and click Add.": "În fila Settings, la Redirect URIs, adaugă http://localhost:7437/signed-in și apasă Add.",
+      "On the Settings tab, under Redirect URIs, add http://localhost:7437/signed-in and click Add. Add http://127.0.0.1:7437/signed-in the same way, in case you open the Client at that address.": "În fila Settings, la Redirect URIs, adaugă http://localhost:7437/signed-in și apasă Add. Adaugă la fel și http://127.0.0.1:7437/signed-in, în caz că deschizi Client la acea adresă.",
       "Copy the App key from the Settings tab and paste it here. There is no need for the App secret.": "Copiază App key din fila Settings și lipește-o aici. App secret nu este necesar.",
-      "Open the Client at http://localhost:7437 on this computer, then click Sign in with Dropbox and allow the app. Sign in as a team admin.": "Deschide Client la http://localhost:7437 pe acest calculator, apoi apasă Sign in with Dropbox și permite aplicația. Conectează-te ca administrator al echipei.",
+      "Open the Client at http://localhost:7437 on this computer (or at http://127.0.0.1:7437 if you added that address), then click Sign in with Dropbox and allow the app. Sign in as a team admin.": "Deschide Client la http://localhost:7437 pe acest calculator (sau la http://127.0.0.1:7437, dacă ai adăugat acea adresă), apoi apasă Sign in with Dropbox și permite aplicația. Conectează-te ca administrator al echipei.",
       "Dropbox did not accept the sign-in, or the app may not do this.": "Dropbox nu a acceptat conectarea sau aplicația nu are voie să facă asta.",
       "Click Sign in with Dropbox again and sign in as a team admin. Then check on the app's Permissions tab in the Dropbox App Console that every permission listed in the setup steps is ticked and submitted, and sign in again after you add one.": "Apasă din nou Sign in with Dropbox și conectează-te ca administrator al echipei. Apoi verifică în fila Permissions a aplicației din Dropbox App Console că toate permisiunile din pașii de configurare sunt bifate și trimise, și conectează-te din nou după ce adaugi una.",
       "Dropbox did not answer as expected.": "Dropbox nu a răspuns cum trebuia.",
