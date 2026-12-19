@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.0
+
+- Find lists the apps in Okta, with their status and sign-on mode, when the connection may read apps (okta.apps.read for an app). A connection that may not is still indexed for people and groups.
+
+## 1.8.0
+
+- Undoing "Create a user" deletes the account it made, also when you created it outside a task.
+- "Add a group member" does nothing when the person already is a member, and then has nothing to undo. Undoing "Change someone's groups" leaves alone a group membership that was already as asked before the task ran.
+- Needs an incentru release that reads declarative language 9.
+
+## 1.7.0
+
+- The task that turns a suspended account back on is offered on that account's page while it is suspended. A locked-out account no longer counts as turned off. Needs an incentru release that reads declarative language 8.
+
+## 1.6.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a new password for someone, let a suspended person back in, and add someone to a group or remove them from one.
+- Joins the "Someone is leaving" task: suspends their account, signs them out everywhere and removes them from each of their groups (you can turn either step off). Suspending and the group changes can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.5.0
 
 - New actions to sign someone out everywhere, list failed sign-ins, list apps, see an app and who has it, list a person's apps, and give or take away someone's app access.

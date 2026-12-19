@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Joins the "Send an announcement" task: incentru posts the message in the webhook's channel, with the title in bold on the first line, after showing you the message and getting your OK.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - With a bot token in the connection, lists the server's channels, finds channels where nobody has written for a while, reads one channel, changes a channel's topic and lists the members with their roles. Posting messages still needs only the webhook address.

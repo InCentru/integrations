@@ -12,7 +12,7 @@ What it can't do: WordPress's REST API has no way to install updates, make backu
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -58,6 +58,7 @@ Key `wordpress`, declarative module, version 1.4.0, published by incentru. Capab
 | `reset_password` (Set a new password) | changes | Gives a person's account a new password. Their old password stops working; application passwords keep working. |
 | `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live by itself at a date and time, in the site's time zone. One already published goes offline until then; a date in the past publishes it now. |
 | `set_plugin_status` (Turn a plugin on or off) | changes | Turns an installed plugin on (active) or off (inactive). Turning one off keeps its settings. |
+| `site_activity` (Count posts and comments) | reads | Counts the posts published and the approved comments written in a period, by the site's time. |
 | `site_health` (Check the site's health) | reads | Runs WordPress's site health checks (automatic updates, HTTPS, reaching WordPress.org, page cache and more) and gives each result: good, recommended or critical. |
 | `spam_comment` (Mark a comment as spam) | changes | Marks a comment as spam, which takes it off the site and helps spot similar ones. |
 | `update_post` (Change a post or page) | changes | Changes the title, text, summary or status of a post or page; what is not given stays as it is. Status publish puts it on the site. |
@@ -67,7 +68,7 @@ Key `wordpress`, declarative module, version 1.4.0, published by incentru. Capab
 - personal: `author_email`, `author_ip`, `author_name`, `email`, `name`
 - identifier: `reassigned_to`, `user_id`, `username`
 - text: `comment_text`, `content`, `excerpt`, `note`, `title`
-- organisational: `attached_to`, `changed`, `comment_id`, `count`, `created`, `critical`, `date_gmt`, `date`, `deleted`, `file_url`, `found`, `good`, `label`, `link`, `made_by`, `media_id`, `mime_type`, `modified_gmt`, `modified`, `more`, `next_page`, `ok`, `permanently`, `plugin_title`, `plugin`, `post_id`, `recommended`, `registered`, `removed`, `requires_php`, `requires_wp`, `roles`, `scheduled`, `size_mb`, `status`, `test`, `theme_title`, `theme`, `type`, `updated`, `version`
+- organisational: `attached_to`, `changed`, `comment_id`, `comments`, `count`, `created`, `critical`, `date_gmt`, `date`, `deleted`, `file_url`, `found`, `good`, `label`, `link`, `made_by`, `media_id`, `mime_type`, `modified_gmt`, `modified`, `more`, `next_page`, `ok`, `permanently`, `plugin_title`, `plugin`, `post_id`, `posts`, `recommended`, `registered`, `removed`, `requires_php`, `requires_wp`, `roles`, `scheduled`, `size_mb`, `status`, `test`, `theme_title`, `theme`, `type`, `updated`, `version`
 - `author_email` hides behind a `email` placeholder
 - `author_ip` hides behind a `value` placeholder
 - `author_name` hides behind a `name` placeholder

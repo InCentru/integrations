@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 7,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.",
@@ -38,6 +38,14 @@
         "group": "simple",
         "help": "The part after the colon in your Matrix IDs. It lets actions accept a short user name such as ada instead of @ada:example.org.",
         "placeholder": "example.org"
+      },
+      {
+        "key": "announcement_channel",
+        "label": "Room for announcements",
+        "type": "string",
+        "group": "advanced",
+        "help": "The room the \"Send an announcement\" task posts in: its ID, such as !abc123:example.org, or its address, such as #general:example.org. Invite the incentru user to that room first. Leave it empty to leave Matrix out of announcements.",
+        "placeholder": "#general:example.org"
       },
       {
         "key": "timeout_s",
@@ -822,7 +830,26 @@
       "key": "quiet_rooms",
       "title": "Find rooms nobody uses",
       "request": "In {system}, list the rooms nobody has written in for three months, with how many members each has.",
-      "actions": ["quiet_rooms"]
+      "actions": [
+        "quiet_rooms"
+      ]
+    },
+    {
+      "key": "announcement",
+      "title": "Post it in the Matrix room",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "send_message",
+          "when": "has(conn.announcement_channel) && conn.announcement_channel != ''",
+          "input": {
+            "room": "conn.announcement_channel",
+            "message": "present(input.title) ? input.title + '\\n\\n' + input.message : input.message"
+          }
+        }
+      ]
     }
   ],
   "index": {
@@ -852,6 +879,8 @@
   },
   "translations": {
     "ro": {
+      "New admins": "Administratori noi",
+      "{count} people were made admins in {system}": "{count} persoane au primit drepturi de administrator în {system}",
       "Homeserver address": "Adresa homeserver-ului",
       "The address of your Matrix homeserver, as clients connect to it.": "Adresa homeserver-ului tău Matrix, așa cum se conectează clienții la el.",
       "https://matrix.example.org": "https://matrix.example.org",
@@ -907,7 +936,26 @@
       "Topic": "Subiect",
       "Run it again with the earlier topic to undo it.": "Ca să anulezi, rulează din nou acțiunea cu subiectul de dinainte.",
       "Find rooms nobody uses": "Găsește camerele nefolosite",
-      "In {system}, list the rooms nobody has written in for three months, with how many members each has.": "În {system}, listează camerele în care nu a mai scris nimeni de trei luni, cu numărul de membri al fiecăreia."
+      "In {system}, list the rooms nobody has written in for three months, with how many members each has.": "În {system}, listează camerele în care nu a mai scris nimeni de trei luni, cu numărul de membri al fiecăreia.",
+      "Room for announcements": "Cameră pentru anunțuri",
+      "The room the \"Send an announcement\" task posts in: its ID, such as !abc123:example.org, or its address, such as #general:example.org. Invite the incentru user to that room first. Leave it empty to leave Matrix out of announcements.": "Camera în care postează sarcina \"Trimite un anunț\": ID-ul ei, de exemplu !abc123:example.org, sau adresa ei, de exemplu #general:example.org. Invită mai întâi utilizatorul incentru în acea cameră. Lasă gol ca Matrix să nu primească anunțurile.",
+      "#general:example.org": "#general:example.org",
+      "Post it in the Matrix room": "Postează-l în camera Matrix",
+      "Post the announcement": "Postează anunțul"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {
+        "kind": "person",
+        "changes": [
+          "admin_given"
+        ]
+      },
+      "says": "{count} people were made admins in {system}"
+    }
+  ]
 }
