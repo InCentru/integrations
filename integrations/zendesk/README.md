@@ -10,7 +10,7 @@ Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 

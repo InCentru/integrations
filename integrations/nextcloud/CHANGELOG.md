@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- A watch for routines: accounts nobody has used for 90 days.
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.7.0
 
 - A watch for routines: people who have used nearly all their storage.

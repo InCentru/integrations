@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- Watches for routines: accounts nobody has used for 90 days, software licences that expire within 30 days, and warranties that end within 30 days.
+- "List users" gives when each person last signed in.
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.8.0
 
 - Find lists software licences, with their seats, free seats, expiry, category and manufacturer, when the user may view licences. A user without that permission is still indexed for assets and people.

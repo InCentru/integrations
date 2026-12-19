@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.3.0
 
 - Watches for routines: mailboxes and OneDrive spaces that are nearly full.

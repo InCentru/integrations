@@ -10,7 +10,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.9.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.10.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -61,7 +61,7 @@ Key `okta`, declarative module, version 1.9.0, published by incentru. Capabiliti
 
 **Privacy defaults** on this connector's connections
 
-- personal: `city`, `country`, `email`, `firstname`, `ip`, `lastname`, `name`, `user`, `users`
+- personal: `city`, `country`, `email`, `firstname`, `ip`, `lastlogin`, `lastname`, `name`, `user`, `users`
 - identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`
 - text: `client`, `group`, `groups`, `reason`
 - organisational: `activated`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `sign_on`, `signed_out`, `suspended`, `time`

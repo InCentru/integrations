@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.8.0
 
 - Find shows when users, incidents and articles were created and last changed.

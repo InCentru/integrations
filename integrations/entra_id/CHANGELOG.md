@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0
+
+- A watch for routines: app secrets and certificates that stop working within 30 days.
+- List the secrets and certificates of the app registrations, with when each one ends. This needs the Application.Read.All application permission; without it the action says so.
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.9.0
 
 - New action: list the enterprise apps in the tenant. It needs the Application.Read.All application permission, which is optional.

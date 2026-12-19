@@ -12,7 +12,7 @@ Security alerts are not covered: GitLab reports vulnerabilities only in its Ulti
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -46,11 +46,12 @@ Key `gitlab`, declarative module, version 1.7.0, published by incentru. Capabili
 | `find_user` (Find a user) | reads | Finds users by exact username or by a search text. |
 | `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected, who can push to it and merge into it, and whether force pushes are allowed. by_wildcard means a rule for several branches, such as release/*, protects it; that rule's settings are not shown. |
 | `get_project` (Get a project) | reads | Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has. |
+| `list_access_tokens` (List personal access tokens) | reads | Lists the active personal access tokens, the ones that stop working soonest first. An administrator's token sees everyone's tokens, any other token only its own. With expires_before it lists only those that expire on or before that day. It reads at most 10000 tokens. |
 | `list_all_merge_requests` (List merge requests in every project) | reads | Lists the merge requests, open, merged and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 merge requests of each project. |
 | `list_group_members` (List group members) | reads | Lists the members of a group, with their access level, a page at a time. |
 | `list_groups` (List groups) | reads | Lists the groups the access token's account is a member of, a page at a time. |
 | `list_issues` (List issues) | reads | Lists the issues, open and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 issues of each project. |
-| `list_merge_requests` (List open merge requests) | reads | Lists the open merge requests of one project, or of a group with its subgroups, the ones untouched for longest first. Give either project_id or group_id. With not_updated_since it lists only those last changed before that day (UTC). For a group, archived projects are left out. |
+| `list_merge_requests` (List open merge requests) | reads | Lists the open merge requests of one project, of a group with its subgroups, or, with neither, of the 50 projects of the account that were active most recently; the ones untouched for longest first. With not_updated_since it lists only those last changed before that day (UTC). Archived projects are left out for a group and for the account's projects. Without a project or group, more says that projects or merge requests were left out. |
 | `list_projects` (List projects) | reads | Lists the projects the access token's account is a member of, a page at a time. |
 | `list_releases` (List releases) | reads | Lists the releases of a project, newest first, a page at a time. upcoming means the release date is still ahead. |
 | `list_users` (List users) | reads | Lists the users who belong to the groups the access token's account is a member of, each once. It reads at most 1000 groups and 10000 members of each group. |
@@ -66,7 +67,7 @@ Key `gitlab`, declarative module, version 1.7.0, published by incentru. Capabili
 - personal: `name`
 - identifier: `assignees`, `author`, `branch`, `default_branch`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `pipeline_id`, `project_id`, `project`, `reference`, `tag`, `url`, `user_id`, `username`
 - text: `error`, `group`, `title`
-- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `checked`, `created`, `draft`, `failed`, `force_pushes_allowed`, `found`, `labels`, `more`, `pipelines`, `protected`, `released`, `removed`, `rule_removed`, `source`, `stars`, `state`, `target_branch`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
+- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `checked`, `count`, `created`, `draft`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `more`, `pipelines`, `protected`, `released`, `removed`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `target_branch`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

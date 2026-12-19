@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0
+
+- Watches for routines: accounts nobody has used for 90 days, and people who have used over 90% of their storage.
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.11.0
 
 - Find lists the shared drives, with whether people outside the organisation may be members, whether only members may open their files and whether readers may copy and download, when the drive scope is delegated. A connection without it is still indexed for people and groups.

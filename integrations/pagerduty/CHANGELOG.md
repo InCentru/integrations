@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.5.0
 
 - Find lists the incidents that are triggered or acknowledged, with their urgency, priority, service and who they are assigned to, and the services with their status, when the connection has an API access key. A resolved incident leaves the list.
