@@ -277,6 +277,106 @@
       ],
       "output": "cel.bind(us, uniqueBy(r.members.map(t, t.items).flatten(), 'id'), {'users': us.map(x, {'id': get(x, 'id'), 'username': get(x, 'username'), 'name': get(x, 'name'), 'state': get(x, 'state')}), 'count': size(us)})"
     },
+    "list_access_tokens": {
+      "title": "List personal access tokens",
+      "description": "Lists the active personal access tokens, the ones that stop working soonest first. An administrator's token sees everyone's tokens, any other token only its own. With expires_before it lists only those that expire on or before that day. It reads at most 10000 tokens.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "expires_before": {
+            "type": "string",
+            "description": "only tokens that expire on or before this day, such as 2027-01-31"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tokens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string"
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "expires": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "last_used": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "user_id": "identifier",
+        "scopes": "organisational",
+        "created": "organisational",
+        "expires": "organisational",
+        "last_used": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "expires_before": null
+      },
+      "checks": [
+        {
+          "if": "present(input.expires_before) && !text(input.expires_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give expires_before as year-month-day, such as 2027-01-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/personal_access_tokens'",
+          "query": {
+            "state": "'active'",
+            "expires_before": "present(input.expires_before) ? dyn(input.expires_before) : null",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(ts, r.list.items.sortBy(x, text(get(x, 'expires_at')) == '' ? '9999' : text(get(x, 'expires_at'))), {'tokens': ts.map(x, {'id': text(get(x, 'id', '')), 'name': get(x, 'name'), 'user_id': text(get(x, 'user_id', '')), 'scopes': get(x, 'scopes', []), 'created': get(x, 'created_at'), 'expires': get(x, 'expires_at'), 'last_used': get(x, 'last_used_at')}), 'count': size(ts)})"
+    },
     "list_groups": {
       "title": "List groups",
       "description": "Lists the groups the access token's account is a member of, a page at a time.",
@@ -774,7 +874,7 @@
     },
     "list_merge_requests": {
       "title": "List open merge requests",
-      "description": "Lists the open merge requests of one project, or of a group with its subgroups, the ones untouched for longest first. Give either project_id or group_id. With not_updated_since it lists only those last changed before that day (UTC). For a group, archived projects are left out.",
+      "description": "Lists the open merge requests of one project, of a group with its subgroups, or, with neither, of the 50 projects of the account that were active most recently; the ones untouched for longest first. With not_updated_since it lists only those last changed before that day (UTC). Archived projects are left out for a group and for the account's projects. Without a project or group, more says that projects or merge requests were left out.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -815,7 +915,10 @@
             }
           },
           "next_page": {"type": "integer"},
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "more": {
+            "type": "boolean"
+          }
         }
       },
       "classes": {
@@ -828,13 +931,14 @@
         "title": "text",
         "draft": "organisational",
         "created": "organisational",
-        "updated": "organisational"
+        "updated": "organisational",
+        "more": "organisational"
       },
       "defaults": {"project_id": null, "group_id": null, "not_updated_since": null, "page": 1},
       "checks": [
         {
-          "if": "present(input.project_id) == present(input.group_id)",
-          "error": "'Give either project_id or group_id.'"
+          "if": "present(input.project_id) && present(input.group_id)",
+          "error": "'Give project_id or group_id, not both.'"
         },
         {
           "if": "present(input.not_updated_since) && !text(input.not_updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
@@ -854,10 +958,42 @@
             "non_archived": "present(input.group_id) ? dyn('true') : null",
             "per_page": "100",
             "page": "int(input.page)"
+          },
+          "when": "present(input.project_id) || present(input.group_id)"
+        },
+        {
+          "name": "projects",
+          "when": "!present(input.project_id) && !present(input.group_id)",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "'true'",
+            "archived": "'false'",
+            "order_by": "'last_activity_at'",
+            "sort": "'desc'",
+            "per_page": "50"
           }
+        },
+        {
+          "name": "each",
+          "when": "'projects' in r",
+          "for_each": "'projects' in r ? objects(r.projects.body).filter(x, get(x, 'merge_requests_access_level') != 'disabled').map(x, {'id': text(get(x, 'id'))}) : []",
+          "max_items": 50,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/projects/' + seg(item.id) + '/merge_requests'",
+          "query": {
+            "state": "'opened'",
+            "order_by": "'updated_at'",
+            "sort": "'asc'",
+            "updated_before": "present(input.not_updated_since) ? dyn(input.not_updated_since + 'T00:00:00Z') : null",
+            "per_page": "100"
+          },
+          "ok_if": "true",
+          "optional": true
         }
       ],
-      "output": "cel.bind(xs, objects(r.list.body), {'merge_requests': xs.map(x, {'reference': get(x, 'references.full'), 'iid': get(x, 'iid'), 'project_id': get(x, 'project_id'), 'title': get(x, 'title'), 'url': get(x, 'web_url'), 'author': get(x, 'author.username'), 'draft': get(x, 'draft', false), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'next_page': size(xs) >= 100 ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, 'list' in r ? objects(r.list.body) : r.each.filter(x, x.status >= 200 && x.status < 300).map(x, objects(x.body)).flatten().sortBy(x, text(get(x, 'updated_at'))), {'merge_requests': xs.map(x, {'reference': get(x, 'references.full'), 'iid': get(x, 'iid'), 'project_id': get(x, 'project_id'), 'title': get(x, 'title'), 'url': get(x, 'web_url'), 'author': get(x, 'author.username'), 'draft': get(x, 'draft', false), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'next_page': 'list' in r && size(xs) >= 100 ? dyn(int(input.page) + 1) : null, 'more': 'projects' in r && (linkNext(r.projects, 'page') != null || r.each.exists(x, !(x.status >= 200 && x.status < 300) || size(objects(x.body)) >= 100)), 'count': size(xs)})"
     },
     "failed_pipelines": {
       "title": "List failed pipelines",
@@ -1968,7 +2104,57 @@
       "List merge requests in every project": "Listează merge requesturile din toate proiectele",
       "Merge requests": "Merge requesturi",
       "Draft": "Ciornă",
-      "Target branch": "Ramura țintă"
+      "Target branch": "Ramura țintă",
+      "List personal access tokens": "Listează tokenurile de acces personale",
+      "Access tokens running out": "Tokenuri de acces care expiră",
+      "{count} access tokens in {system} stop working within 30 days": "{count} tokenuri de acces din {system} nu vor mai funcționa în următoarele 30 de zile",
+      "Failing pipelines": "Pipeline-uri eșuate",
+      "{count} pipelines failed in {system} since yesterday": "{count} pipeline-uri au eșuat în {system} de ieri încoace",
+      "Merge requests untouched for a month": "Merge request-uri neatinse de o lună",
+      "{count} merge requests in {system} haven't changed for a month": "{count} merge request-uri din {system} nu s-au schimbat de o lună"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "tokens_expiring",
+      "title": "Access tokens running out",
+      "topic": "sign_in_expiring",
+      "read": {
+        "action": "list_access_tokens",
+        "input": {
+          "expires_before": "day(now, 30)"
+        },
+        "items": "out.tokens.filter(t, text(t.expires) >= day(now)).map(t, {'id': text(t.id), 'title': text(t.name)})"
+      },
+      "says": "{count} access tokens in {system} stop working within 30 days"
+    },
+    {
+      "key": "failed_pipelines",
+      "title": "Failing pipelines",
+      "topic": "runs_failing",
+      "read": {
+        "action": "failed_pipelines",
+        "input": {
+          "since": "day(now, -1)"
+        },
+        "items": "out.pipelines.map(p, {'id': text(p.project) + '/' + text(p.pipeline_id), 'title': text(p.project) + ': ' + text(p.branch)})"
+      },
+      "says": "{count} pipelines failed in {system} since yesterday",
+      "fix": "failed_pipelines"
+    },
+    {
+      "key": "old_merge_requests",
+      "title": "Merge requests untouched for a month",
+      "topic": "stale_changes",
+      "read": {
+        "action": "list_merge_requests",
+        "input": {
+          "not_updated_since": "day(now, -30)"
+        },
+        "items": "out.merge_requests.map(m, {'id': text(m.reference), 'title': text(m.title)})"
+      },
+      "says": "{count} merge requests in {system} haven't changed for a month",
+      "fix": "old_merge_requests"
+    }
+  ]
 }
