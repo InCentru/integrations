@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 6,
+  "language": 7,
   "key": "freshdesk",
   "name": "Freshdesk",
   "version": "1.7.0",
@@ -2168,7 +2168,7 @@
       "Find the resolved tickets": "Găsește tichetele rezolvate",
       "Resolved tickets": "Tichete rezolvate",
       "Close them": "Închide-le",
-      "Tickets past their due date": "Tichete care au depășit termenul",
+      "Tickets past their due date": "Tichete cu termenul depășit",
       "List the open and pending tickets that should be resolved by a day, with who has them.": "Listează tichetele deschise și în așteptare care trebuie rezolvate până la o zi, cu cine le are.",
       "Due on or before": "Termen până la",
       "Give today's date to see the tickets that are late or due today.": "Scrie data de azi ca să vezi tichetele întârziate sau cu termen azi.",
@@ -2190,7 +2190,10 @@
       "Opened": "Deschise",
       "Count the tickets": "Numără tichetele",
       "Count tickets": "Numără tichetele",
-      "Tickets and satisfaction": "Tichete și satisfacție"
+      "Tickets and satisfaction": "Tichete și satisfacție",
+      "Bad ratings this week": "Evaluări proaste săptămâna aceasta",
+      "{count} customers rated {system} support badly in the last 7 days": "{count} clienți au evaluat prost asistența din {system} în ultimele 7 zile",
+      "{count} tickets in {system} are past their due date": "{count} tichete din {system} și-au depășit termenul"
     }
   },
   "index": {
@@ -2274,5 +2277,37 @@
         }
       }
     ]
-  }
+  },
+  "watches": [
+    {
+      "key": "tickets_overdue",
+      "title": "Tickets past their due date",
+      "topic": "tickets_waiting",
+      "read": {
+        "action": "overdue_tickets",
+        "input": {
+          "before": "day(now)",
+          "max": "300"
+        },
+        "items": "out.tickets.filter(t, text(t.due_by) != '' && text(t.due_by) < now).map(t, {'id': text(t.ticket_id), 'title': text(t.subject) != '' ? text(t.subject) : 'Ticket ' + text(t.ticket_id)})"
+      },
+      "says": "{count} tickets in {system} are past their due date",
+      "fix": "overdue"
+    },
+    {
+      "key": "bad_ratings",
+      "title": "Bad ratings this week",
+      "topic": "unhappy_customers",
+      "read": {
+        "action": "satisfaction_ratings",
+        "input": {
+          "since": "day(now, -7)",
+          "max": "1000"
+        },
+        "items": "out.ratings.filter(r, text(r.rating).endsWith('unhappy')).map(r, {'id': text(r.rating_id), 'title': 'Ticket ' + text(r.ticket_id)})"
+      },
+      "says": "{count} customers rated {system} support badly in the last 7 days",
+      "fix": "satisfaction"
+    }
+  ]
 }
