@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0
+
+- New action: list a team's members.
+- "List people" also says when each person was last active.
+- Find lists Grafana's people, with their role, whether each is an admin or disabled and when they were last active, and the teams with their members.
+
+## 1.5.0
+
+- A watch for routines: alerts that are firing.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.4.0
 
 - Lists the alerts of Grafana's alert rules that fire now, silences one until a time (only its notifications stop) and removes a silence. Lists silences.

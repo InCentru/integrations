@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 8,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.4.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -1349,6 +1349,144 @@
         "rows": "[{'field': 'Release', 'before': '', 'after': 'published'}] + (present(input.ref) ? [{'field': 'Made from', 'before': '', 'after': text(input.ref)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
       },
       "undo_note": "Delete the release in GitLab to undo it. People who follow the project's releases may have been notified, and its tag stays until you delete it too."
+    },
+    "list_all_merge_requests": {
+      "title": "List merge requests in every project",
+      "description": "Lists the merge requests, open, merged and closed, in the projects the access token's account is a member of. It reads at most 1000 projects and 10000 merge requests of each project.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "description": "only merge requests updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "merge_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "iid": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "project_id": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "url": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "assignees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "draft": {
+                  "type": "boolean"
+                },
+                "target_branch": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "iid": "identifier",
+        "title": "text",
+        "reference": "identifier",
+        "state": "organisational",
+        "project_id": "identifier",
+        "labels": "organisational",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational",
+        "draft": "organisational",
+        "target_branch": "organisational"
+      },
+      "defaults": {
+        "since": null
+      },
+      "requests": [
+        {
+          "name": "projects",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "true",
+            "simple": "true",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "mrs",
+          "for_each": "r.projects.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/projects/' + seg(text(item.id)) + '/merge_requests'",
+          "query": {
+            "state": "'all'",
+            "updated_after": "input.since",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(xs, r.mrs.map(t, t.items).flatten(), {'merge_requests': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'draft': get(x, 'draft', false), 'target_branch': get(x, 'target_branch'), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs)})"
     }
   },
   "checks": [
@@ -1384,6 +1522,70 @@
       "actions": [
         "find_user",
         "add_to_group"
+      ],
+      "description": "Give a person access to a group and its projects, with the role you choose.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to add",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group",
+          "help": "Its path, as in the group's address, such as example-org/team.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "role",
+          "label": "Role",
+          "type": "choice",
+          "default": "developer",
+          "options": [
+            {
+              "value": "guest",
+              "label": "Guest: can see the projects and open issues"
+            },
+            {
+              "value": "reporter",
+              "label": "Reporter: can also see the code and manage issues"
+            },
+            {
+              "value": "developer",
+              "label": "Developer: can also push code and open merge requests"
+            },
+            {
+              "value": "maintainer",
+              "label": "Maintainer: can also merge to protected branches and change settings"
+            },
+            {
+              "value": "owner",
+              "label": "Owner: can do everything, including delete the group"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "add_to_group",
+          "input": {
+            "group_id": "input.group",
+            "user_id": "input.person.id",
+            "access_level": "input.role"
+          },
+          "undo": {
+            "action": "remove_from_group",
+            "input": {
+              "group_id": "input.group_id",
+              "user_id": "input.user_id"
+            }
+          }
+        }
       ]
     },
     {
@@ -1399,13 +1601,138 @@
       "key": "old_merge_requests",
       "title": "Find forgotten merge requests",
       "request": "In {system}, list the open merge requests of the example-org group nobody has touched in the last month, with their project and author. Suggest what to do with each.",
-      "actions": ["list_merge_requests"]
+      "actions": [
+        "list_merge_requests"
+      ]
     },
     {
       "key": "failed_pipelines",
       "title": "See what failed in the builds",
       "request": "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.",
-      "actions": ["failed_pipelines"]
+      "actions": [
+        "failed_pipelines"
+      ]
+    },
+    {
+      "key": "remove_from_group",
+      "title": "Take someone out of a group",
+      "description": "Remove a person from a group, so they lose its access. Adding them back needs their role again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to take out",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group",
+          "help": "Its path, as in the group's address, such as example-org/team.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "remove",
+          "title": "Take them out of the group",
+          "action": "remove_from_group",
+          "input": {
+            "group_id": "input.group",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let someone sign in again",
+      "fits": ["off"],
+      "description": "Unblock an account, so the person can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "unblock",
+          "title": "Unblock the account",
+          "action": "unblock_user",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "block_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Block their account and take them out of groups",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "groups",
+          "title": "Find their groups",
+          "action": "list_groups",
+          "when": "input.person.found",
+          "input": {
+            "limit": "100"
+          },
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups.filter(g, text(g.id) in input.person.groups)",
+            "columns": [
+              {
+                "label": "Group",
+                "value": "row.path"
+              },
+              {
+                "label": "Visibility",
+                "value": "row.visibility"
+              }
+            ]
+          }
+        },
+        {
+          "key": "block",
+          "title": "Block their account",
+          "action": "block_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "unblock_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each group (no undo)",
+          "action": "remove_from_group",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "group_id": "item",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
     }
   ],
   "index": {
@@ -1472,6 +1799,55 @@
         "facts": [
           {"label": "Visibility", "value": "row.visibility"},
           {"label": "Archived", "value": "row.archived ? 'yes' : 'no'"}
+        ]
+      },
+      {
+        "kind": "issue",
+        "label": "Merge requests",
+        "action": "list_all_merge_requests",
+        "rows": "out.merge_requests",
+        "since": {
+          "input": "since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.reference) ? row.reference + ': ' + row.title : row.title",
+          "state": "row.state",
+          "open": "row.state == 'opened'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Project",
+            "value": "present(row.reference) ? row.reference.split('!')[0] : text(row.project_id)"
+          },
+          {
+            "label": "Labels",
+            "value": "row.labels.join(', ')"
+          },
+          {
+            "label": "Draft",
+            "value": "row.draft ? 'yes' : 'no'"
+          },
+          {
+            "label": "Target branch",
+            "value": "row.target_branch"
+          }
+        ],
+        "links": [
+          {
+            "label": "Author",
+            "kind": "person",
+            "value": "row.author"
+          },
+          {
+            "label": "Assignees",
+            "kind": "person",
+            "value": "row.assignees"
+          }
         ]
       }
     ]
@@ -1564,7 +1940,35 @@
       "Find forgotten merge requests": "Găsește merge requesturile uitate",
       "In {system}, list the open merge requests of the example-org group nobody has touched in the last month, with their project and author. Suggest what to do with each.": "În {system}, listează merge requesturile deschise din grupul example-org pe care nu le-a mai atins nimeni în ultima lună, cu proiectul și autorul lor. Sugerează ce să facem cu fiecare.",
       "See what failed in the builds": "Vezi ce a eșuat la build-uri",
-      "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.": "În {system}, listează pipeline-urile care au eșuat în ultima săptămână, grupate pe proiect, și arată ramurile care eșuează mereu."
+      "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.": "În {system}, listează pipeline-urile care au eșuat în ultima săptămână, grupate pe proiect, și arată ramurile care eșuează mereu.",
+      "Give a person access to a group and its projects, with the role you choose.": "Dă unei persoane acces la un grup și la proiectele lui, cu rolul pe care îl alegi.",
+      "Who to add": "Pe cine adaugi",
+      "Group": "Grup",
+      "Its path, as in the group's address, such as example-org/team.": "Calea lui, ca în adresa grupului, de exemplu example-org/team.",
+      "Role": "Rol",
+      "Guest: can see the projects and open issues": "Guest: poate vedea proiectele și deschide probleme",
+      "Reporter: can also see the code and manage issues": "Reporter: poate vedea și codul și gestiona problemele",
+      "Developer: can also push code and open merge requests": "Developer: poate și trimite cod și deschide merge requesturi",
+      "Maintainer: can also merge to protected branches and change settings": "Maintainer: poate și îmbina în ramurile protejate și schimba setările",
+      "Owner: can do everything, including delete the group": "Owner: poate face orice, inclusiv să șteargă grupul",
+      "Add them to the group": "Adaugă persoana în grup",
+      "Take someone out of a group": "Scoate pe cineva dintr-un grup",
+      "Remove a person from a group, so they lose its access. Adding them back needs their role again.": "Scoate o persoană dintr-un grup, ca să piardă accesul lui. Ca s-o adaugi înapoi, trebuie să-i alegi din nou rolul.",
+      "Who to take out": "Pe cine scoți",
+      "Take them out of the group": "Scoate persoana din grup",
+      "Let someone sign in again": "Permite cuiva să se conecteze din nou",
+      "Unblock an account, so the person can sign in again.": "Deblochează un cont, ca persoana să se poată conecta din nou.",
+      "Whose account": "Contul cui",
+      "Unblock the account": "Deblochează contul",
+      "Block their account and take them out of groups": "Blochează contul și scoate persoana din grupuri",
+      "Find their groups": "Găsește grupurile persoanei",
+      "Their groups": "Grupurile persoanei",
+      "Block their account": "Blochează contul",
+      "Take them out of each group (no undo)": "Scoate persoana din fiecare grup (fără anulare)",
+      "List merge requests in every project": "Listează merge requesturile din toate proiectele",
+      "Merge requests": "Merge requesturi",
+      "Draft": "Ciornă",
+      "Target branch": "Ramura țintă"
     }
   }
 }

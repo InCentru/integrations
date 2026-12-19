@@ -10,7 +10,7 @@ Manage Grafana people, roles and teams, see firing alerts and silence them, list
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -46,8 +46,9 @@ Key `grafana`, declarative module, version 1.4.0, published by incentru. Capabil
 | `firing_alerts` (List firing alerts) | reads | Lists the alerts of Grafana's own alert rules that fire now, with the rule, its folder, labels, summary and since when it fires. Silenced alerts are left out unless include_silenced is on. Alerts of other Alertmanagers, such as a Prometheus one, are not shown. |
 | `list_dashboards` (List dashboards) | reads | Lists dashboards with their folder and tags, 100 a page, optionally those whose title contains a text or that have a tag. |
 | `list_silences` (List silences) | reads | Lists the silences of Grafana's own Alertmanager: what they match, until when, why and who made them. Ended silences are left out unless include_ended is on. |
+| `list_team_members` (List a team's members) | reads | Lists the members of a team, with their login and email. |
 | `list_teams` (List teams) | reads | Lists the teams in the organisation, a page at a time. |
-| `list_users` (List people) | reads | Lists the people in the organisation, a page at a time. |
+| `list_users` (List people) | reads | Lists the people in the organisation, with their role and when they were last active, a page at a time. |
 | `remove_from_org` (Remove a person from the organisation) | changes | Removes a person from the organisation. Grafana deletes a user who belongs to no other organisation. For someone who is not a member, nothing changes and removed is false. |
 | `remove_from_team` (Remove a person from a team) | changes | Removes a person from a team. Nothing changes if they are not in it. |
 | `remove_silence` (Remove a silence) | changes | Ends a silence, so the alerts it muted send notifications again at once. list_silences gives the silence_id. |
@@ -59,7 +60,7 @@ Key `grafana`, declarative module, version 1.4.0, published by incentru. Capabil
 - personal: `created_by`, `email`, `name`, `team`
 - identifier: `fingerprint`, `id`, `login`, `rule_uid`, `silence_id`, `uid`, `url`, `user_id`
 - text: `comment`, `message`, `summary`
-- organisational: `added`, `alert`, `count`, `deleted`, `folder`, `found`, `health`, `labels`, `matchers`, `member_count`, `more`, `next_page`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `tags`, `title`, `type`, `until`
+- organisational: `added`, `alert`, `count`, `deleted`, `folder`, `found`, `health`, `labels`, `last_seen`, `matchers`, `member_count`, `more`, `next_page`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `tags`, `title`, `type`, `until`
 - recommended preset for new connections: `hide-personal`
 
 ## Tested with

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Joins the "Send an announcement" task: incentru posts the title and message in the Teams channel of the workflow, after showing you the message and getting your OK.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.3.0
 
 - Shows its text in Romanian when the Client is set to Romanian.
