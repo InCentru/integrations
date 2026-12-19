@@ -10,6 +10,7 @@ work with; this implies no endorsement or affiliation.
 | Integration | Mark | Source of the drawing | Licence of the drawing | Owner's brand guidelines |
 | --- | --- | --- | --- | --- |
 | bamboohr | monogram | drawn for this repository | Apache-2.0 | |
+| cloudflare | brand | Simple Icons 16.40.0, slug `cloudflare` | CC0-1.0 | https://www.cloudflare.com/trademark/ |
 | confluence | brand | Simple Icons 16.40.0, slug `confluence` | CC0-1.0 | https://www.atlassian.com/company/news/press-kit |
 | discord | brand | Simple Icons 16.40.0, slug `discord` | CC0-1.0 | https://discord.com/branding |
 | entra_id | monogram | drawn for this repository | Apache-2.0 | |
