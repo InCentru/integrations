@@ -2,6 +2,33 @@
 
 Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.
 
+## How to connect
+
+Make an app in the Shopify Dev Dashboard, install it on your store, and paste its Client ID and Client secret here with your store's `.myshopify.com` address. The steps are in the setup list below. Shopify has stopped letting people make new custom apps in the store admin; if you already have one, its Admin API access token (it starts with `shpat_`) works instead of the Client ID and secret.
+
+Refunds always wait for your approval and can't be taken back.
+
+## Live tests
+
+The live scenarios run against a Shopify development store with test payments (the Bogus Gateway) and an order paid that way. Do not run them on a store that takes real money: the refund scenario refunds 1.00 on that order every time it runs, and the shipping scenario marks the order as shipped and cancels the shipment. The products scenario changes the price and stock of one product option and puts them back.
+
+Put these in a file:
+
+```
+SHOPIFY_SHOP=example-dev.myshopify.com
+SHOPIFY_CLIENT_ID=...
+SHOPIFY_CLIENT_SECRET=...
+SHOPIFY_ORDER=#1001
+SHOPIFY_VARIANT_ID=gid://shopify/ProductVariant/1234567890
+SHOPIFY_CUSTOMER_EMAIL=jane.doe@example.com
+```
+
+Then run:
+
+```
+incentru connector test --live --env-file <file> integrations/shopify
+```
+
 <!-- generated below: do not edit -->
 
 <a id="shopify"></a>
@@ -54,17 +81,19 @@ Key `shopify`, declarative module, version 1.0.0, published by incentru. Capabil
 
 **Privacy defaults** on this connector's connections
 
-- personal: `address`, `company`, `customer_name`, `email`, `first_name`, `last_name`, `phone`, `shipping_address`, `shipping_name`
+- personal: `address`, `city`, `company`, `customer_name`, `email`, `first_name`, `last_name`, `phone`, `ship_to`, `shipping_address`, `shipping_name`
 - identifier: `admin_url`, `customer_id`, `tracking_number`, `tracking_url`
 - text: `note`, `reason`
-- organisational: `amount`, `available`, `before`, `can_refund`, `cancelled`, `carrier`, `change`, `city`, `closed`, `compare_at_price`, `count`, `country`, `created`, `currency`, `current_quantity`, `current_total`, `customer_notified`, `development_store`, `found`, `fulfilment_id`, `fulfilment`, `line_item_id`, `location_id`, `location`, `marketing`, `more`, `next_cursor`, `number`, `ok`, `options`, `order_id`, `orders_count`, `payment_method`, `payment`, `placed`, `plan`, `price_before`, `price_from`, `price_to`, `price`, `product_id`, `product`, `quantity`, `refund_id`, `refundable_quantity`, `refunded`, `ship_to`, `shipped`, `shop`, `sku`, `sold_out`, `spent`, `state`, `status`, `stock`, `tags`, `to_ship`, `total`, `tracked`, `tracks_stock`, `type`, `updated`, `url`, `variant_id`, `variant`, `vendor`, `verified`
+- organisational: `amount`, `available`, `before`, `can_refund`, `cancelled`, `carrier`, `change`, `closed`, `compare_at_price`, `count`, `country`, `created`, `currency`, `current_quantity`, `current_total`, `customer_notified`, `development_store`, `found`, `fulfilment_id`, `fulfilment`, `line_item_id`, `location_id`, `location`, `marketing`, `more`, `next_cursor`, `number`, `ok`, `options`, `order_id`, `orders_count`, `payment_method`, `payment`, `placed`, `plan`, `price_before`, `price_from`, `price_to`, `price`, `product_id`, `product`, `quantity`, `refund_id`, `refundable_quantity`, `refunded`, `shipped`, `shop`, `sku`, `sold_out`, `spent`, `state`, `status`, `stock`, `tags`, `to_ship`, `total`, `tracked`, `tracks_stock`, `type`, `updated`, `url`, `variant_id`, `variant`, `vendor`, `verified`
 - `address` hides behind a `value` placeholder
+- `city` hides behind a `value` placeholder
 - `company` hides behind a `value` placeholder
 - `customer_name` hides behind a `name` placeholder
 - `email` hides behind a `email` placeholder
 - `first_name` hides behind a `name` placeholder
 - `last_name` hides behind a `name` placeholder
 - `phone` hides behind a `phone` placeholder
+- `ship_to` hides behind a `value` placeholder
 - `shipping_address` hides behind a `value` placeholder
 - `shipping_name` hides behind a `name` placeholder
 - holds text people outside an AI session can write
