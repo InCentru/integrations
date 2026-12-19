@@ -1,0 +1,16 @@
+{
+  "description": "Make a draft campaign and read it back, without sending it",
+  "connection": {},
+  "secrets": {"api_key": "${MAILCHIMP_API_KEY}"},
+  "steps": [
+    {"action": "create_campaign",
+     "input": {"list_id": "${MAILCHIMP_AUDIENCE_ID}", "subject": "Example news ${run}", "title": "Example news ${run}", "from_name": "Example Org",
+               "reply_to": "${MAILCHIMP_REPLY_TO}", "text": "Hello from Example Org.\n\nThis is a draft."},
+     "save": {"draft": "/campaign_id"}, "expect": {"output": {"status": "save", "subject": "Example news ${run}"}}},
+    {"action": "get_campaign", "input": {"campaign_id": "${draft}"}, "expect": {"output": {"status": "save", "title": "Example news ${run}", "from_name": "Example Org"}}},
+    {"action": "list_campaigns", "input": {"status": "save", "list_id": "${MAILCHIMP_AUDIENCE_ID}"}, "expect": {"output": {"/rows/0/campaign_id": "${draft}"}}},
+    {"action": "send_campaign", "input": {"campaign_id": "no-such-campaign-${run}"}, "expect": {"error_code": "not_found"}},
+    {"action": "schedule_campaign", "input": {"campaign_id": "${draft}", "send_at": "2026-12-20T09:20:00Z"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "unschedule_campaign", "input": {"campaign_id": "${draft}"}, "expect": {"error_code": "invalid_input"}}
+  ]
+}
