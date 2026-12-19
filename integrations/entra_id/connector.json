@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 9,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.4.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -74,7 +74,7 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here."
     ],
@@ -223,7 +223,7 @@
         "target": "text(input.user_principal_name)",
         "rows": "[{'field': 'Name', 'before': '', 'after': text(input.display_name)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
       },
-      "undo": "delete_user"
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
     },
     "update_user": {
       "title": "Update a user",
@@ -660,6 +660,94 @@
         "rows": "[{'field': 'Licence', 'before': text(input.sku_id), 'after': ''}]"
       },
       "undo": "assign_license"
+    },
+    "list_apps": {
+      "title": "List apps",
+      "description": "Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "integer",
+            "description": "how many apps to return at most in one call; 100 by default, 999 at most"
+          },
+          "next_link": {
+            "type": "string",
+            "description": "the next_link a previous call returned, to get the next apps; leave empty for the first"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "app_id": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "assignment_required": {
+                  "type": "boolean"
+                },
+                "publisher": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_link": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "app_id": "identifier",
+        "enabled": "organisational",
+        "assignment_required": "organisational",
+        "publisher": "organisational",
+        "next_link": "credential",
+        "label": "organisational"
+      },
+      "defaults": {
+        "top": 100,
+        "next_link": null
+      },
+      "vars": [
+        {
+          "name": "skip",
+          "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/servicePrincipals'",
+          "query": {
+            "$top": "int(input.top)",
+            "$select": "'id,appId,displayName,accountEnabled,appRoleAssignmentRequired,publisherName'",
+            "$filter": "\"tags/any(t:t eq 'WindowsAzureActiveDirectoryIntegratedApp')\"",
+            "$skiptoken": "v.skip"
+          }
+        }
+      ],
+      "output": "cel.bind(apps, objects(get(r.list.body, 'value', [])), {'rows': apps.map(a, {'id': get(a, 'id'), 'app_id': get(a, 'appId'), 'label': get(a, 'displayName'), 'enabled': get(a, 'accountEnabled'), 'assignment_required': get(a, 'appRoleAssignmentRequired'), 'publisher': get(a, 'publisherName')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(apps)})"
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Entra ID connection requires tenant_id'"}],
@@ -761,6 +849,35 @@
       "actions": [
         "list_users",
         "set_password"
+      ],
+      "description": "Give someone a new password that they must change when they next sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "set",
+          "title": "Set the new password",
+          "action": "set_password",
+          "input": {
+            "user_id": "input.person.id",
+            "password": "input.password",
+            "force_change_password": "true"
+          }
+        }
       ]
     },
     {
@@ -774,6 +891,161 @@
         "list_groups",
         "group_remove_member",
         "remove_license"
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Add a person",
+      "description": "Create an account for a new colleague, with a first password they change when they first sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "name",
+          "label": "Full name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "login",
+          "label": "Sign-in name",
+          "help": "Such as mei.chen@example.org. It must end with one of your organisation's domains.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group to add them to",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "display_name": "input.name",
+            "user_principal_name": "input.login",
+            "mail_nickname": "input.login.split('@')[0]",
+            "password": "input.password",
+            "force_change_password": "true"
+          }
+        },
+        {
+          "key": "group",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_id": "input.group.id",
+            "user_id": "steps.create.out.user_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Unlock an account",
+      "fits": ["off"],
+      "description": "Turn a switched-off account back on, so the person can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "enable",
+          "title": "Turn the account back on",
+          "action": "enable_user",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add a person to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose groups",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add_to",
+          "label": "Add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove_from",
+          "label": "Remove them from",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.add_to.id != ''",
+          "input": {
+            "group_id": "input.add_to.id",
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the group",
+          "action": "group_remove_member",
+          "input": {
+            "group_id": "input.remove_from.id",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Turn off their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "group_id": "item",
+            "user_id": "input.person.id"
+          }
+        }
       ]
     }
   ],
@@ -817,11 +1089,45 @@
           "next": {"input": "next_link", "value": "out.next_link"},
           "member": "first([row.mail, row.userPrincipalName, row.id])"
         }
+      },
+      {
+        "kind": "other",
+        "label": "Apps",
+        "action": "list_apps",
+        "input": {
+          "top": "999"
+        },
+        "rows": "out.rows",
+        "next": {
+          "input": "next_link",
+          "value": "out.next_link"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "text(first([row.label, row.app_id]))",
+          "state": "row.enabled == false ? 'turned off' : 'turned on'"
+        },
+        "facts": [
+          {
+            "label": "Turned on",
+            "value": "row.enabled == false ? 'no' : 'yes'"
+          },
+          {
+            "label": "Assignment required",
+            "value": "row.assignment_required == true ? 'yes' : 'no'"
+          },
+          {
+            "label": "Publisher",
+            "value": "row.publisher"
+          }
+        ]
       }
     ]
   },
   "translations": {
     "ro": {
+      "Licences nobody uses": "Licențe pe care nu le folosește nimeni",
+      "{count} licence plans in {system} have seats nobody uses": "{count} planuri de licențe din {system} au locuri pe care nu le folosește nimeni",
       "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.": "Găsește și adaugă persoane în Microsoft Entra ID, pornește sau oprește conturi, schimbă grupurile lor și dă licențe.",
       "Directory (tenant) ID": "Directory (tenant) ID",
       "The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered.": "ID-ul directorului tău Microsoft Entra. Îl găsești pe pagina Overview a aplicației pe care ai înregistrat-o.",
@@ -843,7 +1149,7 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.": "Conectează-te în Microsoft Entra admin center ca administrator care poate înregistra aplicații.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.": "Deschide Entra ID → App registrations → New registration, dă-i numele incentru și apasă Register. Copiază Application (client) ID și Directory (tenant) ID de pe pagina Overview.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.": "Deschide Certificates & secrets → Client secrets → New client secret, apasă Add și copiază Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.": "Apasă Grant admin consent for your organisation. Pentru resetarea parolelor sau dezactivarea administratorilor, aplicația are nevoie și de un rol în director, precum User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here.": "Lipește aici ID-ul tenantului, ID-ul clientului și valoarea secretului.",
       "Microsoft did not accept the sign-in, or the app is not allowed to do this.": "Microsoft nu a acceptat autentificarea sau aplicația nu are voie să facă asta.",
@@ -896,7 +1202,51 @@
       "changed": "schimbată",
       "New password at next sign-in": "Parolă nouă la următoarea autentificare",
       "asked for": "cerută",
-      "(several values)": "(mai multe valori)"
+      "(several values)": "(mai multe valori)",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add a person to a group, take them out of another, or both.": "Adaugă o persoană într-un grup, scoate-o din altul sau amândouă.",
+      "Whose groups": "Grupurile cui",
+      "Add them to": "Adaugă-i în",
+      "Remove them from": "Scoate-i din",
+      "Add them to the group": "Adaugă-i în grup",
+      "Remove them from the group": "Scoate-i din grup",
+      "Group to add them to": "Grupul în care îi adaugi",
+      "Remove them from each group": "Scoate-i din fiecare grup",
+      "Whose account": "Contul cui",
+      "New password": "Parola nouă",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email.": "Dă-le-o personal sau la telefon, niciodată pe e-mail.",
+      "Set the new password": "Setează parola nouă",
+      "Add a person": "Adaugă o persoană",
+      "Create the account": "Creează contul",
+      "Unlock an account": "Deblochează un cont",
+      "Turn the account back on": "Pornește din nou contul",
+      "Turn off their account": "Oprește-le contul",
+      "Turn off the account": "Oprește contul",
+      "Give someone a new password that they must change when they next sign in.": "Dă cuiva o parolă nouă, pe care trebuie s-o schimbe la următoarea autentificare.",
+      "Create an account for a new colleague, with a first password they change when they first sign in.": "Creează un cont pentru un coleg nou, cu o primă parolă pe care o schimbă la prima autentificare.",
+      "Full name": "Numele complet",
+      "Sign-in name": "Numele de autentificare",
+      "Such as mei.chen@example.org. It must end with one of your organisation's domains.": "De exemplu mei.chen@example.org. Trebuie să se termine cu unul dintre domeniile organizației tale.",
+      "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar.",
+      "List apps": "Listează aplicațiile",
+      "Apps": "Aplicații",
+      "Turned on": "Pornită",
+      "Assignment required": "Atribuire necesară",
+      "Publisher": "Editor"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "unused_licences",
+      "title": "Licences nobody uses",
+      "read": {
+        "action": "list_licenses",
+        "input": {},
+        "items": "out.rows.filter(r, r.total != null && r.consumed != null && r.total > r.consumed && r.total < 10000 && !text(r.skuPartNumber).matches('FREE|VIRAL|TRIAL')).map(r, {'id': text(r.skuId), 'title': text(r.skuPartNumber)})"
+      },
+      "says": "{count} licence plans in {system} have seats nobody uses",
+      "fix": "unused_licences"
+    }
+  ]
 }

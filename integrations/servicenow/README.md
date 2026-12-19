@@ -10,7 +10,7 @@ Open and update ServiceNow incidents, update records in bulk, see breached SLAs 
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -41,8 +41,9 @@ Key `servicenow`, declarative module, version 1.4.0, published by incentru. Capa
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
 | `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
-| `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time. |
+| `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored. |
 | `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
+| `ticket_counts` (Count tickets) | reads | Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
 | `update_records` (Update several records) | changes | Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with. |
 
@@ -51,7 +52,7 @@ Key `servicenow`, declarative module, version 1.4.0, published by incentru. Capa
 - personal: `assigned_to`, `email`, `first_name`, `last_name`, `record`, `records`, `title`
 - identifier: `about`, `next_offset`, `number`, `sys_id`, `user_name`
 - text: `answer`, `close_notes`, `comments`, `description`, `error`, `short_description`, `work_notes`
-- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `priority`, `question`, `sla`, `slas`, `state`, `survey`, `table`, `taken`, `updated`, `value`
+- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `opened`, `priority`, `question`, `sla`, `slas`, `solved`, `state`, `survey`, `table`, `taken`, `updated`, `value`, `waiting`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 - recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)

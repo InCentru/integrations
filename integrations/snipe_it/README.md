@@ -10,7 +10,7 @@ Find assets in Snipe-IT, check them out to people and back in, and manage people
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -34,6 +34,7 @@ Key `snipe_it`, declarative module, version 1.4.0, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
+| `asset_moves` (List devices handed out and returned) | reads | Lists the assets checked out and checked in during a period, from the activity report, newest first. It reads the latest moves each way, up to max; more is true when there were more in the period. |
 | `audits_due` (Find assets due for an audit) | reads | Lists the assets whose audit is overdue (the next audit date has passed) or due (it falls within the warning days set in Snipe-IT under Admin → Settings → Notifications), with who has them and where. which picks overdue, due or both. It reads up to 1000 of each; more says that some were left out. |
 | `check_in_asset` (Check in an asset) | changes | Checks an asset back in. Nothing changes if nobody has it. |
 | `check_out_asset` (Check out an asset) | changes | Checks an asset out to a person. |
@@ -53,10 +54,10 @@ Key `snipe_it`, declarative module, version 1.4.0, published by incentru. Capabi
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assigned_to`, `assigned_username`, `email`, `name`
+- personal: `assigned_to`, `assigned_username`, `device`, `email`, `from`, `handed_out`, `name`, `returned`, `to`
 - identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `consumable_id`, `licence_id`, `model_id`, `model_number`, `serial`, `status_id`, `user_id`, `username`
 - text: `reason`
-- organisational: `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `expires`, `found`, `free`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `seats`, `supplier`, `terminates`, `total`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
+- organisational: `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
 - recommended preset for new connections: `hide-personal`
 
 ## Tested with

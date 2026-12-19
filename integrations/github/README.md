@@ -10,7 +10,7 @@ Invite and remove people in your GitHub organisation, manage teams, and open and
 
 Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,7 +42,7 @@ Key `github`, declarative module, version 1.4.0, published by incentru. Capabili
 | `get_repository` (Get a repository) | reads | Reads one repository: whether it is public, private or internal, its default branch, whether it is archived, and how many stars and forks it has. |
 | `invite_member` (Invite a member) | changes | Invites a person to the organisation, by GitHub username or by email. |
 | `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time. |
-| `list_members` (List members) | reads | Lists the members of the organisation, a page at a time. |
+| `list_members` (List members) | reads | Lists the members of the organisation, a page at a time, with whether each is an owner (admin). It reads at most 1000 owners. |
 | `list_pull_requests` (List open pull requests) | reads | Lists the open pull requests of the organisation, or of one repository, the ones untouched for longest first. With not_updated_since it lists only those last changed before that day. Archived repositories are left out. GitHub's search gives at most 1000 results, so total can be larger than what the pages show. |
 | `list_releases` (List releases) | reads | Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository. |
 | `list_repositories` (List repositories) | reads | Lists the repositories of the organisation, a page at a time. |
@@ -61,7 +61,7 @@ Key `github`, declarative module, version 1.4.0, published by incentru. Capabili
 - personal: `name`
 - identifier: `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `login`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `url`, `username`
 - text: `description`, `error`, `reason`, `title`
-- organisational: `admins_included`, `alerts`, `archived`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `more`, `package`, `prerelease`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
+- organisational: `admin`, `admins_included`, `alerts`, `archived`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `more`, `package`, `prerelease`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

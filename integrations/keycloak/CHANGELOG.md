@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.0
+
+- Find lists the realm's clients, with their client ID, type and protocol and whether each is turned on, when the account has the realm-management role view-clients. An account without it is still indexed for people and groups.
+
+## 1.8.0
+
+- Undoing "Create a user" deletes the account it made, also when you created it outside a task.
+- Undoing "Change someone's groups" leaves alone a group membership that was already as asked before the task ran.
+- Needs an incentru release that reads declarative language 9.
+
+## 1.7.0
+
+- The task that turns a disabled account back on is offered on that account's page while it is disabled. Needs an incentru release that reads declarative language 8.
+
+## 1.6.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add a person with a first password and a group, set a temporary password they must change when they next sign in, turn a switched-off account back on, and add someone to a group or remove them from one.
+- Joins the "Someone is leaving" task: turns off their account, signs them out everywhere and removes them from each of their groups (you can turn either step off). Turning off the account and the group changes can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.5.0
 
 - New actions to list a person's sessions (also the offline ones), to sign someone out everywhere (also ending their offline sessions), to list failed sign-ins, to list clients (without their secrets) and to list who is signed in to a client.

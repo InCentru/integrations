@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0
+
+- A watch for routines: people who have used nearly all their storage.
+
+## 1.6.0
+
+- Watches for routines: new public links, which anyone with the link can open, and people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.5.0
+
+- Tasks that incentru runs for you after showing every change: see who is in a group, create an account (with a password or an email link, and a group), disable the account of someone who left, change someone's groups, see who uses the most storage, and list the files anyone can open through a public link, with a choice to remove those links (off unless you turn it on, since a removed link can't be brought back).
+- Joins "Someone is leaving": disables their account and removes them from their groups. Both can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - incentru can now list your Nextcloud people, groups and shared files on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.
