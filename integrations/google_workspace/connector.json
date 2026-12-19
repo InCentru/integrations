@@ -4,7 +4,7 @@
   "language": 8,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -3043,7 +3043,11 @@
       "Outside members allowed": "Membri din afară permiși",
       "Only members open files": "Doar membrii deschid fișierele",
       "Readers may copy and download": "Cititorii pot copia și descărca",
-      "Hidden": "Ascuns"
+      "Hidden": "Ascuns",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile",
+      "Storage nearly full": "Spațiu de stocare aproape plin",
+      "{count} people in {system} have used over 90% of their storage": "{count} persoane din {system} au folosit peste 90% din spațiul de stocare"
     }
   },
   "index": {
@@ -3135,6 +3139,7 @@
     {
       "key": "no_two_step",
       "title": "Accounts without 2-step sign-in",
+      "topic": "no_two_step",
       "read": {
         "action": "list_users",
         "input": {
@@ -3155,6 +3160,35 @@
       },
       "says": "{count} files in {system} can be opened by anyone with the link",
       "fix": "public_files"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "max_results": "500"
+        },
+        "items": "out.rows.filter(u, !u.suspended && text(u.lastLoginTime) < day(now, -90) && text(u.creationTime) < day(now, -90)).map(u, {'id': string(u.id), 'title': text(u.primaryEmail)})"
+      },
+      "says": "{count} accounts in {system} haven't been used for 90 days",
+      "fix": "never_signed_in"
+    },
+    {
+      "key": "storage_full",
+      "title": "Storage nearly full",
+      "topic": "storage_full",
+      "read": {
+        "action": "storage_per_person",
+        "input": {
+          "date": "day(now, -3)",
+          "max_results": "1000"
+        },
+        "items": "out.people.filter(p, double(p.quota_mb) > 0.0 && double(p.used_mb) * 10.0 >= double(p.quota_mb) * 9.0).map(p, {'id': text(p.email), 'title': text(p.email)})"
+      },
+      "says": "{count} people in {system} have used over 90% of their storage",
+      "fix": "storage"
     }
   ]
 }

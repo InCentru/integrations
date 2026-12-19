@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- A watch for routines: active accounts nobody has used for 90 days, counting from when the account was made for someone who never signed in.
+- "List users" gives when each person last signed in and when the account was made.
+
 ## 1.9.0
 
 - Find lists the apps in Okta, with their status and sign-on mode, when the connection may read apps (okta.apps.read for an app). A connection that may not is still indexed for people and groups.

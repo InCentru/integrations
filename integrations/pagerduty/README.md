@@ -10,7 +10,7 @@ Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who 
 
 Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.
 
-Key `pagerduty`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `pagerduty`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 

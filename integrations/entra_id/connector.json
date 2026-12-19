@@ -4,7 +4,7 @@
   "language": 9,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -74,7 +74,7 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here."
     ],
@@ -748,6 +748,107 @@
         }
       ],
       "output": "cel.bind(apps, objects(get(r.list.body, 'value', [])), {'rows': apps.map(a, {'id': get(a, 'id'), 'app_id': get(a, 'appId'), 'label': get(a, 'displayName'), 'enabled': get(a, 'accountEnabled'), 'assignment_required': get(a, 'appRoleAssignmentRequired'), 'publisher': get(a, 'publisherName')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(apps)})"
+    },
+    "app_secrets": {
+      "title": "List app secrets and certificates",
+      "description": "Lists the client secrets and certificates of the app registrations in the tenant, one row for each, the ones that end soonest first. With ends_before it lists only those that end on or before that day (UTC). It needs the Application.Read.All application permission. It reads at most 10000 apps.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ends_before": {
+            "type": "string",
+            "description": "only secrets and certificates that end on or before this day, such as 2027-01-31"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "app": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "secret",
+                    "certificate"
+                  ]
+                },
+                "key_id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "ends": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "app_id": "identifier",
+        "app": "organisational",
+        "kind": "organisational",
+        "key_id": "identifier",
+        "label": "organisational",
+        "ends": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "ends_before": null
+      },
+      "checks": [
+        {
+          "if": "present(input.ends_before) && !text(input.ends_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give ends_before as year-month-day, such as 2027-01-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/applications'",
+          "query": {
+            "$select": "'id,appId,displayName,passwordCredentials,keyCredentials'",
+            "$top": "'999'"
+          },
+          "ok_status": [
+            403
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading app secrets and certificates needs the Application.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status == 403 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
+        }
+      ],
+      "output": "cel.bind(all, r.list.items.map(a, objects(get(a, 'passwordCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'secret', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')}) + objects(get(a, 'keyCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'certificate', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')})).flatten(), cel.bind(rs, all.filter(x, !present(input.ends_before) || (text(x.ends) != '' && text(x.ends) < text(input.ends_before) + 'T99')).sortBy(x, text(x.ends)), {'rows': rs, 'count': size(rs)}))"
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Entra ID connection requires tenant_id'"}],
@@ -1149,7 +1250,6 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.": "Conectează-te în Microsoft Entra admin center ca administrator care poate înregistra aplicații.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.": "Deschide Entra ID → App registrations → New registration, dă-i numele incentru și apasă Register. Copiază Application (client) ID și Directory (tenant) ID de pe pagina Overview.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.": "Deschide Certificates & secrets → Client secrets → New client secret, apasă Add și copiază Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.": "Apasă Grant admin consent for your organisation. Pentru resetarea parolelor sau dezactivarea administratorilor, aplicația are nevoie și de un rol în director, precum User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here.": "Lipește aici ID-ul tenantului, ID-ul clientului și valoarea secretului.",
       "Microsoft did not accept the sign-in, or the app is not allowed to do this.": "Microsoft nu a acceptat autentificarea sau aplicația nu are voie să facă asta.",
@@ -1233,13 +1333,18 @@
       "Apps": "Aplicații",
       "Turned on": "Pornită",
       "Assignment required": "Atribuire necesară",
-      "Publisher": "Editor"
+      "Publisher": "Editor",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile, secretele și certificatele lor.",
+      "List app secrets and certificates": "Listează secretele și certificatele aplicațiilor",
+      "App secrets and certificates running out": "Secrete și certificate de aplicații care expiră",
+      "{count} app secrets and certificates in {system} stop working within 30 days": "{count} secrete și certificate de aplicații din {system} nu vor mai funcționa în următoarele 30 de zile"
     }
   },
   "watches": [
     {
       "key": "unused_licences",
       "title": "Licences nobody uses",
+      "topic": "unused_licences",
       "read": {
         "action": "list_licenses",
         "input": {},
@@ -1247,6 +1352,19 @@
       },
       "says": "{count} licence plans in {system} have seats nobody uses",
       "fix": "unused_licences"
+    },
+    {
+      "key": "secrets_expiring",
+      "title": "App secrets and certificates running out",
+      "topic": "sign_in_expiring",
+      "read": {
+        "action": "app_secrets",
+        "input": {
+          "ends_before": "day(now, 30)"
+        },
+        "items": "out.rows.filter(r, text(r.ends) >= day(now)).map(r, {'id': text(r.app_id) + '/' + text(r.key_id), 'title': (text(r.app) + ' ' + text(r.label)).trim()})"
+      },
+      "says": "{count} app secrets and certificates in {system} stop working within 30 days"
     }
   ]
 }

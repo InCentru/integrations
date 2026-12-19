@@ -4,7 +4,7 @@
   "language": 9,
   "key": "okta",
   "name": "Okta",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -125,7 +125,13 @@
                 "firstName": {"type": "string"},
                 "lastName": {"type": "string"},
                 "status": {"type": "string"},
-                "groups": {"type": "array", "items": {"type": "string"}}
+                "groups": {"type": "array", "items": {"type": "string"}},
+                "lastLogin": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -141,7 +147,9 @@
         "firstName": "personal",
         "lastName": "personal",
         "next_after": "identifier",
-        "groups": "text"
+        "groups": "text",
+        "lastLogin": "personal",
+        "created": "organisational"
       },
       "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false},
       "vars": [],
@@ -174,7 +182,7 @@
           "path": "'/users/' + seg(item.id) + '/groups'"
         }
       ],
-      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': r.list.next, 'count': size(users)})"
+      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'lastLogin': text(get(g.item, 'lastLogin')), 'created': text(get(g.item, 'created')), 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status'), 'lastLogin': text(get(u, 'lastLogin')), 'created': text(get(u, 'created'))}), 'next_after': r.list.next, 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",
@@ -1464,7 +1472,9 @@
       "Suspend their account": "Suspendă-le contul",
       "Suspend the account": "Suspendă contul",
       "Apps": "Aplicații",
-      "Sign-on mode": "Mod de autentificare"
+      "Sign-on mode": "Mod de autentificare",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile"
     }
   },
   "index": {
@@ -1556,5 +1566,22 @@
         ]
       }
     ]
-  }
+  },
+  "watches": [
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "limit": "1000",
+          "filter": "'status eq \"ACTIVE\"'"
+        },
+        "items": "out.rows.filter(u, (text(u.lastLogin) == '' ? text(u.created) : text(u.lastLogin)) < day(now, -90)).map(u, {'id': text(u.id), 'title': text(u.login)})"
+      },
+      "says": "{count} accounts in {system} haven't been used for 90 days",
+      "fix": "offboard"
+    }
+  ]
 }

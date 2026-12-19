@@ -10,14 +10,14 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.9.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.10.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
 1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
 2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
 3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps.
+4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.
 5. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
 6. Paste the tenant ID, the client ID and the secret value here.
 
@@ -36,6 +36,7 @@ Key `entra_id`, declarative module, version 1.9.0, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
+| `app_secrets` (List app secrets and certificates) | reads | Lists the client secrets and certificates of the app registrations in the tenant, one row for each, the ones that end soonest first. With ends_before it lists only those that end on or before that day (UTC). It needs the Application.Read.All application permission. It reads at most 10000 apps. |
 | `assign_license` (Assign a licence) | changes | Gives a user a licence plan. |
 | `create_user` (Create a user) | changes | Creates a user with an initial password. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Entra ID keeps it recoverable for a limited time. |
@@ -58,8 +59,8 @@ Key `entra_id`, declarative module, version 1.9.0, published by incentru. Capabi
 
 - credential: `next_link`
 - personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `user`, `userprincipalname`, `users`
-- identifier: `app_id`, `group_id`, `id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `assigned`, `assignment_required`, `changed`, `consumed`, `createddatetime`, `deleted`, `enabled`, `label`, `publisher`, `removed`, `securityenabled`
+- identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
+- organisational: `accountenabled`, `app`, `assigned`, `assignment_required`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `kind`, `label`, `publisher`, `removed`, `securityenabled`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

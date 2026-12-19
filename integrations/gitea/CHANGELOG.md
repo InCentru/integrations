@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- Watches for routines: workflow runs that failed since yesterday, and pull requests nobody has touched for a month.
+
 ## 1.7.0
 
 - The task that turns a suspended account back on is offered on that account's page while it is suspended. Needs an incentru release that reads declarative language 8.
