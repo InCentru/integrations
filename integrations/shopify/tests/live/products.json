@@ -1,0 +1,19 @@
+{
+  "description": "Change a product option's price and stock, then put them back",
+  "connection": {"shop": "${SHOPIFY_SHOP}", "client_id": "${SHOPIFY_CLIENT_ID}"},
+  "secrets": {"client_secret": "${SHOPIFY_CLIENT_SECRET}"},
+  "steps": [
+    {"action": "get_product", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}"},
+     "save": {"price": "/variant/price", "location": "/variant/locations/0/location_id", "stock": "/variant/locations/0/available"}},
+    {"action": "set_price", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}", "price": "123.45", "compare_at_price": "150.00"},
+     "expect": {"output": {"price": "123.45"}}},
+    {"action": "set_price", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}", "price": "12,50"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "set_stock", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}", "location_id": "${location}", "quantity": 77},
+     "expect": {"output": {"stock": 77}}},
+    {"action": "get_product", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}"}, "expect": {"output": {"/variant/price": "123.45"}}}
+  ],
+  "cleanup": [
+    {"action": "set_price", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}", "price": "${price}", "compare_at_price": "none"}},
+    {"action": "set_stock", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}", "location_id": "${location}", "quantity": "${stock}"}}
+  ]
+}

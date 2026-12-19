@@ -1,0 +1,23 @@
+{
+  "description": "Read the store, its products, stock, customers and orders",
+  "connection": {"shop": "${SHOPIFY_SHOP}", "client_id": "${SHOPIFY_CLIENT_ID}"},
+  "secrets": {"client_secret": "${SHOPIFY_CLIENT_SECRET}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "development_store": true}}},
+    {"action": "find_products", "input": {"max": 5}},
+    {"action": "get_product", "input": {"variant_id": "${SHOPIFY_VARIANT_ID}"}, "save": {"product": "/product_id"},
+     "expect": {"output": {"found": true, "/variant/tracked": true}}},
+    {"action": "get_product", "input": {"product_id": "${product}"}, "expect": {"output": {"found": true}}},
+    {"action": "get_product", "input": {"product_id": "1"}, "expect": {"error_code": "not_found"}},
+    {"action": "low_stock", "input": {"at_most": 1000, "max": 5}},
+    {"action": "find_customers", "input": {"email": "${SHOPIFY_CUSTOMER_EMAIL}"},
+     "expect": {"output": {"count": 1, "/customers/0/email": "${SHOPIFY_CUSTOMER_EMAIL}"}}},
+    {"action": "get_customer", "input": {"email": "${SHOPIFY_CUSTOMER_EMAIL}"}, "expect": {"output": {"found": true}}},
+    {"action": "get_customer", "input": {"email": "nobody-${run}@example.org"}, "expect": {"error_code": "not_found"}},
+    {"action": "find_orders", "input": {"max": 5}},
+    {"action": "find_orders", "input": {"since": "2000-01-01", "max": 1}, "expect": {"output": {"count": 1}}},
+    {"action": "orders_to_ship", "input": {"include_unpaid": true, "max": 5}},
+    {"action": "get_order", "input": {"order": "${SHOPIFY_ORDER}"}, "expect": {"output": {"found": true, "number": "${SHOPIFY_ORDER}"}}},
+    {"action": "get_order", "input": {"order": "#999999999"}, "expect": {"error_code": "not_found"}}
+  ]
+}

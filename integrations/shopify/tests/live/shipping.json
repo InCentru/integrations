@@ -1,0 +1,15 @@
+{
+  "description": "Note an order, mark it as shipped without emailing the customer, then cancel the shipment",
+  "connection": {"shop": "${SHOPIFY_SHOP}", "client_id": "${SHOPIFY_CLIENT_ID}"},
+  "secrets": {"client_secret": "${SHOPIFY_CLIENT_SECRET}"},
+  "steps": [
+    {"action": "get_order", "input": {"order": "${SHOPIFY_ORDER}"}, "save": {"order": "/order_id"}},
+    {"action": "add_order_note", "input": {"order_id": "${order}", "note": "Checked by incentru test ${run}."}},
+    {"action": "add_order_note", "input": {"order_id": "${order}", "note": ""}, "expect": {"error_code": "invalid_input"}},
+    {"action": "fulfil_order", "input": {"order_id": "${order}", "carrier": "UPS", "tracking_number": "1Z999AA1${run}", "notify_customer": false},
+     "save": {"shipment": "/fulfilment_id"}, "expect": {"output": {"tracking_number": "1Z999AA1${run}", "customer_notified": false}}},
+    {"action": "fulfil_order", "input": {"order_id": "${order}"}, "expect": {"error_code": "conflict"}},
+    {"action": "get_order", "input": {"order": "${order}"}, "expect": {"output": {"fulfilment": "fulfilled"}}},
+    {"action": "cancel_fulfilment", "input": {"fulfilment_id": "${shipment}"}, "expect": {"output": {"status": "cancelled"}}}
+  ]
+}
