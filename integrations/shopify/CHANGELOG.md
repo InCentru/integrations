@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Joins the "Refund an order" task: looks up the order, refunds the amount you give, or everything that is left, through the way the customer paid and, if you choose, writes the refund in the order's note. The customer isn't emailed; Shopify keeps the refund and its reason on the order.
+- Look at an order shows how much is left to refund.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.0.0
 
 - Finds orders, shows one order in full, and lists the orders still to ship with what is left in each.

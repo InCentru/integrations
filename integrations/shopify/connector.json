@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 6,
   "key": "shopify",
   "name": "Shopify",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.",
@@ -359,7 +359,7 @@
     },
     "get_order": {
       "title": "Look at an order",
-      "description": "Reads one order: what is in it, what was paid and refunded, how it is paid, where it ships, its shipments with tracking, and its note.",
+      "description": "Reads one order: what is in it, what was paid and refunded and what is left to refund, how it is paid, where it ships, its shipments with tracking, and its note.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -417,6 +417,9 @@
           },
           "can_refund": {
             "type": "boolean"
+          },
+          "left_to_refund": {
+            "type": "string"
           },
           "payment_method": {
             "type": "string"
@@ -525,7 +528,7 @@
           "name": "byid",
           "method": "POST",
           "path": "'/admin/api/2026-10/graphql.json'",
-          "json": "{'query': 'query Order($id: ID!) { order(id: $id) { id name createdAt updatedAt cancelledAt closed displayFinancialStatus displayFulfillmentStatus email totalPriceSet { shopMoney { amount currencyCode } } customer { id displayName } processedAt note phone tags refundable totalRefundedSet { shopMoney { amount currencyCode } } currentTotalPriceSet { shopMoney { amount currencyCode } } shippingAddress { name address1 address2 city zip province country } transactions(first: 20) { kind status gateway } lineItems(first: 100) { nodes { id name sku quantity currentQuantity unfulfilledQuantity refundableQuantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 20) { id status createdAt trackingInfo(first: 5) { company number url } } } }', 'variables': {'id': cel.bind(g, text(input.order).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g)}}",
+          "json": "{'query': 'query Order($id: ID!) { order(id: $id) { id name createdAt updatedAt cancelledAt closed displayFinancialStatus displayFulfillmentStatus email totalPriceSet { shopMoney { amount currencyCode } } customer { id displayName } processedAt note phone tags refundable totalReceivedSet { shopMoney { amount } } totalRefundedSet { shopMoney { amount currencyCode } } currentTotalPriceSet { shopMoney { amount currencyCode } } shippingAddress { name address1 address2 city zip province country } transactions(first: 20) { kind status gateway } lineItems(first: 100) { nodes { id name sku quantity currentQuantity unfulfilledQuantity refundableQuantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 20) { id status createdAt trackingInfo(first: 5) { company number url } } } }', 'variables': {'id': cel.bind(g, text(input.order).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Order/' + g)}}",
           "when": "!cel.bind(x, text(input.order).trim(), x.startsWith('#') || x.matches('^[0-9]{1,9}$'))",
           "after": [
             {
@@ -558,7 +561,7 @@
           "name": "byname",
           "method": "POST",
           "path": "'/admin/api/2026-10/graphql.json'",
-          "json": "{'query': 'query Order($query: String!) { orders(first: 1, query: $query) { nodes { id name createdAt updatedAt cancelledAt closed displayFinancialStatus displayFulfillmentStatus email totalPriceSet { shopMoney { amount currencyCode } } customer { id displayName } processedAt note phone tags refundable totalRefundedSet { shopMoney { amount currencyCode } } currentTotalPriceSet { shopMoney { amount currencyCode } } shippingAddress { name address1 address2 city zip province country } transactions(first: 20) { kind status gateway } lineItems(first: 100) { nodes { id name sku quantity currentQuantity unfulfilledQuantity refundableQuantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 20) { id status createdAt trackingInfo(first: 5) { company number url } } } } }', 'variables': {'query': 'name:\"' + cel.bind(x, text(input.order).trim(), x.startsWith('#') ? x : '#' + x) + '\"'}}",
+          "json": "{'query': 'query Order($query: String!) { orders(first: 1, query: $query) { nodes { id name createdAt updatedAt cancelledAt closed displayFinancialStatus displayFulfillmentStatus email totalPriceSet { shopMoney { amount currencyCode } } customer { id displayName } processedAt note phone tags refundable totalReceivedSet { shopMoney { amount } } totalRefundedSet { shopMoney { amount currencyCode } } currentTotalPriceSet { shopMoney { amount currencyCode } } shippingAddress { name address1 address2 city zip province country } transactions(first: 20) { kind status gateway } lineItems(first: 100) { nodes { id name sku quantity currentQuantity unfulfilledQuantity refundableQuantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 20) { id status createdAt trackingInfo(first: 5) { company number url } } } } }', 'variables': {'query': 'name:\"' + cel.bind(x, text(input.order).trim(), x.startsWith('#') ? x : '#' + x) + '\"'}}",
           "when": "cel.bind(x, text(input.order).trim(), x.startsWith('#') || x.matches('^[0-9]{1,9}$'))",
           "after": [
             {
@@ -588,7 +591,7 @@
           ]
         }
       ],
-      "output": "cel.bind(o, ('byid' in r ? get(r.byid.body, 'data.order') : first(asList(get(r.byname.body, 'data.orders.nodes')))), {'found': true, 'order_id': o.id, 'number': text(get(o, 'name')), 'placed': text(get(o, 'createdAt')), 'updated': text(get(o, 'updatedAt')), 'payment': text(get(o, 'displayFinancialStatus')).lowerAscii(), 'fulfilment': text(get(o, 'displayFulfillmentStatus')).lowerAscii(), 'cancelled': get(o, 'cancelledAt') != null, 'closed': get(o, 'closed') == true, 'total': text(get(o, 'totalPriceSet.shopMoney.amount')), 'currency': text(get(o, 'totalPriceSet.shopMoney.currencyCode')), 'current_total': text(get(o, 'currentTotalPriceSet.shopMoney.amount')), 'refunded': text(get(o, 'totalRefundedSet.shopMoney.amount')), 'can_refund': get(o, 'refundable') == true, 'payment_method': text(get(first(asList(get(o, 'transactions')).filter(t, text(get(t, 'kind')) in ['SALE', 'CAPTURE', 'AUTHORIZATION'])), 'gateway')), 'customer_id': text(get(o, 'customer.id')), 'customer_name': text(get(o, 'customer.displayName')), 'email': text(get(o, 'email')), 'phone': text(get(o, 'phone')), 'note': text(get(o, 'note')), 'tags': asList(get(o, 'tags')), 'shipping_name': text(get(o, 'shippingAddress.name')), 'shipping_address': joinPresent([get(o, 'shippingAddress.address1'), get(o, 'shippingAddress.address2'), joinPresent([get(o, 'shippingAddress.zip'), get(o, 'shippingAddress.city')], ' '), get(o, 'shippingAddress.province'), get(o, 'shippingAddress.country')], ', '), 'items': asList(get(o, 'lineItems.nodes')).map(l, {'line_item_id': l.id, 'product': text(get(l, 'name')), 'sku': text(get(l, 'sku')), 'quantity': int(get(l, 'quantity')), 'current_quantity': int(get(l, 'currentQuantity')), 'to_ship': int(get(l, 'unfulfilledQuantity')), 'refundable_quantity': int(get(l, 'refundableQuantity')), 'price': text(get(l, 'originalUnitPriceSet.shopMoney.amount'))}), 'fulfilments': asList(get(o, 'fulfillments')).map(f, cel.bind(t, first(asList(get(f, 'trackingInfo'))), {'fulfilment_id': f.id, 'status': text(get(f, 'status')).lowerAscii(), 'shipped': text(get(f, 'createdAt')), 'carrier': text(get(t, 'company')), 'tracking_number': text(get(t, 'number')), 'tracking_url': text(get(t, 'url'))})), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/orders/' + regexReplace(text(o.id), '^.*/', '')})"
+      "output": "cel.bind(o, ('byid' in r ? get(r.byid.body, 'data.order') : first(asList(get(r.byname.body, 'data.orders.nodes')))), {'found': true, 'order_id': o.id, 'number': text(get(o, 'name')), 'placed': text(get(o, 'createdAt')), 'updated': text(get(o, 'updatedAt')), 'payment': text(get(o, 'displayFinancialStatus')).lowerAscii(), 'fulfilment': text(get(o, 'displayFulfillmentStatus')).lowerAscii(), 'cancelled': get(o, 'cancelledAt') != null, 'closed': get(o, 'closed') == true, 'total': text(get(o, 'totalPriceSet.shopMoney.amount')), 'currency': text(get(o, 'totalPriceSet.shopMoney.currencyCode')), 'current_total': text(get(o, 'currentTotalPriceSet.shopMoney.amount')), 'refunded': text(get(o, 'totalRefundedSet.shopMoney.amount')), 'can_refund': get(o, 'refundable') == true, 'left_to_refund': cel.bind(v, double(cel.bind(x, text(get(o, 'totalReceivedSet.shopMoney.amount')), x == '' ? '0' : x)) - double(cel.bind(x, text(get(o, 'totalRefundedSet.shopMoney.amount')), x == '' ? '0' : x)), '%.2f'.format([v > 0.0 ? v : 0.0])), 'payment_method': text(get(first(asList(get(o, 'transactions')).filter(t, text(get(t, 'kind')) in ['SALE', 'CAPTURE', 'AUTHORIZATION'])), 'gateway')), 'customer_id': text(get(o, 'customer.id')), 'customer_name': text(get(o, 'customer.displayName')), 'email': text(get(o, 'email')), 'phone': text(get(o, 'phone')), 'note': text(get(o, 'note')), 'tags': asList(get(o, 'tags')), 'shipping_name': text(get(o, 'shippingAddress.name')), 'shipping_address': joinPresent([get(o, 'shippingAddress.address1'), get(o, 'shippingAddress.address2'), joinPresent([get(o, 'shippingAddress.zip'), get(o, 'shippingAddress.city')], ' '), get(o, 'shippingAddress.province'), get(o, 'shippingAddress.country')], ', '), 'items': asList(get(o, 'lineItems.nodes')).map(l, {'line_item_id': l.id, 'product': text(get(l, 'name')), 'sku': text(get(l, 'sku')), 'quantity': int(get(l, 'quantity')), 'current_quantity': int(get(l, 'currentQuantity')), 'to_ship': int(get(l, 'unfulfilledQuantity')), 'refundable_quantity': int(get(l, 'refundableQuantity')), 'price': text(get(l, 'originalUnitPriceSet.shopMoney.amount'))}), 'fulfilments': asList(get(o, 'fulfillments')).map(f, cel.bind(t, first(asList(get(f, 'trackingInfo'))), {'fulfilment_id': f.id, 'status': text(get(f, 'status')).lowerAscii(), 'shipped': text(get(f, 'createdAt')), 'carrier': text(get(t, 'company')), 'tracking_number': text(get(t, 'number')), 'tracking_url': text(get(t, 'url'))})), 'admin_url': (cel.bind(s, regexReplace(text(conn.shop).trim(), '/+$', ''), s.matches('^(https?://)?admin[.]shopify[.]com/store/') ? 'https://' + regexReplace(s, '^(https?://)?admin[.]shopify[.]com/store/', '').split('/')[0] + '.myshopify.com' : (s.matches('^https?://') ? s.split('/')[0] + '//' + s.split('/')[2] : (s.contains('.') ? 'https://' + s.split('/')[0] : 'https://' + s + '.myshopify.com'))) + '/admin') + '/orders/' + regexReplace(text(o.id), '^.*/', '')})"
     },
     "orders_to_ship": {
       "title": "List orders to ship",
@@ -2514,6 +2517,7 @@
       "found": "organisational",
       "fulfilment": "organisational",
       "fulfilment_id": "organisational",
+      "left_to_refund": "organisational",
       "line_item_id": "organisational",
       "location": "organisational",
       "location_id": "organisational",
@@ -2627,6 +2631,66 @@
       "actions": [
         "get_order",
         "refund_order"
+      ]
+    },
+    {
+      "key": "refund",
+      "title": "Refund the order in the shop",
+      "recipe": "refund_order",
+      "steps": [
+        {
+          "key": "order",
+          "title": "Look up the order",
+          "action": "get_order",
+          "input": {
+            "order": "input.order.id"
+          },
+          "show": {
+            "label": "The order",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Order",
+                "value": "row.number"
+              },
+              {
+                "label": "Customer",
+                "value": "row.customer_name"
+              },
+              {
+                "label": "Total",
+                "value": "row.total + ' ' + row.currency"
+              },
+              {
+                "label": "Left to refund",
+                "value": "row.left_to_refund + ' ' + row.currency"
+              }
+            ]
+          }
+        },
+        {
+          "key": "refund",
+          "title": "Send the money back",
+          "action": "refund_order",
+          "when": "input.order.found && steps.order.ok && steps.order.out.can_refund",
+          "input": {
+            "order_id": "input.order.id",
+            "amount": "input.amount > 0.0 ? '%.2f'.format([input.amount]) : steps.order.out.left_to_refund",
+            "reason": "input.reason",
+            "notify_customer": "false"
+          }
+        },
+        {
+          "key": "note",
+          "title": "Write the refund in the order's note",
+          "action": "add_order_note",
+          "optional": true,
+          "off": true,
+          "input": {
+            "order_id": "input.order.id",
+            "note": "'Refunded ' + (input.amount > 0.0 ? '%.2f'.format([input.amount]) : steps.order.out.left_to_refund) + ' ' + steps.order.out.currency + '.' + (input.reason != '' ? ' ' + input.reason : '')"
+          }
+        }
       ]
     },
     {
@@ -2882,7 +2946,14 @@
       "Payment": "Plată",
       "Customer": "Client",
       "Products": "Produse",
-      "Stock": "Stoc"
+      "Stock": "Stoc",
+      "Refund the order in the shop": "Rambursează comanda în magazin",
+      "Look up the order": "Caută comanda",
+      "The order": "Comanda",
+      "Order": "Comanda",
+      "Left to refund": "Rămas de rambursat",
+      "Send the money back": "Trimite banii înapoi",
+      "Write the refund in the order's note": "Scrie rambursarea în nota comenzii"
     }
   }
 }

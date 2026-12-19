@@ -6,7 +6,7 @@ Look after your Shopify store's orders, shipping, refunds, products, prices, sto
 
 Make an app in the Shopify Dev Dashboard, install it on your store, and paste its Client ID and Client secret here with your store's `.myshopify.com` address. The steps are in the setup list below. Shopify has stopped letting people make new custom apps in the store admin; if you already have one, its Admin API access token (it starts with `shpat_`) works instead of the Client ID and secret.
 
-Refunds always wait for your approval and can't be taken back.
+Refunds always wait for your approval and can't be taken back. The shop joins the "Refund an order" task: it looks up the order, refunds the amount given or everything that is left, and can write the refund in the order's note.
 
 ## Live tests
 
@@ -37,7 +37,7 @@ incentru connector test --live --env-file <file> integrations/shopify
 
 Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.
 
-Key `shopify`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `shopify`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -71,7 +71,7 @@ Key `shopify`, declarative module, version 1.0.0, published by incentru. Capabil
 | `find_products` (Find products) | reads | Lists products by name, by a search text in Shopify's search words (such as sku:EX-MUG or vendor:Example) or changed since a date, with their price range and how many are in stock. Every status when status is empty. |
 | `fulfil_order` (Mark an order as shipped) | changes | Marks everything still to ship on an order as shipped, with the carrier and tracking number when given. Shopify emails the customer the shipping confirmation when notify_customer is true. |
 | `get_customer` (Look at a customer) | reads | Reads one customer, by id or email address: contact details, address, whether they agreed to marketing email, their note, and their 10 latest orders. |
-| `get_order` (Look at an order) | reads | Reads one order: what is in it, what was paid and refunded, how it is paid, where it ships, its shipments with tracking, and its note. |
+| `get_order` (Look at an order) | reads | Reads one order: what is in it, what was paid and refunded and what is left to refund, how it is paid, where it ships, its shipments with tracking, and its note. |
 | `get_product` (Look at a product) | reads | Reads one product with each of its options (sizes, colours and so on): price, the price shown crossed out, SKU, and how many are in stock at each location. Give the product, or one option of it with variant_id. |
 | `low_stock` (List what is running low) | reads | Lists the options of active products whose stock Shopify tracks and that have at most a number left (5 when empty) across all locations, fewest first. |
 | `orders_to_ship` (List orders to ship) | reads | Lists the open orders that still have items to ship, oldest first, with what is left to ship in each and where it goes. By default only paid orders. |
@@ -84,7 +84,7 @@ Key `shopify`, declarative module, version 1.0.0, published by incentru. Capabil
 - personal: `address`, `city`, `company`, `customer_name`, `email`, `first_name`, `last_name`, `phone`, `ship_to`, `shipping_address`, `shipping_name`
 - identifier: `admin_url`, `customer_id`, `tracking_number`, `tracking_url`
 - text: `note`, `reason`
-- organisational: `amount`, `available`, `before`, `can_refund`, `cancelled`, `carrier`, `change`, `closed`, `compare_at_price`, `count`, `country`, `created`, `currency`, `current_quantity`, `current_total`, `customer_notified`, `development_store`, `found`, `fulfilment_id`, `fulfilment`, `line_item_id`, `location_id`, `location`, `marketing`, `more`, `next_cursor`, `number`, `ok`, `options`, `order_id`, `orders_count`, `payment_method`, `payment`, `placed`, `plan`, `price_before`, `price_from`, `price_to`, `price`, `product_id`, `product`, `quantity`, `refund_id`, `refundable_quantity`, `refunded`, `shipped`, `shop`, `sku`, `sold_out`, `spent`, `state`, `status`, `stock`, `tags`, `to_ship`, `total`, `tracked`, `tracks_stock`, `type`, `updated`, `url`, `variant_id`, `variant`, `vendor`, `verified`
+- organisational: `amount`, `available`, `before`, `can_refund`, `cancelled`, `carrier`, `change`, `closed`, `compare_at_price`, `count`, `country`, `created`, `currency`, `current_quantity`, `current_total`, `customer_notified`, `development_store`, `found`, `fulfilment_id`, `fulfilment`, `left_to_refund`, `line_item_id`, `location_id`, `location`, `marketing`, `more`, `next_cursor`, `number`, `ok`, `options`, `order_id`, `orders_count`, `payment_method`, `payment`, `placed`, `plan`, `price_before`, `price_from`, `price_to`, `price`, `product_id`, `product`, `quantity`, `refund_id`, `refundable_quantity`, `refunded`, `shipped`, `shop`, `sku`, `sold_out`, `spent`, `state`, `status`, `stock`, `tags`, `to_ship`, `total`, `tracked`, `tracks_stock`, `type`, `updated`, `url`, `variant_id`, `variant`, `vendor`, `verified`
 - `address` hides behind a `value` placeholder
 - `city` hides behind a `value` placeholder
 - `company` hides behind a `value` placeholder
