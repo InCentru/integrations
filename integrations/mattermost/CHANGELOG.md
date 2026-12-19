@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.8.0
+
+- New action: list every channel on the server, private and archived ones included, with a system administrator's account.
+- Find lists private and archived channels next to the public ones, when the account is a system administrator. Other accounts are still indexed for people and public channels.
+
+## 1.7.0
+
+- "Create a user" can be undone: undoing it deactivates the account it made, also when you created it outside a task.
+- Needs an incentru release that reads declarative language 9.
+
+## 1.6.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.5.0
+
+- Tasks that incentru runs for you after showing every change: post a message in a channel, add someone to a channel, deactivate the account of someone who left, create an account (undoing it deactivates that account), see who is in a channel, and list quiet channels, with a choice to archive them (off unless you turn it on).
+- Joins "Someone is leaving": deactivates their account, which can be undone.
+- Joins "Send an announcement": posts the title in bold and the message in the channel you choose under "Channel for announcements" in the connection's advanced settings. Leave it empty to keep Mattermost out of announcements.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - Your AI can now find the channels where nothing was posted for a while, and archive a channel or restore an archived one, after showing you which.

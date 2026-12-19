@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Joins the "Send an announcement" task: incentru sends the title and message as a notification to the topic you give under "Topic for announcements" in the connection's advanced settings, after showing it to you and getting your OK. Leave that empty to keep ntfy out of announcements.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.2.0
 
 - Shows its text in Romanian when the Client is set to Romanian.

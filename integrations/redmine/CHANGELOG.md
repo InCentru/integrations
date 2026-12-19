@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- New action: list the user accounts, with an administrator's API key.
+- Find lists Redmine's people, with their email, login, whether each is an administrator or locked, and their last sign-in. A connection without an administrator's key is still indexed for issues and projects.
+
 ## 1.4.0
 
 - List, read, create and update a project's versions.

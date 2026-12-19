@@ -28,7 +28,7 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.6.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.11.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -79,7 +79,7 @@ Key `google_workspace`, declarative module, version 1.6.0, published by incentru
 | `list_org_units` (List organisational units) | reads | Lists the organisational units of the account. |
 | `list_rooms` (List rooms and other bookable resources) | reads | Lists the rooms and other calendar resources people can book, with their capacity, building and floor. Needs the admin.directory.resource.calendar scope delegated. |
 | `list_shared_drive_members` (List who is in a shared drive) | reads | Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader. |
-| `list_shared_drives` (List shared drives) | reads | Lists the organisation's shared drives, with their IDs. Needs the drive scope delegated. |
+| `list_shared_drives` (List shared drives) | reads | Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope delegated. |
 | `list_users` (List users) | reads | Lists the users of the account or domain, optionally narrowed by a search query or an organisational unit. |
 | `move_user` (Move a user) | changes | Moves a user to another organisational unit. |
 | `remove_file_share` (Stop sharing a file with someone) | changes | Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. Get the permission_id from list_file_shares. Opens the file as owner. |
@@ -102,7 +102,7 @@ Key `google_workspace`, declarative module, version 1.6.0, published by incentru
 - personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
 - identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
 - text: `description`, `file_name`, `message`, `out_of_office`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_name`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `gmail_mb`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `more`, `moved`, `on`, `only_domain`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_name`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_name`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `gmail_mb`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `more`, `moved`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_name`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

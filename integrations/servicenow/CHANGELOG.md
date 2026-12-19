@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.8.0
+
+- Find shows when users, incidents and articles were created and last changed.
+- "Query a table" can give values as stored (times in UTC) or both ways, with display_value.
+
+## 1.7.0
+
+- Joins the ready-made reports with the incidents opened and resolved in the period, the incidents still active now and the oldest active incidents.
+- Count tickets: the records of a table opened and resolved in a period, and those still active.
+
+## 1.6.0
+
+- A watch for routines: tickets past their deadline.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.5.0
+
+- Joins the "Someone is leaving" task that incentru runs for you, after showing you every change and getting your OK: it lists the open incidents assigned to the person who is leaving, assigns them to the person who takes over, and turns off their account. Turning the account back on is done in ServiceNow.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - incentru can now list your ServiceNow incidents, users and knowledge articles on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.

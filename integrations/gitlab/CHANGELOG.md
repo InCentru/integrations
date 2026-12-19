@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.7.0
+
+- New action: list the merge requests, open, merged and closed, in every project the account is a member of.
+- Find lists merge requests next to issues, with their project, labels, whether each is a draft and its target branch, and links to their author and assignees.
+
+## 1.6.0
+
+- The task that turns a blocked account back on is offered on that account's page while it is blocked. Needs an incentru release that reads declarative language 8.
+
+## 1.5.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add someone to a group with the role you choose, take someone out of a group, and let a blocked person sign in again.
+- Joins the "Someone is leaving" task: shows their groups, blocks their account and, if you choose, takes them out of each group.
+- Adding to a group, blocking and unblocking can be undone. Taking someone out of a group can't: add them back with their role.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - Your AI can now list the open merge requests of a project or group, including those nobody has touched for a while, and the pipelines that failed since a day.

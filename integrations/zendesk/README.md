@@ -10,7 +10,7 @@ Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -54,9 +54,10 @@ Key `zendesk`, declarative module, version 1.6.0, published by incentru. Capabil
 | `merge_tickets` (Merge tickets) | changes | Merges up to 5 tickets into another ticket: their comments are copied to it as a private note and they are closed. Merging can't be undone. The result is a job; Check a background job says when it is done. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the ratings requesters gave solved tickets, newest first, with their comment and reason. Needs customer satisfaction turned on in Zendesk. |
 | `search_articles` (Search help articles) | reads | Finds help center articles by words in their title or text. |
-| `search_tickets` (Search tickets) | reads | Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes. |
+| `search_tickets` (Search tickets) | reads | Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first or oldest first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user so that they can no longer sign in. |
 | `tag_tickets` (Tag tickets) | changes | Adds tags to up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done. |
+| `ticket_counts` (Count tickets) | reads | Counts the tickets opened and the tickets solved in a period, and the tickets not yet solved now. Zendesk search may miss tickets changed in the last few minutes. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
 | `untag_tickets` (Remove tags from tickets) | changes | Removes tags from up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done. |
 | `update_ticket` (Update a ticket) | changes | Adds a comment to a ticket, or changes its status or priority. |
@@ -67,7 +68,7 @@ Key `zendesk`, declarative module, version 1.6.0, published by incentru. Capabil
 - personal: `assignee_email`, `assignee_name`, `email`, `name`, `requester_email`, `requester_name`
 - identifier: `assignee_id`, `author_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
 - text: `body`, `changes`, `comment`, `description`, `error`, `message`, `reason`, `snippet`, `subject`, `tags`, `title`
-- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `status`, `suspended`, `type`, `view_id`
+- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`

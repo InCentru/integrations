@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.5.0
+
+- Joins the "Send an announcement" task: incentru posts the message, with the title on the first line, in the room you give under "Room for announcements" in the connection's advanced settings, after showing it to you and getting your OK. Leave that empty to keep Matrix out of announcements.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - Your AI can now find the rooms nobody has written in for a while. This needs a server administrator.

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.11.0
+
+- Find lists the shared drives, with whether people outside the organisation may be members, whether only members may open their files and whether readers may copy and download, when the drive scope is delegated. A connection without it is still indexed for people and groups.
+- "List shared drives" also says who may open each drive's files and whether readers may copy them.
+
+## 1.10.0
+
+- The task that turns a suspended account back on is offered on that account's page while it is suspended. Needs an incentru release that reads declarative language 8.
+
+## 1.9.0
+
+- Watches for routines: accounts that sign in without 2-step verification, and files anyone with the link can open.
+
+## 1.8.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.7.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: add a person, set a new password, turn a suspended account back on, change someone's groups, give someone's files to a colleague, find files anyone can open and, if you choose, turn off their links, and see who uses the most storage.
+- Joins the "Someone is leaving" task: suspends their account, removes them from their groups and, if you choose, gives their Drive files to the person who takes over.
+- Suspending an account, adding a person and changing groups can be undone.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.6.0
 
 - incentru can now list your Google Workspace people and groups, with who is in each group, on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.10.0
+
+- The ready-made reports show the tickets opened and solved in the period, the tickets waiting now and the oldest open tickets, next to the satisfaction ratings.
+- Search tickets can list the oldest tickets first.
+
+## 1.9.0
+
+- A watch for routines: tickets that have waited over a day for an answer.
+
+## 1.8.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.7.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: hand someone's unsolved tickets to a colleague, close the solved tickets, list the tickets waiting for some days, and list a period's bad ratings with their comments.
+- Joins the "Someone is leaving" task: hands their unsolved tickets to the person who takes over and suspends their account, which can be undone.
+- Joins the "Make a report" task with the good and bad ratings of the period.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.6.0
 
 - incentru can now list your Zendesk tickets, customers and agents, and help center articles on this computer, so you can find them and see what changed. Needs an incentru release that reads declarative language 5.

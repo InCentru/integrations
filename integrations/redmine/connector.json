@@ -4,7 +4,7 @@
   "language": 5,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.",
@@ -65,7 +65,7 @@
     ],
     "setup": [
       "Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.",
-      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.",
+      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage or list users; otherwise add it as a member of the projects it works in.",
       "To let incentru create and change versions, give its role in the project the permission Manage versions under Administration → Roles and permissions.",
       "Sign in as that user and open My account.",
       "In the right-hand column, under API access key, click Show and copy the key.",
@@ -926,6 +926,105 @@
         "rows": "(present(input.assigned_to_id) ? (before == null ? [{'field': 'Assignee', 'before': '', 'after': text(input.assigned_to_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'assigned_to')), 'after': text(input.assigned_to_id)})) : []) + (present(input.status) ? (before == null ? [{'field': 'Status', 'before': '', 'after': text(input.status)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'status')), 'after': text(input.status)})) : []) + (present(input.project) ? (before == null ? [{'field': 'Project', 'before': '', 'after': text(input.project)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'project')), 'after': text(input.project)})) : []) + (present(input.version_id) ? (before == null ? [{'field': 'Version', 'before': '', 'after': text(input.version_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'version')), 'after': text(input.version_id)})) : []) + (present(input.notes) ? [{'field': 'Note', 'before': '', 'after': text(input.notes)}] : [])"
       },
       "undo_note": "Change the issues back to undo it. Each issue's history in Redmine shows its earlier values; a note stays unless you delete it there, and people following the issue may already have been notified."
+    },
+    "list_users": {
+      "title": "List users",
+      "description": "Lists the user accounts, active, registered and locked, a page at a time. Needs an administrator's API key.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "how many users to return; 100 when not given"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "how many users to skip; 0 when not given"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "login": {
+                  "type": "string"
+                },
+                "firstname": {
+                  "type": "string"
+                },
+                "lastname": {
+                  "type": "string"
+                },
+                "mail": {
+                  "type": "string"
+                },
+                "admin": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "active, registered or locked"
+                },
+                "created_on": {
+                  "type": "string"
+                },
+                "updated_on": {
+                  "type": "string"
+                },
+                "last_active": {
+                  "type": "string",
+                  "description": "when the user last signed in"
+                }
+              }
+            }
+          },
+          "next_offset": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "login": "identifier",
+        "firstname": "personal",
+        "lastname": "personal",
+        "mail": "personal",
+        "admin": "organisational",
+        "status": "organisational",
+        "created_on": "organisational",
+        "updated_on": "organisational",
+        "last_active": "organisational",
+        "next_offset": "identifier"
+      },
+      "defaults": {
+        "limit": 100,
+        "offset": 0
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users.json'",
+          "query": {
+            "status": "'*'",
+            "limit": "int(input.limit)",
+            "offset": "int(input.offset)"
+          }
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'id': text(get(u, 'id', '')), 'login': get(u, 'login'), 'firstname': get(u, 'firstname'), 'lastname': get(u, 'lastname'), 'mail': get(u, 'mail'), 'admin': get(u, 'admin', false) == true, 'status': get(u, 'status') == 3.0 ? 'locked' : (get(u, 'status') == 2.0 ? 'registered' : 'active'), 'created_on': get(u, 'created_on'), 'updated_on': get(u, 'updated_on'), 'last_active': get(u, 'last_login_on')}), 'next_offset': int(input.offset) + size(us) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + size(us)) : null, 'count': size(us)})"
     }
   },
   "checks": [
@@ -1037,6 +1136,37 @@
           {"label": "Status", "value": "row.status"},
           {"label": "Public", "value": "row.is_public ? 'yes' : 'no'"}
         ]
+      },
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "limit": "100"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "offset",
+          "value": "out.next_offset"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "joinPresent([row.firstname, row.lastname], ' ')",
+          "email": "row.mail",
+          "login": "row.login",
+          "state": "row.status",
+          "off": "row.status == 'locked'",
+          "admin": "row.admin",
+          "created": "row.created_on",
+          "updated": "row.updated_on",
+          "last_sign_in": "row.last_active"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ]
       }
     ]
   },
@@ -1058,7 +1188,7 @@
       "A PEM certificate authority to trust, when the server certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, când certificatul serverului este semnat de o autoritate privată.",
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
       "Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.": "Autentifică-te în Redmine ca administrator și deschide Administration → Settings → API. Bifează Enable REST web service și apasă Save.",
-      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.": "Creează un utilizator Redmine pentru incentru în Administration → Users. Fă-l administrator dacă incentru trebuie să gestioneze utilizatori; altfel adaugă-l ca membru în proiectele în care lucrează.",
+      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage or list users; otherwise add it as a member of the projects it works in.": "Creează un utilizator Redmine pentru incentru în Administration → Users. Fă-l administrator dacă incentru trebuie să gestioneze sau să listeze utilizatori; altfel adaugă-l ca membru în proiectele în care lucrează.",
       "Sign in as that user and open My account.": "Autentifică-te cu acel utilizator și deschide My account.",
       "In the right-hand column, under API access key, click Show and copy the key.": "În coloana din dreapta, sub API access key, apasă Show și copiază cheia.",
       "Paste the key here with your server's address.": "Lipește cheia aici împreună cu adresa serverului tău.",
@@ -1114,7 +1244,9 @@
       "Find issues nobody has touched": "Găsește tichetele pe care nu le-a atins nimeni",
       "In {system}, list the open issues in the Website project that nobody has changed in the last month, with who has them. Suggest what to do with each, but don't change anything yet.": "În {system}, listează tichetele deschise din proiectul Website pe care nu le-a schimbat nimeni în ultima lună și cine le are. Propune ce să facem cu fiecare, dar nu schimba nimic încă.",
       "See what is left in a version": "Vezi ce a mai rămas într-o versiune",
-      "In {system}, find the next open version of the Website project and list the open issues still planned for it, with who has each.": "În {system}, găsește următoarea versiune deschisă a proiectului Website și listează tichetele deschise planificate încă pentru ea, cu persoana care îl are pe fiecare."
+      "In {system}, find the next open version of the Website project and list the open issues still planned for it, with who has each.": "În {system}, găsește următoarea versiune deschisă a proiectului Website și listează tichetele deschise planificate încă pentru ea, cu persoana care îl are pe fiecare.",
+      "List users": "Listează utilizatorii",
+      "People": "Persoane"
     }
   }
 }

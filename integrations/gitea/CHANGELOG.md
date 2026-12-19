@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.0
+
+- The task that turns a suspended account back on is offered on that account's page while it is suspended. Needs an incentru release that reads declarative language 8.
+
+## 1.6.0
+
+- A watch for routines: people who were made admins.
+- Needs an incentru release that reads declarative language 7.
+
+## 1.5.0
+
+- Tasks incentru can run for you, after showing you every change and getting your OK: create an account for a new colleague, let someone sign in again, and add someone to a team or take them out of one.
+- A new account gets a first password that Gitea asks them to change when they first sign in.
+- Joins the "Someone is leaving" task: stops them signing in and, if you choose, takes them out of each of their teams.
+- Each of these changes can be undone, and creating an account is undone by deleting it.
+- Needs an incentru release that reads declarative language 6.
+
 ## 1.4.0
 
 - Your AI can now list the open pull requests, including those nobody has touched for a while, and the Gitea Actions runs that failed since a day.
