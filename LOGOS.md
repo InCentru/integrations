@@ -23,6 +23,7 @@ work with; this implies no endorsement or affiliation.
 | grafana | brand | Simple Icons 16.40.0, slug `grafana` | CC0-1.0 | |
 | jira | brand | Simple Icons 16.40.0, slug `jira` | CC0-1.0 | https://atlassian.design/foundations/logos/ |
 | keycloak | brand | Simple Icons 16.40.0, slug `keycloak` | Linux Foundation trademark usage terms | https://www.linuxfoundation.org/legal/trademark-usage |
+| mailchimp | brand | Simple Icons 16.40.0, slug `mailchimp` | CC0-1.0 | https://mailchimp.com/about/brand-assets/ |
 | matrix | brand | Simple Icons 16.40.0, slug `matrix` | CC0-1.0 | |
 | mattermost | brand | Simple Icons 16.40.0, slug `mattermost` | CC0-1.0 | https://www.mattermost.org/brand-guidelines/ |
 | microsoft_365 | monogram | drawn for this repository | Apache-2.0 | |
