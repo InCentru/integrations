@@ -1,0 +1,18 @@
+{
+  "description": "Add a contact to the Demo Company, change it and archive it",
+  "connection": {"client_id": "${XERO_CLIENT_ID}"},
+  "secrets": {"refresh_token": "${XERO_REFRESH_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"demo": true}}},
+    {"action": "create_contact",
+     "input": {"name": "Example Org ${run}", "first_name": "Jane", "last_name": "Doe", "email": "incentru-test-${run}@example.org"},
+     "save": {"contact": "/contact_id"}, "expect": {"output": {"name": "Example Org ${run}", "status": "ACTIVE"}}},
+    {"action": "create_contact", "input": {"name": "Example Org ${run}"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "update_contact", "input": {"contact": "incentru-test-${run}@example.org", "phone": "5550100"},
+     "expect": {"output": {"contact_id": "${contact}", "phone": "5550100"}}},
+    {"action": "get_contact", "input": {"contact": "${contact}"}, "expect": {"output": {"owes_you": "0.00", "email": "incentru-test-${run}@example.org"}}},
+    {"action": "archive_contact", "input": {"contact": "${contact}"}, "expect": {"output": {"archived": true}}},
+    {"action": "archive_contact", "input": {"contact": "${contact}"}, "expect": {"error_code": "conflict"}}
+  ],
+  "cleanup": [{"action": "archive_contact", "input": {"contact": "${contact}"}}]
+}

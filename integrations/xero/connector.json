@@ -1,0 +1,2274 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 9,
+  "key": "xero",
+  "name": "Xero",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "accounting",
+  "description": "Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts.",
+  "logo": "logo.svg",
+  "capabilities": [
+    "test"
+  ],
+  "connection": {
+    "fields": [
+      {
+        "key": "client_id",
+        "label": "Client id",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "help": "The Client id of the app you made for incentru in Xero's developer portal. It is a line of 32 letters and numbers, not a password.",
+        "where": "developer.xero.com → My Apps → your app → Configuration → Client id",
+        "link": {
+          "label": "Open your Xero apps",
+          "url": "https://developer.xero.com/app/manage"
+        }
+      },
+      {
+        "key": "refresh_token",
+        "label": "Sign-in key",
+        "type": "string",
+        "secret": true,
+        "required": true,
+        "group": "simple",
+        "help": "Filled in for you when you click Sign in with Xero. You do not need to type it."
+      },
+      {
+        "key": "tenant_id",
+        "label": "Organisation ID",
+        "type": "string",
+        "group": "advanced",
+        "help": "Only when you connected more than one Xero organisation: the ID of the one to use. Testing the connection shows it. Filling it in also saves one request each time.",
+        "placeholder": "3b7c0d4e-0000-4000-8000-000000000001"
+      },
+      {
+        "key": "api_url",
+        "label": "Xero API address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://api.xero.com",
+        "pattern": "^https://",
+        "help": "Leave as it is. Xero always answers at this address.",
+        "placeholder": "https://api.xero.com"
+      },
+      {
+        "key": "login_url",
+        "label": "Xero sign-in address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://identity.xero.com/connect/token",
+        "pattern": "^https://",
+        "help": "Leave as it is. incentru gets its short-lived access keys from this address.",
+        "placeholder": "https://identity.xero.com/connect/token"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "min": 1,
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
+      }
+    ],
+    "sign_in": {
+      "label": "Sign in with Xero",
+      "authorize_url": "https://login.xero.com/identity/connect/authorize",
+      "token_url": "https://identity.xero.com/connect/token",
+      "client_id": "{client_id}",
+      "scopes": [
+        "offline_access",
+        "accounting.invoices",
+        "accounting.contacts",
+        "accounting.settings.read"
+      ],
+      "store": {
+        "refresh_token": "refresh_token"
+      }
+    },
+    "setup": [
+      "Sign in at developer.xero.com with your Xero login and open My Apps.",
+      "Click New app. Type a name such as Example Org incentru, and choose Mobile or desktop app as the integration type.",
+      "As the redirect URI, type exactly http://localhost:7437/signed-in (Xero does not accept 127.0.0.1). Type any address of yours as the company URL, tick the terms and click Create app.",
+      "On the app's Configuration page, copy the Client id and paste it here. There is no client secret to copy.",
+      "Open the Client at http://localhost:7437 on this computer, not at 127.0.0.1, then click Sign in with Xero, choose your organisation and click Allow access.",
+      "Testing the connection shows the organisation's ID. Paste it into Organisation ID under the advanced settings, so incentru does not have to look it up each time.",
+      "Emailing an invoice always waits for your approval in the incentru Client.",
+      "A connection that is not used for 60 days must sign in again. To stop incentru, open Settings → Connected apps in Xero and disconnect the app."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Xero did not accept the sign-in, or the app lacks a permission.",
+        "fix": "Click Sign in with Xero again. Apps made in Xero before 2 March 2026 may need the older accounting.transactions permission: make a new app as the setup list says."
+      },
+      "not_found": {
+        "title": "Xero can't find that invoice or contact.",
+        "fix": "Check its id or number with Find invoices or Find contacts, and that Organisation ID names the right organisation."
+      },
+      "rate_limited": {
+        "title": "Xero is getting too many requests.",
+        "fix": "Wait a minute and try again. Xero allows 60 requests a minute and 5,000 a day for each organisation; filling in Organisation ID saves one request each time."
+      },
+      "invalid": {
+        "title": "The connection is not signed in yet.",
+        "fix": "Paste the Client id of your Xero app, open the Client at http://localhost:7437 and click Sign in with Xero."
+      }
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.client_id)",
+      "error": "'Give the Client id of the app you made at developer.xero.com.'"
+    },
+    {
+      "if": "!present(conn.refresh_token)",
+      "error": "'Sign in with Xero first: open the Client at http://localhost:7437 and click Sign in with Xero.'"
+    },
+    {
+      "if": "present(conn.tenant_id) && !text(conn.tenant_id).trim().matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')",
+      "error": "'The organisation ID looks like 3b7c0d4e-0000-4000-8000-000000000001. Test the connection to see it.'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.api_url, 'https://api.xero.com'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "type": "oauth2_refresh_token",
+      "token_url": "text(first([conn.login_url, 'https://identity.xero.com/connect/token']))",
+      "client_id": "text(conn.client_id).trim()",
+      "client_secret": "''",
+      "refresh_token": "text(conn.refresh_token)"
+    }
+  ],
+  "headers": {
+    "accept": "'application/json'"
+  },
+  "retry": {
+    "status": [
+      429,
+      503
+    ],
+    "max_retries": 3,
+    "backoff_s": 2,
+    "max_wait_s": 60
+  },
+  "error_message": "type(body) == string ? body : cel.bind(v, objects(get(body, 'Elements', [])).map(e, objects(get(e, 'ValidationErrors', [])).map(x, text(get(x, 'Message'))).join('; ')).filter(x, x != ''), size(v) > 0 ? v.join('; ') : text(first([get(body, 'Detail'), get(body, 'Message'), get(body, 'Title')])))",
+  "test": {
+    "requests": [
+      {
+        "name": "conns",
+        "method": "GET",
+        "path": "'/connections'"
+      },
+      {
+        "name": "o",
+        "method": "GET",
+        "path": "'/api.xro/2.0/Organisation'",
+        "when": "present(conn.tenant_id) || size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 1",
+        "headers": {
+          "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+        }
+      }
+    ],
+    "output": "cel.bind(orgs, objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION'), 'o' in r ? cel.bind(o, r.o.body.Organisations[0], {'ok': true, 'organisation': text(get(o, 'Name')), 'organisation_id': present(conn.tenant_id) ? text(conn.tenant_id).trim() : orgs[0].tenantId, 'base_currency': text(get(o, 'BaseCurrency')), 'demo': get(o, 'IsDemoCompany') == true, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Xero'}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in to ' + text(get(o, 'Name'))}]}) : {'ok': false, 'organisation': orgs.map(c, c.tenantName + ' (' + c.tenantId + ')').join(', '), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Xero'}, {'key': 'organisation', 'ok': false, 'title': size(orgs) == 0 ? 'Not connected to any organisation: sign in again' : 'Connected to several organisations: fill in Organisation ID'}]})"
+  },
+  "actions": {
+    "invoices_due": {
+      "title": "List invoices coming due",
+      "description": "Lists sales invoices waiting for payment that are due within the next days (7 by default), overdue ones included, soonest first, with the amount due. Days are counted in UTC.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "how many days ahead to look; 7 when empty"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to return; 100 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "invoice_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "contact_id": {
+                  "type": "string"
+                },
+                "contact": {
+                  "type": "string"
+                },
+                "contact_email": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "due_date": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "amount_due": {
+                  "type": "string"
+                },
+                "amount_paid": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                },
+                "overdue": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "today": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "days": 7,
+        "max": 1000
+      },
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "page": "1 + page.index",
+            "pageSize": "page.size",
+            "Statuses": "'AUTHORISED'",
+            "where": "'Type==\"ACCREC\"'",
+            "order": "'DueDate'"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'Invoices', []))",
+            "size": "100",
+            "limit": "int(input.max)",
+            "stop_if": "cel.bind(rs, objects(get(resp.body, 'Invoices', [])), size(rs) > 0 && text(get(rs[size(rs) - 1], 'DueDateString')).substring(0, 10) > string(timestamp(cel.bind(p, text(get(resp.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10) + 'T00:00:00Z') + duration(string(int(input.days) * 24) + 'h')).substring(0, 10))"
+          }
+        },
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "for_each": "cel.bind(ids, uniqueBy(r.list.items.map(i, {'id': text(get(i, 'Contact.ContactID'))}), 'id').map(x, x.id).filter(x, x != ''), lists.range((size(ids) + 49) / 50).map(n, ids.slice(n * 50, math.least(size(ids), n * 50 + 50)).join(',')))",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "IDs": "item",
+            "includeArchived": "'true'",
+            "summaryOnly": "'true'"
+          }
+        }
+      ],
+      "output": "cel.bind(today, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10), cel.bind(limit, string(timestamp(cel.bind(p, text(get(r.list.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10) + 'T00:00:00Z') + duration(string(int(input.days) * 24) + 'h')).substring(0, 10), cel.bind(em, 'who' in r ? r.who.map(w, objects(get(w.body, 'Contacts', []))).flatten() : [], cel.bind(is, r.list.items.map(i, cel.bind(x, merge({'invoice_id': i.InvoiceID, 'number': text(get(i, 'InvoiceNumber')), 'type': i.Type, 'status': i.Status, 'contact_id': text(get(i, 'Contact.ContactID')), 'contact': text(get(i, 'Contact.Name')), 'contact_email': text(get(i, 'Contact.EmailAddress')), 'reference': text(get(i, 'Reference')), 'date': (text(get(i, 'DateString')) == '' ? '' : text(get(i, 'DateString')).substring(0, 10)), 'due_date': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)), 'total': '%.2f'.format([double(first([get(i, 'Total'), 0.0]))]), 'amount_due': '%.2f'.format([double(first([get(i, 'AmountDue'), 0.0]))]), 'amount_paid': '%.2f'.format([double(first([get(i, 'AmountPaid'), 0.0]))]), 'currency': text(get(i, 'CurrencyCode')), 'sent': get(i, 'SentToContact') == true, 'updated': (type(get(i, 'UpdatedDateUTC')) == string && get(i, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(i, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/' + (i.Type == 'ACCPAY' ? 'AccountsPayable' : 'AccountsReceivable') + '/View.aspx?InvoiceID=' + i.InvoiceID}, {'overdue': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)) < today}), x.contact_email != '' ? x : merge(x, {'contact_email': cel.bind(m, em.filter(c, c.ContactID == x.contact_id), size(m) == 0 ? '' : text(get(m[0], 'EmailAddress')))}))).filter(i, i.due_date != '' && i.due_date <= limit && double(i.amount_due) > 0.0), {'invoices': is, 'count': size(is), 'today': today}))))"
+    },
+    "overdue_invoices": {
+      "title": "List overdue invoices",
+      "description": "Lists sales invoices waiting for payment whose due date has passed, oldest first, with the amount due. Days are counted in UTC.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to return; 100 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "invoice_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "contact_id": {
+                  "type": "string"
+                },
+                "contact": {
+                  "type": "string"
+                },
+                "contact_email": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "due_date": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "amount_due": {
+                  "type": "string"
+                },
+                "amount_paid": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                },
+                "overdue": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "today": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "max": 1000
+      },
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "page": "1 + page.index",
+            "pageSize": "page.size",
+            "Statuses": "'AUTHORISED'",
+            "where": "'Type==\"ACCREC\"'",
+            "order": "'DueDate'"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'Invoices', []))",
+            "size": "100",
+            "limit": "int(input.max)",
+            "stop_if": "cel.bind(rs, objects(get(resp.body, 'Invoices', [])), size(rs) > 0 && text(get(rs[size(rs) - 1], 'DueDateString')).substring(0, 10) >= cel.bind(p, text(get(resp.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10))"
+          }
+        },
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "for_each": "cel.bind(ids, uniqueBy(r.list.items.map(i, {'id': text(get(i, 'Contact.ContactID'))}), 'id').map(x, x.id).filter(x, x != ''), lists.range((size(ids) + 49) / 50).map(n, ids.slice(n * 50, math.least(size(ids), n * 50 + 50)).join(',')))",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "IDs": "item",
+            "includeArchived": "'true'",
+            "summaryOnly": "'true'"
+          }
+        }
+      ],
+      "output": "cel.bind(today, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10), cel.bind(limit, today, cel.bind(em, 'who' in r ? r.who.map(w, objects(get(w.body, 'Contacts', []))).flatten() : [], cel.bind(is, r.list.items.map(i, cel.bind(x, merge({'invoice_id': i.InvoiceID, 'number': text(get(i, 'InvoiceNumber')), 'type': i.Type, 'status': i.Status, 'contact_id': text(get(i, 'Contact.ContactID')), 'contact': text(get(i, 'Contact.Name')), 'contact_email': text(get(i, 'Contact.EmailAddress')), 'reference': text(get(i, 'Reference')), 'date': (text(get(i, 'DateString')) == '' ? '' : text(get(i, 'DateString')).substring(0, 10)), 'due_date': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)), 'total': '%.2f'.format([double(first([get(i, 'Total'), 0.0]))]), 'amount_due': '%.2f'.format([double(first([get(i, 'AmountDue'), 0.0]))]), 'amount_paid': '%.2f'.format([double(first([get(i, 'AmountPaid'), 0.0]))]), 'currency': text(get(i, 'CurrencyCode')), 'sent': get(i, 'SentToContact') == true, 'updated': (type(get(i, 'UpdatedDateUTC')) == string && get(i, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(i, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/' + (i.Type == 'ACCPAY' ? 'AccountsPayable' : 'AccountsReceivable') + '/View.aspx?InvoiceID=' + i.InvoiceID}, {'overdue': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)) < today}), x.contact_email != '' ? x : merge(x, {'contact_email': cel.bind(m, em.filter(c, c.ContactID == x.contact_id), size(m) == 0 ? '' : text(get(m[0], 'EmailAddress')))}))).filter(i, i.due_date != '' && i.due_date < today && double(i.amount_due) > 0.0), {'invoices': is, 'count': size(is), 'today': today}))))"
+    },
+    "bills_to_pay": {
+      "title": "List bills to pay",
+      "description": "Lists bills from suppliers waiting for payment that are due within the next days (7 by default), overdue ones included, soonest first, with the amount due. Days are counted in UTC.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "how many days ahead to look; 7 when empty"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to return; 100 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "invoice_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "contact_id": {
+                  "type": "string"
+                },
+                "contact": {
+                  "type": "string"
+                },
+                "contact_email": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "due_date": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "amount_due": {
+                  "type": "string"
+                },
+                "amount_paid": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                },
+                "overdue": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "today": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "days": 7,
+        "max": 1000
+      },
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "page": "1 + page.index",
+            "pageSize": "page.size",
+            "Statuses": "'AUTHORISED'",
+            "where": "'Type==\"ACCPAY\"'",
+            "order": "'DueDate'"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'Invoices', []))",
+            "size": "100",
+            "limit": "int(input.max)",
+            "stop_if": "cel.bind(rs, objects(get(resp.body, 'Invoices', [])), size(rs) > 0 && text(get(rs[size(rs) - 1], 'DueDateString')).substring(0, 10) > string(timestamp(cel.bind(p, text(get(resp.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10) + 'T00:00:00Z') + duration(string(int(input.days) * 24) + 'h')).substring(0, 10))"
+          }
+        },
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "for_each": "cel.bind(ids, uniqueBy(r.list.items.map(i, {'id': text(get(i, 'Contact.ContactID'))}), 'id').map(x, x.id).filter(x, x != ''), lists.range((size(ids) + 49) / 50).map(n, ids.slice(n * 50, math.least(size(ids), n * 50 + 50)).join(',')))",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "IDs": "item",
+            "includeArchived": "'true'",
+            "summaryOnly": "'true'"
+          }
+        }
+      ],
+      "output": "cel.bind(today, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10), cel.bind(limit, string(timestamp(cel.bind(p, text(get(r.list.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10) + 'T00:00:00Z') + duration(string(int(input.days) * 24) + 'h')).substring(0, 10), cel.bind(em, 'who' in r ? r.who.map(w, objects(get(w.body, 'Contacts', []))).flatten() : [], cel.bind(is, r.list.items.map(i, cel.bind(x, merge({'invoice_id': i.InvoiceID, 'number': text(get(i, 'InvoiceNumber')), 'type': i.Type, 'status': i.Status, 'contact_id': text(get(i, 'Contact.ContactID')), 'contact': text(get(i, 'Contact.Name')), 'contact_email': text(get(i, 'Contact.EmailAddress')), 'reference': text(get(i, 'Reference')), 'date': (text(get(i, 'DateString')) == '' ? '' : text(get(i, 'DateString')).substring(0, 10)), 'due_date': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)), 'total': '%.2f'.format([double(first([get(i, 'Total'), 0.0]))]), 'amount_due': '%.2f'.format([double(first([get(i, 'AmountDue'), 0.0]))]), 'amount_paid': '%.2f'.format([double(first([get(i, 'AmountPaid'), 0.0]))]), 'currency': text(get(i, 'CurrencyCode')), 'sent': get(i, 'SentToContact') == true, 'updated': (type(get(i, 'UpdatedDateUTC')) == string && get(i, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(i, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/' + (i.Type == 'ACCPAY' ? 'AccountsPayable' : 'AccountsReceivable') + '/View.aspx?InvoiceID=' + i.InvoiceID}, {'overdue': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)) < today}), x.contact_email != '' ? x : merge(x, {'contact_email': cel.bind(m, em.filter(c, c.ContactID == x.contact_id), size(m) == 0 ? '' : text(get(m[0], 'EmailAddress')))}))).filter(i, i.due_date != '' && i.due_date <= limit && double(i.amount_due) > 0.0), {'invoices': is, 'count': size(is), 'today': today}))))"
+    },
+    "find_invoices": {
+      "title": "Find invoices",
+      "description": "Finds sales invoices or bills by words in their number or reference, by contact, by status, or by when they last changed, newest first. with_emails adds each contact's email address.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "sales",
+              "bills",
+              "all"
+            ],
+            "description": "sales invoices, bills from suppliers, or all; sales when empty"
+          },
+          "query": {
+            "type": "string",
+            "description": "words in the invoice number or reference"
+          },
+          "contact_id": {
+            "type": "string",
+            "description": "only invoices of this contact, by id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "AUTHORISED",
+              "PAID",
+              "VOIDED",
+              "DELETED"
+            ],
+            "description": "only invoices in this status; AUTHORISED means approved and waiting for payment"
+          },
+          "since": {
+            "type": "string",
+            "description": "only those changed on or after this day or time, such as 2026-12-01 or 2026-12-01T08:00:00Z"
+          },
+          "with_emails": {
+            "type": "boolean",
+            "description": "also give each contact's email address"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to return; 100 when empty"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the first page to read, from next_page of the previous call; 1 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "invoice_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "contact_id": {
+                  "type": "string"
+                },
+                "contact": {
+                  "type": "string"
+                },
+                "contact_email": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "due_date": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "amount_due": {
+                  "type": "string"
+                },
+                "amount_paid": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "next_page": {
+            "type": "integer"
+          }
+        }
+      },
+      "defaults": {
+        "type": "sales",
+        "query": null,
+        "contact_id": null,
+        "status": null,
+        "since": null,
+        "with_emails": false,
+        "max": 100,
+        "page": 1
+      },
+      "checks": [
+        {
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9]))?$')",
+          "error": "'Give the day like 2026-12-01, or a time like 2026-12-01T08:00:00Z.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId",
+            "if-modified-since": "present(input.since) ? dyn(size(input.since) == 10 ? input.since + 'T00:00:00' : string(timestamp(int(timestamp(input.since)))).substring(0, 19)) : null"
+          },
+          "query": {
+            "page": "int(input.page) + page.index",
+            "pageSize": "page.size",
+            "searchTerm": "present(input.query) ? dyn(input.query.trim()) : null",
+            "ContactIDs": "present(input.contact_id) ? dyn(input.contact_id.trim()) : null",
+            "Statuses": "present(input.status) ? dyn(input.status) : null",
+            "where": "input.type == 'all' ? null : dyn('Type==\"' + {'sales': 'ACCREC', 'bills': 'ACCPAY'}[input.type] + '\"')",
+            "order": "'UpdatedDateUTC DESC'"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'Invoices', []))",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        },
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "for_each": "input.with_emails == true ? cel.bind(ids, uniqueBy(r.list.items.map(i, {'id': text(get(i, 'Contact.ContactID'))}), 'id').map(x, x.id).filter(x, x != ''), lists.range((size(ids) + 49) / 50).map(n, ids.slice(n * 50, math.least(size(ids), n * 50 + 50)).join(','))) : []",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "IDs": "item",
+            "includeArchived": "'true'",
+            "summaryOnly": "'true'"
+          }
+        }
+      ],
+      "output": "cel.bind(em, 'who' in r ? r.who.map(w, objects(get(w.body, 'Contacts', []))).flatten() : [], cel.bind(is, r.list.items.map(i, cel.bind(x, {'invoice_id': i.InvoiceID, 'number': text(get(i, 'InvoiceNumber')), 'type': i.Type, 'status': i.Status, 'contact_id': text(get(i, 'Contact.ContactID')), 'contact': text(get(i, 'Contact.Name')), 'contact_email': text(get(i, 'Contact.EmailAddress')), 'reference': text(get(i, 'Reference')), 'date': (text(get(i, 'DateString')) == '' ? '' : text(get(i, 'DateString')).substring(0, 10)), 'due_date': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)), 'total': '%.2f'.format([double(first([get(i, 'Total'), 0.0]))]), 'amount_due': '%.2f'.format([double(first([get(i, 'AmountDue'), 0.0]))]), 'amount_paid': '%.2f'.format([double(first([get(i, 'AmountPaid'), 0.0]))]), 'currency': text(get(i, 'CurrencyCode')), 'sent': get(i, 'SentToContact') == true, 'updated': (type(get(i, 'UpdatedDateUTC')) == string && get(i, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(i, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/' + (i.Type == 'ACCPAY' ? 'AccountsPayable' : 'AccountsReceivable') + '/View.aspx?InvoiceID=' + i.InvoiceID}, x.contact_email != '' ? x : merge(x, {'contact_email': cel.bind(m, em.filter(c, c.ContactID == x.contact_id), size(m) == 0 ? '' : text(get(m[0], 'EmailAddress')))}))), {'invoices': is, 'count': size(is), 'next_page': r.list.more ? dyn(int(input.page) + r.list.pages) : null}))"
+    },
+    "get_invoice": {
+      "title": "Look at an invoice",
+      "description": "Shows one invoice or bill, by id or number: contact and email address, dates, lines, payments, total and amount due.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "description": "the invoice's id, or its number such as INV-0042",
+            "x-kind": "other",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "invoice"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "contact_id": {
+            "type": "string"
+          },
+          "contact": {
+            "type": "string"
+          },
+          "contact_email": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "amount_due": {
+            "type": "string"
+          },
+          "amount_paid": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "unit_amount": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "account_code": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "invoice"
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "i",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices/' + seg(input.invoice.trim())",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.i.status == 404 || size(objects(get(r.i.body, 'Invoices', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no invoice ' + input.invoice.trim() + ' in Xero.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(i, r.i.body.Invoices[0], merge({'invoice_id': i.InvoiceID, 'number': text(get(i, 'InvoiceNumber')), 'type': i.Type, 'status': i.Status, 'contact_id': text(get(i, 'Contact.ContactID')), 'contact': text(get(i, 'Contact.Name')), 'contact_email': text(get(i, 'Contact.EmailAddress')), 'reference': text(get(i, 'Reference')), 'date': (text(get(i, 'DateString')) == '' ? '' : text(get(i, 'DateString')).substring(0, 10)), 'due_date': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)), 'total': '%.2f'.format([double(first([get(i, 'Total'), 0.0]))]), 'amount_due': '%.2f'.format([double(first([get(i, 'AmountDue'), 0.0]))]), 'amount_paid': '%.2f'.format([double(first([get(i, 'AmountPaid'), 0.0]))]), 'currency': text(get(i, 'CurrencyCode')), 'sent': get(i, 'SentToContact') == true, 'updated': (type(get(i, 'UpdatedDateUTC')) == string && get(i, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(i, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/' + (i.Type == 'ACCPAY' ? 'AccountsPayable' : 'AccountsReceivable') + '/View.aspx?InvoiceID=' + i.InvoiceID}, {'lines': objects(get(i, 'LineItems', [])).map(l, {'description': text(get(l, 'Description')), 'quantity': string(first([get(l, 'Quantity'), 0])), 'unit_amount': '%.2f'.format([double(first([get(l, 'UnitAmount'), 0.0]))]), 'amount': '%.2f'.format([double(first([get(l, 'LineAmount'), 0.0]))]), 'account_code': text(get(l, 'AccountCode'))}), 'payments': objects(get(i, 'Payments', [])).map(p, {'date': (text(get(p, 'DateString')) == '' ? '' : text(get(p, 'DateString')).substring(0, 10)), 'amount': '%.2f'.format([double(first([get(p, 'Amount'), 0.0]))]), 'reference': text(get(p, 'Reference'))})}))"
+    },
+    "email_invoice": {
+      "title": "Email an invoice to the customer",
+      "always_approve": true,
+      "description": "Emails a sales invoice to its contact's email address, with Xero's invoice email template, such as a payment reminder. Only for approved, sent or paid sales invoices whose contact has an email address. Xero also emails the contact's people who are marked to be included in emails.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "description": "the invoice's id, or its number such as INV-0042",
+            "x-kind": "other",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "invoice"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "sent_to": {
+            "type": "string"
+          },
+          "amount_due": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "invoice"
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "i",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices/' + seg(input.invoice.trim())",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.i.status == 404 || size(objects(get(r.i.body, 'Invoices', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no invoice ' + input.invoice.trim() + ' in Xero.'"
+            },
+            {
+              "if": "r.i.body.Invoices[0].Type != 'ACCREC'",
+              "error": "'Only sales invoices can be emailed; ' + input.invoice.trim() + ' is a bill.'"
+            },
+            {
+              "if": "!(r.i.body.Invoices[0].Status in ['SUBMITTED', 'AUTHORISED', 'PAID'])",
+              "code": "conflict",
+              "error": "'Invoice ' + text(get(r.i.body.Invoices[0], 'InvoiceNumber')) + ' is ' + r.i.body.Invoices[0].Status + ': only approved, sent or paid invoices can be emailed.'"
+            },
+            {
+              "if": "text(get(r.i.body.Invoices[0], 'Contact.EmailAddress')) == ''",
+              "error": "'The contact ' + text(get(r.i.body.Invoices[0], 'Contact.Name')) + ' has no email address. Add one with Change a contact first.'"
+            }
+          ]
+        },
+        {
+          "name": "e",
+          "method": "POST",
+          "path": "'/api.xro/2.0/Invoices/' + seg(r.i.body.Invoices[0].InvoiceID) + '/Email'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId",
+            "idempotency-key": "call.idempotency_key"
+          },
+          "json": "{}"
+        }
+      ],
+      "output": "cel.bind(i, r.i.body.Invoices[0], {'invoice_id': i.InvoiceID, 'number': text(get(i, 'InvoiceNumber')), 'sent_to': text(get(i, 'Contact.EmailAddress')), 'amount_due': '%.2f'.format([double(first([get(i, 'AmountDue'), 0.0]))]), 'currency': text(get(i, 'CurrencyCode'))})",
+      "preview": {
+        "read": "get_invoice",
+        "input": "{'invoice': input.invoice}",
+        "target": "before == null ? 'Invoice ' + input.invoice : 'Invoice ' + before.number + ' to ' + before.contact",
+        "rows": "before == null ? [] : [{'field': 'Email to', 'before': '', 'after': before.contact_email}, {'field': 'Amount due', 'before': '', 'after': before.amount_due + ' ' + before.currency}]"
+      },
+      "undo": false,
+      "undo_note": "An email can't be taken back once it is sent."
+    },
+    "add_invoice_note": {
+      "title": "Add a note to an invoice",
+      "description": "Adds a note to an invoice's or bill's history and notes, such as what the customer said about paying. At most 250 characters.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "description": "the invoice's id, or its number such as INV-0042",
+            "x-kind": "other",
+            "x-field": "id"
+          },
+          "note": {
+            "type": "string",
+            "description": "the note, at most 250 characters",
+            "maxLength": 250
+          }
+        },
+        "required": [
+          "invoice",
+          "note"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "added": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "invoice",
+        "note"
+      ],
+      "checks": [
+        {
+          "if": "input.note.trim() == ''",
+          "error": "'Write the note.'"
+        },
+        {
+          "if": "size(input.note.trim()) > 250",
+          "error": "'The note is too long: Xero takes up to 250 characters.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "i",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices/' + seg(input.invoice.trim())",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.i.status == 404 || size(objects(get(r.i.body, 'Invoices', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no invoice ' + input.invoice.trim() + ' in Xero.'"
+            }
+          ]
+        },
+        {
+          "name": "h",
+          "method": "PUT",
+          "path": "'/api.xro/2.0/Invoices/' + seg(r.i.body.Invoices[0].InvoiceID) + '/History'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "json": "{'HistoryRecords': [{'Details': input.note.trim()}]}"
+        }
+      ],
+      "output": "cel.bind(h, objects(get(r.h.body, 'HistoryRecords', [])), {'invoice_id': r.i.body.Invoices[0].InvoiceID, 'number': text(get(r.i.body.Invoices[0], 'InvoiceNumber')), 'note': input.note.trim(), 'added': size(h) == 0 ? '' : text(first([(type(get(h[0], 'DateUTC')) == string && get(h[0], 'DateUTC').contains('(') ? dyn(string(timestamp(int(get(h[0], 'DateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), get(h[0], 'DateUTCString')]))})",
+      "preview": {
+        "read": "get_invoice",
+        "input": "{'invoice': input.invoice}",
+        "target": "before == null ? 'Invoice ' + input.invoice : 'Invoice ' + before.number + ' to ' + before.contact",
+        "rows": "[{'field': 'Note', 'before': '', 'after': input.note}]"
+      },
+      "undo": false,
+      "undo_note": "Xero keeps notes in the invoice's history, and they can't be removed."
+    },
+    "find_contacts": {
+      "title": "Find contacts",
+      "description": "Finds customers and suppliers by words in their name or email address, or by exact email address, or by when they last changed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "words in the name or email address"
+          },
+          "email": {
+            "type": "string",
+            "description": "the exact email address"
+          },
+          "since": {
+            "type": "string",
+            "description": "only those changed on or after this day or time, such as 2026-12-01 or 2026-12-01T08:00:00Z"
+          },
+          "include_archived": {
+            "type": "boolean",
+            "description": "also archived contacts"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to return; 100 when empty"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the first page to read, from next_page of the previous call; 1 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contact_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "first_name": {
+                  "type": "string"
+                },
+                "last_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "customer": {
+                  "type": "boolean"
+                },
+                "supplier": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "next_page": {
+            "type": "integer"
+          }
+        }
+      },
+      "defaults": {
+        "query": null,
+        "email": null,
+        "since": null,
+        "include_archived": false,
+        "max": 100,
+        "page": 1
+      },
+      "checks": [
+        {
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9]))?$')",
+          "error": "'Give the day like 2026-12-01, or a time like 2026-12-01T08:00:00Z.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId",
+            "if-modified-since": "present(input.since) ? dyn(size(input.since) == 10 ? input.since + 'T00:00:00' : string(timestamp(int(timestamp(input.since)))).substring(0, 19)) : null"
+          },
+          "query": {
+            "page": "int(input.page) + page.index",
+            "pageSize": "page.size",
+            "searchTerm": "present(input.query) ? dyn(input.query.trim()) : null",
+            "where": "present(input.email) ? dyn('EmailAddress==\"' + input.email.trim().replace('\"', '') + '\"') : null",
+            "includeArchived": "input.include_archived == true ? dyn('true') : null",
+            "order": "'Name'"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'Contacts', []))",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(cs, r.list.items.map(c, {'contact_id': c.ContactID, 'name': text(get(c, 'Name')), 'first_name': text(get(c, 'FirstName')), 'last_name': text(get(c, 'LastName')), 'email': text(get(c, 'EmailAddress')), 'phone': cel.bind(nums, objects(get(c, 'Phones', [])).filter(p, text(get(p, 'PhoneNumber')) != ''), cel.bind(ph, nums.filter(p, text(get(p, 'PhoneType')) == 'DEFAULT') + nums.filter(p, text(get(p, 'PhoneType')) == 'MOBILE') + nums, size(ph) == 0 ? '' : [text(get(ph[0], 'PhoneCountryCode')), text(get(ph[0], 'PhoneAreaCode')), text(ph[0].PhoneNumber)].filter(x, x != '').join(' '))), 'status': text(get(c, 'ContactStatus')), 'customer': get(c, 'IsCustomer') == true, 'supplier': get(c, 'IsSupplier') == true, 'updated': (type(get(c, 'UpdatedDateUTC')) == string && get(c, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(c, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/Contacts/View/' + c.ContactID}), {'contacts': cs, 'count': size(cs), 'next_page': r.list.more ? dyn(int(input.page) + r.list.pages) : null})"
+    },
+    "get_contact": {
+      "title": "Look at a contact",
+      "description": "Shows one contact, by id or email address, with what they owe you and what you owe them: outstanding and overdue, in the organisation's currency.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string",
+            "description": "the contact's id, or their email address",
+            "x-kind": "person",
+            "x-field": "email"
+          }
+        },
+        "required": [
+          "contact"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "boolean"
+          },
+          "supplier": {
+            "type": "boolean"
+          },
+          "owes_you": {
+            "type": "string"
+          },
+          "owes_you_overdue": {
+            "type": "string"
+          },
+          "you_owe": {
+            "type": "string"
+          },
+          "you_owe_overdue": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "contact"
+      ],
+      "checks": [
+        {
+          "if": "!input.contact.contains('@') && !input.contact.trim().matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')",
+          "error": "'Give the contact\\'s id, such as 3b7c0d4e-0000-4000-8000-000000000001, or their email address.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "when": "input.contact.contains('@')",
+          "query": {
+            "where": "'EmailAddress==\"' + input.contact.trim().replace('\"', '') + '\"'",
+            "summaryOnly": "'true'"
+          },
+          "after": [
+            {
+              "if": "'who' in r && size(objects(get(r.who.body, 'Contacts', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no contact with the email address ' + input.contact.trim() + ' in Xero.'"
+            },
+            {
+              "if": "'who' in r && size(objects(get(r.who.body, 'Contacts', []))) > 1",
+              "error": "'More than one contact has the email address ' + input.contact.trim() + ': ' + objects(r.who.body.Contacts).map(c, text(get(c, 'Name')) + ' (' + c.ContactID + ')').join(', ') + '. Give the ID of the one to use.'"
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts/' + seg(input.contact.contains('@') ? r.who.body.Contacts[0].ContactID : input.contact.trim())",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.c.status == 404 || size(objects(get(r.c.body, 'Contacts', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no contact ' + input.contact.trim() + ' in Xero.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(c, r.c.body.Contacts[0], merge({'contact_id': c.ContactID, 'name': text(get(c, 'Name')), 'first_name': text(get(c, 'FirstName')), 'last_name': text(get(c, 'LastName')), 'email': text(get(c, 'EmailAddress')), 'phone': cel.bind(nums, objects(get(c, 'Phones', [])).filter(p, text(get(p, 'PhoneNumber')) != ''), cel.bind(ph, nums.filter(p, text(get(p, 'PhoneType')) == 'DEFAULT') + nums.filter(p, text(get(p, 'PhoneType')) == 'MOBILE') + nums, size(ph) == 0 ? '' : [text(get(ph[0], 'PhoneCountryCode')), text(get(ph[0], 'PhoneAreaCode')), text(ph[0].PhoneNumber)].filter(x, x != '').join(' '))), 'status': text(get(c, 'ContactStatus')), 'customer': get(c, 'IsCustomer') == true, 'supplier': get(c, 'IsSupplier') == true, 'updated': (type(get(c, 'UpdatedDateUTC')) == string && get(c, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(c, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/Contacts/View/' + c.ContactID}, {'owes_you': '%.2f'.format([double(first([get(c, 'Balances.AccountsReceivable.Outstanding'), 0.0]))]), 'owes_you_overdue': '%.2f'.format([double(first([get(c, 'Balances.AccountsReceivable.Overdue'), 0.0]))]), 'you_owe': '%.2f'.format([double(first([get(c, 'Balances.AccountsPayable.Outstanding'), 0.0]))]), 'you_owe_overdue': '%.2f'.format([double(first([get(c, 'Balances.AccountsPayable.Overdue'), 0.0]))])}))"
+    },
+    "create_contact": {
+      "title": "Add a contact",
+      "description": "Adds a customer or supplier contact. The name must be new in Xero. Archive the contact undoes it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "the contact's name, a person's or a business's, as it shows on invoices"
+          },
+          "first_name": {
+            "type": "string",
+            "description": "the contact person's first name"
+          },
+          "last_name": {
+            "type": "string",
+            "description": "the contact person's last name"
+          },
+          "email": {
+            "type": "string",
+            "description": "the email address invoices go to"
+          },
+          "phone": {
+            "type": "string",
+            "description": "the phone number"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "boolean"
+          },
+          "supplier": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "name"
+      ],
+      "defaults": {
+        "first_name": null,
+        "last_name": null,
+        "email": null,
+        "phone": null
+      },
+      "checks": [
+        {
+          "if": "input.name.trim() == ''",
+          "error": "'Give the contact\\'s name.'"
+        },
+        {
+          "if": "present(input.email) && !input.email.trim().matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')",
+          "error": "'Give a whole email address, such as jane.doe@example.org.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "method": "PUT",
+          "path": "'/api.xro/2.0/Contacts'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "json": "{'Contacts': [compact({'Name': input.name.trim(), 'FirstName': present(input.first_name) ? dyn(input.first_name.trim()) : null, 'LastName': present(input.last_name) ? dyn(input.last_name.trim()) : null, 'EmailAddress': present(input.email) ? dyn(input.email.trim()) : null, 'Phones': present(input.phone) ? dyn([{'PhoneType': 'DEFAULT', 'PhoneNumber': input.phone.trim()}]) : null})]}"
+        }
+      ],
+      "output": "{'contact_id': r.c.body.Contacts[0].ContactID, 'name': text(get(r.c.body.Contacts[0], 'Name')), 'first_name': text(get(r.c.body.Contacts[0], 'FirstName')), 'last_name': text(get(r.c.body.Contacts[0], 'LastName')), 'email': text(get(r.c.body.Contacts[0], 'EmailAddress')), 'phone': cel.bind(nums, objects(get(r.c.body.Contacts[0], 'Phones', [])).filter(p, text(get(p, 'PhoneNumber')) != ''), cel.bind(ph, nums.filter(p, text(get(p, 'PhoneType')) == 'DEFAULT') + nums.filter(p, text(get(p, 'PhoneType')) == 'MOBILE') + nums, size(ph) == 0 ? '' : [text(get(ph[0], 'PhoneCountryCode')), text(get(ph[0], 'PhoneAreaCode')), text(ph[0].PhoneNumber)].filter(x, x != '').join(' '))), 'status': text(get(r.c.body.Contacts[0], 'ContactStatus')), 'customer': get(r.c.body.Contacts[0], 'IsCustomer') == true, 'supplier': get(r.c.body.Contacts[0], 'IsSupplier') == true, 'updated': (type(get(r.c.body.Contacts[0], 'UpdatedDateUTC')) == string && get(r.c.body.Contacts[0], 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(r.c.body.Contacts[0], 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/Contacts/View/' + r.c.body.Contacts[0].ContactID}",
+      "preview": {
+        "target": "input.name",
+        "rows": "[{'field': 'email', 'before': '', 'after': text(input.email)}, {'field': 'phone', 'before': '', 'after': text(input.phone)}].filter(x, x.after != '')"
+      },
+      "undo": {
+        "action": "archive_contact",
+        "input": {
+          "contact": "out.contact_id"
+        }
+      }
+    },
+    "archive_contact": {
+      "title": "Archive a contact",
+      "description": "Archives a contact, so it is hidden from lists and can't be used on new invoices. Xero refuses while the contact has unpaid invoices or bills.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string",
+            "description": "the contact's id, or their email address",
+            "x-kind": "person",
+            "x-field": "email"
+          }
+        },
+        "required": [
+          "contact"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "contact"
+      ],
+      "checks": [
+        {
+          "if": "!input.contact.contains('@') && !input.contact.trim().matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')",
+          "error": "'Give the contact\\'s id, such as 3b7c0d4e-0000-4000-8000-000000000001, or their email address.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "when": "input.contact.contains('@')",
+          "query": {
+            "where": "'EmailAddress==\"' + input.contact.trim().replace('\"', '') + '\"'",
+            "summaryOnly": "'true'"
+          },
+          "after": [
+            {
+              "if": "'who' in r && size(objects(get(r.who.body, 'Contacts', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no contact with the email address ' + input.contact.trim() + ' in Xero.'"
+            },
+            {
+              "if": "'who' in r && size(objects(get(r.who.body, 'Contacts', []))) > 1",
+              "error": "'More than one contact has the email address ' + input.contact.trim() + ': ' + objects(r.who.body.Contacts).map(c, text(get(c, 'Name')) + ' (' + c.ContactID + ')').join(', ') + '. Give the ID of the one to use.'"
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts/' + seg(input.contact.contains('@') ? r.who.body.Contacts[0].ContactID : input.contact.trim())",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.c.status == 404 || size(objects(get(r.c.body, 'Contacts', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no contact ' + input.contact.trim() + ' in Xero.'"
+            },
+            {
+              "if": "text(get(r.c.body.Contacts[0], 'ContactStatus')) == 'ARCHIVED'",
+              "code": "conflict",
+              "error": "'The contact ' + text(get(r.c.body.Contacts[0], 'Name')) + ' is archived already.'"
+            }
+          ]
+        },
+        {
+          "name": "a",
+          "method": "POST",
+          "path": "'/api.xro/2.0/Contacts/' + seg(r.c.body.Contacts[0].ContactID)",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "json": "{'Contacts': [{'ContactID': r.c.body.Contacts[0].ContactID, 'ContactStatus': 'ARCHIVED'}]}"
+        }
+      ],
+      "output": "{'contact_id': r.c.body.Contacts[0].ContactID, 'name': text(get(r.c.body.Contacts[0], 'Name')), 'archived': text(get(r.a.body.Contacts[0], 'ContactStatus')) == 'ARCHIVED'}",
+      "preview": {
+        "read": "get_contact",
+        "input": "{'contact': input.contact}",
+        "target": "before == null ? input.contact : before.name",
+        "rows": "[{'field': 'Contact', 'before': 'active', 'after': 'archived'}]"
+      },
+      "undo": false,
+      "undo_note": "Restore the contact in Xero: open Contacts, choose Archived, tick the contact and click Restore."
+    },
+    "update_contact": {
+      "title": "Change a contact",
+      "description": "Changes a contact's email address or phone number. Give only what changes.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string",
+            "description": "the contact's id, or their email address",
+            "x-kind": "person",
+            "x-field": "email"
+          },
+          "email": {
+            "type": "string",
+            "description": "the new email address"
+          },
+          "phone": {
+            "type": "string",
+            "description": "the new phone number"
+          }
+        },
+        "required": [
+          "contact"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "boolean"
+          },
+          "supplier": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "contact"
+      ],
+      "defaults": {
+        "email": null,
+        "phone": null
+      },
+      "checks": [
+        {
+          "if": "!input.contact.contains('@') && !input.contact.trim().matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')",
+          "error": "'Give the contact\\'s id, such as 3b7c0d4e-0000-4000-8000-000000000001, or their email address.'"
+        },
+        {
+          "if": "!present(input.email) && !present(input.phone)",
+          "error": "'Give the new email address or phone number.'"
+        },
+        {
+          "if": "present(input.email) && !input.email.trim().matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')",
+          "error": "'Give a whole email address, such as jane.doe@example.org.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "when": "input.contact.contains('@')",
+          "query": {
+            "where": "'EmailAddress==\"' + input.contact.trim().replace('\"', '') + '\"'",
+            "summaryOnly": "'true'"
+          },
+          "after": [
+            {
+              "if": "'who' in r && size(objects(get(r.who.body, 'Contacts', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no contact with the email address ' + input.contact.trim() + ' in Xero.'"
+            },
+            {
+              "if": "'who' in r && size(objects(get(r.who.body, 'Contacts', []))) > 1",
+              "error": "'More than one contact has the email address ' + input.contact.trim() + ': ' + objects(r.who.body.Contacts).map(c, text(get(c, 'Name')) + ' (' + c.ContactID + ')').join(', ') + '. Give the ID of the one to use.'"
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Contacts/' + seg(input.contact.contains('@') ? r.who.body.Contacts[0].ContactID : input.contact.trim())",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.c.status == 404 || size(objects(get(r.c.body, 'Contacts', []))) == 0",
+              "code": "not_found",
+              "error": "'There is no contact ' + input.contact.trim() + ' in Xero.'"
+            }
+          ]
+        },
+        {
+          "name": "u",
+          "method": "POST",
+          "path": "'/api.xro/2.0/Contacts/' + seg(r.c.body.Contacts[0].ContactID)",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "json": "{'Contacts': [compact({'ContactID': r.c.body.Contacts[0].ContactID, 'EmailAddress': present(input.email) ? dyn(input.email.trim()) : null, 'Phones': present(input.phone) ? dyn([{'PhoneType': 'DEFAULT', 'PhoneNumber': input.phone.trim(), 'PhoneAreaCode': '', 'PhoneCountryCode': ''}]) : null})]}"
+        }
+      ],
+      "output": "{'contact_id': r.u.body.Contacts[0].ContactID, 'name': text(get(r.u.body.Contacts[0], 'Name')), 'first_name': text(get(r.u.body.Contacts[0], 'FirstName')), 'last_name': text(get(r.u.body.Contacts[0], 'LastName')), 'email': text(get(r.u.body.Contacts[0], 'EmailAddress')), 'phone': cel.bind(nums, objects(get(r.u.body.Contacts[0], 'Phones', [])).filter(p, text(get(p, 'PhoneNumber')) != ''), cel.bind(ph, nums.filter(p, text(get(p, 'PhoneType')) == 'DEFAULT') + nums.filter(p, text(get(p, 'PhoneType')) == 'MOBILE') + nums, size(ph) == 0 ? '' : [text(get(ph[0], 'PhoneCountryCode')), text(get(ph[0], 'PhoneAreaCode')), text(ph[0].PhoneNumber)].filter(x, x != '').join(' '))), 'status': text(get(r.u.body.Contacts[0], 'ContactStatus')), 'customer': get(r.u.body.Contacts[0], 'IsCustomer') == true, 'supplier': get(r.u.body.Contacts[0], 'IsSupplier') == true, 'updated': (type(get(r.u.body.Contacts[0], 'UpdatedDateUTC')) == string && get(r.u.body.Contacts[0], 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(r.u.body.Contacts[0], 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/Contacts/View/' + r.u.body.Contacts[0].ContactID}",
+      "preview": {
+        "read": "get_contact",
+        "input": "{'contact': input.contact}",
+        "target": "before == null ? input.contact : before.name",
+        "rows": "[{'field': 'email', 'before': before == null ? '' : before.email, 'after': text(input.email)}, {'field': 'phone', 'before': before == null ? '' : before.phone, 'after': text(input.phone)}].filter(x, x.after != '')"
+      },
+      "undo": false,
+      "undo_note": "Change the details back with Change a contact; the preview showed what they were."
+    }
+  },
+  "privacy": {
+    "classes": {
+      "number": "organisational",
+      "type": "organisational",
+      "status": "organisational",
+      "date": "organisational",
+      "due_date": "organisational",
+      "total": "organisational",
+      "amount_due": "organisational",
+      "amount_paid": "organisational",
+      "currency": "organisational",
+      "sent": "organisational",
+      "updated": "organisational",
+      "overdue": "organisational",
+      "count": "organisational",
+      "today": "organisational",
+      "next_page": "organisational",
+      "quantity": "organisational",
+      "unit_amount": "organisational",
+      "amount": "organisational",
+      "account_code": "organisational",
+      "customer": "organisational",
+      "supplier": "organisational",
+      "owes_you": "organisational",
+      "owes_you_overdue": "organisational",
+      "you_owe": "organisational",
+      "you_owe_overdue": "organisational",
+      "archived": "organisational",
+      "added": "organisational",
+      "ok": "organisational",
+      "organisation": "organisational",
+      "demo": "organisational",
+      "checks": "organisational",
+      "key": "organisational",
+      "title": "organisational",
+      "invoices": "organisational",
+      "contacts": "organisational",
+      "lines": "organisational",
+      "payments": "organisational",
+      "base_currency": "organisational",
+      "invoice_id": "identifier",
+      "contact_id": "identifier",
+      "organisation_id": "identifier",
+      "url": "identifier",
+      "contact": "personal",
+      "contact_email": "personal",
+      "name": "personal",
+      "first_name": "personal",
+      "last_name": "personal",
+      "email": "personal",
+      "phone": "personal",
+      "sent_to": "personal",
+      "reference": "text",
+      "description": "text",
+      "note": "text"
+    },
+    "kinds": {
+      "contact": "name",
+      "name": "name",
+      "first_name": "name",
+      "last_name": "name",
+      "email": "email",
+      "contact_email": "email",
+      "sent_to": "email",
+      "phone": "phone"
+    },
+    "preset": "hide-people"
+  },
+  "tasks": [
+    {
+      "key": "overdue",
+      "title": "See overdue invoices",
+      "request": "In {system}, list the sales invoices that are overdue, oldest first, with the customer, the amount due and how many days late each one is.",
+      "actions": [
+        "overdue_invoices"
+      ]
+    },
+    {
+      "key": "due_this_week",
+      "title": "See invoices due this week",
+      "request": "In {system}, list the sales invoices due in the next 7 days, with the customer and the amount due, and the total.",
+      "actions": [
+        "invoices_due"
+      ]
+    },
+    {
+      "key": "bills_this_week",
+      "title": "See bills to pay this week",
+      "request": "In {system}, list the bills from suppliers due in the next 7 days or already overdue, with the amount and the total per currency.",
+      "actions": [
+        "bills_to_pay"
+      ]
+    },
+    {
+      "key": "reminder",
+      "title": "Send an invoice reminder",
+      "request": "In {system}, look at the oldest overdue invoice and email it to the customer again as a reminder. Show me the invoice first.",
+      "actions": [
+        "overdue_invoices",
+        "get_invoice",
+        "email_invoice"
+      ]
+    },
+    {
+      "key": "balance",
+      "title": "See what a customer owes",
+      "request": "In {system}, show what Example Org owes us, how much of it is overdue, and their unpaid invoices.",
+      "actions": [
+        "find_contacts",
+        "get_contact",
+        "find_invoices"
+      ]
+    },
+    {
+      "key": "update_email",
+      "title": "Change a contact's email address",
+      "request": "In {system}, change the email address of the contact Example Org to accounts@example.org.",
+      "actions": [
+        "find_contacts",
+        "update_contact"
+      ]
+    },
+    {
+      "key": "invoice_note",
+      "title": "Add a note to an invoice",
+      "request": "In {system}, add a note to invoice INV-0042: the customer promised to pay by Friday.",
+      "actions": [
+        "add_invoice_note"
+      ]
+    },
+    {
+      "key": "new_contact",
+      "title": "Add a contact",
+      "request": "In {system}, add the customer Example Org, with Jane Doe as the contact person and jane.doe@example.org for invoices.",
+      "actions": [
+        "create_contact"
+      ]
+    }
+  ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Contacts",
+        "action": "find_contacts",
+        "input": {
+          "max": "1000"
+        },
+        "rows": "out.contacts.filter(c, c.email != '')",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "row.contact_id",
+          "title": "row.name",
+          "email": "row.email",
+          "off": "row.status == 'ARCHIVED'",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Email",
+            "value": "row.email"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Invoices",
+        "action": "find_invoices",
+        "input": {
+          "type": "'sales'",
+          "max": "100",
+          "with_emails": "true"
+        },
+        "rows": "out.invoices",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.invoice_id",
+          "title": "'Invoice ' + row.number + ' to ' + row.contact",
+          "state": "row.status",
+          "open": "row.status == 'AUTHORISED' && double(row.amount_due) > 0.0",
+          "created": "row.date",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Due date",
+            "value": "row.due_date"
+          },
+          {
+            "label": "Amount due",
+            "value": "row.amount_due + ' ' + row.currency"
+          },
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ],
+        "links": [
+          {
+            "label": "Customer",
+            "kind": "person",
+            "value": "row.contact_email"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Bills",
+        "action": "find_invoices",
+        "input": {
+          "type": "'bills'",
+          "max": "100",
+          "with_emails": "true"
+        },
+        "rows": "out.invoices",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.invoice_id",
+          "title": "'Bill ' + (row.number != '' ? row.number + ' ' : '') + 'from ' + row.contact",
+          "state": "row.status",
+          "open": "row.status == 'AUTHORISED' && double(row.amount_due) > 0.0",
+          "created": "row.date",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Due date",
+            "value": "row.due_date"
+          },
+          {
+            "label": "Amount due",
+            "value": "row.amount_due + ' ' + row.currency"
+          },
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ],
+        "links": [
+          {
+            "label": "Supplier",
+            "kind": "person",
+            "value": "row.contact_email"
+          }
+        ]
+      }
+    ]
+  },
+  "translations": {
+    "ro": {
+      "Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts.": "Ține evidența facturilor din Xero, emise și primite: ce ajunge la scadență și ce este restant, mementouri, note și contactele tale.",
+      "Client id": "Client id",
+      "The Client id of the app you made for incentru in Xero's developer portal. It is a line of 32 letters and numbers, not a password.": "Client id al aplicației pe care ai creat-o pentru incentru în portalul pentru dezvoltatori Xero. Este un șir de 32 de litere și cifre, nu o parolă.",
+      "developer.xero.com → My Apps → your app → Configuration → Client id": "developer.xero.com → My Apps → aplicația ta → Configuration → Client id",
+      "Open your Xero apps": "Deschide aplicațiile tale Xero",
+      "Sign-in key": "Cheie de conectare",
+      "Filled in for you when you click Sign in with Xero. You do not need to type it.": "Se completează singură când apeși Sign in with Xero. Nu trebuie să o scrii.",
+      "Organisation ID": "ID-ul organizației",
+      "Only when you connected more than one Xero organisation: the ID of the one to use. Testing the connection shows it. Filling it in also saves one request each time.": "Doar dacă ai conectat mai multe organizații Xero: ID-ul celei pe care să o folosești. Testarea conexiunii îl arată. Dacă îl completezi, se face și o cerere mai puțin de fiecare dată.",
+      "3b7c0d4e-0000-4000-8000-000000000001": "3b7c0d4e-0000-4000-8000-000000000001",
+      "Xero API address": "Adresa API Xero",
+      "Leave as it is. Xero always answers at this address.": "Las-o așa cum este. Xero răspunde mereu la această adresă.",
+      "https://api.xero.com": "https://api.xero.com",
+      "Xero sign-in address": "Adresa de conectare Xero",
+      "Leave as it is. incentru gets its short-lived access keys from this address.": "Las-o așa cum este. incentru primește cheile de acces de scurtă durată de la această adresă.",
+      "https://identity.xero.com/connect/token": "https://identity.xero.com/connect/token",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in at developer.xero.com with your Xero login and open My Apps.": "Conectează-te la developer.xero.com cu datele tale de conectare Xero și deschide My Apps.",
+      "Click New app. Type a name such as Example Org incentru, and choose Mobile or desktop app as the integration type.": "Apasă New app. Scrie un nume, de exemplu Example Org incentru, și alege Mobile or desktop app ca tip de integrare.",
+      "As the redirect URI, type exactly http://localhost:7437/signed-in (Xero does not accept 127.0.0.1). Type any address of yours as the company URL, tick the terms and click Create app.": "La redirect URI, scrie exact http://localhost:7437/signed-in (Xero nu acceptă 127.0.0.1). La company URL scrie orice adresă a ta, bifează termenii și apasă Create app.",
+      "On the app's Configuration page, copy the Client id and paste it here. There is no client secret to copy.": "În pagina Configuration a aplicației, copiază Client id și lipește-l aici. Nu există niciun client secret de copiat.",
+      "Open the Client at http://localhost:7437 on this computer, not at 127.0.0.1, then click Sign in with Xero, choose your organisation and click Allow access.": "Deschide Client la http://localhost:7437 pe acest calculator, nu la 127.0.0.1, apoi apasă Sign in with Xero, alege organizația și apasă Allow access.",
+      "Testing the connection shows the organisation's ID. Paste it into Organisation ID under the advanced settings, so incentru does not have to look it up each time.": "Testarea conexiunii arată ID-ul organizației. Lipește-l în ID-ul organizației, la setările avansate, ca incentru să nu trebuiască să îl caute de fiecare dată.",
+      "Emailing an invoice always waits for your approval in the incentru Client.": "Trimiterea unei facturi prin e-mail așteaptă întotdeauna aprobarea ta în incentru Client.",
+      "A connection that is not used for 60 days must sign in again. To stop incentru, open Settings → Connected apps in Xero and disconnect the app.": "O conexiune nefolosită timp de 60 de zile trebuie conectată din nou. Ca să oprești incentru, deschide Settings → Connected apps în Xero și deconectează aplicația.",
+      "Xero did not accept the sign-in, or the app lacks a permission.": "Xero nu a acceptat conectarea sau aplicației îi lipsește o permisiune.",
+      "Click Sign in with Xero again. Apps made in Xero before 2 March 2026 may need the older accounting.transactions permission: make a new app as the setup list says.": "Apasă din nou Sign in with Xero. Aplicațiile create în Xero înainte de 2 martie 2026 pot avea nevoie de permisiunea mai veche accounting.transactions: fă o aplicație nouă, cum spun pașii de configurare.",
+      "The connection is not signed in yet.": "Conexiunea nu este încă conectată.",
+      "Paste the Client id of your Xero app, open the Client at http://localhost:7437 and click Sign in with Xero.": "Lipește Client id al aplicației tale Xero, deschide Client la http://localhost:7437 și apasă Sign in with Xero.",
+      "Xero can't find that invoice or contact.": "Xero nu găsește acea factură sau acel contact.",
+      "Check its id or number with Find invoices or Find contacts, and that Organisation ID names the right organisation.": "Verifică id-ul sau numărul cu Caută facturi sau Caută contacte și că ID-ul organizației indică organizația corectă.",
+      "Xero is getting too many requests.": "Xero primește prea multe cereri.",
+      "Wait a minute and try again. Xero allows 60 requests a minute and 5,000 a day for each organisation; filling in Organisation ID saves one request each time.": "Așteaptă un minut și încearcă din nou. Xero permite 60 de cereri pe minut și 5.000 pe zi pentru fiecare organizație; dacă completezi ID-ul organizației, se face o cerere mai puțin de fiecare dată.",
+      "Sign in with Xero": "Conectează-te cu Xero",
+      "See overdue invoices": "Vezi facturile restante",
+      "In {system}, list the sales invoices that are overdue, oldest first, with the customer, the amount due and how many days late each one is.": "În {system}, listează facturile de vânzare restante, cele mai vechi primele, cu clientul, suma de plată și câte zile de întârziere are fiecare.",
+      "See invoices due this week": "Vezi facturile scadente săptămâna aceasta",
+      "In {system}, list the sales invoices due in the next 7 days, with the customer and the amount due, and the total.": "În {system}, listează facturile de vânzare scadente în următoarele 7 zile, cu clientul și suma de plată, și totalul.",
+      "See bills to pay this week": "Vezi facturile de plătit săptămâna aceasta",
+      "In {system}, list the bills from suppliers due in the next 7 days or already overdue, with the amount and the total per currency.": "În {system}, listează facturile de la furnizori scadente în următoarele 7 zile sau deja restante, cu suma și totalul pe fiecare monedă.",
+      "Send an invoice reminder": "Trimite un memento pentru o factură",
+      "In {system}, look at the oldest overdue invoice and email it to the customer again as a reminder. Show me the invoice first.": "În {system}, uită-te la cea mai veche factură restantă și trimite-o din nou clientului prin e-mail, ca memento. Arată-mi mai întâi factura.",
+      "See what a customer owes": "Vezi cât datorează un client",
+      "In {system}, show what Example Org owes us, how much of it is overdue, and their unpaid invoices.": "În {system}, arată cât ne datorează Example Org, cât din sumă este restantă și facturile lor neplătite.",
+      "Change a contact's email address": "Schimbă adresa de e-mail a unui contact",
+      "In {system}, change the email address of the contact Example Org to accounts@example.org.": "În {system}, schimbă adresa de e-mail a contactului Example Org în accounts@example.org.",
+      "Add a note to an invoice": "Adaugă o notă la o factură",
+      "In {system}, add a note to invoice INV-0042: the customer promised to pay by Friday.": "În {system}, adaugă o notă la factura INV-0042: clientul a promis să plătească până vineri.",
+      "Add a contact": "Adaugă un contact",
+      "In {system}, add the customer Example Org, with Jane Doe as the contact person and jane.doe@example.org for invoices.": "În {system}, adaugă clientul Example Org, cu Jane Doe ca persoană de contact și jane.doe@example.org pentru facturi.",
+      "Xero keeps notes in the invoice's history, and they can't be removed.": "Xero păstrează notele în istoricul facturii și ele nu pot fi șterse.",
+      "Note": "Notă",
+      "Archive a contact": "Arhivează un contact",
+      "Restore the contact in Xero: open Contacts, choose Archived, tick the contact and click Restore.": "Restaurează contactul în Xero: deschide Contacts, alege Archived, bifează contactul și apasă Restore.",
+      "Contact": "Contact",
+      "active": "activ",
+      "archived": "arhivat",
+      "List bills to pay": "Listează facturile de plătit",
+      "email": "e-mail",
+      "phone": "telefon",
+      "Email an invoice to the customer": "Trimite o factură clientului prin e-mail",
+      "An email can't be taken back once it is sent.": "Un e-mail nu mai poate fi retras după ce a fost trimis.",
+      "Email to": "E-mail către",
+      "Amount due": "Sumă de plată",
+      "Find contacts": "Caută contacte",
+      "Find invoices": "Caută facturi",
+      "Look at a contact": "Arată un contact",
+      "Look at an invoice": "Arată o factură",
+      "List invoices coming due": "Listează facturile care ajung la scadență",
+      "List overdue invoices": "Listează facturile restante",
+      "Change a contact": "Modifică un contact",
+      "Change the details back with Change a contact; the preview showed what they were.": "Pune datele la loc cu Modifică un contact; previzualizarea a arătat care erau.",
+      "Contacts": "Contacte",
+      "Email": "E-mail",
+      "Invoices": "Facturi",
+      "Due date": "Data scadenței",
+      "Status": "Stare",
+      "Customer": "Client",
+      "Bills": "Facturi de plătit",
+      "Supplier": "Furnizor"
+    }
+  }
+}
