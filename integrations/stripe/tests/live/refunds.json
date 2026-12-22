@@ -1,0 +1,17 @@
+{
+  "description": "Refund 1.00 of a sandbox payment made with a test card, and read it back",
+  "connection": {},
+  "secrets": {"api_key": "${STRIPE_KEY}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"mode": "test"}}},
+    {"action": "get_payment", "input": {"payment": "${STRIPE_PAYMENT}"}, "expect": {"output": {"status": "succeeded"}}},
+    {"action": "refund_payment", "input": {"payment": "${STRIPE_PAYMENT}", "amount": "1000000.00"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "refund_payment", "input": {"payment": "${STRIPE_PAYMENT}", "amount": "1.005"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "refund_payment", "input": {"payment": "${STRIPE_PAYMENT}", "amount": "1.00", "reason": "requested_by_customer"},
+     "save": {"refund": "/refund_id"}, "expect": {"output": {"amount": "1.00", "status": "succeeded"}}},
+    {"action": "list_refunds", "input": {"payment": "${STRIPE_PAYMENT}", "max": 1},
+     "expect": {"output": {"/refunds/0/refund_id": "${refund}", "/refunds/0/amount": "1.00", "/refunds/0/reason": "requested_by_customer"}}},
+    {"action": "list_payments", "input": {"status": "refunded", "max": 20}},
+    {"action": "get_payment", "input": {"payment": "pi_none${run}"}, "expect": {"error_code": "not_found"}}
+  ]
+}

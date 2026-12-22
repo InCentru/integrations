@@ -39,6 +39,7 @@ work with; this implies no endorsement or affiliation.
 | shopify | brand | Simple Icons 16.40.0, slug `shopify` | CC0-1.0 | https://www.shopify.com/brand-assets |
 | slack | monogram | drawn for this repository | Apache-2.0 | |
 | snipe_it | monogram | drawn for this repository | Apache-2.0 | |
+| stripe | brand | Simple Icons 16.40.0, slug `stripe` | CC0-1.0 | https://stripe.com/newsroom/brand-assets |
 | woocommerce | monogram | drawn for this repository | Apache-2.0 | https://woocommerce.com/trademark-guidelines/ |
 | wordpress | brand | Simple Icons 16.40.0, slug `wordpress` | CC0-1.0 | https://wordpressfoundation.org/trademark-policy/ |
 | zendesk | brand | Simple Icons 16.40.0, slug `zendesk` | CC0-1.0 | https://brandland.zendesk.com |

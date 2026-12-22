@@ -1,0 +1,14 @@
+{
+  "description": "Set a sandbox subscription to end at the end of its period, then keep it",
+  "connection": {},
+  "secrets": {"api_key": "${STRIPE_KEY}"},
+  "steps": [
+    {"action": "get_subscription", "input": {"subscription": "${STRIPE_SUBSCRIPTION}"}, "expect": {"output": {"status": "active", "canceling": false}}},
+    {"action": "keep_subscription", "input": {"subscription": "${STRIPE_SUBSCRIPTION}"}, "expect": {"error_code": "conflict"}},
+    {"action": "cancel_subscription", "input": {"subscription": "${STRIPE_SUBSCRIPTION}"}, "expect": {"output": {"canceling": true}}},
+    {"action": "list_subscriptions", "input": {"status": "canceling", "customer": "${STRIPE_CUSTOMER_EMAIL}"},
+     "expect": {"output": {"/subscriptions/0/subscription_id": "${STRIPE_SUBSCRIPTION}"}}},
+    {"action": "keep_subscription", "input": {"subscription": "${STRIPE_SUBSCRIPTION}"}, "expect": {"output": {"canceling": false}}}
+  ],
+  "cleanup": [{"action": "keep_subscription", "input": {"subscription": "${STRIPE_SUBSCRIPTION}"}}]
+}
