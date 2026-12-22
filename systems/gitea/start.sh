@@ -14,7 +14,7 @@ name=incentru-test-gitea
 port=$(free_port)
 
 mapfile -t labels < <(label_args)
-docker rm -f "$name" >/dev/null 2>&1 || true
+docker rm -fv "$name" >/dev/null 2>&1 || true
 docker run -d --name "$name" "${labels[@]}" -p "127.0.0.1:$port:3000" \
   -e GITEA__security__INSTALL_LOCK=true -e GITEA__database__DB_TYPE=sqlite3 \
   -e GITEA__server__ROOT_URL="http://127.0.0.1:$port/" \

@@ -15,7 +15,7 @@ port=$(free_port)
 password=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
 
 mapfile -t labels < <(label_args)
-docker rm -f "$name" >/dev/null 2>&1 || true
+docker rm -fv "$name" >/dev/null 2>&1 || true
 docker run -d --name "$name" "${labels[@]}" -p "127.0.0.1:$port:3000" \
   -e GF_SECURITY_ADMIN_USER=admin -e "GF_SECURITY_ADMIN_PASSWORD=$password" \
   "$image" >/dev/null

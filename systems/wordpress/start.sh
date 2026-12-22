@@ -16,7 +16,7 @@ cli_image=wordpress:cli-3.0.1
 port=$(free_port)
 
 mapfile -t labels < <(label_args)
-docker rm -f "$name" "$db" >/dev/null 2>&1 || true
+docker rm -fv "$name" "$db" >/dev/null 2>&1 || true
 docker network rm "$network" >/dev/null 2>&1 || true
 docker network create "${labels[@]}" "$network" >/dev/null
 

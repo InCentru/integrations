@@ -14,7 +14,7 @@ data=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/$name
 port=$(free_port)
 
 mapfile -t labels < <(label_args)
-docker rm -f "$name" >/dev/null 2>&1 || true
+docker rm -fv "$name" >/dev/null 2>&1 || true
 rm -rf "$data"
 mkdir -p "$data"
 
