@@ -2,6 +2,29 @@
 
 Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions.
 
+## How to connect
+
+Make a service key in HubSpot and paste it here. In HubSpot open Development → Keys → Service keys (on some accounts Settings → Integrations → Service keys), create a key, add the scopes the setup list below names, and copy the key. You need to be a Super admin, or have the developer tools permission, to make one. If you already have a private app, its access token works too.
+
+Archiving a contact moves it to HubSpot's recycling bin, where it can be restored for 90 days.
+
+## Live tests
+
+The live scenarios run against a HubSpot test account (Development → Testing → Test accounts), not a portal with real customers. They add a contact named after the run, change it, add a note to it and archive it; they move one test deal to the second stage of the default deal pipeline and back, and add a note to it.
+
+Make a deal in the default pipeline, in its first stage, and a service key in the test account. Put these in a file:
+
+```
+HUBSPOT_TOKEN=...
+HUBSPOT_DEAL=1234567890
+```
+
+Then run:
+
+```
+incentru connector test --live --env-file <file> integrations/hubspot
+```
+
 <!-- generated below: do not edit -->
 
 <a id="hubspot"></a>
