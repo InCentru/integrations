@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0
+
+- Some result fields have new names: room_title for a room's name, drive_title for a shared drive's name and messages_mb for the storage Gmail uses. They are still sent to the AI as written.
+
 ## 1.12.0
 
 - Watches for routines: accounts nobody has used for 90 days, and people who have used over 90% of their storage.

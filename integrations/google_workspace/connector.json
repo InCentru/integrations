@@ -4,7 +4,7 @@
   "language": 8,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -1160,7 +1160,7 @@
               "type": "object",
               "properties": {
                 "drive_id": {"type": "string"},
-                "drive_name": {"type": "string"},
+                "drive_title": {"type": "string"},
                 "created": {"type": "string"},
                 "hidden": {"type": "boolean"},
                 "organisation_only": {"type": "boolean", "description": "only people in the organisation may be members or open its files"},
@@ -1176,7 +1176,7 @@
       "classes": {
         "drives": "organisational",
         "drive_id": "identifier",
-        "drive_name": "organisational",
+        "drive_title": "organisational",
         "created": "organisational",
         "hidden": "organisational", "organisation_only": "organisational", "members_only": "organisational", "copy_needs_writer": "organisational",
         "count": "organisational",
@@ -1208,7 +1208,7 @@
           }
         }
       ],
-      "output": "cel.bind(drives, r.list.items.map(d, {'drive_id': get(d, 'id'), 'drive_name': get(d, 'name'), 'created': get(d, 'createdTime'), 'hidden': get(d, 'hidden', false), 'organisation_only': get(d, 'restrictions.domainUsersOnly', false), 'members_only': get(d, 'restrictions.driveMembersOnly', false), 'copy_needs_writer': get(d, 'restrictions.copyRequiresWriterPermission', false)}), {'drives': drives, 'count': size(drives), 'more': r.list.more})"
+      "output": "cel.bind(drives, r.list.items.map(d, {'drive_id': get(d, 'id'), 'drive_title': get(d, 'name'), 'created': get(d, 'createdTime'), 'hidden': get(d, 'hidden', false), 'organisation_only': get(d, 'restrictions.domainUsersOnly', false), 'members_only': get(d, 'restrictions.driveMembersOnly', false), 'copy_needs_writer': get(d, 'restrictions.copyRequiresWriterPermission', false)}), {'drives': drives, 'count': size(drives), 'more': r.list.more})"
     },
     "list_shared_drive_members": {
       "title": "List who is in a shared drive",
@@ -1225,7 +1225,7 @@
         "type": "object",
         "properties": {
           "drive_id": {"type": "string"},
-          "drive_name": {"type": "string"},
+          "drive_title": {"type": "string"},
           "members": {
             "type": "array",
             "items": {
@@ -1248,7 +1248,7 @@
       },
       "classes": {
         "drive_id": "identifier",
-        "drive_name": "organisational",
+        "drive_title": "organisational",
         "members": "personal",
         "count": "organisational",
         "permission_id": "identifier",
@@ -1291,7 +1291,7 @@
           }
         }
       ],
-      "output": "cel.bind(members, r.perms.items.map(p, {'permission_id': get(p, 'id'), 'type': get(p, 'type'), 'role': get(p, 'role'), 'email': get(p, 'emailAddress'), 'domain': get(p, 'domain'), 'name': get(p, 'displayName'), 'discoverable': get(p, 'allowFileDiscovery'), 'expires': get(p, 'expirationTime'), 'who': get(p, 'type') == 'anyone' ? 'anyone with the link' : (get(p, 'type') == 'domain' ? 'everyone at ' + text(get(p, 'domain')) : text(get(p, 'emailAddress')))}), {'drive_id': input.drive_id, 'drive_name': get(r.drive.body, 'name'), 'members': members, 'count': size(members)})"
+      "output": "cel.bind(members, r.perms.items.map(p, {'permission_id': get(p, 'id'), 'type': get(p, 'type'), 'role': get(p, 'role'), 'email': get(p, 'emailAddress'), 'domain': get(p, 'domain'), 'name': get(p, 'displayName'), 'discoverable': get(p, 'allowFileDiscovery'), 'expires': get(p, 'expirationTime'), 'who': get(p, 'type') == 'anyone' ? 'anyone with the link' : (get(p, 'type') == 'domain' ? 'everyone at ' + text(get(p, 'domain')) : text(get(p, 'emailAddress')))}), {'drive_id': input.drive_id, 'drive_title': get(r.drive.body, 'name'), 'members': members, 'count': size(members)})"
     },
     "add_shared_drive_member": {
       "title": "Add someone to a shared drive",
@@ -1352,7 +1352,7 @@
       "preview": {
         "read": "list_shared_drive_members",
         "input": "{'drive_id': input.drive_id}",
-        "target": "text(get(before, 'drive_name', input.drive_id))",
+        "target": "text(get(before, 'drive_title', input.drive_id))",
         "rows": "[{'field': text(input.email), 'before': cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), size(m) == 0 ? '' : text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(m[0].role), m[0].role))), 'after': text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(input.role), input.role))}]"
       },
       "undo": "remove_shared_drive_member"
@@ -1420,7 +1420,7 @@
       "preview": {
         "read": "list_shared_drive_members",
         "input": "{'drive_id': input.drive_id}",
-        "target": "text(get(before, 'drive_name', input.drive_id))",
+        "target": "text(get(before, 'drive_title', input.drive_id))",
         "rows": "[{'field': text(input.email), 'before': cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), size(m) == 0 ? '' : text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(m[0].role), m[0].role))), 'after': 'no access'}]"
       },
       "undo": "add_shared_drive_member"
@@ -1449,7 +1449,7 @@
                 "email": {"type": "string"},
                 "used_mb": {"type": "integer"},
                 "drive_mb": {"type": "integer"},
-                "gmail_mb": {"type": "integer"},
+                "messages_mb": {"type": "integer"},
                 "quota_mb": {"type": "integer"}
               }
             }
@@ -1465,7 +1465,7 @@
         "email": "personal",
         "used_mb": "organisational",
         "drive_mb": "organisational",
-        "gmail_mb": "organisational",
+        "messages_mb": "organisational",
         "quota_mb": "organisational",
         "date": "organisational",
         "warnings": "text",
@@ -1503,7 +1503,7 @@
           }
         }
       ],
-      "output": "cel.bind(people, r.usage.items.map(u, {'email': text(get(u, 'entity.userEmail')), 'used_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'drive_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:drive_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'gmail_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:gmail_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'quota_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:total_quota_in_mb').map(p, get(p, 'intValue'))), 0]))}).sortBy(p, -p.used_mb), {'people': people, 'date': input.date, 'warnings': objects(get(r.usage.body, 'warnings', [])).map(w, text(get(w, 'message'))), 'count': size(people), 'more': r.usage.more})"
+      "output": "cel.bind(people, r.usage.items.map(u, {'email': text(get(u, 'entity.userEmail')), 'used_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'drive_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:drive_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'messages_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:gmail_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'quota_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:total_quota_in_mb').map(p, get(p, 'intValue'))), 0]))}).sortBy(p, -p.used_mb), {'people': people, 'date': input.date, 'warnings': objects(get(r.usage.body, 'warnings', [])).map(w, text(get(w, 'message'))), 'count': size(people), 'more': r.usage.more})"
     },
     "get_mail_settings": {
       "title": "Show a person's mail forwarding, delegates and out-of-office",
@@ -1791,7 +1791,7 @@
               "type": "object",
               "properties": {
                 "room_id": {"type": "string"},
-                "room_name": {"type": "string"},
+                "room_title": {"type": "string"},
                 "calendar": {"type": "string"},
                 "category": {"type": "string"},
                 "type": {"type": "string"},
@@ -1811,7 +1811,7 @@
         "count": "organisational",
         "more": "organisational",
         "room_id": "identifier",
-        "room_name": "organisational",
+        "room_title": "organisational",
         "calendar": "organisational",
         "category": "organisational",
         "type": "organisational",
@@ -1841,7 +1841,7 @@
           }
         }
       ],
-      "output": "cel.bind(rooms, r.list.items.map(x, {'room_id': get(x, 'resourceId'), 'room_name': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}), {'rooms': rooms, 'count': size(rooms), 'more': r.list.more})"
+      "output": "cel.bind(rooms, r.list.items.map(x, {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}), {'rooms': rooms, 'count': size(rooms), 'more': r.list.more})"
     },
     "get_room": {
       "title": "Show a room",
@@ -1859,7 +1859,7 @@
             "type": "object",
             "properties": {
               "room_id": {"type": "string"},
-              "room_name": {"type": "string"},
+              "room_title": {"type": "string"},
               "calendar": {"type": "string"},
               "category": {"type": "string"},
               "type": {"type": "string"},
@@ -1874,7 +1874,7 @@
       "classes": {
         "room": "organisational",
         "room_id": "identifier",
-        "room_name": "organisational",
+        "room_title": "organisational",
         "calendar": "organisational",
         "category": "organisational",
         "type": "organisational",
@@ -1892,7 +1892,7 @@
           "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/resources/calendars' + '/' + seg(input.room_id)"
         }
       ],
-      "output": "cel.bind(x, obj(r.get.body), {'room': {'room_id': get(x, 'resourceId'), 'room_name': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})"
+      "output": "cel.bind(x, obj(r.get.body), {'room': {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})"
     },
     "create_room": {
       "title": "Add a room",
@@ -1917,7 +1917,7 @@
             "type": "object",
             "properties": {
               "room_id": {"type": "string"},
-              "room_name": {"type": "string"},
+              "room_title": {"type": "string"},
               "calendar": {"type": "string"},
               "category": {"type": "string"},
               "type": {"type": "string"},
@@ -1932,7 +1932,7 @@
       "classes": {
         "room": "organisational",
         "room_id": "identifier",
-        "room_name": "organisational",
+        "room_title": "organisational",
         "calendar": "organisational",
         "category": "organisational",
         "type": "organisational",
@@ -1965,7 +1965,7 @@
           "json": "merge(compact({'resourceName': input.name, 'capacity': input.capacity, 'buildingId': input.building_id, 'floorName': input.floor, 'resourceType': input.type, 'resourceDescription': input.description}), {'resourceId': v.id, 'resourceCategory': 'CONFERENCE_ROOM'})"
         }
       ],
-      "output": "cel.bind(x, obj(r.create.body), {'room': {'room_id': get(x, 'resourceId'), 'room_name': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})",
+      "output": "cel.bind(x, obj(r.create.body), {'room': {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})",
       "preview": {
         "target": "text(input.name)",
         "rows": "[{'field': 'Room', 'before': '', 'after': text(input.name)}] + (truthy(input.capacity) ? [{'field': 'Seats', 'before': '', 'after': text(input.capacity)}] : [])"
@@ -1995,7 +1995,7 @@
             "type": "object",
             "properties": {
               "room_id": {"type": "string"},
-              "room_name": {"type": "string"},
+              "room_title": {"type": "string"},
               "calendar": {"type": "string"},
               "category": {"type": "string"},
               "type": {"type": "string"},
@@ -2010,7 +2010,7 @@
       "classes": {
         "room": "organisational",
         "room_id": "identifier",
-        "room_name": "organisational",
+        "room_title": "organisational",
         "calendar": "organisational",
         "category": "organisational",
         "type": "organisational",
@@ -2036,12 +2036,12 @@
           "json": "compact({'resourceName': input.name, 'capacity': input.capacity, 'buildingId': input.building_id, 'floorName': input.floor, 'resourceType': input.type, 'resourceDescription': input.description})"
         }
       ],
-      "output": "cel.bind(x, obj(r.update.body), {'room': {'room_id': get(x, 'resourceId'), 'room_name': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})",
+      "output": "cel.bind(x, obj(r.update.body), {'room': {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})",
       "preview": {
         "read": "get_room",
         "input": "{'room_id': input.room_id}",
-        "target": "text(get(before, 'room.room_name', input.room_id))",
-        "rows": "(truthy(input.name) ? [{'field': 'Name', 'before': text(get(before, 'room.room_name')), 'after': text(input.name)}] : []) + (truthy(input.capacity) ? [{'field': 'Seats', 'before': text(get(before, 'room.capacity')), 'after': text(input.capacity)}] : []) + (truthy(input.building_id) ? [{'field': 'Building', 'before': text(get(before, 'room.building_id')), 'after': text(input.building_id)}] : []) + (truthy(input.floor) ? [{'field': 'Floor', 'before': text(get(before, 'room.floor')), 'after': text(input.floor)}] : []) + (truthy(input.type) ? [{'field': 'Kind', 'before': text(get(before, 'room.type')), 'after': text(input.type)}] : []) + (truthy(input.description) ? [{'field': 'Description', 'before': text(get(before, 'room.description')), 'after': text(input.description)}] : [])"
+        "target": "text(get(before, 'room.room_title', input.room_id))",
+        "rows": "(truthy(input.name) ? [{'field': 'Name', 'before': text(get(before, 'room.room_title')), 'after': text(input.name)}] : []) + (truthy(input.capacity) ? [{'field': 'Seats', 'before': text(get(before, 'room.capacity')), 'after': text(input.capacity)}] : []) + (truthy(input.building_id) ? [{'field': 'Building', 'before': text(get(before, 'room.building_id')), 'after': text(input.building_id)}] : []) + (truthy(input.floor) ? [{'field': 'Floor', 'before': text(get(before, 'room.floor')), 'after': text(input.floor)}] : []) + (truthy(input.type) ? [{'field': 'Kind', 'before': text(get(before, 'room.type')), 'after': text(input.type)}] : []) + (truthy(input.description) ? [{'field': 'Description', 'before': text(get(before, 'room.description')), 'after': text(input.description)}] : [])"
       },
       "undo_note": "Change the room again with the earlier values to undo it."
     },
@@ -2067,7 +2067,7 @@
       "preview": {
         "read": "get_room",
         "input": "{'room_id': input.room_id}",
-        "target": "text(get(before, 'room.room_name', input.room_id))",
+        "target": "text(get(before, 'room.room_title', input.room_id))",
         "rows": "[{'field': 'Room', 'before': 'exists', 'after': 'deleted'}]"
       },
       "undo": false,
@@ -2799,7 +2799,7 @@
               },
               {
                 "label": "Gmail",
-                "value": "row.gmail_mb"
+                "value": "row.messages_mb"
               },
               {
                 "label": "Allowed",
@@ -3098,7 +3098,7 @@
         "rows": "out.drives",
         "fields": {
           "id": "row.drive_id",
-          "title": "row.drive_name",
+          "title": "row.drive_title",
           "created": "row.created",
           "url": "'https://drive.google.com/drive/folders/' + row.drive_id"
         },
