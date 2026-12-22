@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Watches for routines: paid orders that haven't shipped in 2 days, and products that are sold out or running low.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.1.0
 
 - Joins the "Refund an order" task: looks up the order, refunds the amount you give, or everything that is left, through the way the customer paid and, if you choose, writes the refund in the order's note. The customer isn't emailed; Shopify keeps the refund and its reason on the order.

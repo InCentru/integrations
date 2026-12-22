@@ -40,7 +40,7 @@ Each run leaves one draft named "Example news" followed by a run number. Delete 
 
 Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.
 
-Key `mailchimp`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `mailchimp`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -83,7 +83,7 @@ Key `mailchimp`, declarative module, version 1.0.0, published by incentru. Capab
 - personal: `email`, `emails`, `first_name`, `from_name`, `last_name`, `reply_to`, `sent_to`
 - identifier: `audience_id`, `campaign_id`, `id`, `list_id`, `member_id`, `subscriber_hash`
 - text: `reason`, `unsubscribe_reason`
-- organisational: `abuse_reports`, `account`, `added`, `archive_url`, `archived`, `audience`, `audiences`, `campaign_count`, `campaign_title`, `campaign`, `campaigns`, `checked`, `cleaned_count`, `cleaned`, `click_rate`, `clicks_total`, `clicks`, `count`, `created`, `exact`, `found`, `hard_bounces`, `last_campaign_sent`, `last_changed`, `last_click`, `last_open`, `last_subscribed`, `member_count`, `members`, `more`, `name`, `next_offset`, `ok`, `open_rate`, `opens_total`, `opens`, `pending`, `plan`, `recipients`, `rows`, `scheduled`, `send_time`, `send_type`, `sent`, `soft_bounces`, `source`, `status`, `subject`, `subscribed_at`, `subscribers`, `tags`, `title`, `total`, `type`, `unique_clicks`, `unique_opens`, `unscheduled`, `unsubscribe_count`, `unsubscribed_at`, `unsubscribed`, `updated`, `visibility`
+- organisational: `abuse_reports`, `account`, `added`, `archive_url`, `archived`, `audience`, `audiences`, `campaign_count`, `campaign_title`, `campaign`, `campaigns`, `checked`, `cleaned_count`, `cleaned`, `click_rate`, `clicks_total`, `clicks`, `count`, `created`, `exact`, `found`, `hard_bounces`, `last_campaign_sent`, `last_changed`, `last_click`, `last_open`, `last_subscribed`, `member_count`, `members`, `more`, `name`, `next_offset`, `ok`, `open_rate`, `opens_total`, `opens`, `pending`, `plan`, `recipients`, `rows`, `scheduled`, `send_time`, `send_type`, `sent`, `soft_bounces`, `source`, `status`, `subject`, `subscribed_at`, `subscribers`, `tags`, `title`, `total`, `type`, `unique_clicks`, `unique_opens`, `unscheduled`, `unsubscribe_count`, `unsubscribed_at`, `unsubscribed_since_send`, `unsubscribed`, `updated`, `visibility`
 - `email` hides behind a `email` placeholder
 - `emails` hides behind a `email` placeholder
 - `first_name` hides behind a `name` placeholder

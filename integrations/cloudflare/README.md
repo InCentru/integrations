@@ -12,7 +12,7 @@ To connect, create a Cloudflare API token with only the permissions you want you
 
 See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.
 
-Key `cloudflare`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `cloudflare`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -39,7 +39,7 @@ Key `cloudflare`, declarative module, version 1.0.0, published by incentru. Capa
 | `firewall_events` (Show firewall events) | reads | Lists what Cloudflare's firewall did to requests to a domain, newest first: the action (such as block or challenge), which feature decided, the page asked for, the country and the visitor's address. By default the last 24 hours; availability and the longest range depend on the plan. |
 | `get_dns_record` (Show a DNS record) | reads | Shows one DNS record. |
 | `get_security_level` (Show the security level) | reads | Shows a domain's security level: off, essentially_off, low, medium, high or under_attack. |
-| `list_certificates` (List certificates) | reads | Lists the certificates Cloudflare issues for a domain: type, status, the host names they cover, who issued them and when they expire. |
+| `list_certificates` (List certificates) | reads | Lists the certificates Cloudflare issues: of one domain when zone is given, otherwise of every domain the token can see (up to 200 domains). Each has its type, status, the host names it covers, who issued it and when it expires. |
 | `list_dns_records` (List DNS records) | reads | Lists DNS records: of one domain when zone is given, otherwise of every domain the token can see (up to 200 domains). Optionally only records of a type, name or content. Each record has its id, domain, name, type, content, whether Cloudflare proxies it, its time to live and its comment. |
 | `list_domains` (List domains) | reads | Lists the domains (zones) the token can see: status, plan and name servers, 50 a page. Optionally only those matching a name or a status. |
 | `purge_cache` (Clear cached pages) | changes | Clears Cloudflare's cached copies of up to 100 addresses, so visitors get the current version. Each address is a full URL such as https://www.example.org/pricing. |

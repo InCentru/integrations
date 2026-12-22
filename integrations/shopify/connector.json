@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 6,
+  "language": 7,
   "key": "shopify",
   "name": "Shopify",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.",
@@ -2954,7 +2954,41 @@
       "Order": "Comanda",
       "Left to refund": "Rămas de rambursat",
       "Send the money back": "Trimite banii înapoi",
-      "Write the refund in the order's note": "Scrie rambursarea în nota comenzii"
+      "Write the refund in the order's note": "Scrie rambursarea în nota comenzii",
+      "Paid orders not shipped": "Comenzi plătite neexpediate",
+      "{count} paid orders haven't shipped in 2 days": "{count} comenzi plătite nu au fost expediate de 2 zile",
+      "Products running low": "Produse pe terminate",
+      "{count} products are sold out or running low": "{count} produse sunt epuizate sau pe terminate"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "orders_not_shipped",
+      "title": "Paid orders not shipped",
+      "topic": "orders_not_shipped",
+      "read": {
+        "action": "orders_to_ship",
+        "input": {
+          "max": "250"
+        },
+        "items": "out.orders.filter(o, text(o.placed) != '' && text(o.placed) < day(now, -2)).map(o, {'id': string(o.order_id), 'title': 'Order ' + text(o.number)})"
+      },
+      "says": "{count} paid orders haven't shipped in 2 days",
+      "fix": "to_ship"
+    },
+    {
+      "key": "low_stock",
+      "title": "Products running low",
+      "topic": "low_stock",
+      "read": {
+        "action": "low_stock",
+        "input": {
+          "max": "250"
+        },
+        "items": "out.variants.map(v, {'id': string(v.variant_id), 'title': text(v.variant) != '' && text(v.variant) != 'Default Title' ? text(v.product) + ' - ' + text(v.variant) : text(v.product)})"
+      },
+      "says": "{count} products are sold out or running low",
+      "fix": "low_stock"
+    }
+  ]
 }
