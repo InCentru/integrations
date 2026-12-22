@@ -2,6 +2,53 @@
 
 Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts.
 
+## How to connect
+
+Xero is connected by signing in with an app you make yourself, so no one else's app holds access to your books. In developer.xero.com open My Apps → New app, choose the "Mobile or desktop app" type (it has no client secret), set the redirect URI to exactly `http://localhost:7437/signed-in`, and copy the Client id here. Then open the incentru Client at http://localhost:7437 (not 127.0.0.1, which Xero refuses) and click Sign in with Xero.
+
+If you can reach more than one Xero organisation, fill in the Organisation ID; the connection test lists the organisations you can reach and their IDs. incentru keeps the sign-in fresh by itself, but a connection that is not used for 60 days has to sign in again.
+
+Emailing an invoice always waits for your approval and can't be taken back.
+
+## Live tests
+
+The live scenarios run against Xero's Demo Company, which every Xero developer account has; Xero resets it every 28 days, and after a reset you sign in again. They add a contact named after the run, change it and archive it, and add a note to the history of one demo invoice. They never email an invoice.
+
+The live runner can't sign in for you, so get a refresh token by hand with the app made above. Make a code verifier and its challenge:
+
+```
+VERIFIER=$(openssl rand -base64 48 | tr -d '=+/\n' | cut -c1-64)
+CHALLENGE=$(printf %s "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+```
+
+Open this address in a browser, choose the Demo Company and allow access:
+
+```
+https://login.xero.com/identity/connect/authorize?response_type=code&client_id=<client id>&redirect_uri=http://localhost:7437/signed-in&scope=offline_access%20accounting.invoices%20accounting.contacts%20accounting.settings.read&state=test&code_challenge=<challenge>&code_challenge_method=S256
+```
+
+Xero sends the browser to `http://localhost:7437/signed-in?code=...`. Copy the code from the address bar and trade it for tokens within five minutes:
+
+```
+curl https://identity.xero.com/connect/token -d grant_type=authorization_code -d client_id=<client id> \
+  -d code=<code> -d redirect_uri=http://localhost:7437/signed-in -d code_verifier="$VERIFIER"
+```
+
+Put the client id and the `refresh_token` from the answer in a file:
+
+```
+XERO_CLIENT_ID=...
+XERO_REFRESH_TOKEN=...
+```
+
+Then run:
+
+```
+incentru connector test --live --env-file <file> integrations/xero
+```
+
+Xero gives a new refresh token each time one is used, so get a new one this way before each run.
+
 <!-- generated below: do not edit -->
 
 <a id="xero"></a>
