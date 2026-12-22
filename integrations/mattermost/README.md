@@ -12,7 +12,7 @@ Scheduling a message is not covered: Mattermost offers it only with a paid licen
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.11.0
 
 - Watches for routines: agent and admin accounts nobody has used for 90 days, and bad satisfaction ratings in the last 7 days.

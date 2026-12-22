@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.7.0
 
 - Joins the ready-made reports with the posts published and the comments written in the period.

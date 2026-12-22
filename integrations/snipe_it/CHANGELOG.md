@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.9.0
 
 - Watches for routines: accounts nobody has used for 90 days, software licences that expire within 30 days, and warranties that end within 30 days.

@@ -12,7 +12,7 @@ Security alerts are not covered: Gitea does not have them.
 
 Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 

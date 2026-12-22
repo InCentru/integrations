@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.1.0
 
 - A watch for routines: audiences where at least 1 in 100 people unsubscribed since the last newsletter.

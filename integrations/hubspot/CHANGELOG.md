@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.1.0
 
 - Watches for routines: forms filled in since yesterday.

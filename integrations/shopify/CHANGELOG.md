@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.2.0
 
 - Watches for routines: paid orders that haven't shipped in 2 days, and products that are sold out or running low.

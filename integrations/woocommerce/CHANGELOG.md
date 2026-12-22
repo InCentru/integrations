@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.6.0
 
 - The ready-made reports list the best-selling products of the period next to the sales.

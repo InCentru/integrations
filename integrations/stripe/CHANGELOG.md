@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.2.0
 
 - Watches for routines: disputes waiting for your evidence, and payouts to your bank that failed in the last 30 days.

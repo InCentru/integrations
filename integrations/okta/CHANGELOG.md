@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.10.0
 
 - A watch for routines: active accounts nobody has used for 90 days, counting from when the account was made for someone who never signed in.

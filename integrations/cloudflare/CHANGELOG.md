@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.1.0
 
 - Watches for routines: DNS records that were added, removed or changed, and certificates that run out within 14 days, which means Cloudflare could not renew them.

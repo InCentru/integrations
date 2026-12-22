@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.9.0
 
 - The watches have topics, so the ready-made routines pick them up.

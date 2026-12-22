@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.6.0
 
 - Find lists time off requests, with the kind of leave, the dates, the amount and whether each is approved, on the employee's page. A key whose user may not see time off is still indexed for employees.
