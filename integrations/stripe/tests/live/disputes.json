@@ -1,0 +1,17 @@
+{
+  "description": "Save evidence on a sandbox dispute without submitting it",
+  "connection": {},
+  "secrets": {"api_key": "${STRIPE_KEY}"},
+  "steps": [
+    {"action": "list_disputes", "input": {"status": "needs_response", "payment": "${STRIPE_DISPUTED_PAYMENT}"},
+     "save": {"dispute": "/disputes/0/dispute_id"}, "expect": {"output": {"/disputes/0/needs_response": true}}},
+    {"action": "get_dispute", "input": {"dispute": "${dispute}"}},
+    {"action": "save_dispute_evidence", "input": {"dispute": "${dispute}"}, "expect": {"error_code": "invalid_input"}},
+    {"action": "save_dispute_evidence",
+     "input": {"dispute": "${dispute}", "product_description": "Example mug, delivered", "uncategorized_text": "incentru test ${run}"},
+     "expect": {"output": {"saved": ["product_description", "uncategorized_text"]}}},
+    {"action": "get_dispute", "input": {"dispute": "${dispute}"},
+     "expect": {"output": {"/evidence/uncategorized_text": "incentru test ${run}", "submitted": false}}},
+    {"action": "get_dispute", "input": {"dispute": "du_none${run}"}, "expect": {"error_code": "not_found"}}
+  ]
+}
