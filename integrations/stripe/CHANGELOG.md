@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Watches for routines: disputes waiting for your evidence, and payouts to your bank that failed in the last 30 days.
+
 ## 1.1.0
 
 - Joins the "Refund an order" task: looks up the payment, then refunds the amount you give, or everything that is left, to the way the customer paid. The reason you give is kept as a note on the refund.

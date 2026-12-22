@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Watches for routines: sales invoices past their due date, and bills due within 7 days or overdue.
+
 ## 1.0.0
 
 - Lists the sales invoices coming due and those overdue, and the bills to pay, with the amount due on each.

@@ -4,7 +4,7 @@
   "language": 9,
   "key": "hubspot",
   "name": "HubSpot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "crm",
   "description": "Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions.",
@@ -1531,14 +1531,14 @@
     },
     "list_form_submissions": {
       "title": "List form submissions",
-      "description": "Lists what people sent through a form, newest first: when, from which page, their email address and every field they filled in.",
+      "description": "Lists what people sent through a form, newest first: when, from which page, their email address and every field they filled in. Without a form, reads the newest 50 of every form.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "form": {
             "type": "string",
-            "description": "the form's id, from List forms"
+            "description": "the form's id, from List forms; every form when empty"
           },
           "since": {
             "type": "string",
@@ -1554,10 +1554,7 @@
             "type": "string",
             "description": "continue from next of the previous call"
           }
-        },
-        "required": [
-          "form"
-        ]
+        }
       },
       "output_schema": {
         "type": "object",
@@ -1568,6 +1565,12 @@
               "type": "object",
               "properties": {
                 "submitted": {
+                  "type": "string"
+                },
+                "form_id": {
+                  "type": "string"
+                },
+                "form_name": {
                   "type": "string"
                 },
                 "email": {
@@ -1604,10 +1607,8 @@
           }
         }
       },
-      "require": [
-        "form"
-      ],
       "defaults": {
+        "form": null,
         "since": null,
         "max": 100,
         "after": null
@@ -1638,7 +1639,7 @@
           ],
           "after": [
             {
-              "if": "r.list.status == 404",
+              "if": "present(input.form) && r.list.status == 404",
               "code": "not_found",
               "error": "'There is no form ' + input.form.trim() + ' in HubSpot.'"
             }
@@ -1650,10 +1651,41 @@
             "size": "50",
             "limit": "int(input.max)",
             "stop_if": "cel.bind(rs, objects(get(resp.body, 'results', [])), size(rs) > 0 && double(get(rs[size(rs) - 1], 'submittedAt', 0)) < v.since)"
+          },
+          "when": "present(input.form)"
+        },
+        {
+          "name": "forms",
+          "when": "!present(input.form)",
+          "method": "GET",
+          "path": "'/marketing/v3/forms'",
+          "query": {
+            "limit": "page.size",
+            "after": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'results', []))",
+            "next": "get(resp.body, 'paging.next.after')",
+            "size": "100",
+            "limit": "200"
           }
+        },
+        {
+          "name": "each",
+          "for_each": "present(input.form) ? [] : r.forms.items",
+          "max_items": 200,
+          "method": "GET",
+          "path": "'/form-integrations/v1/submissions/forms/' + seg(text(item.id))",
+          "query": {
+            "limit": "50"
+          },
+          "ok_status": [
+            404
+          ]
         }
       ],
-      "output": "cel.bind(ss, r.list.items.filter(s, double(get(s, 'submittedAt', 0)) >= v.since).map(s, {'submitted': string(timestamp(int(double(s.submittedAt) / 1000.0))), 'email': cel.bind(e, objects(get(s, 'values', [])).filter(x, x.name == 'email'), size(e) == 0 ? '' : text(get(e[0], 'value'))), 'page_url': text(get(s, 'pageUrl')), 'fields': objects(get(s, 'values', [])).map(x, {'field': text(x.name), 'value': text(get(x, 'value'))})}), {'submissions': ss, 'count': size(ss), 'more': r.list.more && size(ss) == size(r.list.items), 'next': r.list.next})"
+      "output": "cel.bind(rows, present(input.form) ? r.list.items.map(s, {'s': s, 'form_id': input.form.trim(), 'form_name': ''}) : r.each.map(m, objects(get(m.body, 'results', [])).map(s, {'s': s, 'form_id': text(m.item.id), 'form_name': text(get(m.item, 'name'))})).flatten(), cel.bind(ss, rows.filter(x, double(get(x.s, 'submittedAt', 0)) >= v.since).map(x, {'submitted': string(timestamp(int(double(x.s.submittedAt) / 1000.0))), 'form_id': x.form_id, 'form_name': x.form_name, 'email': cel.bind(e, objects(get(x.s, 'values', [])).filter(f, f.name == 'email'), size(e) == 0 ? '' : text(get(e[0], 'value'))), 'page_url': text(get(x.s, 'pageUrl')), 'fields': objects(get(x.s, 'values', [])).map(f, {'field': text(f.name), 'value': text(get(f, 'value'))})}), cel.bind(cut, present(input.form) ? ss : ss.slice(0, math.least(size(ss), int(input.max))), {'submissions': cut, 'count': size(cut), 'more': present(input.form) ? r.list.more && size(ss) == size(r.list.items) : (size(cut) < size(ss) || r.forms.more || r.each.exists(m, get(m.body, 'paging.next.after') != null && cel.bind(rs, objects(get(m.body, 'results', [])), size(rs) > 0 && double(get(rs[size(rs) - 1], 'submittedAt', 0)) >= v.since))), 'next': present(input.form) ? r.list.next : null})))"
     },
     "add_note": {
       "title": "Add a note",
@@ -2233,7 +2265,25 @@
       "Companies": "Companii",
       "Domain": "Domeniu",
       "Deals": "Tranzacții",
-      "Amount": "Sumă"
+      "Amount": "Sumă",
+      "New form submissions": "Formulare trimise recent",
+      "{count} forms were filled in on {system} since yesterday": "{count} formulare au fost completate în {system} de ieri încoace"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "new_submissions",
+      "title": "New form submissions",
+      "read": {
+        "action": "list_form_submissions",
+        "input": {
+          "since": "day(now, -1)",
+          "max": "1000"
+        },
+        "items": "out.submissions.map(s, {'id': text(s.form_id) + '/' + text(s.submitted) + '/' + text(s.page_url), 'title': (text(s.form_name) != '' ? text(s.form_name) : 'Form') + ', ' + text(s.submitted).substring(0, 16).replace('T', ' ')})"
+      },
+      "says": "{count} forms were filled in on {system} since yesterday",
+      "fix": "new_submissions"
+    }
+  ]
 }
