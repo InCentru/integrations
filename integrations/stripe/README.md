@@ -80,7 +80,7 @@ Key `stripe`, declarative module, version 1.0.0, published by incentru. Capabili
 
 | Action | | What it does |
 |---|---|---|
-| `accept_dispute` (Accept a dispute) | changes | Accepts a dispute: you give up the disputed amount and the customer keeps it. Only for disputes that are waiting for an answer. |
+| `accept_dispute` (Accept a dispute) | changes | Accepts a dispute: you give up the disputed amount and the customer keeps it. Only for disputes that need a response, not for inquiries. |
 | `cancel_subscription` (Cancel a subscription at the end of its period) | changes | Sets a subscription to end when the period already paid for ends. The customer keeps access until then and is not charged again. Keep the subscription undoes it. |
 | `cancel_subscription_now` (Cancel a subscription now) | changes | Ends a subscription at once. The customer loses access now and gets no refund for the rest of the period; refund a payment separately if one is owed. |
 | `find_customers` (Find customers) | reads | Finds customers by exact email address, or by part of their name or email among the newest customers. With neither, lists customers newest first. |
