@@ -1,0 +1,2698 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 9,
+  "key": "stripe",
+  "name": "Stripe",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "payments",
+  "description": "Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.",
+  "logo": "logo.svg",
+  "capabilities": [
+    "test"
+  ],
+  "connection": {
+    "fields": [
+      {
+        "key": "api_key",
+        "label": "Restricted key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A restricted key made for incentru in your Stripe account. It starts with rk_live_ (or rk_test_ in a sandbox) and lets incentru do only what you allowed when you made it.",
+        "placeholder": "rk_live_...",
+        "where": "Stripe Dashboard → Developers → API keys → Create restricted key",
+        "link": {
+          "label": "Make a key in Stripe",
+          "url": "https://dashboard.stripe.com/apikeys"
+        }
+      },
+      {
+        "key": "api_url",
+        "label": "Stripe API address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://api.stripe.com",
+        "pattern": "^https://",
+        "help": "Leave as it is. Stripe always answers at this address.",
+        "placeholder": "https://api.stripe.com"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "min": 1,
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
+      }
+    ],
+    "setup": [
+      "Sign in to the Stripe Dashboard as an administrator. To try incentru without real money first, switch to a sandbox at the top left.",
+      "Open Developers → API keys and click Create restricted key (on some accounts: Create secret key, then choose to set the permissions yourself).",
+      "Give the key a name such as incentru.",
+      "Set these to Write: PaymentIntents, Charges and Refunds, Disputes, Customers and Subscriptions.",
+      "Set these to Read: Balance and Payouts. Leave everything else at None.",
+      "Click Create key, then click the key to copy it. It starts with rk_live_ (rk_test_ in a sandbox). Paste it here.",
+      "Refunds, accepting a dispute and ending a subscription at once always wait for your approval in the incentru Client.",
+      "To stop incentru, open Developers → API keys in Stripe and delete or roll the key."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Stripe did not accept the key, or the key lacks a permission.",
+        "fix": "Copy the whole key again from Developers → API keys. If Stripe says the key is missing a permission, edit the key there and set that permission to Read or Write as the setup list says."
+      },
+      "not_found": {
+        "title": "Stripe can't find that payment, customer, dispute or subscription.",
+        "fix": "Check the id with List payments or Find customers, and that the key belongs to the same Stripe account and mode (live or sandbox)."
+      },
+      "rate_limited": {
+        "title": "Stripe is getting too many requests at once.",
+        "fix": "Wait a minute and try again."
+      },
+      "invalid": {
+        "title": "The key is missing or is not a secret key.",
+        "fix": "Paste a restricted key from Developers → API keys. It starts with rk_live_ or rk_test_, not pk_."
+      }
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.api_key)",
+      "error": "'Give a restricted key, made under Developers → API keys in the Stripe Dashboard.'"
+    },
+    {
+      "if": "text(conn.api_key).trim().startsWith('pk_')",
+      "error": "'This is a publishable key, which can\\'t read payments. Make a restricted key under Developers → API keys; it starts with rk_.'"
+    },
+    {
+      "if": "!text(conn.api_key).trim().matches('^(rk|sk)_(live|test)_[A-Za-z0-9]+$')",
+      "error": "'The key should start with rk_live_ or rk_test_. Copy the whole key from Developers → API keys in the Stripe Dashboard.'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.api_url, 'https://api.stripe.com'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "when": "present(conn.api_key)",
+      "type": "header",
+      "header": "Authorization",
+      "value": "'Bearer ' + text(conn.api_key).trim()"
+    },
+    {
+      "type": "error",
+      "error": "'The connection needs a restricted key'"
+    }
+  ],
+  "headers": {
+    "stripe-version": "'2026-12-16.endive'"
+  },
+  "retry": {
+    "status": [
+      429,
+      503
+    ],
+    "max_retries": 3,
+    "backoff_s": 2,
+    "max_wait_s": 60
+  },
+  "error_message": "cel.bind(m, get(body, 'error.message'), type(m) != string ? (type(body) == string ? body : '') : (m.matches(\"'rak_[a-z_]+_(read|write)'\") ? cel.bind(k, m.split(\"'rak_\")[1].split(\"'\")[0], cel.bind(p, regexReplace(k, '_(read|write)$', ''), cel.bind(w, k.endsWith('_write') ? 'write' : 'read', 'The key lacks a permission: in Stripe, open Developers → API keys, edit the key and set ' + text(first([get({'payment_intent': 'PaymentIntents', 'charge': 'Charges and Refunds', 'refund': 'Charges and Refunds', 'dispute': 'Disputes', 'customer': 'Customers', 'subscription': 'Subscriptions', 'balance': 'Balance', 'payout': 'Payouts'}, p), p])) + ' to ' + (w == 'write' ? 'Write' : 'Read') + '.'))) : m))",
+  "test": {
+    "requests": [
+      {
+        "name": "b",
+        "method": "GET",
+        "path": "'/v1/balance'"
+      }
+    ],
+    "output": "{'ok': true, 'mode': get(r.b.body, 'livemode') == true ? 'live' : 'test', 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Stripe'}, {'key': 'sign_in', 'ok': true, 'title': 'The key works'}]}"
+  },
+  "actions": {
+    "list_payments": {
+      "title": "List payments",
+      "description": "Lists payments (PaymentIntents), newest first, with amount, status, what was refunded and the customer. Filters by status, a start day and a customer (id or email). Failed means the last try to charge failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "all",
+              "succeeded",
+              "failed",
+              "processing",
+              "requires_action",
+              "requires_capture",
+              "canceled",
+              "refunded"
+            ],
+            "description": "only payments in this state; failed are payments whose last charge attempt failed, refunded those refunded in part or in full; all when empty"
+          },
+          "since": {
+            "type": "string",
+            "description": "only those created on or after this day, such as 2026-12-01"
+          },
+          "customer": {
+            "type": "string",
+            "description": "a customer's id (cus_...) or email address",
+            "x-kind": "person",
+            "x-field": "email"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to look at, newest first; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "continue after this id, from next of the previous call"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "payment_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "failed": {
+                  "type": "boolean"
+                },
+                "failure": {
+                  "type": "string"
+                },
+                "received": {
+                  "type": "string"
+                },
+                "refunded": {
+                  "type": "string"
+                },
+                "left_to_refund": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "customer_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "dashboard_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "status": "all",
+        "since": null,
+        "customer": null,
+        "max": 100,
+        "after": null
+      },
+      "checks": [
+        {
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')",
+          "error": "'Give the day like 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/v1/customers'",
+          "when": "present(input.customer) && input.customer.contains('@')",
+          "query": {
+            "email": "input.customer.trim()",
+            "limit": "'10'"
+          },
+          "after": [
+            {
+              "if": "'who' in r && size(r.who.body.data) == 0",
+              "code": "not_found",
+              "error": "'There is no customer with the email address ' + input.customer.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "'who' in r && size(r.who.body.data) > 1",
+              "code": "conflict",
+              "error": "'Several customers have the email address ' + input.customer.trim() + ': ' + r.who.body.data.map(c, c.id).join(', ') + (r.who.body.has_more == true ? ' and others' : '') + '. Give the id of the one you mean instead.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/v1/payment_intents'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? input.after : page.cursor",
+            "customer": "(present(input.customer) ? (input.customer.contains('@') ? r.who.body.data[0].id : input.customer.trim()) : null)",
+            "created[gte]": "present(input.since) ? dyn(string(int(timestamp(input.since + 'T00:00:00Z')))) : null",
+            "expand[]": "['data.customer', 'data.latest_charge']"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(ps, r.list.items.map(p, {'payment_id': p.id, 'amount': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(p.amount)]) : (sc == 3 ? '%.3f'.format([double(p.amount) / 1000.0]) : '%.2f'.format([double(p.amount) / 100.0]))), 'currency': text(p.currency).upperAscii(), 'status': p.status, 'failed': p.status != 'succeeded' && get(p, 'last_payment_error') != null, 'failure': text(get(p, 'last_payment_error.message')), 'received': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(p.amount_received)]) : (sc == 3 ? '%.3f'.format([double(p.amount_received) / 1000.0]) : '%.2f'.format([double(p.amount_received) / 100.0]))), 'refunded': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(get(p, 'latest_charge.amount_refunded', 0))]) : (sc == 3 ? '%.3f'.format([double(get(p, 'latest_charge.amount_refunded', 0)) / 1000.0]) : '%.2f'.format([double(get(p, 'latest_charge.amount_refunded', 0)) / 100.0]))), 'left_to_refund': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0)))]) : (sc == 3 ? '%.3f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0))) / 1000.0]) : '%.2f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0))) / 100.0]))), 'created': (p.created == null ? null : dyn(string(timestamp(int(p.created))))), 'customer_id': (type(get(p, 'customer')) == string ? get(p, 'customer') : get(get(p, 'customer'), 'id')), 'name': get(p, 'customer.name'), 'email': first([get(p, 'customer.email'), get(p, 'receipt_email')]), 'description': text(get(p, 'description')), 'dashboard_url': 'https://dashboard.stripe.com/' + (p.livemode == false ? 'test/' : '') + 'payments/' + p.id}).filter(p, input.status == 'all' || (input.status == 'failed' ? p.failed : (input.status == 'refunded' ? p.refunded != '0' && double(p.refunded) > 0.0 : p.status == input.status))), {'payments': ps, 'count': size(ps), 'more': r.list.more, 'next': r.list.next})"
+    },
+    "get_payment": {
+      "title": "Look at a payment",
+      "description": "Shows one payment: amount, what was received and refunded, what is left to refund, currency, status, the customer, its charge and refunds.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "payment": {
+            "type": "string",
+            "description": "the payment's id, pi_...",
+            "x-kind": "order",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "payment"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "payment_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "failed": {
+            "type": "boolean"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "received": {
+            "type": "string"
+          },
+          "refunded": {
+            "type": "string"
+          },
+          "left_to_refund": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dashboard_url": {
+            "type": "string"
+          },
+          "charge_id": {
+            "type": "string"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "refund_id": {
+                  "type": "string"
+                },
+                "payment_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "failure_reason": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "payment"
+      ],
+      "checks": [
+        {
+          "if": "!input.payment.trim().startsWith('pi_')",
+          "error": "'Give the payment\\'s id, which starts with pi_.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "p",
+          "method": "GET",
+          "path": "'/v1/payment_intents/' + seg(input.payment.trim())",
+          "query": {
+            "expand[]": "['customer', 'latest_charge']"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.p.status == 404",
+              "code": "not_found",
+              "error": "'There is no payment ' + input.payment.trim() + ' in this Stripe account.'"
+            }
+          ]
+        },
+        {
+          "name": "refunds",
+          "method": "GET",
+          "path": "'/v1/refunds'",
+          "query": {
+            "payment_intent": "input.payment.trim()",
+            "limit": "'100'"
+          }
+        }
+      ],
+      "output": "merge({'payment_id': r.p.body.id, 'amount': cel.bind(sc, (text(r.p.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.p.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(r.p.body.amount)]) : (sc == 3 ? '%.3f'.format([double(r.p.body.amount) / 1000.0]) : '%.2f'.format([double(r.p.body.amount) / 100.0]))), 'currency': text(r.p.body.currency).upperAscii(), 'status': r.p.body.status, 'failed': r.p.body.status != 'succeeded' && get(r.p.body, 'last_payment_error') != null, 'failure': text(get(r.p.body, 'last_payment_error.message')), 'received': cel.bind(sc, (text(r.p.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.p.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(r.p.body.amount_received)]) : (sc == 3 ? '%.3f'.format([double(r.p.body.amount_received) / 1000.0]) : '%.2f'.format([double(r.p.body.amount_received) / 100.0]))), 'refunded': cel.bind(sc, (text(r.p.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.p.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(get(r.p.body, 'latest_charge.amount_refunded', 0))]) : (sc == 3 ? '%.3f'.format([double(get(r.p.body, 'latest_charge.amount_refunded', 0)) / 1000.0]) : '%.2f'.format([double(get(r.p.body, 'latest_charge.amount_refunded', 0)) / 100.0]))), 'left_to_refund': cel.bind(sc, (text(r.p.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.p.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(r.p.body.amount_received) - int(get(r.p.body, 'latest_charge.amount_refunded', 0)))]) : (sc == 3 ? '%.3f'.format([double(int(r.p.body.amount_received) - int(get(r.p.body, 'latest_charge.amount_refunded', 0))) / 1000.0]) : '%.2f'.format([double(int(r.p.body.amount_received) - int(get(r.p.body, 'latest_charge.amount_refunded', 0))) / 100.0]))), 'created': (r.p.body.created == null ? null : dyn(string(timestamp(int(r.p.body.created))))), 'customer_id': (type(get(r.p.body, 'customer')) == string ? get(r.p.body, 'customer') : get(get(r.p.body, 'customer'), 'id')), 'name': get(r.p.body, 'customer.name'), 'email': first([get(r.p.body, 'customer.email'), get(r.p.body, 'receipt_email')]), 'description': text(get(r.p.body, 'description')), 'dashboard_url': 'https://dashboard.stripe.com/' + (r.p.body.livemode == false ? 'test/' : '') + 'payments/' + r.p.body.id}, {'charge_id': (type(get(r.p.body, 'latest_charge')) == string ? get(r.p.body, 'latest_charge') : get(get(r.p.body, 'latest_charge'), 'id')), 'refunds': objects(r.refunds.body.data).map(x, {'refund_id': x.id, 'payment_id': (type(get(x, 'payment_intent')) == string ? get(x, 'payment_intent') : get(get(x, 'payment_intent'), 'id')), 'amount': cel.bind(sc, (text(x.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(x.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(x.amount)]) : (sc == 3 ? '%.3f'.format([double(x.amount) / 1000.0]) : '%.2f'.format([double(x.amount) / 100.0]))), 'currency': text(x.currency).upperAscii(), 'status': x.status, 'reason': get(x, 'reason'), 'failure_reason': get(x, 'failure_reason'), 'created': (x.created == null ? null : dyn(string(timestamp(int(x.created)))))})})"
+    },
+    "refund_payment": {
+      "title": "Refund a payment",
+      "always_approve": true,
+      "description": "Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "payment": {
+            "type": "string",
+            "description": "the payment's id, pi_...",
+            "x-kind": "order",
+            "x-field": "id"
+          },
+          "amount": {
+            "type": "string",
+            "description": "how much to refund, in the payment's currency, such as 12.50; empty refunds everything that is left"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "requested_by_customer",
+              "duplicate",
+              "fraudulent"
+            ],
+            "description": "why, kept on the refund"
+          }
+        },
+        "required": [
+          "payment"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "refund_id": {
+            "type": "string"
+          },
+          "payment_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "refunded": {
+            "type": "string"
+          },
+          "left_to_refund": {
+            "type": "string"
+          },
+          "failure_reason": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "payment"
+      ],
+      "defaults": {
+        "amount": null,
+        "reason": null
+      },
+      "checks": [
+        {
+          "if": "!input.payment.trim().startsWith('pi_')",
+          "error": "'Give the payment\\'s id, which starts with pi_.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "amt",
+          "expr": "present(input.amount) ? text(input.amount).trim() : ''"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/v1/payment_intents/' + seg(input.payment.trim())",
+          "query": {
+            "expand[]": "['latest_charge']"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.get.status == 404",
+              "code": "not_found",
+              "error": "'There is no payment ' + input.payment.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "r.get.body.status != 'succeeded'",
+              "error": "'Payment ' + input.payment.trim() + ' has not been paid (it is ' + r.get.body.status + '), so there is nothing to refund.'"
+            },
+            {
+              "if": "(int(r.get.body.amount_received) - int(get(r.get.body, 'latest_charge.amount_refunded', 0))) <= 0",
+              "code": "conflict",
+              "error": "'Payment ' + input.payment.trim() + ' has been refunded in full already.'"
+            },
+            {
+              "if": "v.amt != '' && !((text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] || text(r.get.body.currency).lowerAscii() in ['isk', 'ugx'] ? 0 : 2) == 0 ? v.amt.matches('^[0-9]+$') : v.amt.matches(text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? '^[0-9]+([.][0-9]{1,2}0?)?$' : '^[0-9]+([.][0-9]{1,2})?$'))",
+              "error": "(text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] || text(r.get.body.currency).lowerAscii() in ['isk', 'ugx'] ? 0 : 2) == 0 ? 'Give the amount in whole ' + text(r.get.body.currency).upperAscii() + ', such as 12.' : 'Give the amount like 12.50, with at most 2 decimals.'"
+            },
+            {
+              "if": "v.amt != '' && cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), cel.bind(p, v.amt.split('.'), int(p[0]) * (sc == 0 ? 1 : (sc == 3 ? 1000 : 100)) + (size(p) > 1 && sc > 0 ? int((p[1] + '000').substring(0, sc)) : 0))) <= 0",
+              "error": "'Give an amount to refund that is more than 0.'"
+            },
+            {
+              "if": "v.amt != '' && cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), cel.bind(p, v.amt.split('.'), int(p[0]) * (sc == 0 ? 1 : (sc == 3 ? 1000 : 100)) + (size(p) > 1 && sc > 0 ? int((p[1] + '000').substring(0, sc)) : 0))) > (int(r.get.body.amount_received) - int(get(r.get.body, 'latest_charge.amount_refunded', 0)))",
+              "error": "'Only ' + cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double((int(r.get.body.amount_received) - int(get(r.get.body, 'latest_charge.amount_refunded', 0))))]) : (sc == 3 ? '%.3f'.format([double((int(r.get.body.amount_received) - int(get(r.get.body, 'latest_charge.amount_refunded', 0)))) / 1000.0]) : '%.2f'.format([double((int(r.get.body.amount_received) - int(get(r.get.body, 'latest_charge.amount_refunded', 0)))) / 100.0]))) + ' ' + text(r.get.body.currency).upperAscii() + ' is left to refund on payment ' + input.payment.trim() + '.'"
+            }
+          ]
+        },
+        {
+          "name": "refund",
+          "method": "POST",
+          "path": "'/v1/refunds'",
+          "headers": {
+            "idempotency-key": "call.idempotency_key"
+          },
+          "form": {
+            "payment_intent": "input.payment.trim()",
+            "amount": "v.amt == '' ? null : dyn(string(cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), cel.bind(p, v.amt.split('.'), int(p[0]) * (sc == 0 ? 1 : (sc == 3 ? 1000 : 100)) + (size(p) > 1 && sc > 0 ? int((p[1] + '000').substring(0, sc)) : 0)))))",
+            "reason": "input.reason"
+          }
+        }
+      ],
+      "output": "cel.bind(done, int(get(r.get.body, 'latest_charge.amount_refunded', 0)) + int(r.refund.body.amount), {'refund_id': r.refund.body.id, 'payment_id': input.payment.trim(), 'amount': cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(r.refund.body.amount)]) : (sc == 3 ? '%.3f'.format([double(r.refund.body.amount) / 1000.0]) : '%.2f'.format([double(r.refund.body.amount) / 100.0]))), 'currency': text(r.get.body.currency).upperAscii(), 'status': r.refund.body.status, 'refunded': cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(done)]) : (sc == 3 ? '%.3f'.format([double(done) / 1000.0]) : '%.2f'.format([double(done) / 100.0]))), 'left_to_refund': cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(r.get.body.amount_received) - done)]) : (sc == 3 ? '%.3f'.format([double(int(r.get.body.amount_received) - done) / 1000.0]) : '%.2f'.format([double(int(r.get.body.amount_received) - done) / 100.0]))), 'failure_reason': text(get(r.refund.body, 'failure_reason'))})",
+      "preview": {
+        "read": "get_payment",
+        "input": "{'payment': input.payment}",
+        "target": "before == null ? 'Payment ' + input.payment : 'Payment ' + before.payment_id + ' of ' + before.amount + ' ' + before.currency + (text(before.email) != '' ? ' from ' + before.email : '')",
+        "rows": "before == null ? [{'field': 'Refund', 'before': '', 'after': present(input.amount) ? text(input.amount) : 'everything that is left'}] : [{'field': 'Refunded', 'before': before.refunded + ' ' + before.currency, 'after': (present(input.amount) ? (!text(input.amount).matches('^[0-9]+([.][0-9]+)?$') ? text(input.amount) : cel.bind(sc, (text(before.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(before.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), (sc == 0 ? '%.0f' : (sc == 3 ? '%.3f' : '%.2f')).format([double(before.refunded) + double(text(input.amount))]))) : before.received) + ' ' + before.currency}, {'field': 'Left to refund', 'before': before.left_to_refund + ' ' + before.currency, 'after': (present(input.amount) ? (!text(input.amount).matches('^[0-9]+([.][0-9]+)?$') ? text(input.amount) : cel.bind(sc, (text(before.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(before.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), (sc == 0 ? '%.0f' : (sc == 3 ? '%.3f' : '%.2f')).format([double(before.left_to_refund) - double(text(input.amount))]))) : '0') + ' ' + before.currency}, {'field': 'Reason', 'before': '', 'after': text(input.reason)}]"
+      },
+      "undo": false,
+      "undo_note": "A refund can't be taken back once Stripe has sent it."
+    },
+    "list_refunds": {
+      "title": "List refunds",
+      "description": "Lists refunds, newest first: amount, status, reason and the payment refunded. Filters by payment and a start day.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "payment": {
+            "type": "string",
+            "description": "only the refunds of this payment, pi_...",
+            "x-kind": "order",
+            "x-field": "id"
+          },
+          "since": {
+            "type": "string",
+            "description": "only those created on or after this day, such as 2026-12-01"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to look at, newest first; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "continue after this id, from next of the previous call"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "refund_id": {
+                  "type": "string"
+                },
+                "payment_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "failure_reason": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "payment": null,
+        "since": null,
+        "max": 100,
+        "after": null
+      },
+      "checks": [
+        {
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')",
+          "error": "'Give the day like 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/v1/refunds'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? input.after : page.cursor",
+            "payment_intent": "present(input.payment) ? dyn(input.payment.trim()) : null",
+            "created[gte]": "present(input.since) ? dyn(string(int(timestamp(input.since + 'T00:00:00Z')))) : null"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(rs, r.list.items.map(x, {'refund_id': x.id, 'payment_id': (type(get(x, 'payment_intent')) == string ? get(x, 'payment_intent') : get(get(x, 'payment_intent'), 'id')), 'amount': cel.bind(sc, (text(x.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(x.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(x.amount)]) : (sc == 3 ? '%.3f'.format([double(x.amount) / 1000.0]) : '%.2f'.format([double(x.amount) / 100.0]))), 'currency': text(x.currency).upperAscii(), 'status': x.status, 'reason': get(x, 'reason'), 'failure_reason': get(x, 'failure_reason'), 'created': (x.created == null ? null : dyn(string(timestamp(int(x.created)))))}), {'refunds': rs, 'count': size(rs), 'more': r.list.more, 'next': r.list.next})"
+    },
+    "find_customers": {
+      "title": "Find customers",
+      "description": "Finds customers by exact email address, or by part of their name or email among the newest customers. With neither, lists customers newest first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "the exact email address"
+          },
+          "name": {
+            "type": "string",
+            "description": "part of the name or email address, any case"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to look at, newest first; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "continue after this id, from next of the previous call"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "customer_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "delinquent": {
+                  "type": "boolean"
+                },
+                "dashboard_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "email": null,
+        "name": null,
+        "max": 100,
+        "after": null
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/v1/customers'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? input.after : page.cursor",
+            "email": "present(input.email) ? dyn(input.email.trim()) : null"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(cs, r.list.items.filter(c, !present(input.name) || text(get(c, 'name')).lowerAscii().contains(input.name.trim().lowerAscii()) || text(get(c, 'email')).lowerAscii().contains(input.name.trim().lowerAscii())).map(c, {'customer_id': c.id, 'name': get(c, 'name'), 'email': get(c, 'email'), 'phone': get(c, 'phone'), 'description': text(get(c, 'description')), 'created': (c.created == null ? null : dyn(string(timestamp(int(c.created))))), 'delinquent': get(c, 'delinquent') == true, 'dashboard_url': 'https://dashboard.stripe.com/' + (c.livemode == false ? 'test/' : '') + 'customers/' + c.id}), {'customers': cs, 'count': size(cs), 'more': r.list.more, 'next': r.list.next})"
+    },
+    "get_customer": {
+      "title": "Look at a customer",
+      "description": "Shows one customer, by id or email address, with their latest payments and subscriptions.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "description": "a customer's id (cus_...) or email address",
+            "x-kind": "person",
+            "x-field": "email"
+          }
+        },
+        "required": [
+          "customer"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "delinquent": {
+            "type": "boolean"
+          },
+          "dashboard_url": {
+            "type": "string"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "payment_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "failed": {
+                  "type": "boolean"
+                },
+                "failure": {
+                  "type": "string"
+                },
+                "received": {
+                  "type": "string"
+                },
+                "refunded": {
+                  "type": "string"
+                },
+                "left_to_refund": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "customer_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "dashboard_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "subscriptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscription_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "customer_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "interval": {
+                  "type": "string"
+                },
+                "renews": {
+                  "type": "string"
+                },
+                "canceling": {
+                  "type": "boolean"
+                },
+                "cancel_at": {
+                  "type": "string"
+                },
+                "trial_end": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "dashboard_url": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "customer"
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/v1/customers'",
+          "when": "present(input.customer) && input.customer.contains('@')",
+          "query": {
+            "email": "input.customer.trim()",
+            "limit": "'10'"
+          },
+          "after": [
+            {
+              "if": "'who' in r && size(r.who.body.data) == 0",
+              "code": "not_found",
+              "error": "'There is no customer with the email address ' + input.customer.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "'who' in r && size(r.who.body.data) > 1",
+              "code": "conflict",
+              "error": "'Several customers have the email address ' + input.customer.trim() + ': ' + r.who.body.data.map(c, c.id).join(', ') + (r.who.body.has_more == true ? ' and others' : '') + '. Give the id of the one you mean instead.'"
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "method": "GET",
+          "path": "'/v1/customers/' + seg((present(input.customer) ? (input.customer.contains('@') ? r.who.body.data[0].id : input.customer.trim()) : null))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.c.status == 404",
+              "code": "not_found",
+              "error": "'There is no customer ' + input.customer.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "get(r.c.body, 'deleted') == true",
+              "code": "not_found",
+              "error": "'Customer ' + input.customer.trim() + ' was deleted.'"
+            }
+          ]
+        },
+        {
+          "name": "pays",
+          "method": "GET",
+          "path": "'/v1/payment_intents'",
+          "query": {
+            "customer": "r.c.body.id",
+            "limit": "'10'",
+            "expand[]": "['data.latest_charge']"
+          }
+        },
+        {
+          "name": "subs",
+          "method": "GET",
+          "path": "'/v1/subscriptions'",
+          "query": {
+            "customer": "r.c.body.id",
+            "status": "'all'",
+            "limit": "'10'"
+          }
+        }
+      ],
+      "output": "merge({'customer_id': r.c.body.id, 'name': get(r.c.body, 'name'), 'email': get(r.c.body, 'email'), 'phone': get(r.c.body, 'phone'), 'description': text(get(r.c.body, 'description')), 'created': (r.c.body.created == null ? null : dyn(string(timestamp(int(r.c.body.created))))), 'delinquent': get(r.c.body, 'delinquent') == true, 'dashboard_url': 'https://dashboard.stripe.com/' + (r.c.body.livemode == false ? 'test/' : '') + 'customers/' + r.c.body.id}, {'payments': objects(r.pays.body.data).map(p, {'payment_id': p.id, 'amount': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(p.amount)]) : (sc == 3 ? '%.3f'.format([double(p.amount) / 1000.0]) : '%.2f'.format([double(p.amount) / 100.0]))), 'currency': text(p.currency).upperAscii(), 'status': p.status, 'failed': p.status != 'succeeded' && get(p, 'last_payment_error') != null, 'failure': text(get(p, 'last_payment_error.message')), 'received': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(p.amount_received)]) : (sc == 3 ? '%.3f'.format([double(p.amount_received) / 1000.0]) : '%.2f'.format([double(p.amount_received) / 100.0]))), 'refunded': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(get(p, 'latest_charge.amount_refunded', 0))]) : (sc == 3 ? '%.3f'.format([double(get(p, 'latest_charge.amount_refunded', 0)) / 1000.0]) : '%.2f'.format([double(get(p, 'latest_charge.amount_refunded', 0)) / 100.0]))), 'left_to_refund': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0)))]) : (sc == 3 ? '%.3f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0))) / 1000.0]) : '%.2f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0))) / 100.0]))), 'created': (p.created == null ? null : dyn(string(timestamp(int(p.created))))), 'customer_id': (type(get(p, 'customer')) == string ? get(p, 'customer') : get(get(p, 'customer'), 'id')), 'name': get(p, 'customer.name'), 'email': first([get(p, 'customer.email'), get(p, 'receipt_email')]), 'description': text(get(p, 'description')), 'dashboard_url': 'https://dashboard.stripe.com/' + (p.livemode == false ? 'test/' : '') + 'payments/' + p.id}), 'subscriptions': objects(r.subs.body.data).map(s, {'subscription_id': s.id, 'status': s.status, 'customer_id': (type(get(s, 'customer')) == string ? get(s, 'customer') : get(get(s, 'customer'), 'id')), 'name': get(s, 'customer.name'), 'email': get(s, 'customer.email'), 'plan': objects(get(s, 'items.data', [])).map(i, text(first([get(i, 'price.nickname'), get(i, 'price.lookup_key'), (type(get(i, 'price.product')) == string ? get(i, 'price.product') : get(get(i, 'price.product'), 'id'))]))).join(', '), 'amount': cel.bind(i, objects(get(s, 'items.data', [])), size(i) != 1 || get(i[0], 'price.unit_amount') == null || get(i[0], 'price.billing_scheme') != 'per_unit' || get(i[0], 'price.recurring.usage_type') == 'metered' ? '' : cel.bind(sc, (text(s.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(s.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1)))]) : (sc == 3 ? '%.3f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1))) / 1000.0]) : '%.2f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1))) / 100.0])))), 'currency': text(s.currency).upperAscii(), 'interval': cel.bind(i, objects(get(s, 'items.data', [])), size(i) == 0 ? '' : text(get(i[0], 'price.recurring.interval'))), 'renews': cel.bind(i, objects(get(s, 'items.data', [])), size(i) == 0 ? null : (get(i[0], 'current_period_end') == null ? null : dyn(string(timestamp(int(get(i[0], 'current_period_end'))))))), 'canceling': get(s, 'cancel_at_period_end') == true || get(s, 'cancel_at') != null, 'cancel_at': (get(s, 'cancel_at') == null ? null : dyn(string(timestamp(int(get(s, 'cancel_at')))))), 'trial_end': (get(s, 'trial_end') == null ? null : dyn(string(timestamp(int(get(s, 'trial_end')))))), 'created': (s.created == null ? null : dyn(string(timestamp(int(s.created))))), 'dashboard_url': 'https://dashboard.stripe.com/' + (s.livemode == false ? 'test/' : '') + 'subscriptions/' + s.id})})"
+    },
+    "list_disputes": {
+      "title": "List disputes",
+      "description": "Lists disputes (chargebacks), those that need an answer first, soonest due first, with the amount, reason and the day evidence is due. open is every dispute not yet decided.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_response",
+              "open",
+              "all"
+            ],
+            "description": "needs_response: waiting for your evidence; open: not decided yet; all. needs_response when empty"
+          },
+          "payment": {
+            "type": "string",
+            "description": "only the disputes of this payment, pi_...",
+            "x-kind": "order",
+            "x-field": "id"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to look at, newest first; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "continue after this id, from next of the previous call"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "disputes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dispute_id": {
+                  "type": "string"
+                },
+                "payment_id": {
+                  "type": "string"
+                },
+                "charge_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "needs_response": {
+                  "type": "boolean"
+                },
+                "due_by": {
+                  "type": "string"
+                },
+                "past_due": {
+                  "type": "boolean"
+                },
+                "evidence_saved": {
+                  "type": "boolean"
+                },
+                "submitted": {
+                  "type": "boolean"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "dashboard_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "status": "needs_response",
+        "payment": null,
+        "max": 100,
+        "after": null
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/v1/disputes'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? input.after : page.cursor",
+            "payment_intent": "present(input.payment) ? dyn(input.payment.trim()) : null"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(ds, r.list.items.map(d, {'dispute_id': d.id, 'payment_id': (type(get(d, 'payment_intent')) == string ? get(d, 'payment_intent') : get(get(d, 'payment_intent'), 'id')), 'charge_id': (type(get(d, 'charge')) == string ? get(d, 'charge') : get(get(d, 'charge'), 'id')), 'amount': cel.bind(sc, (text(d.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(d.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(d.amount)]) : (sc == 3 ? '%.3f'.format([double(d.amount) / 1000.0]) : '%.2f'.format([double(d.amount) / 100.0]))), 'currency': text(d.currency).upperAscii(), 'status': d.status, 'reason': d.reason, 'needs_response': d.status in ['warning_needs_response', 'needs_response', 'appeal_needs_response'], 'due_by': (get(d, 'evidence_details.due_by') == null ? null : dyn(string(timestamp(int(get(d, 'evidence_details.due_by')))))), 'past_due': get(d, 'evidence_details.past_due') == true, 'evidence_saved': get(d, 'evidence_details.has_evidence') == true, 'submitted': int(get(d, 'evidence_details.submission_count', 0)) > 0, 'created': (d.created == null ? null : dyn(string(timestamp(int(d.created))))), 'dashboard_url': 'https://dashboard.stripe.com/' + (d.livemode == false ? 'test/' : '') + 'disputes/' + d.id}).filter(d, input.status == 'all' || (input.status == 'open' ? d.status in ['warning_needs_response', 'needs_response', 'warning_under_review', 'under_review', 'appeal_needs_response', 'appeal_under_review'] : d.needs_response)).sortBy(d, (d.needs_response ? '0' : '1') + text(d.due_by)), {'disputes': ds, 'count': size(ds), 'more': r.list.more, 'next': r.list.next})"
+    },
+    "get_dispute": {
+      "title": "Look at a dispute",
+      "description": "Shows one dispute: amount, reason, status, the day evidence is due, and the written evidence saved so far.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dispute": {
+            "type": "string",
+            "description": "the dispute's id, dp_... or du_...",
+            "x-kind": "ticket",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "dispute"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dispute_id": {
+            "type": "string"
+          },
+          "payment_id": {
+            "type": "string"
+          },
+          "charge_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "needs_response": {
+            "type": "boolean"
+          },
+          "due_by": {
+            "type": "string"
+          },
+          "past_due": {
+            "type": "boolean"
+          },
+          "evidence_saved": {
+            "type": "boolean"
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "string"
+          },
+          "dashboard_url": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "product_description": {
+                "type": "string"
+              },
+              "customer_name": {
+                "type": "string"
+              },
+              "customer_email_address": {
+                "type": "string"
+              },
+              "billing_address": {
+                "type": "string"
+              },
+              "shipping_address": {
+                "type": "string"
+              },
+              "shipping_carrier": {
+                "type": "string"
+              },
+              "shipping_tracking_number": {
+                "type": "string"
+              },
+              "shipping_date": {
+                "type": "string"
+              },
+              "service_date": {
+                "type": "string"
+              },
+              "access_activity_log": {
+                "type": "string"
+              },
+              "refund_policy_disclosure": {
+                "type": "string"
+              },
+              "refund_refusal_explanation": {
+                "type": "string"
+              },
+              "cancellation_policy_disclosure": {
+                "type": "string"
+              },
+              "cancellation_rebuttal": {
+                "type": "string"
+              },
+              "duplicate_charge_explanation": {
+                "type": "string"
+              },
+              "uncategorized_text": {
+                "type": "string"
+              }
+            }
+          },
+          "customer_email": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "dispute"
+      ],
+      "requests": [
+        {
+          "name": "d",
+          "method": "GET",
+          "path": "'/v1/disputes/' + seg(input.dispute.trim())",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.d.status == 404",
+              "code": "not_found",
+              "error": "'There is no dispute ' + input.dispute.trim() + ' in this Stripe account.'"
+            }
+          ]
+        }
+      ],
+      "output": "merge({'dispute_id': r.d.body.id, 'payment_id': (type(get(r.d.body, 'payment_intent')) == string ? get(r.d.body, 'payment_intent') : get(get(r.d.body, 'payment_intent'), 'id')), 'charge_id': (type(get(r.d.body, 'charge')) == string ? get(r.d.body, 'charge') : get(get(r.d.body, 'charge'), 'id')), 'amount': cel.bind(sc, (text(r.d.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.d.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(r.d.body.amount)]) : (sc == 3 ? '%.3f'.format([double(r.d.body.amount) / 1000.0]) : '%.2f'.format([double(r.d.body.amount) / 100.0]))), 'currency': text(r.d.body.currency).upperAscii(), 'status': r.d.body.status, 'reason': r.d.body.reason, 'needs_response': r.d.body.status in ['warning_needs_response', 'needs_response', 'appeal_needs_response'], 'due_by': (get(r.d.body, 'evidence_details.due_by') == null ? null : dyn(string(timestamp(int(get(r.d.body, 'evidence_details.due_by')))))), 'past_due': get(r.d.body, 'evidence_details.past_due') == true, 'evidence_saved': get(r.d.body, 'evidence_details.has_evidence') == true, 'submitted': int(get(r.d.body, 'evidence_details.submission_count', 0)) > 0, 'created': (r.d.body.created == null ? null : dyn(string(timestamp(int(r.d.body.created))))), 'dashboard_url': 'https://dashboard.stripe.com/' + (r.d.body.livemode == false ? 'test/' : '') + 'disputes/' + r.d.body.id}, {'customer_email': get(r.d.body, 'evidence.customer_email_address'), 'evidence': {'product_description': text(get(r.d.body, 'evidence.product_description')), 'customer_name': text(get(r.d.body, 'evidence.customer_name')), 'customer_email_address': text(get(r.d.body, 'evidence.customer_email_address')), 'billing_address': text(get(r.d.body, 'evidence.billing_address')), 'shipping_address': text(get(r.d.body, 'evidence.shipping_address')), 'shipping_carrier': text(get(r.d.body, 'evidence.shipping_carrier')), 'shipping_tracking_number': text(get(r.d.body, 'evidence.shipping_tracking_number')), 'shipping_date': text(get(r.d.body, 'evidence.shipping_date')), 'service_date': text(get(r.d.body, 'evidence.service_date')), 'access_activity_log': text(get(r.d.body, 'evidence.access_activity_log')), 'refund_policy_disclosure': text(get(r.d.body, 'evidence.refund_policy_disclosure')), 'refund_refusal_explanation': text(get(r.d.body, 'evidence.refund_refusal_explanation')), 'cancellation_policy_disclosure': text(get(r.d.body, 'evidence.cancellation_policy_disclosure')), 'cancellation_rebuttal': text(get(r.d.body, 'evidence.cancellation_rebuttal')), 'duplicate_charge_explanation': text(get(r.d.body, 'evidence.duplicate_charge_explanation')), 'uncategorized_text': text(get(r.d.body, 'evidence.uncategorized_text'))}})"
+    },
+    "save_dispute_evidence": {
+      "title": "Save evidence for a dispute",
+      "description": "Saves written evidence on a dispute without submitting it, so it can still be changed. Give only the fields to set; others keep what was saved. Submit it in the Stripe Dashboard once it is complete.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dispute": {
+            "type": "string",
+            "description": "the dispute's id, dp_... or du_...",
+            "x-kind": "ticket",
+            "x-field": "id"
+          },
+          "product_description": {
+            "type": "string",
+            "description": "what was sold, and how it matches what the customer bought"
+          },
+          "customer_name": {
+            "type": "string",
+            "description": "the customer's name"
+          },
+          "customer_email_address": {
+            "type": "string",
+            "description": "the customer's email address"
+          },
+          "billing_address": {
+            "type": "string",
+            "description": "the customer's billing address"
+          },
+          "shipping_address": {
+            "type": "string",
+            "description": "the address the order was sent to"
+          },
+          "shipping_carrier": {
+            "type": "string",
+            "description": "who delivered it, such as a postal service"
+          },
+          "shipping_tracking_number": {
+            "type": "string",
+            "description": "the tracking number"
+          },
+          "shipping_date": {
+            "type": "string",
+            "description": "when it was sent, such as 2026-12-01"
+          },
+          "service_date": {
+            "type": "string",
+            "description": "when the service was given, such as 2026-12-01"
+          },
+          "access_activity_log": {
+            "type": "string",
+            "description": "when and how the customer used what they bought, such as sign-ins or downloads"
+          },
+          "refund_policy_disclosure": {
+            "type": "string",
+            "description": "how the customer was shown the refund policy"
+          },
+          "refund_refusal_explanation": {
+            "type": "string",
+            "description": "why the customer is not owed a refund"
+          },
+          "cancellation_policy_disclosure": {
+            "type": "string",
+            "description": "how the customer was shown the cancellation policy"
+          },
+          "cancellation_rebuttal": {
+            "type": "string",
+            "description": "why the subscription was not cancelled"
+          },
+          "duplicate_charge_explanation": {
+            "type": "string",
+            "description": "why the two payments are not the same payment"
+          },
+          "uncategorized_text": {
+            "type": "string",
+            "description": "anything else that answers the dispute"
+          }
+        },
+        "required": [
+          "dispute"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dispute_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "saved": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "due_by": {
+            "type": "string"
+          },
+          "dashboard_url": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "dispute"
+      ],
+      "defaults": {
+        "product_description": null,
+        "customer_name": null,
+        "customer_email_address": null,
+        "billing_address": null,
+        "shipping_address": null,
+        "shipping_carrier": null,
+        "shipping_tracking_number": null,
+        "shipping_date": null,
+        "service_date": null,
+        "access_activity_log": null,
+        "refund_policy_disclosure": null,
+        "refund_refusal_explanation": null,
+        "cancellation_policy_disclosure": null,
+        "cancellation_rebuttal": null,
+        "duplicate_charge_explanation": null,
+        "uncategorized_text": null
+      },
+      "checks": [
+        {
+          "if": "!present(input.product_description) && !present(input.customer_name) && !present(input.customer_email_address) && !present(input.billing_address) && !present(input.shipping_address) && !present(input.shipping_carrier) && !present(input.shipping_tracking_number) && !present(input.shipping_date) && !present(input.service_date) && !present(input.access_activity_log) && !present(input.refund_policy_disclosure) && !present(input.refund_refusal_explanation) && !present(input.cancellation_policy_disclosure) && !present(input.cancellation_rebuttal) && !present(input.duplicate_charge_explanation) && !present(input.uncategorized_text)",
+          "error": "'Give at least one piece of evidence, such as product_description or uncategorized_text.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "d",
+          "method": "GET",
+          "path": "'/v1/disputes/' + seg(input.dispute.trim())",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.d.status == 404",
+              "code": "not_found",
+              "error": "'There is no dispute ' + input.dispute.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "!(r.d.body.status in ['warning_needs_response', 'needs_response', 'appeal_needs_response'])",
+              "code": "conflict",
+              "error": "'Dispute ' + input.dispute.trim() + ' is ' + r.d.body.status + ', so it takes no more evidence.'"
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "method": "POST",
+          "path": "'/v1/disputes/' + seg(input.dispute.trim())",
+          "form": {
+            "evidence[product_description]": "input.product_description",
+            "evidence[customer_name]": "input.customer_name",
+            "evidence[customer_email_address]": "input.customer_email_address",
+            "evidence[billing_address]": "input.billing_address",
+            "evidence[shipping_address]": "input.shipping_address",
+            "evidence[shipping_carrier]": "input.shipping_carrier",
+            "evidence[shipping_tracking_number]": "input.shipping_tracking_number",
+            "evidence[shipping_date]": "input.shipping_date",
+            "evidence[service_date]": "input.service_date",
+            "evidence[access_activity_log]": "input.access_activity_log",
+            "evidence[refund_policy_disclosure]": "input.refund_policy_disclosure",
+            "evidence[refund_refusal_explanation]": "input.refund_refusal_explanation",
+            "evidence[cancellation_policy_disclosure]": "input.cancellation_policy_disclosure",
+            "evidence[cancellation_rebuttal]": "input.cancellation_rebuttal",
+            "evidence[duplicate_charge_explanation]": "input.duplicate_charge_explanation",
+            "evidence[uncategorized_text]": "input.uncategorized_text",
+            "submit": "'false'"
+          }
+        }
+      ],
+      "output": "{'dispute_id': r.save.body.id, 'status': r.save.body.status, 'saved': ['product_description', 'customer_name', 'customer_email_address', 'billing_address', 'shipping_address', 'shipping_carrier', 'shipping_tracking_number', 'shipping_date', 'service_date', 'access_activity_log', 'refund_policy_disclosure', 'refund_refusal_explanation', 'cancellation_policy_disclosure', 'cancellation_rebuttal', 'duplicate_charge_explanation', 'uncategorized_text'].filter(k, present(get(input, k))), 'due_by': (get(r.save.body, 'evidence_details.due_by') == null ? null : dyn(string(timestamp(int(get(r.save.body, 'evidence_details.due_by')))))), 'dashboard_url': 'https://dashboard.stripe.com/' + (r.save.body.livemode == false ? 'test/' : '') + 'disputes/' + r.save.body.id}",
+      "preview": {
+        "read": "get_dispute",
+        "input": "{'dispute': input.dispute}",
+        "target": "before == null ? 'Dispute ' + input.dispute : 'Dispute ' + before.dispute_id + ' of ' + before.amount + ' ' + before.currency + ' (' + before.reason + ')'",
+        "rows": "[{'field': 'product_description', 'before': before == null ? '' : before.evidence.product_description, 'after': input.product_description}, {'field': 'customer_name', 'before': before == null ? '' : before.evidence.customer_name, 'after': input.customer_name}, {'field': 'customer_email_address', 'before': before == null ? '' : before.evidence.customer_email_address, 'after': input.customer_email_address}, {'field': 'billing_address', 'before': before == null ? '' : before.evidence.billing_address, 'after': input.billing_address}, {'field': 'shipping_address', 'before': before == null ? '' : before.evidence.shipping_address, 'after': input.shipping_address}, {'field': 'shipping_carrier', 'before': before == null ? '' : before.evidence.shipping_carrier, 'after': input.shipping_carrier}, {'field': 'shipping_tracking_number', 'before': before == null ? '' : before.evidence.shipping_tracking_number, 'after': input.shipping_tracking_number}, {'field': 'shipping_date', 'before': before == null ? '' : before.evidence.shipping_date, 'after': input.shipping_date}, {'field': 'service_date', 'before': before == null ? '' : before.evidence.service_date, 'after': input.service_date}, {'field': 'access_activity_log', 'before': before == null ? '' : before.evidence.access_activity_log, 'after': input.access_activity_log}, {'field': 'refund_policy_disclosure', 'before': before == null ? '' : before.evidence.refund_policy_disclosure, 'after': input.refund_policy_disclosure}, {'field': 'refund_refusal_explanation', 'before': before == null ? '' : before.evidence.refund_refusal_explanation, 'after': input.refund_refusal_explanation}, {'field': 'cancellation_policy_disclosure', 'before': before == null ? '' : before.evidence.cancellation_policy_disclosure, 'after': input.cancellation_policy_disclosure}, {'field': 'cancellation_rebuttal', 'before': before == null ? '' : before.evidence.cancellation_rebuttal, 'after': input.cancellation_rebuttal}, {'field': 'duplicate_charge_explanation', 'before': before == null ? '' : before.evidence.duplicate_charge_explanation, 'after': input.duplicate_charge_explanation}, {'field': 'uncategorized_text', 'before': before == null ? '' : before.evidence.uncategorized_text, 'after': input.uncategorized_text}].filter(x, present(x.after))"
+      },
+      "undo": false,
+      "undo_note": "Saved evidence can be changed until it is submitted: save it again, or change it in the Stripe Dashboard."
+    },
+    "accept_dispute": {
+      "title": "Accept a dispute",
+      "always_approve": true,
+      "description": "Accepts a dispute: you give up the disputed amount and the customer keeps it. Only for disputes that need a response, not for inquiries.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dispute": {
+            "type": "string",
+            "description": "the dispute's id, dp_... or du_...",
+            "x-kind": "ticket",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "dispute"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dispute_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "dispute"
+      ],
+      "requests": [
+        {
+          "name": "d",
+          "method": "GET",
+          "path": "'/v1/disputes/' + seg(input.dispute.trim())",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.d.status == 404",
+              "code": "not_found",
+              "error": "'There is no dispute ' + input.dispute.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "r.d.body.status == 'warning_needs_response'",
+              "code": "conflict",
+              "error": "'Dispute ' + input.dispute.trim() + ' is an inquiry, which can\\'t be accepted here. You can answer it with evidence or let it close.'"
+            },
+            {
+              "if": "r.d.body.status != 'needs_response'",
+              "code": "conflict",
+              "error": "'Dispute ' + input.dispute.trim() + ' is ' + r.d.body.status + ', so it cannot be accepted.'"
+            }
+          ]
+        },
+        {
+          "name": "close",
+          "method": "POST",
+          "path": "'/v1/disputes/' + seg(input.dispute.trim()) + '/close'",
+          "headers": {
+            "idempotency-key": "call.idempotency_key"
+          }
+        }
+      ],
+      "output": "{'dispute_id': r.close.body.id, 'status': r.close.body.status, 'amount': cel.bind(sc, (text(r.close.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.close.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(r.close.body.amount)]) : (sc == 3 ? '%.3f'.format([double(r.close.body.amount) / 1000.0]) : '%.2f'.format([double(r.close.body.amount) / 100.0]))), 'currency': text(r.close.body.currency).upperAscii()}",
+      "preview": {
+        "read": "get_dispute",
+        "input": "{'dispute': input.dispute}",
+        "target": "before == null ? 'Dispute ' + input.dispute : 'Dispute ' + before.dispute_id + ' of ' + before.amount + ' ' + before.currency + ' (' + before.reason + ')'",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : before.status, 'after': 'lost'}]"
+      },
+      "undo": false,
+      "undo_note": "Accepting a dispute can't be undone: the customer keeps the money."
+    },
+    "list_payouts": {
+      "title": "List payouts",
+      "description": "Lists payouts to your bank account, newest first, with amount, status, the day they arrive and why one failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_transit",
+              "paid",
+              "failed",
+              "canceled"
+            ],
+            "description": "only payouts in this state; every state when empty"
+          },
+          "since": {
+            "type": "string",
+            "description": "only payouts arriving on or after this day, such as 2026-12-01"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to look at, newest first; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "continue after this id, from next of the previous call"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "payouts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "payout_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "arrival_date": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "failure_code": {
+                  "type": "string"
+                },
+                "failure_message": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "status": null,
+        "since": null,
+        "max": 100,
+        "after": null
+      },
+      "checks": [
+        {
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')",
+          "error": "'Give the day like 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/v1/payouts'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? input.after : page.cursor",
+            "status": "input.status",
+            "arrival_date[gte]": "present(input.since) ? dyn(string(int(timestamp(input.since + 'T00:00:00Z')))) : null"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(ps, r.list.items.map(p, {'payout_id': p.id, 'amount': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(p.amount)]) : (sc == 3 ? '%.3f'.format([double(p.amount) / 1000.0]) : '%.2f'.format([double(p.amount) / 100.0]))), 'currency': text(p.currency).upperAscii(), 'status': p.status, 'arrival_date': (get(p, 'arrival_date') == null ? null : dyn(string(timestamp(int(get(p, 'arrival_date')))).substring(0, 10))), 'created': (p.created == null ? null : dyn(string(timestamp(int(p.created))))), 'failure_code': text(get(p, 'failure_code')), 'failure_message': text(get(p, 'failure_message')), 'method': text(get(p, 'method')), 'description': text(get(p, 'description'))}), {'payouts': ps, 'count': size(ps), 'more': r.list.more, 'next': r.list.next})"
+    },
+    "get_balance": {
+      "title": "Show the balance",
+      "description": "Shows the money in the Stripe account for each currency: available to pay out now, and pending (not yet available).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "live": {
+            "type": "boolean"
+          }
+        }
+      },
+      "requests": [
+        {
+          "name": "b",
+          "method": "GET",
+          "path": "'/v1/balance'"
+        }
+      ],
+      "output": "{'available': objects(get(r.b.body, 'available', [])).map(x, {'amount': cel.bind(sc, (text(x.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(x.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(x.amount)]) : (sc == 3 ? '%.3f'.format([double(x.amount) / 1000.0]) : '%.2f'.format([double(x.amount) / 100.0]))), 'currency': text(x.currency).upperAscii()}), 'pending': objects(get(r.b.body, 'pending', [])).map(x, {'amount': cel.bind(sc, (text(x.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(x.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(x.amount)]) : (sc == 3 ? '%.3f'.format([double(x.amount) / 1000.0]) : '%.2f'.format([double(x.amount) / 100.0]))), 'currency': text(x.currency).upperAscii()}), 'live': get(r.b.body, 'livemode') == true}"
+    },
+    "list_subscriptions": {
+      "title": "List subscriptions",
+      "description": "Lists subscriptions, newest first, with the customer, plan, amount and the day they renew. past_due: a payment failed and Stripe is retrying; canceling: set to end at the end of the period.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "past_due",
+              "canceling",
+              "unpaid",
+              "trialing",
+              "canceled",
+              "all"
+            ],
+            "description": "only subscriptions in this state; active when empty"
+          },
+          "customer": {
+            "type": "string",
+            "description": "a customer's id (cus_...) or email address",
+            "x-kind": "person",
+            "x-field": "email"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "the most to look at, newest first; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "continue after this id, from next of the previous call"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "subscriptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subscription_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "customer_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "interval": {
+                  "type": "string"
+                },
+                "renews": {
+                  "type": "string"
+                },
+                "canceling": {
+                  "type": "boolean"
+                },
+                "cancel_at": {
+                  "type": "string"
+                },
+                "trial_end": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "dashboard_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "status": "active",
+        "customer": null,
+        "max": 100,
+        "after": null
+      },
+      "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/v1/customers'",
+          "when": "present(input.customer) && input.customer.contains('@')",
+          "query": {
+            "email": "input.customer.trim()",
+            "limit": "'10'"
+          },
+          "after": [
+            {
+              "if": "'who' in r && size(r.who.body.data) == 0",
+              "code": "not_found",
+              "error": "'There is no customer with the email address ' + input.customer.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "'who' in r && size(r.who.body.data) > 1",
+              "code": "conflict",
+              "error": "'Several customers have the email address ' + input.customer.trim() + ': ' + r.who.body.data.map(c, c.id).join(', ') + (r.who.body.has_more == true ? ' and others' : '') + '. Give the id of the one you mean instead.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/v1/subscriptions'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? input.after : page.cursor",
+            "customer": "(present(input.customer) ? (input.customer.contains('@') ? r.who.body.data[0].id : input.customer.trim()) : null)",
+            "status": "input.status == 'canceling' ? 'active' : input.status",
+            "expand[]": "['data.customer']"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(ss, r.list.items.map(s, {'subscription_id': s.id, 'status': s.status, 'customer_id': (type(get(s, 'customer')) == string ? get(s, 'customer') : get(get(s, 'customer'), 'id')), 'name': get(s, 'customer.name'), 'email': get(s, 'customer.email'), 'plan': objects(get(s, 'items.data', [])).map(i, text(first([get(i, 'price.nickname'), get(i, 'price.lookup_key'), (type(get(i, 'price.product')) == string ? get(i, 'price.product') : get(get(i, 'price.product'), 'id'))]))).join(', '), 'amount': cel.bind(i, objects(get(s, 'items.data', [])), size(i) != 1 || get(i[0], 'price.unit_amount') == null || get(i[0], 'price.billing_scheme') != 'per_unit' || get(i[0], 'price.recurring.usage_type') == 'metered' ? '' : cel.bind(sc, (text(s.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(s.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1)))]) : (sc == 3 ? '%.3f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1))) / 1000.0]) : '%.2f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1))) / 100.0])))), 'currency': text(s.currency).upperAscii(), 'interval': cel.bind(i, objects(get(s, 'items.data', [])), size(i) == 0 ? '' : text(get(i[0], 'price.recurring.interval'))), 'renews': cel.bind(i, objects(get(s, 'items.data', [])), size(i) == 0 ? null : (get(i[0], 'current_period_end') == null ? null : dyn(string(timestamp(int(get(i[0], 'current_period_end'))))))), 'canceling': get(s, 'cancel_at_period_end') == true || get(s, 'cancel_at') != null, 'cancel_at': (get(s, 'cancel_at') == null ? null : dyn(string(timestamp(int(get(s, 'cancel_at')))))), 'trial_end': (get(s, 'trial_end') == null ? null : dyn(string(timestamp(int(get(s, 'trial_end')))))), 'created': (s.created == null ? null : dyn(string(timestamp(int(s.created))))), 'dashboard_url': 'https://dashboard.stripe.com/' + (s.livemode == false ? 'test/' : '') + 'subscriptions/' + s.id}).filter(s, input.status != 'canceling' || s.canceling), {'subscriptions': ss, 'count': size(ss), 'more': r.list.more, 'next': r.list.next})"
+    },
+    "get_subscription": {
+      "title": "Look at a subscription",
+      "description": "Shows one subscription: customer, status, each price and quantity, the day it renews, and whether it is set to end.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "subscription": {
+            "type": "string",
+            "description": "the subscription's id, sub_...",
+            "x-kind": "other",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "subscription"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "renews": {
+            "type": "string"
+          },
+          "canceling": {
+            "type": "boolean"
+          },
+          "cancel_at": {
+            "type": "string"
+          },
+          "trial_end": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "dashboard_url": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "price_id": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "interval": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "subscription"
+      ],
+      "checks": [
+        {
+          "if": "!input.subscription.trim().startsWith('sub_')",
+          "error": "'Give the subscription\\'s id, which starts with sub_.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "s",
+          "method": "GET",
+          "path": "'/v1/subscriptions/' + seg(input.subscription.trim())",
+          "query": {
+            "expand[]": "['customer']"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.s.status == 404",
+              "code": "not_found",
+              "error": "'There is no subscription ' + input.subscription.trim() + ' in this Stripe account.'"
+            }
+          ]
+        }
+      ],
+      "output": "merge({'subscription_id': r.s.body.id, 'status': r.s.body.status, 'customer_id': (type(get(r.s.body, 'customer')) == string ? get(r.s.body, 'customer') : get(get(r.s.body, 'customer'), 'id')), 'name': get(r.s.body, 'customer.name'), 'email': get(r.s.body, 'customer.email'), 'plan': objects(get(r.s.body, 'items.data', [])).map(i, text(first([get(i, 'price.nickname'), get(i, 'price.lookup_key'), (type(get(i, 'price.product')) == string ? get(i, 'price.product') : get(get(i, 'price.product'), 'id'))]))).join(', '), 'amount': cel.bind(i, objects(get(r.s.body, 'items.data', [])), size(i) != 1 || get(i[0], 'price.unit_amount') == null || get(i[0], 'price.billing_scheme') != 'per_unit' || get(i[0], 'price.recurring.usage_type') == 'metered' ? '' : cel.bind(sc, (text(r.s.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.s.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1)))]) : (sc == 3 ? '%.3f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1))) / 1000.0]) : '%.2f'.format([double(int(i[0].price.unit_amount) * int(get(i[0], 'quantity', 1))) / 100.0])))), 'currency': text(r.s.body.currency).upperAscii(), 'interval': cel.bind(i, objects(get(r.s.body, 'items.data', [])), size(i) == 0 ? '' : text(get(i[0], 'price.recurring.interval'))), 'renews': cel.bind(i, objects(get(r.s.body, 'items.data', [])), size(i) == 0 ? null : (get(i[0], 'current_period_end') == null ? null : dyn(string(timestamp(int(get(i[0], 'current_period_end'))))))), 'canceling': get(r.s.body, 'cancel_at_period_end') == true || get(r.s.body, 'cancel_at') != null, 'cancel_at': (get(r.s.body, 'cancel_at') == null ? null : dyn(string(timestamp(int(get(r.s.body, 'cancel_at')))))), 'trial_end': (get(r.s.body, 'trial_end') == null ? null : dyn(string(timestamp(int(get(r.s.body, 'trial_end')))))), 'created': (r.s.body.created == null ? null : dyn(string(timestamp(int(r.s.body.created))))), 'dashboard_url': 'https://dashboard.stripe.com/' + (r.s.body.livemode == false ? 'test/' : '') + 'subscriptions/' + r.s.body.id}, {'items': objects(get(r.s.body, 'items.data', [])).map(i, {'price_id': (type(get(i, 'price')) == string ? get(i, 'price') : get(get(i, 'price'), 'id')), 'plan': text(first([get(i, 'price.nickname'), get(i, 'price.lookup_key'), (type(get(i, 'price.product')) == string ? get(i, 'price.product') : get(get(i, 'price.product'), 'id'))])), 'amount': get(i, 'price.unit_amount') == null ? '' : cel.bind(sc, (text(r.s.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.s.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(i.price.unit_amount)]) : (sc == 3 ? '%.3f'.format([double(i.price.unit_amount) / 1000.0]) : '%.2f'.format([double(i.price.unit_amount) / 100.0]))), 'quantity': int(get(i, 'quantity', 1)), 'interval': text(get(i, 'price.recurring.interval'))})})"
+    },
+    "cancel_subscription": {
+      "title": "Cancel a subscription at the end of its period",
+      "description": "Sets a subscription to end when the period already paid for ends. The customer keeps access until then and is not charged again. Keep the subscription undoes it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "subscription": {
+            "type": "string",
+            "description": "the subscription's id, sub_...",
+            "x-kind": "other",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "subscription"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "canceling": {
+            "type": "boolean"
+          },
+          "ends": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "subscription"
+      ],
+      "checks": [
+        {
+          "if": "!input.subscription.trim().startsWith('sub_')",
+          "error": "'Give the subscription\\'s id, which starts with sub_.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "s",
+          "method": "GET",
+          "path": "'/v1/subscriptions/' + seg(input.subscription.trim())",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.s.status == 404",
+              "code": "not_found",
+              "error": "'There is no subscription ' + input.subscription.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "r.s.body.status in ['canceled', 'incomplete_expired']",
+              "code": "conflict",
+              "error": "'Subscription ' + input.subscription.trim() + ' has ended already.'"
+            },
+            {
+              "if": "get(r.s.body, 'cancel_at_period_end') == true || get(r.s.body, 'cancel_at') != null",
+              "code": "conflict",
+              "error": "'Subscription ' + input.subscription.trim() + ' is set to end already, ' + (get(r.s.body, 'cancel_at') != null ? 'on ' + string(timestamp(int(r.s.body.cancel_at))).substring(0, 10) : 'at the end of its period') + '.'"
+            }
+          ]
+        },
+        {
+          "name": "u",
+          "method": "POST",
+          "path": "'/v1/subscriptions/' + seg(input.subscription.trim())",
+          "form": {
+            "cancel_at_period_end": "'true'"
+          }
+        }
+      ],
+      "output": "{'subscription_id': r.u.body.id, 'status': r.u.body.status, 'canceling': get(r.u.body, 'cancel_at_period_end') == true, 'ends': cel.bind(i, objects(get(r.u.body, 'items.data', [])), size(i) == 0 ? null : (get(i[0], 'current_period_end') == null ? null : dyn(string(timestamp(int(get(i[0], 'current_period_end')))))))}",
+      "preview": {
+        "read": "get_subscription",
+        "input": "{'subscription': input.subscription}",
+        "target": "before == null ? 'Subscription ' + input.subscription : 'Subscription ' + before.subscription_id + ' of ' + text(first([before.email, before.name, before.customer_id])) + ' (' + before.plan + ')'",
+        "rows": "[{'field': 'Ends', 'before': before == null || !before.canceling ? 'renews' : text(before.cancel_at), 'after': before == null ? 'at the end of the period' : text(before.renews)}]"
+      },
+      "undo": "keep_subscription"
+    },
+    "keep_subscription": {
+      "title": "Keep a subscription",
+      "description": "Undoes a cancellation at the end of the period, so the subscription renews as before. Only while the period has not ended.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "subscription": {
+            "type": "string",
+            "description": "the subscription's id, sub_...",
+            "x-kind": "other",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "subscription"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "canceling": {
+            "type": "boolean"
+          },
+          "ends": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "subscription"
+      ],
+      "checks": [
+        {
+          "if": "!input.subscription.trim().startsWith('sub_')",
+          "error": "'Give the subscription\\'s id, which starts with sub_.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "s",
+          "method": "GET",
+          "path": "'/v1/subscriptions/' + seg(input.subscription.trim())",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.s.status == 404",
+              "code": "not_found",
+              "error": "'There is no subscription ' + input.subscription.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "r.s.body.status in ['canceled', 'incomplete_expired']",
+              "code": "conflict",
+              "error": "'Subscription ' + input.subscription.trim() + ' has ended already. Make a new one in the Stripe Dashboard.'"
+            },
+            {
+              "if": "get(r.s.body, 'cancel_at_period_end') != true",
+              "code": "conflict",
+              "error": "get(r.s.body, 'cancel_at') != null ? 'Subscription ' + input.subscription.trim() + ' is set to end on a chosen day, not at the end of its period. Change that in the Stripe Dashboard.' : 'Subscription ' + input.subscription.trim() + ' is not set to end.'"
+            }
+          ]
+        },
+        {
+          "name": "u",
+          "method": "POST",
+          "path": "'/v1/subscriptions/' + seg(input.subscription.trim())",
+          "form": {
+            "cancel_at_period_end": "'false'"
+          }
+        }
+      ],
+      "output": "{'subscription_id': r.u.body.id, 'status': r.u.body.status, 'canceling': get(r.u.body, 'cancel_at_period_end') == true, 'ends': null}",
+      "preview": {
+        "read": "get_subscription",
+        "input": "{'subscription': input.subscription}",
+        "target": "before == null ? 'Subscription ' + input.subscription : 'Subscription ' + before.subscription_id + ' of ' + text(first([before.email, before.name, before.customer_id])) + ' (' + before.plan + ')'",
+        "rows": "[{'field': 'Ends', 'before': before == null ? 'at the end of the period' : text(first([before.cancel_at, before.renews])), 'after': 'renews'}]"
+      },
+      "undo": "cancel_subscription"
+    },
+    "cancel_subscription_now": {
+      "title": "Cancel a subscription now",
+      "always_approve": true,
+      "description": "Ends a subscription at once. The customer loses access now and gets no refund for the rest of the period; refund a payment separately if one is owed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "subscription": {
+            "type": "string",
+            "description": "the subscription's id, sub_...",
+            "x-kind": "other",
+            "x-field": "id"
+          }
+        },
+        "required": [
+          "subscription"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ended": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "subscription"
+      ],
+      "checks": [
+        {
+          "if": "!input.subscription.trim().startsWith('sub_')",
+          "error": "'Give the subscription\\'s id, which starts with sub_.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "s",
+          "method": "GET",
+          "path": "'/v1/subscriptions/' + seg(input.subscription.trim())",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.s.status == 404",
+              "code": "not_found",
+              "error": "'There is no subscription ' + input.subscription.trim() + ' in this Stripe account.'"
+            },
+            {
+              "if": "r.s.body.status in ['canceled', 'incomplete_expired']",
+              "code": "conflict",
+              "error": "'Subscription ' + input.subscription.trim() + ' has ended already.'"
+            }
+          ]
+        },
+        {
+          "name": "d",
+          "method": "DELETE",
+          "path": "'/v1/subscriptions/' + seg(input.subscription.trim())"
+        }
+      ],
+      "output": "{'subscription_id': r.d.body.id, 'status': r.d.body.status, 'ended': (get(r.d.body, 'ended_at') == null ? null : dyn(string(timestamp(int(get(r.d.body, 'ended_at'))))))}",
+      "preview": {
+        "read": "get_subscription",
+        "input": "{'subscription': input.subscription}",
+        "target": "before == null ? 'Subscription ' + input.subscription : 'Subscription ' + before.subscription_id + ' of ' + text(first([before.email, before.name, before.customer_id])) + ' (' + before.plan + ')'",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : before.status, 'after': 'canceled'}]"
+      },
+      "undo": false,
+      "undo_note": "A cancelled subscription can't be started again. Make a new one for the customer in the Stripe Dashboard."
+    }
+  },
+  "privacy": {
+    "classes": {
+      "amount": "organisational",
+      "currency": "organisational",
+      "status": "organisational",
+      "failed": "organisational",
+      "received": "organisational",
+      "refunded": "organisational",
+      "left_to_refund": "organisational",
+      "created": "organisational",
+      "count": "organisational",
+      "more": "organisational",
+      "reason": "organisational",
+      "needs_response": "organisational",
+      "due_by": "organisational",
+      "past_due": "organisational",
+      "evidence_saved": "organisational",
+      "submitted": "organisational",
+      "plan": "organisational",
+      "interval": "organisational",
+      "renews": "organisational",
+      "canceling": "organisational",
+      "cancel_at": "organisational",
+      "trial_end": "organisational",
+      "arrival_date": "organisational",
+      "failure_code": "organisational",
+      "method": "organisational",
+      "available": "organisational",
+      "pending": "organisational",
+      "live": "organisational",
+      "quantity": "organisational",
+      "ends": "organisational",
+      "ended": "organisational",
+      "saved": "organisational",
+      "delinquent": "organisational",
+      "failure_reason": "organisational",
+      "payments": "organisational",
+      "refunds": "organisational",
+      "disputes": "organisational",
+      "payouts": "organisational",
+      "subscriptions": "organisational",
+      "customers": "organisational",
+      "items": "organisational",
+      "evidence": "organisational",
+      "mode": "organisational",
+      "ok": "organisational",
+      "account": "organisational",
+      "checks": "organisational",
+      "key": "organisational",
+      "title": "organisational",
+      "payment_id": "identifier",
+      "refund_id": "identifier",
+      "customer_id": "identifier",
+      "dispute_id": "identifier",
+      "charge_id": "identifier",
+      "payout_id": "identifier",
+      "subscription_id": "identifier",
+      "price_id": "identifier",
+      "next": "identifier",
+      "dashboard_url": "identifier",
+      "name": "personal",
+      "email": "personal",
+      "phone": "personal",
+      "customer_name": "personal",
+      "customer_email_address": "personal",
+      "customer_email": "personal",
+      "billing_address": "personal",
+      "shipping_address": "personal",
+      "description": "text",
+      "failure": "text",
+      "failure_message": "text",
+      "product_description": "text",
+      "shipping_carrier": "text",
+      "shipping_tracking_number": "text",
+      "shipping_date": "text",
+      "service_date": "text",
+      "access_activity_log": "text",
+      "refund_policy_disclosure": "text",
+      "refund_refusal_explanation": "text",
+      "cancellation_policy_disclosure": "text",
+      "cancellation_rebuttal": "text",
+      "duplicate_charge_explanation": "text",
+      "uncategorized_text": "text"
+    },
+    "kinds": {
+      "name": "name",
+      "customer_name": "name",
+      "email": "email",
+      "customer_email": "email",
+      "customer_email_address": "email",
+      "phone": "phone",
+      "billing_address": "value",
+      "shipping_address": "value"
+    },
+    "outside_content": true,
+    "controls": [
+      {
+        "key": "evidence",
+        "title": "Dispute evidence and payment descriptions",
+        "help": "How your AI reads the evidence written for disputes and the descriptions on payments and customers. They can name customers and their addresses, so those names are hidden unless you choose otherwise.",
+        "fields": [
+          "product_description",
+          "access_activity_log",
+          "refund_refusal_explanation",
+          "cancellation_rebuttal",
+          "duplicate_charge_explanation",
+          "uncategorized_text",
+          "description"
+        ],
+        "rules": [
+          "standin",
+          "summary",
+          "record",
+          "real"
+        ],
+        "default": "record"
+      }
+    ],
+    "preset": "hide-people"
+  },
+  "tasks": [
+    {
+      "key": "failed_payments",
+      "title": "See payments that failed this week",
+      "request": "In {system}, list the payments that failed in the last 7 days, with the customer, the amount and why each failed. Don't change anything.",
+      "actions": [
+        "list_payments"
+      ]
+    },
+    {
+      "key": "refund",
+      "title": "Refund a payment",
+      "request": "In {system}, find the latest payment from jane.doe@example.org and refund 12.50 of it because the customer asked. Show me the payment first.",
+      "actions": [
+        "list_payments",
+        "get_payment",
+        "refund_payment"
+      ]
+    },
+    {
+      "key": "disputes",
+      "title": "See disputes that need an answer",
+      "request": "In {system}, list the disputes that still need an answer, soonest due first, with the amount, the reason and the day evidence is due.",
+      "actions": [
+        "list_disputes"
+      ]
+    },
+    {
+      "key": "answer_dispute",
+      "title": "Answer a dispute with evidence",
+      "request": "In {system}, look at the dispute due soonest and the payment it is about, then save evidence for it: what was sold and when it was delivered. Don't submit it.",
+      "actions": [
+        "list_disputes",
+        "get_dispute",
+        "get_payment",
+        "save_dispute_evidence"
+      ]
+    },
+    {
+      "key": "failed_payouts",
+      "title": "Check payouts to the bank",
+      "request": "In {system}, list this month's payouts with the day each arrives, and tell me about any that failed and why. Also show the balance.",
+      "actions": [
+        "list_payouts",
+        "get_balance"
+      ]
+    },
+    {
+      "key": "past_due",
+      "title": "See subscriptions that are past due",
+      "request": "In {system}, list the subscriptions that are past due, with the customer, the plan and the amount.",
+      "actions": [
+        "list_subscriptions"
+      ]
+    },
+    {
+      "key": "cancel_at_end",
+      "title": "Cancel a subscription at the end of its period",
+      "request": "In {system}, cancel the subscription of jane.doe@example.org at the end of the period already paid for, and tell me the day it ends.",
+      "actions": [
+        "list_subscriptions",
+        "cancel_subscription"
+      ]
+    },
+    {
+      "key": "customer_payments",
+      "title": "See a customer's payments",
+      "request": "In {system}, show the customer jane.doe@example.org with their latest payments, refunds and subscriptions.",
+      "actions": [
+        "get_customer",
+        "list_payments"
+      ]
+    }
+  ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Customers",
+        "action": "find_customers",
+        "input": {
+          "max": "1000"
+        },
+        "rows": "out.customers",
+        "next": {
+          "input": "after",
+          "value": "out.next"
+        },
+        "fields": {
+          "id": "row.customer_id",
+          "title": "text(first([row.name, row.email, row.customer_id]))",
+          "email": "row.email",
+          "created": "row.created",
+          "url": "row.dashboard_url"
+        },
+        "facts": [
+          {
+            "label": "Email",
+            "value": "row.email"
+          }
+        ]
+      },
+      {
+        "kind": "order",
+        "label": "Payments",
+        "action": "list_payments",
+        "input": {
+          "max": "1000"
+        },
+        "rows": "out.payments",
+        "fields": {
+          "id": "row.payment_id",
+          "title": "'Payment ' + row.amount + ' ' + row.currency + (text(row.email) != '' ? ' from ' + row.email : '')",
+          "state": "row.status",
+          "open": "row.status in ['requires_action', 'requires_capture', 'processing']",
+          "created": "row.created",
+          "url": "row.dashboard_url"
+        },
+        "facts": [
+          {
+            "label": "Amount",
+            "value": "row.amount + ' ' + row.currency"
+          },
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Refunded",
+            "value": "row.refunded + ' ' + row.currency"
+          }
+        ],
+        "links": [
+          {
+            "label": "Customer",
+            "kind": "person",
+            "value": "row.email"
+          }
+        ]
+      },
+      {
+        "kind": "ticket",
+        "label": "Disputes",
+        "action": "list_disputes",
+        "input": {
+          "status": "'all'",
+          "max": "1000"
+        },
+        "rows": "out.disputes",
+        "fields": {
+          "id": "row.dispute_id",
+          "title": "'Dispute ' + row.amount + ' ' + row.currency + ' (' + row.reason + ')'",
+          "state": "row.status",
+          "open": "row.needs_response",
+          "created": "row.created",
+          "url": "row.dashboard_url"
+        },
+        "facts": [
+          {
+            "label": "Amount",
+            "value": "row.amount + ' ' + row.currency"
+          },
+          {
+            "label": "Due by",
+            "value": "row.due_by"
+          }
+        ],
+        "links": [
+          {
+            "label": "Payment",
+            "kind": "order",
+            "value": "row.payment_id"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Subscriptions",
+        "action": "list_subscriptions",
+        "input": {
+          "status": "'all'",
+          "max": "1000"
+        },
+        "rows": "out.subscriptions",
+        "fields": {
+          "id": "row.subscription_id",
+          "title": "row.plan + (text(row.email) != '' ? ' for ' + row.email : '')",
+          "state": "row.canceling && row.status == 'active' ? 'canceling' : row.status",
+          "open": "row.status in ['past_due', 'unpaid', 'incomplete']",
+          "created": "row.created",
+          "url": "row.dashboard_url"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Renews",
+            "value": "row.renews"
+          }
+        ],
+        "links": [
+          {
+            "label": "Customer",
+            "kind": "person",
+            "value": "row.email"
+          }
+        ]
+      }
+    ]
+  },
+  "translations": {
+    "ro": {
+      "Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.": "Ai grijă de plățile, rambursările, contestațiile, viramentele către bancă, soldul, clienții și abonamentele tale Stripe.",
+      "Restricted key": "Cheie restricționată",
+      "A restricted key made for incentru in your Stripe account. It starts with rk_live_ (or rk_test_ in a sandbox) and lets incentru do only what you allowed when you made it.": "O cheie restricționată creată pentru incentru în contul tău Stripe. Începe cu rk_live_ (sau rk_test_ într-un sandbox) și îi permite lui incentru să facă doar ce ai permis când ai creat-o.",
+      "Stripe Dashboard → Developers → API keys → Create restricted key": "Stripe Dashboard → Developers → API keys → Create restricted key",
+      "rk_live_...": "rk_live_...",
+      "Make a key in Stripe": "Creează o cheie în Stripe",
+      "Stripe API address": "Adresa API Stripe",
+      "Leave as it is. Stripe always answers at this address.": "Las-o așa cum e. Stripe răspunde întotdeauna la această adresă.",
+      "https://api.stripe.com": "https://api.stripe.com",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to the Stripe Dashboard as an administrator. To try incentru without real money first, switch to a sandbox at the top left.": "Conectează-te în Stripe Dashboard ca administrator. Ca să încerci mai întâi incentru fără bani reali, treci într-un sandbox din stânga sus.",
+      "Open Developers → API keys and click Create restricted key (on some accounts: Create secret key, then choose to set the permissions yourself).": "Deschide Developers → API keys și fă clic pe Create restricted key (în unele conturi: Create secret key, apoi alege să setezi singur permisiunile).",
+      "Give the key a name such as incentru.": "Dă cheii un nume, de exemplu incentru.",
+      "Set these to Write: PaymentIntents, Charges and Refunds, Disputes, Customers and Subscriptions.": "Setează acestea la Write: PaymentIntents, Charges and Refunds, Disputes, Customers și Subscriptions.",
+      "Set these to Read: Balance and Payouts. Leave everything else at None.": "Setează acestea la Read: Balance și Payouts. Lasă tot restul la None.",
+      "Click Create key, then click the key to copy it. It starts with rk_live_ (rk_test_ in a sandbox). Paste it here.": "Fă clic pe Create key, apoi fă clic pe cheie ca să o copiezi. Începe cu rk_live_ (rk_test_ într-un sandbox). Lipește-o aici.",
+      "Refunds, accepting a dispute and ending a subscription at once always wait for your approval in the incentru Client.": "Rambursările, acceptarea unei contestații și încheierea imediată a unui abonament așteaptă întotdeauna aprobarea ta în incentru Client.",
+      "To stop incentru, open Developers → API keys in Stripe and delete or roll the key.": "Ca să oprești incentru, deschide Developers → API keys în Stripe și șterge sau înlocuiește cheia (roll).",
+      "Stripe did not accept the key, or the key lacks a permission.": "Stripe nu a acceptat cheia sau cheii îi lipsește o permisiune.",
+      "Copy the whole key again from Developers → API keys. If Stripe says the key is missing a permission, edit the key there and set that permission to Read or Write as the setup list says.": "Copiază din nou întreaga cheie din Developers → API keys. Dacă Stripe spune că cheii îi lipsește o permisiune, editează cheia acolo și setează permisiunea respectivă la Read sau Write, așa cum scrie în lista de configurare.",
+      "The key is missing or is not a secret key.": "Cheia lipsește sau nu este o cheie secretă.",
+      "Paste a restricted key from Developers → API keys. It starts with rk_live_ or rk_test_, not pk_.": "Lipește o cheie restricționată din Developers → API keys. Începe cu rk_live_ sau rk_test_, nu cu pk_.",
+      "Stripe can't find that payment, customer, dispute or subscription.": "Stripe nu găsește plata, clientul, contestația sau abonamentul respectiv.",
+      "Check the id with List payments or Find customers, and that the key belongs to the same Stripe account and mode (live or sandbox).": "Verifică id-ul cu List payments sau Find customers și că cheia aparține aceluiași cont Stripe și aceluiași mod (live sau sandbox).",
+      "Stripe is getting too many requests at once.": "Stripe primește prea multe cereri deodată.",
+      "Wait a minute and try again.": "Așteaptă un minut și încearcă din nou.",
+      "Dispute evidence and payment descriptions": "Dovezile din contestații și descrierile plăților",
+      "How your AI reads the evidence written for disputes and the descriptions on payments and customers. They can name customers and their addresses, so those names are hidden unless you choose otherwise.": "Cum citește AI-ul tău dovezile scrise pentru contestații și descrierile de pe plăți și de la clienți. Acestea pot numi clienți și adresele lor, așa că acele nume sunt ascunse, dacă nu alegi altfel.",
+      "See payments that failed this week": "Vezi plățile eșuate din această săptămână",
+      "In {system}, list the payments that failed in the last 7 days, with the customer, the amount and why each failed. Don't change anything.": "În {system}, listează plățile eșuate din ultimele 7 zile, cu clientul, suma și motivul fiecărui eșec. Nu schimba nimic.",
+      "Refund a payment": "Rambursează o plată",
+      "In {system}, find the latest payment from jane.doe@example.org and refund 12.50 of it because the customer asked. Show me the payment first.": "În {system}, găsește cea mai recentă plată de la jane.doe@example.org și rambursează 12.50 din ea pentru că a cerut clientul. Arată-mi mai întâi plata.",
+      "See disputes that need an answer": "Vezi contestațiile care așteaptă un răspuns",
+      "In {system}, list the disputes that still need an answer, soonest due first, with the amount, the reason and the day evidence is due.": "În {system}, listează contestațiile care mai așteaptă un răspuns, începând cu cele cu termenul cel mai apropiat, cu suma, motivul și ziua până la care trebuie trimise dovezile.",
+      "Answer a dispute with evidence": "Răspunde la o contestație cu dovezi",
+      "In {system}, look at the dispute due soonest and the payment it is about, then save evidence for it: what was sold and when it was delivered. Don't submit it.": "În {system}, uită-te la contestația cu termenul cel mai apropiat și la plata pe care o privește, apoi salvează dovezi pentru ea: ce s-a vândut și când a fost livrat. Nu o trimite.",
+      "Check payouts to the bank": "Verifică viramentele către bancă",
+      "In {system}, list this month's payouts with the day each arrives, and tell me about any that failed and why. Also show the balance.": "În {system}, listează viramentele către bancă din luna aceasta, cu ziua în care ajunge fiecare, și spune-mi despre cele eșuate și de ce. Arată și soldul.",
+      "See subscriptions that are past due": "Vezi abonamentele restante",
+      "In {system}, list the subscriptions that are past due, with the customer, the plan and the amount.": "În {system}, listează abonamentele restante, cu clientul, planul și suma.",
+      "Cancel a subscription at the end of its period": "Anulează un abonament la sfârșitul perioadei",
+      "In {system}, cancel the subscription of jane.doe@example.org at the end of the period already paid for, and tell me the day it ends.": "În {system}, anulează abonamentul lui jane.doe@example.org la sfârșitul perioadei deja plătite și spune-mi în ce zi se încheie.",
+      "See a customer's payments": "Vezi plățile unui client",
+      "In {system}, show the customer jane.doe@example.org with their latest payments, refunds and subscriptions.": "În {system}, arată clientul jane.doe@example.org cu ultimele sale plăți, rambursări și abonamente.",
+      "Accept a dispute": "Acceptă o contestație",
+      "Accepting a dispute can't be undone: the customer keeps the money.": "Acceptarea unei contestații nu poate fi anulată: banii rămân la client.",
+      "Status": "Stare",
+      "lost": "pierdută",
+      "Ends": "Se încheie",
+      "renews": "se reînnoiește",
+      "at the end of the period": "la sfârșitul perioadei",
+      "Cancel a subscription now": "Anulează un abonament acum",
+      "A cancelled subscription can't be started again. Make a new one for the customer in the Stripe Dashboard.": "Un abonament anulat nu poate fi repornit. Creează unul nou pentru client în Stripe Dashboard.",
+      "canceled": "anulat",
+      "Find customers": "Găsește clienți",
+      "Show the balance": "Arată soldul",
+      "Look at a customer": "Vezi un client",
+      "Look at a dispute": "Vezi o contestație",
+      "Look at a payment": "Vezi o plată",
+      "Look at a subscription": "Vezi un abonament",
+      "Keep a subscription": "Păstrează un abonament",
+      "List disputes": "Listează contestațiile",
+      "List payments": "Listează plățile",
+      "List payouts": "Listează viramentele către bancă",
+      "List refunds": "Listează rambursările",
+      "List subscriptions": "Listează abonamentele",
+      "A refund can't be taken back once Stripe has sent it.": "O rambursare nu mai poate fi anulată după ce Stripe a trimis-o.",
+      "Refund": "Rambursare",
+      "everything that is left": "tot ce a rămas",
+      "Refunded": "Rambursat",
+      "Left to refund": "Rămas de rambursat",
+      "Reason": "Motiv",
+      "Save evidence for a dispute": "Salvează dovezi pentru o contestație",
+      "Saved evidence can be changed until it is submitted: save it again, or change it in the Stripe Dashboard.": "Dovezile salvate pot fi modificate până sunt trimise: salvează-le din nou sau modifică-le în Stripe Dashboard.",
+      "product_description": "Descrierea produsului",
+      "customer_name": "Numele clientului",
+      "customer_email_address": "Adresa de e-mail a clientului",
+      "billing_address": "Adresa de facturare",
+      "shipping_address": "Adresa de livrare",
+      "shipping_carrier": "Firma de curierat",
+      "shipping_tracking_number": "Număr de urmărire a livrării",
+      "shipping_date": "Data livrării",
+      "service_date": "Data serviciului",
+      "access_activity_log": "Jurnal de acces și activitate",
+      "refund_policy_disclosure": "Informarea despre politica de rambursare",
+      "refund_refusal_explanation": "Explicația refuzului de rambursare",
+      "cancellation_policy_disclosure": "Informarea despre politica de anulare",
+      "cancellation_rebuttal": "Răspuns privind anularea",
+      "duplicate_charge_explanation": "Explicația debitării duble",
+      "uncategorized_text": "Alte informații",
+      "Customers": "Clienți",
+      "Email": "E-mail",
+      "Payments": "Plăți",
+      "Amount": "Sumă",
+      "Customer": "Client",
+      "Disputes": "Contestații",
+      "Due by": "Termen",
+      "Payment": "Plată",
+      "Subscriptions": "Abonamente",
+      "Renews": "Se reînnoiește"
+    }
+  }
+}
