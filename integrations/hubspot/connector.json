@@ -237,7 +237,7 @@
       },
       "checks": [
         {
-          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+(Z|[+-][0-9:]+))?$')",
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))(?:T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:[.][0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))?$')",
           "error": "'Give the day like 2026-12-01, or a time like 2026-12-01T08:00:00Z.'"
         }
       ],
@@ -250,7 +250,7 @@
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'results', []))",
-            "next": "get(resp.body, 'paging.next.after')",
+            "next": "cel.bind(a, get(resp.body, 'paging.next.after'), a == null || int(a) >= 10000 ? null : a)",
             "size": "100",
             "limit": "int(input.max)"
           }
@@ -834,7 +834,7 @@
       },
       "checks": [
         {
-          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+(Z|[+-][0-9:]+))?$')",
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))(?:T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:[.][0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))?$')",
           "error": "'Give the day like 2026-12-01, or a time like 2026-12-01T08:00:00Z.'"
         }
       ],
@@ -847,7 +847,7 @@
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'results', []))",
-            "next": "get(resp.body, 'paging.next.after')",
+            "next": "cel.bind(a, get(resp.body, 'paging.next.after'), a == null || int(a) >= 10000 ? null : a)",
             "size": "100",
             "limit": "int(input.max)"
           }
@@ -1102,20 +1102,24 @@
       },
       "checks": [
         {
-          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+(Z|[+-][0-9:]+))?$')",
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))(?:T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:[.][0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))?$')",
           "error": "'Give the day like 2026-12-01, or a time like 2026-12-01T08:00:00Z.'"
         },
         {
-          "if": "present(input.closing_after) && !input.closing_after.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "if": "present(input.closing_after) && !input.closing_after.matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$')",
           "error": "'Give the day like 2026-12-31.'"
         },
         {
-          "if": "present(input.closing_before) && !input.closing_before.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "if": "present(input.closing_before) && !input.closing_before.matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$')",
           "error": "'Give the day like 2026-12-31.'"
         },
         {
-          "if": "present(input.not_changed_since) && !input.not_changed_since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "if": "present(input.not_changed_since) && !input.not_changed_since.matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$')",
           "error": "'Give the day like 2026-12-31.'"
+        },
+        {
+          "if": "(present(input.stage) ? 1 : 0) + (present(input.owner) ? 1 : 0) + (input.open_only == true ? 1 : 0) + (present(input.closing_after) ? 1 : 0) + (present(input.closing_before) ? 1 : 0) + (present(input.company) ? 1 : 0) + (present(input.contact) ? 1 : 0) + (present(input.since) ? 1 : 0) + (present(input.not_changed_since) ? 1 : 0) > 6",
+          "error": "'HubSpot takes at most 6 filters at once: leave out some of stage, owner, open_only, closing_after, closing_before, company, contact, since or not_changed_since.'"
         }
       ],
       "requests": [
@@ -1132,7 +1136,7 @@
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'results', []))",
-            "next": "get(resp.body, 'paging.next.after')",
+            "next": "cel.bind(a, get(resp.body, 'paging.next.after'), a == null || int(a) >= 10000 ? null : a)",
             "size": "100",
             "limit": "int(input.max)"
           }
@@ -1148,11 +1152,13 @@
           "name": "who",
           "method": "POST",
           "path": "'/crm/v3/objects/contacts/batch/read'",
-          "when": "input.with_contacts == true && size(r.list.items) > 0 && size(objects(get(r.links.body, 'results', []))) > 0",
-          "json": "{'properties': ['email'], 'inputs': uniqueBy(objects(get(r.links.body, 'results', [])).map(x, objects(get(x, 'to', [])).map(t, string(int(t.toObjectId)))).map(l, l.join(',')).join(',').split(',').filter(i, i != '').map(i, {'id': i}), 'id')}"
+          "json": "{'properties': ['email'], 'inputs': item}",
+          "for_each": "!('links' in r) ? [] : cel.bind(ids, uniqueBy(objects(get(r.links.body, 'results', [])).map(x, objects(get(x, 'to', [])).map(t, string(int(t.toObjectId)))).map(l, l.join(',')).join(',').split(',').filter(i, i != '').map(i, {'id': i}), 'id'), lists.range((size(ids) + 99) / 100).map(n, ids.slice(n * 100, size(ids) < n * 100 + 100 ? size(ids) : n * 100 + 100)))",
+          "max_items": 1000,
+          "concurrency": 1
         }
       ],
-      "output": "cel.bind(cm, 'who' in r ? objects(get(r.who.body, 'results', [])) : [], cel.bind(lk, 'links' in r ? objects(get(r.links.body, 'results', [])) : [], cel.bind(ds, r.list.items.map(d, merge({'deal_id': d.id, 'deal_name': text(get(d, 'properties.dealname')), 'amount': text(get(d, 'properties.amount')) == '' ? '' : '%.2f'.format([double(text(get(d, 'properties.amount')))]), 'currency': text(get(d, 'properties.deal_currency_code')), 'stage': text(get(d, 'properties.dealstage')), 'stage_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(d, 'properties.pipeline'))), size(ps) == 0 ? '' : cel.bind(ss, objects(ps[0].stages).filter(x, x.id == text(get(d, 'properties.dealstage'))), size(ss) == 0 ? '' : ss[0].label)), 'pipeline': text(get(d, 'properties.pipeline')), 'pipeline_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(d, 'properties.pipeline'))), size(ps) == 0 ? '' : ps[0].label), 'close_date': get(d, 'properties.closedate'), 'owner_id': text(get(d, 'properties.hubspot_owner_id')), 'closed': text(get(d, 'properties.hs_is_closed')) == 'true', 'won': text(get(d, 'properties.hs_is_closed_won')) == 'true', 'created': get(d, 'properties.createdate'), 'updated': get(d, 'properties.hs_lastmodifieddate')}, {'contact_emails': cel.bind(to, lk.filter(x, text(get(x, 'from.id')) == d.id).map(x, objects(get(x, 'to', [])).map(t, string(int(t.toObjectId))).join(',')).join(',').split(','), cm.filter(c, c.id in to).map(c, text(get(c, 'properties.email'))).filter(e, e != ''))})), {'deals': ds, 'count': size(ds), 'total': int(get(r.list.body, 'total', 0)), 'more': r.list.more, 'next': r.list.next})))"
+      "output": "cel.bind(cm, 'who' in r ? r.who.map(p, objects(get(p.body, 'results', []))).flatten() : [], cel.bind(lk, 'links' in r ? objects(get(r.links.body, 'results', [])) : [], cel.bind(ds, r.list.items.map(d, merge({'deal_id': d.id, 'deal_name': text(get(d, 'properties.dealname')), 'amount': text(get(d, 'properties.amount')) == '' ? '' : '%.2f'.format([double(text(get(d, 'properties.amount')))]), 'currency': text(get(d, 'properties.deal_currency_code')), 'stage': text(get(d, 'properties.dealstage')), 'stage_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(d, 'properties.pipeline'))), size(ps) == 0 ? '' : cel.bind(ss, objects(ps[0].stages).filter(x, x.id == text(get(d, 'properties.dealstage'))), size(ss) == 0 ? '' : ss[0].label)), 'pipeline': text(get(d, 'properties.pipeline')), 'pipeline_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(d, 'properties.pipeline'))), size(ps) == 0 ? '' : ps[0].label), 'close_date': get(d, 'properties.closedate'), 'owner_id': text(get(d, 'properties.hubspot_owner_id')), 'closed': text(get(d, 'properties.hs_is_closed')) == 'true', 'won': text(get(d, 'properties.hs_is_closed_won')) == 'true', 'created': get(d, 'properties.createdate'), 'updated': get(d, 'properties.hs_lastmodifieddate')}, {'contact_emails': cel.bind(to, lk.filter(x, text(get(x, 'from.id')) == d.id).map(x, objects(get(x, 'to', [])).map(t, string(int(t.toObjectId))).join(',')).join(',').split(','), cm.filter(c, c.id in to).map(c, text(get(c, 'properties.email'))).filter(e, e != ''))})), {'deals': ds, 'count': size(ds), 'total': int(get(r.list.body, 'total', 0)), 'more': r.list.more, 'next': r.list.next})))"
     },
     "get_deal": {
       "title": "Look at a deal",
@@ -1274,11 +1280,13 @@
           "name": "who",
           "method": "POST",
           "path": "'/crm/v3/objects/contacts/batch/read'",
-          "when": "size(objects(get(r.d.body, 'associations.contacts.results', []))) > 0",
-          "json": "{'properties': ['email', 'firstname', 'lastname'], 'inputs': uniqueBy(objects(get(r.d.body, 'associations.contacts.results', [])).map(a, {'id': text(a.id)}), 'id').map(a, a.id).map(i, {'id': i}).filter(x, true)}"
+          "json": "{'properties': ['email', 'firstname', 'lastname'], 'inputs': item}",
+          "for_each": "size(objects(get(r.d.body, 'associations.contacts.results', []))) == 0 ? [] : cel.bind(ids, uniqueBy(objects(get(r.d.body, 'associations.contacts.results', [])).map(a, {'id': text(a.id)}), 'id').map(a, a.id).map(i, {'id': i}), lists.range((size(ids) + 99) / 100).map(n, ids.slice(n * 100, size(ids) < n * 100 + 100 ? size(ids) : n * 100 + 100)))",
+          "max_items": 1000,
+          "concurrency": 1
         }
       ],
-      "output": "merge({'deal_id': r.d.body.id, 'deal_name': text(get(r.d.body, 'properties.dealname')), 'amount': text(get(r.d.body, 'properties.amount')) == '' ? '' : '%.2f'.format([double(text(get(r.d.body, 'properties.amount')))]), 'currency': text(get(r.d.body, 'properties.deal_currency_code')), 'stage': text(get(r.d.body, 'properties.dealstage')), 'stage_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(r.d.body, 'properties.pipeline'))), size(ps) == 0 ? '' : cel.bind(ss, objects(ps[0].stages).filter(x, x.id == text(get(r.d.body, 'properties.dealstage'))), size(ss) == 0 ? '' : ss[0].label)), 'pipeline': text(get(r.d.body, 'properties.pipeline')), 'pipeline_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(r.d.body, 'properties.pipeline'))), size(ps) == 0 ? '' : ps[0].label), 'close_date': get(r.d.body, 'properties.closedate'), 'owner_id': text(get(r.d.body, 'properties.hubspot_owner_id')), 'closed': text(get(r.d.body, 'properties.hs_is_closed')) == 'true', 'won': text(get(r.d.body, 'properties.hs_is_closed_won')) == 'true', 'created': get(r.d.body, 'properties.createdate'), 'updated': get(r.d.body, 'properties.hs_lastmodifieddate')}, {'contacts': 'who' in r ? objects(get(r.who.body, 'results', [])).map(c, {'contact_id': c.id, 'email': text(get(c, 'properties.email')), 'name': [text(get(c, 'properties.firstname')), text(get(c, 'properties.lastname'))].filter(x, x != '').join(' ')}) : [], 'company_ids': uniqueBy(objects(get(r.d.body, 'associations.companies.results', [])).map(a, {'id': text(a.id)}), 'id').map(a, a.id)})"
+      "output": "merge({'deal_id': r.d.body.id, 'deal_name': text(get(r.d.body, 'properties.dealname')), 'amount': text(get(r.d.body, 'properties.amount')) == '' ? '' : '%.2f'.format([double(text(get(r.d.body, 'properties.amount')))]), 'currency': text(get(r.d.body, 'properties.deal_currency_code')), 'stage': text(get(r.d.body, 'properties.dealstage')), 'stage_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(r.d.body, 'properties.pipeline'))), size(ps) == 0 ? '' : cel.bind(ss, objects(ps[0].stages).filter(x, x.id == text(get(r.d.body, 'properties.dealstage'))), size(ss) == 0 ? '' : ss[0].label)), 'pipeline': text(get(r.d.body, 'properties.pipeline')), 'pipeline_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(r.d.body, 'properties.pipeline'))), size(ps) == 0 ? '' : ps[0].label), 'close_date': get(r.d.body, 'properties.closedate'), 'owner_id': text(get(r.d.body, 'properties.hubspot_owner_id')), 'closed': text(get(r.d.body, 'properties.hs_is_closed')) == 'true', 'won': text(get(r.d.body, 'properties.hs_is_closed_won')) == 'true', 'created': get(r.d.body, 'properties.createdate'), 'updated': get(r.d.body, 'properties.hs_lastmodifieddate')}, {'contacts': 'who' in r ? r.who.map(p, objects(get(p.body, 'results', []))).flatten().map(c, {'contact_id': c.id, 'email': text(get(c, 'properties.email')), 'name': [text(get(c, 'properties.firstname')), text(get(c, 'properties.lastname'))].filter(x, x != '').join(' ')}) : [], 'company_ids': uniqueBy(objects(get(r.d.body, 'associations.companies.results', [])).map(a, {'id': text(a.id)}), 'id').map(a, a.id)})"
     },
     "move_deal": {
       "title": "Move a deal to another stage",
@@ -1345,6 +1353,10 @@
               "if": "r.d.status == 404",
               "code": "not_found",
               "error": "'There is no deal ' + input.deal.trim() + ' in HubSpot.'"
+            },
+            {
+              "if": "text(get(r.d.body, 'properties.pipeline')) == ''",
+              "error": "'The deal ' + input.deal.trim() + ' is in no pipeline, so it has no stages to move between. Set its pipeline in HubSpot first.'"
             }
           ]
         },
@@ -1602,7 +1614,7 @@
       },
       "checks": [
         {
-          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+(Z|[+-][0-9:]+))?$')",
+          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))(?:T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:[.][0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))?$')",
           "error": "'Give the day like 2026-12-01, or a time like 2026-12-01T08:00:00Z.'"
         }
       ],
@@ -1641,7 +1653,7 @@
           }
         }
       ],
-      "output": "cel.bind(ss, r.list.items.filter(s, double(get(s, 'submittedAt', 0)) >= v.since).map(s, {'submitted': string(timestamp(int(double(s.submittedAt) / 1000.0))), 'email': cel.bind(e, objects(get(s, 'values', [])).filter(x, x.name == 'email'), size(e) == 0 ? '' : text(e[0].value)), 'page_url': text(get(s, 'pageUrl')), 'fields': objects(get(s, 'values', [])).map(x, {'field': text(x.name), 'value': text(get(x, 'value'))})}), {'submissions': ss, 'count': size(ss), 'more': r.list.more && size(ss) == size(r.list.items), 'next': r.list.next})"
+      "output": "cel.bind(ss, r.list.items.filter(s, double(get(s, 'submittedAt', 0)) >= v.since).map(s, {'submitted': string(timestamp(int(double(s.submittedAt) / 1000.0))), 'email': cel.bind(e, objects(get(s, 'values', [])).filter(x, x.name == 'email'), size(e) == 0 ? '' : text(get(e[0], 'value'))), 'page_url': text(get(s, 'pageUrl')), 'fields': objects(get(s, 'values', [])).map(x, {'field': text(x.name), 'value': text(get(x, 'value'))})}), {'submissions': ss, 'count': size(ss), 'more': r.list.more && size(ss) == size(r.list.items), 'next': r.list.next})"
     },
     "add_note": {
       "title": "Add a note",
@@ -1711,8 +1723,8 @@
           "error": "'Write the note\\'s text.'"
         },
         {
-          "if": "size(input.body) > 65000",
-          "error": "'The note is too long: HubSpot takes up to 65,000 characters.'"
+          "if": "size(input.body.trim().replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\\n', '<br>')) > 65000",
+          "error": "'The note is too long: HubSpot takes up to 65,000 characters, and line breaks and the signs &, < and > count as several.'"
         }
       ],
       "vars": [
@@ -1882,7 +1894,7 @@
       "form_name": "organisational",
       "type": "organisational",
       "submitted": "organisational",
-      "page_url": "organisational",
+      "page_url": "personal",
       "field": "organisational",
       "archived": "organisational",
       "attached_to": "organisational",

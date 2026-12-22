@@ -75,9 +75,9 @@ Key `hubspot`, declarative module, version 1.0.0, published by incentru. Capabil
 
 **Privacy defaults** on this connector's connections
 
-- personal: `company`, `contact_emails`, `email`, `first_name`, `job_title`, `last_name`, `name`, `phone`, `value`
+- personal: `company`, `contact_emails`, `email`, `first_name`, `job_title`, `last_name`, `name`, `page_url`, `phone`, `value`
 - identifier: `company_id`, `company_ids`, `contact_id`, `contact_ids`, `deal_id`, `deal_ids`, `form_id`, `next`, `note_id`, `owner_id`, `pipeline_id`, `record_id`, `stage_id`, `user_id`
-- organisational: `account`, `amount`, `archived`, `attached_to`, `before_stage_label`, `before_stage`, `checks`, `city`, `close_date`, `closed`, `closes`, `companies`, `company_name`, `contacts`, `count`, `country`, `created`, `currency`, `deal_name`, `deals`, `domain`, `employees`, `field`, `fields`, `form_name`, `forms`, `industry`, `key`, `label`, `lead_status`, `lifecycle_stage`, `more`, `ok`, `owners`, `page_url`, `pipeline_label`, `pipeline`, `pipelines`, `probability`, `stage_label`, `stage`, `stages`, `submissions`, `submitted`, `title`, `total`, `type`, `updated`, `won`
+- organisational: `account`, `amount`, `archived`, `attached_to`, `before_stage_label`, `before_stage`, `checks`, `city`, `close_date`, `closed`, `closes`, `companies`, `company_name`, `contacts`, `count`, `country`, `created`, `currency`, `deal_name`, `deals`, `domain`, `employees`, `field`, `fields`, `form_name`, `forms`, `industry`, `key`, `label`, `lead_status`, `lifecycle_stage`, `more`, `ok`, `owners`, `pipeline_label`, `pipeline`, `pipelines`, `probability`, `stage_label`, `stage`, `stages`, `submissions`, `submitted`, `title`, `total`, `type`, `updated`, `won`
 - `company` hides behind a `value` placeholder
 - `contact_emails` hides behind a `email` placeholder
 - `email` hides behind a `email` placeholder
