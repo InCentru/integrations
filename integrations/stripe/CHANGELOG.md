@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Joins the "Refund an order" task: looks up the payment, then refunds the amount you give, or everything that is left, to the way the customer paid. The reason you give is kept as a note on the refund.
+- Refund a payment can keep a note on the refund, such as why it was made.
+
 ## 1.0.0
 
 - Lists payments, with what was received, refunded and is left to refund, and shows one payment with its refunds.
