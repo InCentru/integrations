@@ -17,7 +17,7 @@ port=$(free_port)
 url="http://127.0.0.1:$port"
 
 mapfile -t labels < <(label_args)
-docker rm -f "$name" >/dev/null 2>&1 || true
+docker rm -fv "$name" >/dev/null 2>&1 || true
 password=$(random_password)
 # GitLab answers /-/readiness only to addresses on its monitoring allowlist, and requests through the
 # published port come from the Docker bridge. The port is bound to 127.0.0.1 only.

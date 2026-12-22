@@ -12,7 +12,7 @@ name=incentru-test-nextcloud
 port=$(free_port)
 
 mapfile -t labels < <(label_args)
-docker rm -f "$name" >/dev/null 2>&1 || true
+docker rm -fv "$name" >/dev/null 2>&1 || true
 password=$(random_password)
 docker run -d --name "$name" "${labels[@]}" -p "127.0.0.1:$port:80" \
   -e SQLITE_DATABASE=nextcloud -e NEXTCLOUD_ADMIN_USER=example-admin -e NEXTCLOUD_ADMIN_PASSWORD="$password" \

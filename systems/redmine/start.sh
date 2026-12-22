@@ -14,7 +14,7 @@ name=incentru-test-redmine
 port=$(free_port)
 
 mapfile -t labels < <(label_args)
-docker rm -f "$name" >/dev/null 2>&1 || true
+docker rm -fv "$name" >/dev/null 2>&1 || true
 docker run -d --name "$name" "${labels[@]}" -p "127.0.0.1:$port:3000" "$image" >/dev/null
 
 url="http://127.0.0.1:$port"
