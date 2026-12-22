@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.10.0
 
 - A watch for routines: app secrets and certificates that stop working within 30 days.

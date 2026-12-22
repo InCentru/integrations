@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.8.0
 
 - New action: list every channel on the server, private and archived ones included, with a system administrator's account.

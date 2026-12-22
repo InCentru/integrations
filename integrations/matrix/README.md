@@ -10,7 +10,7 @@ Send messages to Matrix rooms, find quiet rooms, invite or remove people, and ad
 
 Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 

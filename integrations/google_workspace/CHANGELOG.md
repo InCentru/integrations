@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.13.0
 
 - Some result fields have new names: room_title for a room's name, drive_title for a shared drive's name and messages_mb for the storage Gmail uses. They are still sent to the AI as written.

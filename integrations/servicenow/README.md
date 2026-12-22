@@ -10,7 +10,7 @@ Open and update ServiceNow incidents, update records in bulk, see breached SLAs 
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 

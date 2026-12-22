@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.8.0
 
 - Watches for routines: personal access tokens that stop working within 30 days, pipelines that failed since yesterday, and merge requests nobody has touched for a month.

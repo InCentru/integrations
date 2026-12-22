@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Watch summaries put the count last, so they read right for one as well as for many.
+
 ## 1.8.0
 
 - Watches for routines: workflow runs that failed since yesterday, and pull requests nobody has touched for a month.
