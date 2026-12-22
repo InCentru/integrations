@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Watches for routines: DNS records that were added, removed or changed, and certificates that run out within 14 days, which means Cloudflare could not renew them.
+- List certificates goes over every domain when no domain is given, and the "Check certificates before they expire" task looks at all of them.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.0.0
 
 First release.

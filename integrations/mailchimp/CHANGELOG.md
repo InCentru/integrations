@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- A watch for routines: audiences where at least 1 in 100 people unsubscribed since the last newsletter.
+- List audiences says how many people unsubscribed from each audience since its last newsletter.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.0.0
 
 First release.

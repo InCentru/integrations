@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- A watch for routines: visitors in the last 7 days fell by over 30% from the 7 days before.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.0.0
 
 - Shows visitors, visits, page views, bounce rate and visit duration for a stretch of time, with the stretch just before it to compare with.

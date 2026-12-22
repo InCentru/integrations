@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 7,
   "key": "cloudflare",
   "name": "Cloudflare",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "website",
   "description": "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.",
@@ -869,7 +869,7 @@
     },
     "list_certificates": {
       "title": "List certificates",
-      "description": "Lists the certificates Cloudflare issues for a domain: type, status, the host names they cover, who issued them and when they expire.",
+      "description": "Lists the certificates Cloudflare issues: of one domain when zone is given, otherwise of every domain the token can see (up to 200 domains). Each has its type, status, the host names it covers, who issued it and when it expires.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -880,12 +880,9 @@
           },
           "page": {
             "type": "integer",
-            "description": "the page to read, starting at 1"
+            "description": "with zone: the page to read, starting at 1"
           }
-        },
-        "required": [
-          "zone"
-        ]
+        }
       },
       "output_schema": {
         "type": "object",
@@ -935,15 +932,13 @@
         }
       },
       "defaults": {
+        "zone": null,
         "page": 1
       },
-      "require": [
-        "zone"
-      ],
       "requests": [
         {
           "name": "zone",
-          "when": "!matches(text(input.zone), '^[0-9a-f]{32}$')",
+          "when": "present(input.zone) && !matches(text(input.zone), '^[0-9a-f]{32}$')",
           "method": "GET",
           "path": "'/zones'",
           "query": {
@@ -952,14 +947,31 @@
           },
           "after": [
             {
-              "if": "!matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
+              "if": "present(input.zone) && !matches(text(input.zone), '^[0-9a-f]{32}$') && size(objects(r.zone.body.result)) == 0",
               "error": "'There is no domain named ' + text(input.zone) + ' in this Cloudflare account, or the token cannot see it.'",
               "code": "not_found"
             }
           ]
         },
         {
-          "name": "list",
+          "name": "zones",
+          "when": "!present(input.zone)",
+          "method": "GET",
+          "path": "'/zones'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body.result)",
+            "size": "50",
+            "limit": "200"
+          }
+        },
+        {
+          "name": "one",
+          "when": "present(input.zone)",
           "method": "GET",
           "path": "'/zones/' + seg((matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id))) + '/ssl/certificate_packs'",
           "query": {
@@ -967,9 +979,20 @@
             "per_page": "50",
             "page": "int(input.page)"
           }
+        },
+        {
+          "name": "many",
+          "for_each": "present(input.zone) ? [] : r.zones.items",
+          "max_items": 200,
+          "method": "GET",
+          "path": "'/zones/' + seg(item.id) + '/ssl/certificate_packs'",
+          "query": {
+            "status": "'all'",
+            "per_page": "50"
+          }
         }
       ],
-      "output": "cel.bind(rows, objects(r.list.body.result), {'certificates': rows.map(p, {'id': p.id, 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'type': text(get(p, 'type')), 'status': text(get(p, 'status')), 'hosts': asList(get(p, 'hosts')), 'authority': text(get(p, 'certificate_authority')), 'valid_days': get(p, 'validity_days'), 'expires': cel.bind(cs, objects(get(p, 'certificates')), size(cs) > 0 ? text(get(cs[0], 'expires_on')) : '')}), 'count': size(rows), 'next_page': int(get(r.list.body, 'result_info.page', 1)) < int(get(r.list.body, 'result_info.total_pages', 1)) ? dyn(int(input.page) + 1) : null})"
+      "output": "cel.bind(rows, present(input.zone) ? objects(r.one.body.result).map(p, {'id': p.id, 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'type': text(get(p, 'type')), 'status': text(get(p, 'status')), 'hosts': asList(get(p, 'hosts')), 'authority': text(get(p, 'certificate_authority')), 'valid_days': get(p, 'validity_days'), 'expires': cel.bind(cs, objects(get(p, 'certificates')), size(cs) > 0 ? text(get(cs[0], 'expires_on')) : '')}) : r.many.map(m, objects(m.body.result).map(p, {'id': p.id, 'zone': text(m.item.name), 'type': text(get(p, 'type')), 'status': text(get(p, 'status')), 'hosts': asList(get(p, 'hosts')), 'authority': text(get(p, 'certificate_authority')), 'valid_days': get(p, 'validity_days'), 'expires': cel.bind(cs, objects(get(p, 'certificates')), size(cs) > 0 ? text(get(cs[0], 'expires_on')) : '')})).flatten(), {'certificates': rows, 'count': size(rows), 'next_page': present(input.zone) && int(get(r.one.body, 'result_info.page', 1)) < int(get(r.one.body, 'result_info.total_pages', 1)) ? dyn(int(input.page) + 1) : null})"
     },
     "purge_cache": {
       "title": "Clear cached pages",
@@ -1564,7 +1587,7 @@
     {
       "key": "expiring_certificates",
       "title": "Check certificates before they expire",
-      "request": "In {system}, list the certificates of example.org with their status and expiry date, and say which expire within 30 days.",
+      "request": "In {system}, list the certificates of every domain with their status and expiry date, and say which expire within 30 days.",
       "actions": [
         "list_certificates"
       ]
@@ -1630,7 +1653,7 @@
       "Find records that are not proxied": "Găsește înregistrările care nu trec prin Cloudflare",
       "In {system}, list the A and CNAME records of every domain that are not proxied through Cloudflare. Don't change anything.": "În {system}, listează înregistrările A și CNAME din toate domeniile care nu trec prin Cloudflare. Nu schimba nimic.",
       "Check certificates before they expire": "Verifică certificatele înainte să expire",
-      "In {system}, list the certificates of example.org with their status and expiry date, and say which expire within 30 days.": "În {system}, listează certificatele domeniului example.org cu starea și data expirării și spune-mi care expiră în 30 de zile.",
+      "In {system}, list the certificates of every domain with their status and expiry date, and say which expire within 30 days.": "În {system}, listează certificatele tuturor domeniilor cu starea și data expirării și spune-mi care expiră în 30 de zile.",
       "Clear the cached copy of a page": "Golește copia păstrată a unei pagini",
       "In {system}, clear the cached copy of https://www.example.org/pricing.": "În {system}, golește copia păstrată în memoria cache a paginii https://www.example.org/pricing.",
       "See what the firewall stopped today": "Vezi ce a oprit firewall-ul astăzi",
@@ -1674,7 +1697,39 @@
       "Plan": "Plan",
       "DNS records": "Înregistrări DNS",
       "Proxied": "Trecută prin Cloudflare",
-      "Domain": "Domeniu"
+      "Domain": "Domeniu",
+      "DNS records changed": "Înregistrări DNS schimbate",
+      "{count} DNS records changed in {system}": "{count} înregistrări DNS s-au schimbat în {system}",
+      "Certificates running out": "Certificate pe cale să expire",
+      "{count} certificates in {system} run out within 14 days": "{count} certificate din {system} expiră în cel mult 14 zile"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "dns_changed",
+      "title": "DNS records changed",
+      "topic": "dns_changed",
+      "index": {
+        "kind": "dns_record",
+        "changes": [
+          "added",
+          "removed",
+          "fact_changed"
+        ]
+      },
+      "says": "{count} DNS records changed in {system}"
+    },
+    {
+      "key": "certificates_expiring",
+      "title": "Certificates running out",
+      "topic": "site_expiring",
+      "read": {
+        "action": "list_certificates",
+        "input": {},
+        "items": "out.certificates.filter(c, !(text(c.status) in ['deleted', 'pending_deletion', 'deactivating', 'inactive']) && text(c.expires) != '' && text(c.expires) < day(now, 14)).map(c, {'id': string(c.id), 'title': text(c.zone) + ' (' + text(c.type) + ')'})"
+      },
+      "says": "{count} certificates in {system} run out within 14 days",
+      "fix": "expiring_certificates"
+    }
+  ]
 }

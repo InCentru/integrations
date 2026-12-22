@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 7,
   "key": "mailchimp",
   "name": "Mailchimp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "mail",
   "description": "Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.",
@@ -98,6 +98,7 @@
       "click_rate": "organisational",
       "subscribers": "organisational",
       "unsubscribed": "organisational",
+      "unsubscribed_since_send": "organisational",
       "cleaned": "organisational",
       "pending": "organisational",
       "archived": "organisational",
@@ -227,6 +228,10 @@
                 "unsubscribed": {
                   "type": "integer"
                 },
+                "unsubscribed_since_send": {
+                  "type": "integer",
+                  "description": "how many unsubscribed since the last newsletter was sent"
+                },
                 "cleaned": {
                   "type": "integer"
                 },
@@ -269,7 +274,7 @@
           }
         }
       ],
-      "output": "{'rows': objects(r.l.body.lists).map(a, {'audience_id': a.id, 'name': a.name, 'subscribers': get(a, 'stats.member_count'), 'unsubscribed': get(a, 'stats.unsubscribe_count'), 'cleaned': get(a, 'stats.cleaned_count'), 'last_campaign_sent': get(a, 'stats.campaign_last_sent'), 'last_subscribed': get(a, 'stats.last_sub_date'), 'created': get(a, 'date_created')}), 'count': size(r.l.body.lists), 'total': int(r.l.body.total_items), 'next_offset': int(input.offset) + size(r.l.body.lists) < int(r.l.body.total_items) ? int(input.offset) + size(r.l.body.lists) : dyn(null)}",
+      "output": "{'rows': objects(r.l.body.lists).map(a, {'audience_id': a.id, 'name': a.name, 'subscribers': get(a, 'stats.member_count'), 'unsubscribed': get(a, 'stats.unsubscribe_count'), 'unsubscribed_since_send': get(a, 'stats.unsubscribe_count_since_send'), 'cleaned': get(a, 'stats.cleaned_count'), 'last_campaign_sent': get(a, 'stats.campaign_last_sent'), 'last_subscribed': get(a, 'stats.last_sub_date'), 'created': get(a, 'date_created')}), 'count': size(r.l.body.lists), 'total': int(r.l.body.total_items), 'next_offset': int(input.offset) + size(r.l.body.lists) < int(r.l.body.total_items) ? int(input.offset) + size(r.l.body.lists) : dyn(null)}",
       "vars": []
     },
     "list_members": {
@@ -1967,7 +1972,24 @@
       "People in audiences": "Oameni din audiențe",
       "Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.": "Citește audiențe, oameni și rezultate ale campaniilor, creează ciorne de newslettere, trimite teste și trimite sau programează o campanie după ce o persoană o aprobă.",
       "Reasons for unsubscribing": "Motivele dezabonării",
-      "How your AI reads the reasons people typed when they unsubscribed. They write them themselves, so the names in them are hidden unless you choose otherwise.": "Cum citește AI-ul tău motivele scrise de oameni când s-au dezabonat. Le scriu ei înșiși, deci numele din ele sunt ascunse dacă nu alegi altfel."
+      "How your AI reads the reasons people typed when they unsubscribed. They write them themselves, so the names in them are hidden unless you choose otherwise.": "Cum citește AI-ul tău motivele scrise de oameni când s-au dezabonat. Le scriu ei înșiși, deci numele din ele sunt ascunse dacă nu alegi altfel.",
+      "Many people unsubscribed": "Multe dezabonări",
+      "{count} audiences in {system} lost many people since the last newsletter": "{count} audiențe din {system} au pierdut mulți abonați de la ultimul newsletter"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "unsubscribe_spike",
+      "title": "Many people unsubscribed",
+      "read": {
+        "action": "list_audiences",
+        "input": {
+          "count": "1000"
+        },
+        "items": "out.rows.filter(a, a.subscribers != null && a.unsubscribed_since_send != null && double(a.subscribers) > 0.0 && double(a.unsubscribed_since_send) * 100.0 >= double(a.subscribers)).map(a, {'id': string(a.audience_id), 'title': text(a.name)})"
+      },
+      "says": "{count} audiences in {system} lost many people since the last newsletter",
+      "fix": "audience_sizes"
+    }
+  ]
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Watches for routines: files that anyone with the link can open, and team space that is over 90% full.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.0.0
 
 First release.
