@@ -55,7 +55,7 @@ incentru connector test --live --env-file <file> integrations/stripe
 
 Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.
 
-Key `stripe`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `stripe`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -95,7 +95,7 @@ Key `stripe`, declarative module, version 1.0.0, published by incentru. Capabili
 | `list_payouts` (List payouts) | reads | Lists payouts to your bank account, newest first, with amount, status, the day they arrive and why one failed. |
 | `list_refunds` (List refunds) | reads | Lists refunds, newest first: amount, status, reason and the payment refunded. Filters by payment and a start day. |
 | `list_subscriptions` (List subscriptions) | reads | Lists subscriptions, newest first, with the customer, plan, amount and the day they renew. past_due: a payment failed and Stripe is retrying; canceling: set to end at the end of the period. |
-| `refund_payment` (Refund a payment) | changes | Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days. |
+| `refund_payment` (Refund a payment) | changes | Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. You can keep a note on the refund, such as why. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days. |
 | `save_dispute_evidence` (Save evidence for a dispute) | changes | Saves written evidence on a dispute without submitting it, so it can still be changed. Give only the fields to set; others keep what was saved. Submit it in the Stripe Dashboard once it is complete. |
 
 **Privacy defaults** on this connector's connections

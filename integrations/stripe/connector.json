@@ -4,7 +4,7 @@
   "language": 9,
   "key": "stripe",
   "name": "Stripe",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "payments",
   "description": "Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.",
@@ -445,7 +445,7 @@
     "refund_payment": {
       "title": "Refund a payment",
       "always_approve": true,
-      "description": "Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days.",
+      "description": "Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. You can keep a note on the refund, such as why. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -467,6 +467,10 @@
               "fraudulent"
             ],
             "description": "why, kept on the refund"
+          },
+          "note": {
+            "type": "string",
+            "description": "a note kept on the refund, such as why it was made; Stripe shows it in the refund's details"
           }
         },
         "required": [
@@ -507,12 +511,17 @@
       ],
       "defaults": {
         "amount": null,
-        "reason": null
+        "reason": null,
+        "note": null
       },
       "checks": [
         {
           "if": "!input.payment.trim().startsWith('pi_')",
           "error": "'Give the payment\\'s id, which starts with pi_.'"
+        },
+        {
+          "if": "present(input.note) && size(text(input.note).trim()) > 500",
+          "error": "'Keep the note to 500 characters.'"
         }
       ],
       "vars": [
@@ -571,7 +580,8 @@
           "form": {
             "payment_intent": "input.payment.trim()",
             "amount": "v.amt == '' ? null : dyn(string(cel.bind(sc, (text(r.get.body.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(r.get.body.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), cel.bind(p, v.amt.split('.'), int(p[0]) * (sc == 0 ? 1 : (sc == 3 ? 1000 : 100)) + (size(p) > 1 && sc > 0 ? int((p[1] + '000').substring(0, sc)) : 0)))))",
-            "reason": "input.reason"
+            "reason": "input.reason",
+            "metadata[note]": "present(input.note) ? dyn(text(input.note).trim()) : null"
           }
         }
       ],
@@ -580,7 +590,7 @@
         "read": "get_payment",
         "input": "{'payment': input.payment}",
         "target": "before == null ? 'Payment ' + input.payment : 'Payment ' + before.payment_id + ' of ' + before.amount + ' ' + before.currency + (text(before.email) != '' ? ' from ' + before.email : '')",
-        "rows": "before == null ? [{'field': 'Refund', 'before': '', 'after': present(input.amount) ? text(input.amount) : 'everything that is left'}] : [{'field': 'Refunded', 'before': before.refunded + ' ' + before.currency, 'after': (present(input.amount) ? (!text(input.amount).matches('^[0-9]+([.][0-9]+)?$') ? text(input.amount) : cel.bind(sc, (text(before.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(before.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), (sc == 0 ? '%.0f' : (sc == 3 ? '%.3f' : '%.2f')).format([double(before.refunded) + double(text(input.amount))]))) : before.received) + ' ' + before.currency}, {'field': 'Left to refund', 'before': before.left_to_refund + ' ' + before.currency, 'after': (present(input.amount) ? (!text(input.amount).matches('^[0-9]+([.][0-9]+)?$') ? text(input.amount) : cel.bind(sc, (text(before.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(before.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), (sc == 0 ? '%.0f' : (sc == 3 ? '%.3f' : '%.2f')).format([double(before.left_to_refund) - double(text(input.amount))]))) : '0') + ' ' + before.currency}, {'field': 'Reason', 'before': '', 'after': text(input.reason)}]"
+        "rows": "(before == null ? [{'field': 'Refund', 'before': '', 'after': present(input.amount) ? text(input.amount) : 'everything that is left'}] : [{'field': 'Refunded', 'before': before.refunded + ' ' + before.currency, 'after': (present(input.amount) ? (!text(input.amount).matches('^[0-9]+([.][0-9]+)?$') ? text(input.amount) : cel.bind(sc, (text(before.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(before.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), (sc == 0 ? '%.0f' : (sc == 3 ? '%.3f' : '%.2f')).format([double(before.refunded) + double(text(input.amount))]))) : before.received) + ' ' + before.currency}, {'field': 'Left to refund', 'before': before.left_to_refund + ' ' + before.currency, 'after': (present(input.amount) ? (!text(input.amount).matches('^[0-9]+([.][0-9]+)?$') ? text(input.amount) : cel.bind(sc, (text(before.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(before.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), (sc == 0 ? '%.0f' : (sc == 3 ? '%.3f' : '%.2f')).format([double(before.left_to_refund) - double(text(input.amount))]))) : '0') + ' ' + before.currency}]) + (present(input.reason) ? [{'field': 'Reason', 'before': '', 'after': text(input.reason)}] : []) + (present(input.note) ? [{'field': 'Note', 'before': '', 'after': text(input.note).trim()}] : [])"
       },
       "undo": false,
       "undo_note": "A refund can't be taken back once Stripe has sent it."
@@ -2450,6 +2460,58 @@
         "get_customer",
         "list_payments"
       ]
+    },
+    {
+      "key": "refund_order",
+      "title": "Refund the payment in Stripe",
+      "recipe": "refund_order",
+      "steps": [
+        {
+          "key": "payment",
+          "title": "Look up the payment",
+          "action": "get_payment",
+          "input": {
+            "payment": "input.order.id"
+          },
+          "show": {
+            "label": "The payment",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Payment",
+                "value": "row.payment_id"
+              },
+              {
+                "label": "Customer",
+                "value": "text(first([row.email, row.name]))"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Refunded",
+                "value": "row.refunded + ' ' + row.currency"
+              },
+              {
+                "label": "Left to refund",
+                "value": "row.left_to_refund + ' ' + row.currency"
+              }
+            ]
+          }
+        },
+        {
+          "key": "refund",
+          "title": "Send the money back",
+          "action": "refund_payment",
+          "when": "input.order.found && steps.payment.ok && steps.payment.out.status == 'succeeded' && double(steps.payment.out.left_to_refund) > 0.0",
+          "input": {
+            "payment": "input.order.id",
+            "amount": "input.amount > 0.0 ? (steps.payment.out.currency.lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf', 'isk', 'ugx'] && input.amount == double(int(input.amount)) ? '%.0f'.format([input.amount]) : '%.2f'.format([input.amount])) : ''",
+            "note": "input.reason"
+          }
+        }
+      ]
     }
   ],
   "index": {
@@ -2692,7 +2754,12 @@
       "Due by": "Termen",
       "Payment": "Plată",
       "Subscriptions": "Abonamente",
-      "Renews": "Se reînnoiește"
+      "Renews": "Se reînnoiește",
+      "Note": "Notiță",
+      "Refund the payment in Stripe": "Rambursează plata în Stripe",
+      "Look up the payment": "Caută plata",
+      "The payment": "Plata",
+      "Send the money back": "Trimite banii înapoi"
     }
   }
 }
