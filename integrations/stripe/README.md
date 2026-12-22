@@ -2,6 +2,51 @@
 
 Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.
 
+## How to connect
+
+Make a restricted key in the Stripe Dashboard (Developers → API keys) and paste it here. A restricted key does only what you allow when you make it; the setup list below names the permissions to set. Try it in a sandbox first: a sandbox key starts with `rk_test_` and moves no real money.
+
+Refunds, accepting a dispute and ending a subscription at once always wait for your approval and can't be taken back. Amounts are given and shown in the currency's main unit, such as 12.50 EUR or 1250 JPY.
+
+## Live tests
+
+The live scenarios run against a Stripe sandbox. They refund 1.00 of a test payment each time they run, save evidence on a test dispute without submitting it, and set a test subscription to end at the end of its period and then keep it.
+
+Make the test data once with the sandbox's secret key (`sk_test_...`, from Developers → API keys in the sandbox):
+
+```
+SK=sk_test_...
+curl https://api.stripe.com/v1/customers -u "$SK:" -d email=jane.doe@example.com -d name="Jane Doe" \
+  -d payment_method=pm_card_visa -d "invoice_settings[default_payment_method]=pm_card_visa"
+curl https://api.stripe.com/v1/prices -u "$SK:" -d unit_amount=1000 -d currency=eur \
+  -d "recurring[interval]=month" -d "product_data[name]=Example plan"
+curl https://api.stripe.com/v1/subscriptions -u "$SK:" -d customer=cus_... -d "items[0][price]=price_..."
+curl https://api.stripe.com/v1/payment_intents -u "$SK:" -d amount=5000 -d currency=eur -d customer=cus_... \
+  -d confirm=true -d payment_method=pm_card_visa \
+  -d "automatic_payment_methods[enabled]=true" -d "automatic_payment_methods[allow_redirects]=never"
+curl https://api.stripe.com/v1/payment_intents -u "$SK:" -d amount=2000 -d currency=eur -d customer=cus_... \
+  -d confirm=true -d payment_method=pm_card_createDispute \
+  -d "automatic_payment_methods[enabled]=true" -d "automatic_payment_methods[allow_redirects]=never"
+```
+
+Use the customer's `cus_` id and the price's `price_` id from the answers. The first payment can be refunded 1.00 at a time fifty times; make a new one when it is used up. The second one is disputed a few seconds after it is paid.
+
+Put these in a file, with a restricted key made as the setup list says:
+
+```
+STRIPE_KEY=rk_test_...
+STRIPE_CUSTOMER_EMAIL=jane.doe@example.com
+STRIPE_SUBSCRIPTION=sub_...
+STRIPE_PAYMENT=pi_...
+STRIPE_DISPUTED_PAYMENT=pi_...
+```
+
+Then run:
+
+```
+incentru connector test --live --env-file <file> integrations/stripe
+```
+
 <!-- generated below: do not edit -->
 
 <a id="stripe"></a>
