@@ -1,0 +1,20 @@
+{
+  "description": "Add a contact, change it, add a note to it and archive it",
+  "connection": {},
+  "secrets": {"token": "${HUBSPOT_TOKEN}"},
+  "steps": [
+    {"op": "test"},
+    {"action": "create_contact",
+     "input": {"email": "incentru-test-${run}@example.org", "first_name": "Jane", "last_name": "Doe ${run}", "company": "Example Org"},
+     "save": {"contact": "/contact_id"}, "expect": {"output": {"email": "incentru-test-${run}@example.org", "company": "Example Org"}}},
+    {"action": "create_contact", "input": {"email": "incentru-test-${run}@example.org"}, "expect": {"error_code": "conflict"}},
+    {"action": "update_contact", "input": {"contact": "incentru-test-${run}@example.org", "phone": "+1 555 0100", "job_title": "Head of Operations"},
+     "expect": {"output": {"contact_id": "${contact}", "phone": "+1 555 0100", "job_title": "Head of Operations", "company": "Example Org"}}},
+    {"action": "get_contact", "input": {"contact": "${contact}"}, "expect": {"output": {"phone": "+1 555 0100", "name": "Jane Doe ${run}"}}},
+    {"action": "add_note", "input": {"contact": "${contact}", "body": "incentru test ${run}: called, wants a quote."},
+     "expect": {"output": {"attached_to": "contact", "record_id": "${contact}"}}},
+    {"action": "archive_contact", "input": {"contact": "${contact}"}, "expect": {"output": {"archived": true}}},
+    {"action": "get_contact", "input": {"contact": "${contact}"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "archive_contact", "input": {"contact": "${contact}"}}]
+}

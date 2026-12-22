@@ -21,6 +21,7 @@ work with; this implies no endorsement or affiliation.
 | gitlab | brand | Simple Icons 16.40.0, slug `gitlab` | CC0-1.0 | https://about.gitlab.com/handbook/marketing/corporate-marketing/brand-activation/trademark-guidelines/ |
 | google_workspace | brand (the Google "G") | Simple Icons 16.40.0, slug `google` | CC0-1.0 | https://about.google/brand-resource-center/brand-elements/ |
 | grafana | brand | Simple Icons 16.40.0, slug `grafana` | CC0-1.0 | |
+| hubspot | brand | Simple Icons 16.40.0, slug `hubspot` | CC0-1.0 | https://www.hubspot.com/style-guide |
 | jira | brand | Simple Icons 16.40.0, slug `jira` | CC0-1.0 | https://atlassian.design/foundations/logos/ |
 | keycloak | brand | Simple Icons 16.40.0, slug `keycloak` | Linux Foundation trademark usage terms | https://www.linuxfoundation.org/legal/trademark-usage |
 | mailchimp | brand | Simple Icons 16.40.0, slug `mailchimp` | CC0-1.0 | https://mailchimp.com/about/brand-assets/ |
