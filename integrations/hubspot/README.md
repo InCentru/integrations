@@ -33,7 +33,7 @@ incentru connector test --live --env-file <file> integrations/hubspot
 
 Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions.
 
-Key `hubspot`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `hubspot`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -66,7 +66,7 @@ Key `hubspot`, declarative module, version 1.0.0, published by incentru. Capabil
 | `get_company` (Look at a company) | reads | Shows one company with the ids of its contacts and deals. |
 | `get_contact` (Look at a contact) | reads | Shows one contact, by id or email address, with the ids of their companies and deals. |
 | `get_deal` (Look at a deal) | reads | Shows one deal with its stage, amount, closing date, owner, its contacts' names and email addresses, and its companies. |
-| `list_form_submissions` (List form submissions) | reads | Lists what people sent through a form, newest first: when, from which page, their email address and every field they filled in. |
+| `list_form_submissions` (List form submissions) | reads | Lists what people sent through a form, newest first: when, from which page, their email address and every field they filled in. Without a form, reads the newest 50 of every form. |
 | `list_forms` (List forms) | reads | Lists the forms made in HubSpot, with their ids for List form submissions. |
 | `list_owners` (List owners) | reads | Lists the HubSpot users who can own contacts, companies and deals, with the owner ids the other actions use. |
 | `list_pipelines` (List deal pipelines) | reads | Lists the deal pipelines and their stages in order, with each stage's id, win probability and whether it closes the deal. |

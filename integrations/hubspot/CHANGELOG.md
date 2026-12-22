@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Watches for routines: forms filled in since yesterday.
+- List form submissions reads every form when no form is given: the newest 50 submissions of each, with the form each came from.
+
 ## 1.0.0
 
 - Finds contacts and companies and shows one with its deals; adds, changes and archives contacts.
