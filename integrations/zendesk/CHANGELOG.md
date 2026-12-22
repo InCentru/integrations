@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0
+
+- Watches for routines: agent and admin accounts nobody has used for 90 days, and bad satisfaction ratings in the last 7 days.
+- "List all users" can list only agents and admins.
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.10.0
 
 - The ready-made reports show the tickets opened and solved in the period, the tickets waiting now and the oldest open tickets, next to the satisfaction ratings.

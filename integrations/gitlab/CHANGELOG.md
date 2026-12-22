@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0
+
+- Watches for routines: personal access tokens that stop working within 30 days, pipelines that failed since yesterday, and merge requests nobody has touched for a month.
+- List personal access tokens. An administrator's token sees everyone's tokens, any other token only its own.
+- "List open merge requests" works without a project or group: it then looks at the 50 projects of the account that were active most recently.
+- Giving both a project and a group to "List open merge requests" is refused.
+
 ## 1.7.0
 
 - New action: list the merge requests, open, merged and closed, in every project the account is a member of.

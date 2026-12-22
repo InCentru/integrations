@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Watches for routines: tickets past their due date, and unhappy satisfaction ratings in the last 7 days.
+- Needs an incentru release that reads declarative language 7.
+
 ## 1.7.0
 
 - The ready-made reports show the tickets opened in the period, the resolved or closed tickets last changed in the period, the open and pending tickets now and the oldest open tickets, next to the satisfaction ratings.

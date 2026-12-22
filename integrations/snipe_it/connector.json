@@ -4,7 +4,7 @@
   "language": 7,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -449,7 +449,10 @@
                 "email": {"type": "string"},
                 "name": {"type": "string"},
                 "can_sign_in": {"type": "boolean"},
-                "created_at": {"type": "string"}
+                "created_at": {"type": "string"},
+                "last_login": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -465,7 +468,8 @@
         "name": "personal",
         "can_sign_in": "organisational",
         "created_at": "organisational",
-        "next_offset": "organisational"
+        "next_offset": "organisational",
+        "last_login": "personal"
       },
       "defaults": {"limit": 100, "offset": 0},
       "requests": [
@@ -476,7 +480,7 @@
           "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'created_at': get(u, 'created_at.datetime')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'created_at': get(u, 'created_at.datetime'), 'last_login': text(get(u, 'last_login.datetime'))}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "list_user_assets": {
       "title": "List the assets of a person",
@@ -1852,13 +1856,20 @@
       "Free seats": "Locuri libere",
       "Expires": "Expiră",
       "Category": "Categorie",
-      "Manufacturer": "Producător"
+      "Manufacturer": "Producător",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile",
+      "Licences about to expire": "Licențe care expiră în curând",
+      "{count} software licences in {system} expire within 30 days": "{count} licențe software din {system} expiră în următoarele 30 de zile",
+      "Warranties ending within 30 days": "Garanții care se termină în 30 de zile",
+      "{count} assets in {system} have a warranty that ends within 30 days": "{count} echipamente din {system} au o garanție care se termină în următoarele 30 de zile"
     }
   },
   "watches": [
     {
       "key": "audits_due",
       "title": "Audits due",
+      "topic": "audit_due",
       "read": {
         "action": "audits_due",
         "input": {
@@ -1872,6 +1883,7 @@
     {
       "key": "unused_seats",
       "title": "Licence seats nobody uses",
+      "topic": "unused_licences",
       "read": {
         "action": "list_licences",
         "input": {},
@@ -1888,6 +1900,46 @@
         "items": "out.licences.filter(l, l.minimum != null && l.free != null && l.minimum > 0 && l.free <= l.minimum).map(l, {'id': l.licence_id, 'title': l.licence})"
       },
       "says": "{count} licences in {system} are running out of free seats"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "limit": "500"
+        },
+        "items": "out.users.filter(u, u.can_sign_in == true && text(u.last_login) < day(now, -90) && text(u.created_at) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.username) != '' ? text(u.username) : text(u.name)})"
+      },
+      "says": "{count} accounts in {system} haven't been used for 90 days"
+    },
+    {
+      "key": "licences_expiring",
+      "title": "Licences about to expire",
+      "read": {
+        "action": "list_licences",
+        "input": {
+          "expires_before": "day(now, 30)"
+        },
+        "items": "out.licences.filter(l, text(l.expires) >= day(now)).map(l, {'id': text(l.licence_id), 'title': text(l.licence)})"
+      },
+      "says": "{count} software licences in {system} expire within 30 days"
+    },
+    {
+      "key": "warranties_ending",
+      "title": "Warranties ending within 30 days",
+      "topic": "warranty_ending",
+      "read": {
+        "action": "warranties_ending",
+        "input": {
+          "before": "day(now, 30)",
+          "after": "day(now)"
+        },
+        "items": "out.assets.map(a, {'id': text(a.asset_id), 'title': (text(a.asset_tag) + ' ' + text(a.name)).trim()})"
+      },
+      "says": "{count} assets in {system} have a warranty that ends within 30 days",
+      "fix": "warranties_ending"
     }
   ]
 }

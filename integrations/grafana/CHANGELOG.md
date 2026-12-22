@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.6.0
 
 - New action: list a team's members.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Watches for routines: workflow runs that failed since yesterday, and pull requests nobody has touched for a month.
+- The watches have topics, so the ready-made routines pick them up.
+
 ## 1.7.0
 
 - "List members" says whether each member is an owner of the organisation, and Find shows owners as admins.

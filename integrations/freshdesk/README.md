@@ -10,7 +10,7 @@ Find and read Freshdesk tickets, contacts and help articles, reply to customers,
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
