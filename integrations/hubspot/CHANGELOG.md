@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- All eight tasks now run without an AI tool: find a contact, deals closing this month, deals nobody has touched, move a deal to the next stage, log a call as a note, new form submissions, update a contact and a company's deals. Each change is shown first and can be undone.
+- Moving a deal to the next stage never marks it won or lost by itself: name that stage to do so.
+- The reports have a section for HubSpot: deals created, won and lost, what the won ones are worth, deals open now and those closing this month.
+- "Find deals" can list the deals closing this month and those nobody has changed for some days.
+- "Update a contact" can empty a detail.
+- A note incentru added can be taken back. New actions: delete a note, and count deals.
+
 ## 1.2.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
