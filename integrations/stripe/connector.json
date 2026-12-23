@@ -4,7 +4,7 @@
   "language": 9,
   "key": "stripe",
   "name": "Stripe",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "payments",
   "description": "Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.",
@@ -133,7 +133,7 @@
   "actions": {
     "list_payments": {
       "title": "List payments",
-      "description": "Lists payments (PaymentIntents), newest first, with amount, status, what was refunded and the customer. Filters by status, a start day and a customer (id or email). Failed means the last try to charge failed.",
+      "description": "Lists payments (PaymentIntents), newest first, with amount, status, what was refunded and the customer. Filters by status, a first and last day and a customer (id or email). Failed means the last try to charge failed.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -155,6 +155,10 @@
           "since": {
             "type": "string",
             "description": "only those created on or after this day, such as 2026-12-01"
+          },
+          "until": {
+            "type": "string",
+            "description": "only those created on or before this day, such as 2026-12-31"
           },
           "customer": {
             "type": "string",
@@ -244,13 +248,14 @@
       "defaults": {
         "status": "all",
         "since": null,
+        "until": null,
         "customer": null,
         "max": 100,
         "after": null
       },
       "checks": [
         {
-          "if": "present(input.since) && !input.since.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')",
+          "if": "[input.since, input.until].exists(d, present(d) && !text(d).matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))",
           "error": "'Give the day like 2026-12-01.'"
         }
       ],
@@ -286,6 +291,7 @@
             "starting_after": "page.index == 0 ? input.after : page.cursor",
             "customer": "(present(input.customer) ? (input.customer.contains('@') ? r.who.body.data[0].id : input.customer.trim()) : null)",
             "created[gte]": "present(input.since) ? dyn(string(int(timestamp(input.since + 'T00:00:00Z')))) : null",
+            "created[lt]": "present(input.until) ? dyn(string(int(timestamp(input.until + 'T00:00:00Z') + duration('24h')))) : null",
             "expand[]": "['data.customer', 'data.latest_charge']"
           },
           "paginate": {
@@ -298,6 +304,100 @@
         }
       ],
       "output": "cel.bind(ps, r.list.items.map(p, {'payment_id': p.id, 'amount': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(p.amount)]) : (sc == 3 ? '%.3f'.format([double(p.amount) / 1000.0]) : '%.2f'.format([double(p.amount) / 100.0]))), 'currency': text(p.currency).upperAscii(), 'status': p.status, 'failed': p.status != 'succeeded' && get(p, 'last_payment_error') != null, 'failure': text(get(p, 'last_payment_error.message')), 'received': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(p.amount_received)]) : (sc == 3 ? '%.3f'.format([double(p.amount_received) / 1000.0]) : '%.2f'.format([double(p.amount_received) / 100.0]))), 'refunded': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(get(p, 'latest_charge.amount_refunded', 0))]) : (sc == 3 ? '%.3f'.format([double(get(p, 'latest_charge.amount_refunded', 0)) / 1000.0]) : '%.2f'.format([double(get(p, 'latest_charge.amount_refunded', 0)) / 100.0]))), 'left_to_refund': cel.bind(sc, (text(p.currency).lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? 0 : (text(p.currency).lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? 3 : 2)), sc == 0 ? '%.0f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0)))]) : (sc == 3 ? '%.3f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0))) / 1000.0]) : '%.2f'.format([double(int(p.amount_received) - int(get(p, 'latest_charge.amount_refunded', 0))) / 100.0]))), 'created': (p.created == null ? null : dyn(string(timestamp(int(p.created))))), 'customer_id': (type(get(p, 'customer')) == string ? get(p, 'customer') : get(get(p, 'customer'), 'id')), 'name': get(p, 'customer.name'), 'email': first([get(p, 'customer.email'), get(p, 'receipt_email')]), 'description': text(get(p, 'description')), 'dashboard_url': 'https://dashboard.stripe.com/' + (p.livemode == false ? 'test/' : '') + 'payments/' + p.id}).filter(p, input.status == 'all' || (input.status == 'failed' ? p.failed : (input.status == 'refunded' ? p.refunded != '0' && double(p.refunded) > 0.0 : p.status == input.status))), {'payments': ps, 'count': size(ps), 'more': r.list.more, 'next': r.list.next})"
+    },
+    "payment_totals": {
+      "title": "Add up payments",
+      "description": "Adds up the payments made between two days, per currency: how many were paid and how much they brought in, what was refunded in those days, and the payments that failed. It looks at the latest 1000 payments and refunds of the period; an amount with a + is at least that much.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, such as 2026-11-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, such as 2026-11-30"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "paid_count": {
+            "type": "integer"
+          },
+          "received": {
+            "type": "string"
+          },
+          "refunded": {
+            "type": "string"
+          },
+          "failed_count": {
+            "type": "integer"
+          },
+          "not_paid": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "[input.from, input.to].exists(d, !text(d).matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))",
+          "error": "'Give the day like 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "pays",
+          "method": "GET",
+          "path": "'/v1/payment_intents'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? null : page.cursor",
+            "created[gte]": "string(int(timestamp(input.from + 'T00:00:00Z')))",
+            "created[lt]": "string(int(timestamp(input.to + 'T00:00:00Z') + duration('24h')))"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "refunds",
+          "method": "GET",
+          "path": "'/v1/refunds'",
+          "query": {
+            "limit": "page.size",
+            "starting_after": "page.index == 0 ? null : page.cursor",
+            "created[gte]": "string(int(timestamp(input.from + 'T00:00:00Z')))",
+            "created[lt]": "string(int(timestamp(input.to + 'T00:00:00Z') + duration('24h')))"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.body.data",
+            "next": "resp.body.has_more == true && size(resp.body.data) > 0 ? resp.body.data[size(resp.body.data) - 1].id : null",
+            "size": "100",
+            "limit": "1000"
+          }
+        }
+      ],
+      "output": "{'paid_count': size(r.pays.items.filter(p, p.status == 'succeeded')), 'received': cel.bind(cs, r.pays.items.filter(p, p.status == 'succeeded').map(x, x.currency).distinct().sort(), size(cs) == 0 ? '0' : cs.map(cur, cel.bind(n, cel.bind(f0, r.pays.items.filter(p, p.status == 'succeeded').filter(x, x.currency == cur).map(x, int(x.amount_received)), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, int(f0[2 * i]) + (2 * i + 1 < size(f0) ? int(f0[2 * i + 1]) : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, int(f1[2 * i]) + (2 * i + 1 < size(f1) ? int(f1[2 * i + 1]) : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, int(f2[2 * i]) + (2 * i + 1 < size(f2) ? int(f2[2 * i + 1]) : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, int(f3[2 * i]) + (2 * i + 1 < size(f3) ? int(f3[2 * i + 1]) : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, int(f4[2 * i]) + (2 * i + 1 < size(f4) ? int(f4[2 * i + 1]) : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, int(f5[2 * i]) + (2 * i + 1 < size(f5) ? int(f5[2 * i + 1]) : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, int(f6[2 * i]) + (2 * i + 1 < size(f6) ? int(f6[2 * i + 1]) : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, int(f7[2 * i]) + (2 * i + 1 < size(f7) ? int(f7[2 * i + 1]) : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, int(f8[2 * i]) + (2 * i + 1 < size(f8) ? int(f8[2 * i + 1]) : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, int(f9[2 * i]) + (2 * i + 1 < size(f9) ? int(f9[2 * i + 1]) : 0)), (size(f10) > 0 ? int(f10[0]) : 0)))))))))))), (cur.lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? '%.0f'.format([double(n)]) : cur.lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? '%.3f'.format([double(n) / 1000.0]) : '%.2f'.format([double(n) / 100.0])) + ' ' + cur.upperAscii())).join(', ')) + (r.pays.more ? '+' : ''), 'refunded': cel.bind(cs, r.refunds.items.filter(x, !(text(get(x, 'status')) in ['failed', 'canceled'])).map(x, x.currency).distinct().sort(), size(cs) == 0 ? '0' : cs.map(cur, cel.bind(n, cel.bind(f0, r.refunds.items.filter(x, !(text(get(x, 'status')) in ['failed', 'canceled'])).filter(x, x.currency == cur).map(x, int(x.amount)), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, int(f0[2 * i]) + (2 * i + 1 < size(f0) ? int(f0[2 * i + 1]) : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, int(f1[2 * i]) + (2 * i + 1 < size(f1) ? int(f1[2 * i + 1]) : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, int(f2[2 * i]) + (2 * i + 1 < size(f2) ? int(f2[2 * i + 1]) : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, int(f3[2 * i]) + (2 * i + 1 < size(f3) ? int(f3[2 * i + 1]) : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, int(f4[2 * i]) + (2 * i + 1 < size(f4) ? int(f4[2 * i + 1]) : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, int(f5[2 * i]) + (2 * i + 1 < size(f5) ? int(f5[2 * i + 1]) : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, int(f6[2 * i]) + (2 * i + 1 < size(f6) ? int(f6[2 * i + 1]) : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, int(f7[2 * i]) + (2 * i + 1 < size(f7) ? int(f7[2 * i + 1]) : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, int(f8[2 * i]) + (2 * i + 1 < size(f8) ? int(f8[2 * i + 1]) : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, int(f9[2 * i]) + (2 * i + 1 < size(f9) ? int(f9[2 * i + 1]) : 0)), (size(f10) > 0 ? int(f10[0]) : 0)))))))))))), (cur.lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? '%.0f'.format([double(n)]) : cur.lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? '%.3f'.format([double(n) / 1000.0]) : '%.2f'.format([double(n) / 100.0])) + ' ' + cur.upperAscii())).join(', ')) + (r.refunds.more ? '+' : ''), 'failed_count': size(r.pays.items.filter(p, p.status != 'succeeded' && get(p, 'last_payment_error') != null)), 'not_paid': cel.bind(cs, r.pays.items.filter(p, p.status != 'succeeded' && get(p, 'last_payment_error') != null).map(x, x.currency).distinct().sort(), size(cs) == 0 ? '0' : cs.map(cur, cel.bind(n, cel.bind(f0, r.pays.items.filter(p, p.status != 'succeeded' && get(p, 'last_payment_error') != null).filter(x, x.currency == cur).map(x, int(x.amount)), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, int(f0[2 * i]) + (2 * i + 1 < size(f0) ? int(f0[2 * i + 1]) : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, int(f1[2 * i]) + (2 * i + 1 < size(f1) ? int(f1[2 * i + 1]) : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, int(f2[2 * i]) + (2 * i + 1 < size(f2) ? int(f2[2 * i + 1]) : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, int(f3[2 * i]) + (2 * i + 1 < size(f3) ? int(f3[2 * i + 1]) : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, int(f4[2 * i]) + (2 * i + 1 < size(f4) ? int(f4[2 * i + 1]) : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, int(f5[2 * i]) + (2 * i + 1 < size(f5) ? int(f5[2 * i + 1]) : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, int(f6[2 * i]) + (2 * i + 1 < size(f6) ? int(f6[2 * i + 1]) : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, int(f7[2 * i]) + (2 * i + 1 < size(f7) ? int(f7[2 * i + 1]) : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, int(f8[2 * i]) + (2 * i + 1 < size(f8) ? int(f8[2 * i + 1]) : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, int(f9[2 * i]) + (2 * i + 1 < size(f9) ? int(f9[2 * i + 1]) : 0)), (size(f10) > 0 ? int(f10[0]) : 0)))))))))))), (cur.lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'] ? '%.0f'.format([double(n)]) : cur.lowerAscii() in ['bhd', 'jod', 'kwd', 'omr', 'tnd'] ? '%.3f'.format([double(n) / 1000.0]) : '%.2f'.format([double(n) / 100.0])) + ' ' + cur.upperAscii())).join(', ')) + (r.pays.more ? '+' : ''), 'more': r.pays.more || r.refunds.more}"
     },
     "get_payment": {
       "title": "Look at a payment",
@@ -2350,7 +2450,10 @@
       "cancellation_policy_disclosure": "text",
       "cancellation_rebuttal": "text",
       "duplicate_charge_explanation": "text",
-      "uncategorized_text": "text"
+      "uncategorized_text": "text",
+      "paid_count": "organisational",
+      "failed_count": "organisational",
+      "not_paid": "organisational"
     },
     "kinds": {
       "name": "name",
@@ -2395,6 +2498,50 @@
       "request": "In {system}, list the payments that failed in the last 7 days, with the customer, the amount and why each failed. Don't change anything.",
       "actions": [
         "list_payments"
+      ],
+      "description": "List the payments that failed, with the customer, the amount and why each failed.",
+      "inputs": [
+        {
+          "key": "period",
+          "label": "Period",
+          "type": "period",
+          "default": "last_7_days"
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the failed payments",
+          "action": "list_payments",
+          "input": {
+            "status": "'failed'",
+            "since": "input.period.from",
+            "until": "input.period.to",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Failed payments",
+            "rows": "out.payments",
+            "columns": [
+              {
+                "label": "Date",
+                "value": "present(row.created) ? text(row.created).substring(0, 10) : ''"
+              },
+              {
+                "label": "Customer",
+                "value": "text(first([row.email, row.name, row.customer_id]))"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Why",
+                "value": "row.failure"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2405,6 +2552,94 @@
         "list_payments",
         "get_payment",
         "refund_payment"
+      ],
+      "description": "Send a payment back to the customer, in full or in part. A refund can't be taken back.",
+      "inputs": [
+        {
+          "key": "payment",
+          "label": "Payment",
+          "type": "order",
+          "required": true
+        },
+        {
+          "key": "amount",
+          "label": "Amount",
+          "help": "In the payment's currency, such as 12.50. Leave empty to refund everything that is left.",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "label": "Reason",
+          "type": "choice",
+          "options": [
+            {
+              "value": "requested_by_customer",
+              "label": "The customer asked"
+            },
+            {
+              "value": "duplicate",
+              "label": "Paid twice"
+            },
+            {
+              "value": "fraudulent",
+              "label": "Fraud"
+            }
+          ]
+        },
+        {
+          "key": "note",
+          "label": "Note",
+          "help": "Kept with the refund in Stripe, such as why it was made.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "payment",
+          "title": "Look up the payment",
+          "action": "get_payment",
+          "input": {
+            "payment": "input.payment.id"
+          },
+          "show": {
+            "label": "The payment",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Payment",
+                "value": "row.payment_id"
+              },
+              {
+                "label": "Customer",
+                "value": "text(first([row.email, row.name]))"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Refunded",
+                "value": "row.refunded + ' ' + row.currency"
+              },
+              {
+                "label": "Left to refund",
+                "value": "row.left_to_refund + ' ' + row.currency"
+              }
+            ]
+          }
+        },
+        {
+          "key": "refund",
+          "title": "Send the money back",
+          "action": "refund_payment",
+          "input": {
+            "payment": "input.payment.id",
+            "amount": "input.amount",
+            "reason": "input.reason",
+            "note": "input.note"
+          },
+          "when": "steps.payment.ok && steps.payment.out.status == 'succeeded' && double(steps.payment.out.left_to_refund) > 0.0"
+        }
       ]
     },
     {
@@ -2413,6 +2648,40 @@
       "request": "In {system}, list the disputes that still need an answer, soonest due first, with the amount, the reason and the day evidence is due.",
       "actions": [
         "list_disputes"
+      ],
+      "description": "List the disputes that wait for your evidence, the soonest due first.",
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the disputes",
+          "action": "list_disputes",
+          "input": {
+            "status": "'needs_response'",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Disputes that need an answer",
+            "rows": "out.disputes",
+            "columns": [
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Reason",
+                "value": "row.reason"
+              },
+              {
+                "label": "Evidence due",
+                "value": "present(row.due_by) ? text(row.due_by).substring(0, 10) : ''"
+              },
+              {
+                "label": "Payment",
+                "value": "row.payment_id"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2433,6 +2702,68 @@
       "actions": [
         "list_payouts",
         "get_balance"
+      ],
+      "description": "List the payouts to your bank, with those that failed and why, and the balance.",
+      "inputs": [
+        {
+          "key": "period",
+          "label": "Period",
+          "type": "period",
+          "default": "this_month"
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the payouts",
+          "action": "list_payouts",
+          "input": {
+            "since": "input.period.from",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Payouts",
+            "rows": "out.payouts.filter(p, text(p.arrival_date) <= input.period.to || p.status in ['pending', 'in_transit'])",
+            "columns": [
+              {
+                "label": "Arrives",
+                "value": "row.arrival_date"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Why it failed",
+                "value": "row.failure_message"
+              }
+            ]
+          }
+        },
+        {
+          "key": "balance",
+          "title": "Read the balance",
+          "action": "get_balance",
+          "input": {},
+          "show": {
+            "label": "Balance",
+            "rows": "out.available.map(x, {'k': 'available', 'a': x}) + out.pending.map(x, {'k': 'pending', 'a': x})",
+            "columns": [
+              {
+                "label": "Money",
+                "value": "row.k"
+              },
+              {
+                "label": "Amount",
+                "value": "row.a.amount + ' ' + row.a.currency"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2441,6 +2772,40 @@
       "request": "In {system}, list the subscriptions that are past due, with the customer, the plan and the amount.",
       "actions": [
         "list_subscriptions"
+      ],
+      "description": "List the subscriptions with a payment that failed and that Stripe is still trying to collect.",
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the subscriptions",
+          "action": "list_subscriptions",
+          "input": {
+            "status": "'past_due'",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Past due",
+            "rows": "out.subscriptions",
+            "columns": [
+              {
+                "label": "Customer",
+                "value": "text(first([row.email, row.name, row.customer_id]))"
+              },
+              {
+                "label": "Plan",
+                "value": "row.plan"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Subscription",
+                "value": "row.subscription_id"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2450,6 +2815,60 @@
       "actions": [
         "list_subscriptions",
         "cancel_subscription"
+      ],
+      "description": "The customer keeps access until the period they paid for ends, and is not charged again.",
+      "inputs": [
+        {
+          "key": "subscription",
+          "label": "Subscription",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "subscription",
+          "title": "Look up the subscription",
+          "action": "get_subscription",
+          "input": {
+            "subscription": "input.subscription.id"
+          },
+          "show": {
+            "label": "The subscription",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Customer",
+                "value": "text(first([row.email, row.name, row.customer_id]))"
+              },
+              {
+                "label": "Plan",
+                "value": "row.plan"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Status",
+                "value": "row.canceling ? 'canceling' : row.status"
+              },
+              {
+                "label": "Renews",
+                "value": "present(row.renews) ? text(row.renews).substring(0, 10) : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "cancel",
+          "title": "Cancel it at the end of the period",
+          "action": "cancel_subscription",
+          "input": {
+            "subscription": "input.subscription.id"
+          },
+          "when": "steps.subscription.ok && !steps.subscription.out.canceling && !(steps.subscription.out.status in ['canceled', 'incomplete_expired'])"
+        }
       ]
     },
     {
@@ -2459,6 +2878,112 @@
       "actions": [
         "get_customer",
         "list_payments"
+      ],
+      "description": "Show a customer with their latest payments and their subscriptions.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Customer",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "customer",
+          "title": "Find the customer",
+          "action": "get_customer",
+          "input": {
+            "customer": "input.person.found ? input.person.id : input.person.email"
+          },
+          "when": "input.person.found || input.person.email != ''",
+          "show": {
+            "label": "Customer",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Customer since",
+                "value": "present(row.created) ? text(row.created).substring(0, 10) : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "payments",
+          "title": "List their payments",
+          "action": "list_payments",
+          "input": {
+            "customer": "steps.customer.out.customer_id",
+            "max": "50"
+          },
+          "when": "steps.customer.ran && steps.customer.ok",
+          "show": {
+            "label": "Payments",
+            "rows": "out.payments",
+            "columns": [
+              {
+                "label": "Date",
+                "value": "present(row.created) ? text(row.created).substring(0, 10) : ''"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Status",
+                "value": "row.failed ? 'failed' : row.status"
+              },
+              {
+                "label": "Refunded",
+                "value": "row.refunded + ' ' + row.currency"
+              },
+              {
+                "label": "Payment",
+                "value": "row.payment_id"
+              }
+            ]
+          }
+        },
+        {
+          "key": "subscriptions",
+          "title": "List their subscriptions",
+          "action": "list_subscriptions",
+          "input": {
+            "customer": "steps.customer.out.customer_id",
+            "status": "'all'"
+          },
+          "when": "steps.customer.ran && steps.customer.ok",
+          "show": {
+            "label": "Subscriptions",
+            "rows": "out.subscriptions",
+            "columns": [
+              {
+                "label": "Plan",
+                "value": "row.plan"
+              },
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Status",
+                "value": "row.canceling && row.status == 'active' ? 'canceling' : row.status"
+              },
+              {
+                "label": "Renews",
+                "value": "present(row.renews) ? text(row.renews).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2509,6 +3034,78 @@
             "payment": "input.order.id",
             "amount": "input.amount > 0.0 ? (steps.payment.out.currency.lowerAscii() in ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf', 'isk', 'ugx'] && input.amount == double(int(input.amount)) ? '%.0f'.format([input.amount]) : '%.2f'.format([input.amount])) : ''",
             "note": "input.reason"
+          }
+        }
+      ]
+    },
+    {
+      "key": "payments_report",
+      "title": "Payments",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "totals",
+          "title": "Add up the payments",
+          "action": "payment_totals",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Payments",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Payments",
+                "value": "row.paid_count"
+              },
+              {
+                "label": "Received",
+                "value": "row.received"
+              },
+              {
+                "label": "Refunded",
+                "value": "row.refunded"
+              },
+              {
+                "label": "Failed payments",
+                "value": "row.failed_count"
+              },
+              {
+                "label": "Not paid",
+                "value": "row.not_paid"
+              }
+            ]
+          }
+        },
+        {
+          "key": "disputes",
+          "title": "Find the disputes that need an answer",
+          "action": "list_disputes",
+          "input": {
+            "status": "'needs_response'"
+          },
+          "show": {
+            "label": "Disputes that need an answer",
+            "rows": "out.disputes",
+            "columns": [
+              {
+                "label": "Amount",
+                "value": "row.amount + ' ' + row.currency"
+              },
+              {
+                "label": "Reason",
+                "value": "row.reason"
+              },
+              {
+                "label": "Evidence due",
+                "value": "present(row.due_by) ? text(row.due_by).substring(0, 10) : ''"
+              },
+              {
+                "label": "Payment",
+                "value": "row.payment_id"
+              }
+            ]
           }
         }
       ]
@@ -2763,7 +3360,51 @@
       "Disputes waiting for your answer": "Contestații care așteaptă răspunsul tău",
       "Disputes in {system} that are waiting for your evidence: {count}": "Contestații din {system} care așteaptă dovezile tale: {count}",
       "Payouts to the bank that failed": "Viramente către bancă eșuate",
-      "Payouts from {system} to your bank that failed in the last 30 days: {count}": "Viramente din {system} către bancă care au eșuat în ultimele 30 de zile: {count}"
+      "Payouts from {system} to your bank that failed in the last 30 days: {count}": "Viramente din {system} către bancă care au eșuat în ultimele 30 de zile: {count}",
+      "List the payments that failed, with the customer, the amount and why each failed.": "Listează plățile eșuate, cu clientul, suma și motivul fiecăreia.",
+      "Period": "Perioada",
+      "Find the failed payments": "Găsește plățile eșuate",
+      "Failed payments": "Plăți eșuate",
+      "Date": "Data",
+      "Why": "Motivul",
+      "List the disputes that wait for your evidence, the soonest due first.": "Listează contestațiile care așteaptă dovezile tale, cele mai urgente primele.",
+      "Find the disputes": "Găsește contestațiile",
+      "Disputes that need an answer": "Contestații care așteaptă un răspuns",
+      "Evidence due": "Termen pentru dovezi",
+      "List the subscriptions with a payment that failed and that Stripe is still trying to collect.": "Listează abonamentele cu o plată eșuată pe care Stripe încă încearcă să o încaseze.",
+      "Find the subscriptions": "Găsește abonamentele",
+      "Past due": "Restante",
+      "Plan": "Plan",
+      "Subscription": "Abonament",
+      "List the payouts to your bank, with those that failed and why, and the balance.": "Listează viramentele către banca ta, cu cele eșuate și motivul lor, și soldul.",
+      "List the payouts": "Listează viramentele",
+      "Payouts": "Viramente",
+      "Arrives": "Ajunge",
+      "Why it failed": "De ce a eșuat",
+      "Read the balance": "Citește soldul",
+      "Balance": "Sold",
+      "Money": "Bani",
+      "Show a customer with their latest payments and their subscriptions.": "Arată un client cu ultimele lui plăți și cu abonamentele lui.",
+      "Find the customer": "Găsește clientul",
+      "Name": "Nume",
+      "Customer since": "Client din",
+      "List their payments": "Listează-i plățile",
+      "List their subscriptions": "Listează-i abonamentele",
+      "Send a payment back to the customer, in full or in part. A refund can't be taken back.": "Trimite o plată înapoi clientului, integral sau parțial. O rambursare nu poate fi retrasă.",
+      "In the payment's currency, such as 12.50. Leave empty to refund everything that is left.": "În moneda plății, de exemplu 12.50. Lasă gol ca să rambursezi tot ce a mai rămas.",
+      "The customer asked": "A cerut clientul",
+      "Paid twice": "Plătit de două ori",
+      "Fraud": "Fraudă",
+      "Kept with the refund in Stripe, such as why it was made.": "Se păstrează cu rambursarea în Stripe, de exemplu de ce a fost făcută.",
+      "The customer keeps access until the period they paid for ends, and is not charged again.": "Clientul păstrează accesul până se încheie perioada plătită și nu mai este taxat.",
+      "Look up the subscription": "Caută abonamentul",
+      "The subscription": "Abonamentul",
+      "Cancel it at the end of the period": "Anulează-l la sfârșitul perioadei",
+      "Add up the payments": "Adună plățile",
+      "Received": "Încasat",
+      "Not paid": "Neîncasat",
+      "Find the disputes that need an answer": "Găsește contestațiile care așteaptă un răspuns",
+      "Add up payments": "Adună plățile"
     }
   },
   "watches": [
