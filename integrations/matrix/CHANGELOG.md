@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Every task now runs without an AI tool: send a message to a room, see who is in a room, deactivate someone who left, and find the rooms nobody uses.
+- "Someone is leaving" also deactivates the person's Matrix account. It cannot be undone, and the step can be turned off.
+
 ## 1.7.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
