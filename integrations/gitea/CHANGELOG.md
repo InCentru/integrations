@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- Every task now runs without an AI tool: see who is in each team, block someone who left, find forgotten pull requests and see which workflow runs failed.
+- Before an account is blocked or let back in, or someone joins or leaves a team, incentru shows the person's name.
+
 ## 1.9.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
