@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Unsubscribe someone as a task with steps: pick the person, see every audience they are subscribed to, then unsubscribe them from all of them. Mailchimp keeps them as unsubscribed, and each one can be undone.
+- Is this person subscribed? runs as steps: pick the person and see their status in each audience.
+
 ## 1.2.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
