@@ -4,7 +4,7 @@
   "language": 9,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -1330,6 +1330,28 @@
       "request": "In {system}, list the users who can't sign in. Don't change anything yet.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the accounts that are turned off, so their owners cannot sign in.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the accounts that are turned off",
+          "action": "list_users",
+          "input": {"max": "1000"},
+          "show": {
+            "label": "Turned off (of the first 1000 accounts)",
+            "rows": "out.rows.filter(u, u.enabled == false)",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'firstName', ''), get(row, 'lastName', '')], ' ')"
+              },
+              {"label": "Username", "value": "row.username"},
+              {"label": "Email", "value": "get(row, 'email', '')"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1380,6 +1402,55 @@
         "disable_user",
         "list_groups",
         "group_remove_member"
+      ],
+      "description": "Turn off the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "[out.user]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'firstName', ''), get(row, 'lastName', '')], ' ')"
+              },
+              {"label": "Username", "value": "row.username"},
+              {"label": "Email", "value": "get(row, 'email', '')"},
+              {"label": "Sign-in", "value": "get(row, 'enabled', true) == false ? 'blocked' : 'allowed'"}
+            ]
+          }
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "when": "steps.account.ok && steps.account.ran && get(steps.account.out.user, 'enabled', true) != false",
+          "input": {"user_id": "input.person.id"}
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"user_id": "input.person.id"},
+          "expect": "size(out.failed) == 0"
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "each": "input.person.groups",
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1389,6 +1460,44 @@
       "actions": [
         "failed_sign_ins",
         "list_users"
+      ],
+      "description": "List the sign-ins that failed, with the user name tried, the reason and the address.",
+      "family": "people",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the failed sign-ins",
+          "action": "failed_sign_ins",
+          "input": {"since": "input.since", "max": "200"},
+          "show": {
+            "label": "Failed sign-ins, newest first (at most 200)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "When (UTC)", "value": "text(row.time).substring(0, 16).replace('T', ' ')"},
+              {"label": "Username", "value": "row.username"},
+              {
+                "label": "Tries with this name",
+                "value": "string(size(out.rows.filter(x, text(x.username) == text(row.username))))"
+              },
+              {"label": "Why", "value": "text(first([row.reason, row.error]))"},
+              {"label": "App", "value": "row.client"},
+              {"label": "Address", "value": "row.ip"}
+            ]
+          }
+        },
+        {
+          "key": "recording",
+          "title": "Check that sign-ins are being recorded",
+          "action": "failed_sign_ins",
+          "when": "steps.list.ok && !steps.list.out.recording",
+          "input": {"max": "1"},
+          "show": {
+            "label": "Failed sign-ins are not being recorded",
+            "rows": "[out]",
+            "columns": [{"label": "Why the list may be empty", "value": "row.note"}]
+          }
+        }
       ]
     },
     {
@@ -1399,6 +1508,42 @@
         "list_users",
         "list_sessions",
         "sign_out_everywhere"
+      ],
+      "description": "Show where someone is signed in, then sign them out everywhere, for example after a lost laptop. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "sessions",
+          "title": "See where they are signed in",
+          "action": "list_sessions",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Signed in now",
+            "rows": "out.sessions",
+            "columns": [
+              {
+                "label": "Started (UTC)",
+                "value": "present(row.started) ? text(row.started).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {
+                "label": "Last used (UTC)",
+                "value": "present(row.last_used) ? text(row.last_used).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Address", "value": "row.ip"},
+              {"label": "Apps", "value": "row.apps.join(', ')"},
+              {"label": "Stays signed in", "value": "row.offline ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "when": "steps.sessions.ok && steps.sessions.ran && size(steps.sessions.out.sessions) > 0",
+          "input": {"user_id": "input.person.id"},
+          "expect": "size(out.failed) == 0"
+        }
       ]
     },
     {
@@ -1586,6 +1731,20 @@
           }
         }
       ]
+    }
+  ],
+  "watches": [
+    {
+      "key": "failed_sign_ins",
+      "title": "Many failed sign-ins",
+      "read": {
+        "action": "failed_sign_ins",
+        "input": {"since": "day(now, -1)", "max": "100"},
+        "items": "out.rows",
+        "when": "size(items) >= 20"
+      },
+      "says": "20 or more failed sign-ins since yesterday: {count}",
+      "fix": "failed_sign_ins"
     }
   ],
   "index": {
@@ -1794,7 +1953,34 @@
       "Clients": "Clienți",
       "Turned on": "Pornit",
       "Type": "Tip",
-      "Protocol": "Protocol"
+      "Protocol": "Protocol",
+      "List the accounts that are turned off, so their owners cannot sign in.": "Listează conturile dezactivate, ai căror proprietari nu se pot conecta.",
+      "List the accounts that are turned off": "Listează conturile dezactivate",
+      "Turned off (of the first 1000 accounts)": "Dezactivate (din primele 1000 de conturi)",
+      "Turn off the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.": "Dezactivează contul cuiva care a plecat, îl deconectează și îl scoate din grupuri. Deconectarea nu se poate anula.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "List the sign-ins that failed, with the user name tried, the reason and the address.": "Listează conectările eșuate, cu numele de utilizator încercat, motivul și adresa.",
+      "Since": "Începând cu",
+      "List the failed sign-ins": "Listează conectările eșuate",
+      "Failed sign-ins, newest first (at most 200)": "Conectări eșuate, cele mai noi primele (cel mult 200)",
+      "When (UTC)": "Când (UTC)",
+      "Tries with this name": "Încercări cu acest nume",
+      "Why": "Motivul",
+      "App": "Aplicație",
+      "Address": "Adresă",
+      "Check that sign-ins are being recorded": "Verifică dacă se înregistrează conectările",
+      "Failed sign-ins are not being recorded": "Conectările eșuate nu se înregistrează",
+      "Why the list may be empty": "De ce poate fi goală lista",
+      "Show where someone is signed in, then sign them out everywhere, for example after a lost laptop. It cannot be undone.": "Arată unde este conectată o persoană, apoi o deconectează peste tot, de exemplu după un laptop pierdut. Nu se poate anula.",
+      "Who": "Cine",
+      "See where they are signed in": "Vezi unde este conectată persoana",
+      "Signed in now": "Conectări active",
+      "Started (UTC)": "Început (UTC)",
+      "Last used (UTC)": "Ultima folosire (UTC)",
+      "Stays signed in": "Rămâne conectat",
+      "Many failed sign-ins": "Multe conectări eșuate",
+      "20 or more failed sign-ins since yesterday: {count}": "20 sau mai multe conectări eșuate de ieri: {count}"
     }
   }
 }

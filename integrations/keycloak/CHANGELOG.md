@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- Every task now runs without an AI tool. New steps: list the accounts that are turned off, turn off someone who left, list failed sign-ins and sign someone out everywhere.
+- A new check says when there are 20 or more failed sign-ins since yesterday. It finds nothing while the realm does not record sign-in events.
+
 ## 1.9.0
 
 - Find lists the realm's clients, with their client ID, type and protocol and whether each is turned on, when the account has the realm-management role view-clients. An account without it is still indexed for people and groups.
