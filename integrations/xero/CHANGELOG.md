@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- All eight tasks now run without an AI tool: overdue invoices, invoices and bills due this week, send an invoice reminder, what a customer owes, change a contact's email address, add a note to an invoice, and add a contact. Each change is shown first; a changed email address and a new contact can be undone.
+- The reports have a section for Xero: invoices made in the period, how much of them is paid, what is overdue now, and the overdue invoices.
+- "Change a contact" can empty the email address or the phone number.
+- New action: add up the invoices of a period, per currency.
+
 ## 1.2.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.

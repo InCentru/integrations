@@ -4,7 +4,7 @@
   "language": 9,
   "key": "xero",
   "name": "Xero",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "accounting",
   "description": "Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts.",
@@ -479,6 +479,121 @@
         }
       ],
       "output": "cel.bind(today, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10), cel.bind(limit, today, cel.bind(em, 'who' in r ? r.who.map(w, objects(get(w.body, 'Contacts', []))).flatten() : [], cel.bind(is, r.list.items.map(i, cel.bind(x, merge({'invoice_id': i.InvoiceID, 'number': text(get(i, 'InvoiceNumber')), 'type': i.Type, 'status': i.Status, 'contact_id': text(get(i, 'Contact.ContactID')), 'contact': text(get(i, 'Contact.Name')), 'contact_email': text(get(i, 'Contact.EmailAddress')), 'reference': text(get(i, 'Reference')), 'date': (text(get(i, 'DateString')) == '' ? '' : text(get(i, 'DateString')).substring(0, 10)), 'due_date': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)), 'total': '%.2f'.format([double(first([get(i, 'Total'), 0.0]))]), 'amount_due': '%.2f'.format([double(first([get(i, 'AmountDue'), 0.0]))]), 'amount_paid': '%.2f'.format([double(first([get(i, 'AmountPaid'), 0.0]))]), 'currency': text(get(i, 'CurrencyCode')), 'sent': get(i, 'SentToContact') == true, 'updated': (type(get(i, 'UpdatedDateUTC')) == string && get(i, 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(i, 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/' + (i.Type == 'ACCPAY' ? 'AccountsPayable' : 'AccountsReceivable') + '/View.aspx?InvoiceID=' + i.InvoiceID}, {'overdue': (text(get(i, 'DueDateString')) == '' ? '' : text(get(i, 'DueDateString')).substring(0, 10)) < today}), x.contact_email != '' ? x : merge(x, {'contact_email': cel.bind(m, em.filter(c, c.ContactID == x.contact_id), size(m) == 0 ? '' : text(get(m[0], 'EmailAddress')))}))).filter(i, i.due_date != '' && i.due_date < today && double(i.amount_due) > 0.0), {'invoices': is, 'count': size(is), 'today': today}))))"
+    },
+    "invoice_totals": {
+      "title": "Add up invoices",
+      "description": "Adds up the approved and paid sales invoices dated between two days, per currency: how many there are, what they come to, and how much of them is paid. Also what is overdue now, whatever its date. It looks at the first 1000 invoices of each; an amount with a + is at least that much.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, such as 2026-11-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, such as 2026-11-30"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_count": {
+            "type": "integer"
+          },
+          "invoiced": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "string"
+          },
+          "overdue_count": {
+            "type": "integer"
+          },
+          "overdue_amount": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "[input.from, input.to].exists(d, !text(d).matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))",
+          "error": "'Give the day like 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "conns",
+          "method": "GET",
+          "path": "'/connections'",
+          "when": "!present(conn.tenant_id)",
+          "after": [
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) == 0",
+              "code": "permission_denied",
+              "error": "'incentru is not connected to any Xero organisation. Sign in with Xero again and choose the organisation.'"
+            },
+            {
+              "if": "size(objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')) > 1",
+              "error": "'incentru is connected to more than one Xero organisation: ' + objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION').map(c, c.tenantName + ' (' + c.tenantId + ')').join(', ') + '. Put the ID of the one to use in the connection\\'s Organisation ID field.'"
+            }
+          ]
+        },
+        {
+          "name": "made",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "page": "1 + page.index",
+            "pageSize": "page.size",
+            "Statuses": "'AUTHORISED,PAID'",
+            "where": "'Type==\"ACCREC\" AND Date >= ' + cel.bind(d, text(input.from), 'DateTime(' + d.substring(0, 4) + ', ' + d.substring(5, 7) + ', ' + d.substring(8, 10) + ')') + ' AND Date < ' + cel.bind(d, string(timestamp(text(input.to) + 'T00:00:00Z') + duration('24h')), 'DateTime(' + d.substring(0, 4) + ', ' + d.substring(5, 7) + ', ' + d.substring(8, 10) + ')')",
+            "order": "'Date'"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'Invoices', []))",
+            "size": "100",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "late",
+          "method": "GET",
+          "path": "'/api.xro/2.0/Invoices'",
+          "headers": {
+            "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
+          },
+          "query": {
+            "page": "1 + page.index",
+            "pageSize": "page.size",
+            "Statuses": "'AUTHORISED'",
+            "where": "'Type==\"ACCREC\"'",
+            "order": "'DueDate'"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'Invoices', []))",
+            "size": "100",
+            "limit": "1000",
+            "stop_if": "cel.bind(rs, objects(get(resp.body, 'Invoices', [])), size(rs) > 0 && text(get(rs[size(rs) - 1], 'DueDateString')).substring(0, 10) >= cel.bind(p, text(get(resp.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]) + 'T' + p[4] + 'Z').substring(0, 10))"
+          }
+        }
+      ],
+      "output": "cel.bind(late, r.late.items.filter(i, double(get(i, 'AmountDue', 0)) > 0.0 && text(get(i, 'DueDateString')) != '' && text(get(i, 'DueDateString')).substring(0, 10) < cel.bind(p, text(get(r.late.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1]))), {'invoice_count': size(r.made.items), 'invoiced': cel.bind(cs, r.made.items.map(i, text(get(i, 'CurrencyCode'))).distinct().sort(), size(cs) == 0 ? '0' : cs.map(cur, ('%.2f'.format([double(cel.bind(f0, r.made.items.filter(i, text(get(i, 'CurrencyCode')) == cur).map(i, int(math.round(double(get(i, 'Total', 0)) * 100.0))), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, int(f0[2 * i]) + (2 * i + 1 < size(f0) ? int(f0[2 * i + 1]) : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, int(f1[2 * i]) + (2 * i + 1 < size(f1) ? int(f1[2 * i + 1]) : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, int(f2[2 * i]) + (2 * i + 1 < size(f2) ? int(f2[2 * i + 1]) : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, int(f3[2 * i]) + (2 * i + 1 < size(f3) ? int(f3[2 * i + 1]) : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, int(f4[2 * i]) + (2 * i + 1 < size(f4) ? int(f4[2 * i + 1]) : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, int(f5[2 * i]) + (2 * i + 1 < size(f5) ? int(f5[2 * i + 1]) : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, int(f6[2 * i]) + (2 * i + 1 < size(f6) ? int(f6[2 * i + 1]) : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, int(f7[2 * i]) + (2 * i + 1 < size(f7) ? int(f7[2 * i + 1]) : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, int(f8[2 * i]) + (2 * i + 1 < size(f8) ? int(f8[2 * i + 1]) : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, int(f9[2 * i]) + (2 * i + 1 < size(f9) ? int(f9[2 * i + 1]) : 0)), (size(f10) > 0 ? int(f10[0]) : 0))))))))))))) / 100.0]) + ' ' + cur).trim()).join(', ')) + (r.made.more ? '+' : ''), 'paid': cel.bind(cs, r.made.items.map(i, text(get(i, 'CurrencyCode'))).distinct().sort(), size(cs) == 0 ? '0' : cs.map(cur, ('%.2f'.format([double(cel.bind(f0, r.made.items.filter(i, text(get(i, 'CurrencyCode')) == cur).map(i, int(math.round(double(get(i, 'AmountPaid', 0)) * 100.0))), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, int(f0[2 * i]) + (2 * i + 1 < size(f0) ? int(f0[2 * i + 1]) : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, int(f1[2 * i]) + (2 * i + 1 < size(f1) ? int(f1[2 * i + 1]) : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, int(f2[2 * i]) + (2 * i + 1 < size(f2) ? int(f2[2 * i + 1]) : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, int(f3[2 * i]) + (2 * i + 1 < size(f3) ? int(f3[2 * i + 1]) : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, int(f4[2 * i]) + (2 * i + 1 < size(f4) ? int(f4[2 * i + 1]) : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, int(f5[2 * i]) + (2 * i + 1 < size(f5) ? int(f5[2 * i + 1]) : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, int(f6[2 * i]) + (2 * i + 1 < size(f6) ? int(f6[2 * i + 1]) : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, int(f7[2 * i]) + (2 * i + 1 < size(f7) ? int(f7[2 * i + 1]) : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, int(f8[2 * i]) + (2 * i + 1 < size(f8) ? int(f8[2 * i + 1]) : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, int(f9[2 * i]) + (2 * i + 1 < size(f9) ? int(f9[2 * i + 1]) : 0)), (size(f10) > 0 ? int(f10[0]) : 0))))))))))))) / 100.0]) + ' ' + cur).trim()).join(', ')) + (r.made.more ? '+' : ''), 'overdue_count': size(late), 'overdue_amount': cel.bind(cs, late.map(i, text(get(i, 'CurrencyCode'))).distinct().sort(), size(cs) == 0 ? '0' : cs.map(cur, ('%.2f'.format([double(cel.bind(f0, late.filter(i, text(get(i, 'CurrencyCode')) == cur).map(i, int(math.round(double(get(i, 'AmountDue', 0)) * 100.0))), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, int(f0[2 * i]) + (2 * i + 1 < size(f0) ? int(f0[2 * i + 1]) : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, int(f1[2 * i]) + (2 * i + 1 < size(f1) ? int(f1[2 * i + 1]) : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, int(f2[2 * i]) + (2 * i + 1 < size(f2) ? int(f2[2 * i + 1]) : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, int(f3[2 * i]) + (2 * i + 1 < size(f3) ? int(f3[2 * i + 1]) : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, int(f4[2 * i]) + (2 * i + 1 < size(f4) ? int(f4[2 * i + 1]) : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, int(f5[2 * i]) + (2 * i + 1 < size(f5) ? int(f5[2 * i + 1]) : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, int(f6[2 * i]) + (2 * i + 1 < size(f6) ? int(f6[2 * i + 1]) : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, int(f7[2 * i]) + (2 * i + 1 < size(f7) ? int(f7[2 * i + 1]) : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, int(f8[2 * i]) + (2 * i + 1 < size(f8) ? int(f8[2 * i + 1]) : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, int(f9[2 * i]) + (2 * i + 1 < size(f9) ? int(f9[2 * i + 1]) : 0)), (size(f10) > 0 ? int(f10[0]) : 0))))))))))))) / 100.0]) + ' ' + cur).trim()).join(', ')) + (size(r.late.items) >= 1000 ? '+' : '')})"
     },
     "bills_to_pay": {
       "title": "List bills to pay",
@@ -1755,7 +1870,7 @@
     },
     "update_contact": {
       "title": "Change a contact",
-      "description": "Changes a contact's email address or phone number. Give only what changes.",
+      "description": "Changes a contact's email address or phone number. Give only what changes; clear empties a detail.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1772,6 +1887,17 @@
           "phone": {
             "type": "string",
             "description": "the new phone number"
+          },
+          "clear": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "email",
+                "phone"
+              ]
+            },
+            "description": "details to empty: email or phone"
           }
         },
         "required": [
@@ -1821,7 +1947,8 @@
       ],
       "defaults": {
         "email": null,
-        "phone": null
+        "phone": null,
+        "clear": null
       },
       "checks": [
         {
@@ -1829,12 +1956,20 @@
           "error": "'Give the contact\\'s id, such as 3b7c0d4e-0000-4000-8000-000000000001, or their email address.'"
         },
         {
-          "if": "!present(input.email) && !present(input.phone)",
+          "if": "!present(input.email) && !present(input.phone) && size(asList(input.clear)) == 0",
           "error": "'Give the new email address or phone number.'"
         },
         {
           "if": "present(input.email) && !input.email.trim().matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')",
           "error": "'Give a whole email address, such as jane.doe@example.org.'"
+        },
+        {
+          "if": "asList(input.clear).exists(f, !(text(f) in ['email', 'phone']))",
+          "error": "'clear takes email and phone.'"
+        },
+        {
+          "if": "asList(input.clear).exists(f, present(input[text(f)]))",
+          "error": "'Give a detail a new value or clear it, not both.'"
         }
       ],
       "requests": [
@@ -1904,7 +2039,7 @@
           "headers": {
             "xero-tenant-id": "present(conn.tenant_id) ? text(conn.tenant_id).trim() : objects(r.conns.body).filter(c, c.tenantType == 'ORGANISATION')[0].tenantId"
           },
-          "json": "{'Contacts': [compact({'ContactID': r.c.body.Contacts[0].ContactID, 'EmailAddress': present(input.email) ? dyn(input.email.trim()) : null, 'Phones': present(input.phone) ? dyn([{'PhoneType': 'DEFAULT', 'PhoneNumber': input.phone.trim(), 'PhoneAreaCode': '', 'PhoneCountryCode': ''}]) : null})]}"
+          "json": "{'Contacts': [compact({'ContactID': r.c.body.Contacts[0].ContactID, 'EmailAddress': 'email' in asList(input.clear) ? dyn('') : present(input.email) ? dyn(input.email.trim()) : null, 'Phones': 'phone' in asList(input.clear) ? dyn([{'PhoneType': 'DEFAULT', 'PhoneNumber': '', 'PhoneAreaCode': '', 'PhoneCountryCode': ''}]) : present(input.phone) ? dyn([{'PhoneType': 'DEFAULT', 'PhoneNumber': input.phone.trim(), 'PhoneAreaCode': '', 'PhoneCountryCode': ''}]) : null})]}"
         }
       ],
       "output": "{'contact_id': r.u.body.Contacts[0].ContactID, 'name': text(get(r.u.body.Contacts[0], 'Name')), 'first_name': text(get(r.u.body.Contacts[0], 'FirstName')), 'last_name': text(get(r.u.body.Contacts[0], 'LastName')), 'email': text(get(r.u.body.Contacts[0], 'EmailAddress')), 'phone': cel.bind(nums, objects(get(r.u.body.Contacts[0], 'Phones', [])).filter(p, text(get(p, 'PhoneNumber')) != ''), cel.bind(ph, nums.filter(p, text(get(p, 'PhoneType')) == 'DEFAULT') + nums.filter(p, text(get(p, 'PhoneType')) == 'MOBILE') + nums, size(ph) == 0 ? '' : [text(get(ph[0], 'PhoneCountryCode')), text(get(ph[0], 'PhoneAreaCode')), text(ph[0].PhoneNumber)].filter(x, x != '').join(' '))), 'status': text(get(r.u.body.Contacts[0], 'ContactStatus')), 'customer': get(r.u.body.Contacts[0], 'IsCustomer') == true, 'supplier': get(r.u.body.Contacts[0], 'IsSupplier') == true, 'updated': (type(get(r.u.body.Contacts[0], 'UpdatedDateUTC')) == string && get(r.u.body.Contacts[0], 'UpdatedDateUTC').contains('(') ? dyn(string(timestamp(int(get(r.u.body.Contacts[0], 'UpdatedDateUTC').split('(')[1].split('+')[0].split(')')[0].split('-')[0]) / 1000))) : null), 'url': 'https://go.xero.com/Contacts/View/' + r.u.body.Contacts[0].ContactID}",
@@ -1912,9 +2047,8 @@
         "read": "get_contact",
         "input": "{'contact': input.contact}",
         "target": "before == null ? input.contact : before.name",
-        "rows": "[{'field': 'email', 'before': before == null ? '' : before.email, 'after': text(input.email)}, {'field': 'phone', 'before': before == null ? '' : before.phone, 'after': text(input.phone)}].filter(x, x.after != '')"
+        "rows": "[{'field': 'email', 'before': before == null ? '' : before.email, 'after': text(input.email)}, {'field': 'phone', 'before': before == null ? '' : before.phone, 'after': text(input.phone)}].filter(x, x.after != '' || x.field in asList(input.clear))"
       },
-      "undo": false,
       "undo_note": "Change the details back with Change a contact; the preview showed what they were."
     }
   },
@@ -1972,7 +2106,12 @@
       "sent_to": "personal",
       "reference": "text",
       "description": "text",
-      "note": "text"
+      "note": "text",
+      "invoice_count": "organisational",
+      "invoiced": "organisational",
+      "paid": "organisational",
+      "overdue_count": "organisational",
+      "overdue_amount": "organisational"
     },
     "kinds": {
       "contact": "name",
@@ -1993,6 +2132,43 @@
       "request": "In {system}, list the sales invoices that are overdue, oldest first, with the customer, the amount due and how many days late each one is.",
       "actions": [
         "overdue_invoices"
+      ],
+      "description": "List the sales invoices past their due date, the oldest first.",
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the overdue invoices",
+          "action": "overdue_invoices",
+          "input": {
+            "max": "1000"
+          },
+          "show": {
+            "label": "Overdue invoices",
+            "rows": "out.invoices.map(i, merge(i, {'late': int((timestamp(out.today + 'T00:00:00Z') - timestamp(text(i.due_date).substring(0, 10) + 'T00:00:00Z')).getHours()) / 24}))",
+            "columns": [
+              {
+                "label": "Invoice",
+                "value": "text(row.number) != '' ? row.number : row.reference"
+              },
+              {
+                "label": "Customer",
+                "value": "row.contact"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Days late",
+                "value": "row.late"
+              },
+              {
+                "label": "Amount due",
+                "value": "row.amount_due + ' ' + row.currency"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2001,6 +2177,40 @@
       "request": "In {system}, list the sales invoices due in the next 7 days, with the customer and the amount due, and the total.",
       "actions": [
         "invoices_due"
+      ],
+      "description": "List the sales invoices due in the next 7 days.",
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the invoices",
+          "action": "invoices_due",
+          "input": {
+            "days": "7",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Due in the next 7 days",
+            "rows": "out.invoices.filter(i, !i.overdue)",
+            "columns": [
+              {
+                "label": "Invoice",
+                "value": "text(row.number) != '' ? row.number : row.reference"
+              },
+              {
+                "label": "Customer",
+                "value": "row.contact"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Amount due",
+                "value": "row.amount_due + ' ' + row.currency"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2009,6 +2219,44 @@
       "request": "In {system}, list the bills from suppliers due in the next 7 days or already overdue, with the amount and the total per currency.",
       "actions": [
         "bills_to_pay"
+      ],
+      "description": "List the bills due in the next 7 days or already overdue.",
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the bills",
+          "action": "bills_to_pay",
+          "input": {
+            "days": "7",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Bills to pay",
+            "rows": "out.invoices",
+            "columns": [
+              {
+                "label": "Bill",
+                "value": "text(row.number) != '' ? row.number : row.reference"
+              },
+              {
+                "label": "Supplier",
+                "value": "row.contact"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Overdue",
+                "value": "row.overdue ? 'overdue' : ''"
+              },
+              {
+                "label": "Amount due",
+                "value": "row.amount_due + ' ' + row.currency"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2019,6 +2267,65 @@
         "overdue_invoices",
         "get_invoice",
         "email_invoice"
+      ],
+      "description": "Email an unpaid invoice to the customer again. An email can't be taken back.",
+      "inputs": [
+        {
+          "key": "invoice",
+          "label": "Invoice",
+          "help": "Pick a sales invoice that is approved and not paid yet, not a bill.",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "invoice",
+          "title": "Look up the invoice",
+          "action": "get_invoice",
+          "input": {
+            "invoice": "input.invoice.id"
+          },
+          "show": {
+            "label": "The invoice",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Invoice",
+                "value": "text(row.number) != '' ? row.number : row.reference"
+              },
+              {
+                "label": "Contact",
+                "value": "row.contact"
+              },
+              {
+                "label": "Email",
+                "value": "row.contact_email"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Amount due",
+                "value": "row.amount_due + ' ' + row.currency"
+              }
+            ]
+          }
+        },
+        {
+          "key": "send",
+          "title": "Email it to the customer",
+          "action": "email_invoice",
+          "input": {
+            "invoice": "input.invoice.id"
+          },
+          "when": "steps.invoice.ok && steps.invoice.out.type == 'ACCREC' && steps.invoice.out.status == 'AUTHORISED' && double(steps.invoice.out.amount_due) > 0.0 && text(steps.invoice.out.contact_email) != ''"
+        }
       ]
     },
     {
@@ -2029,6 +2336,99 @@
         "find_contacts",
         "get_contact",
         "find_invoices"
+      ],
+      "description": "Show what a customer owes, how much of it is overdue, and their unpaid invoices.",
+      "inputs": [
+        {
+          "key": "contact",
+          "label": "Customer",
+          "help": "Their name or email address. If several match, type the whole name.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look for the contact",
+          "action": "find_contacts",
+          "input": {
+            "query": "input.contact.trim()",
+            "max": "100"
+          },
+          "expect": "size(cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : out.contacts))) == 1",
+          "show": {
+            "label": "Contacts",
+            "rows": "cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : out.contacts))",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              }
+            ]
+          }
+        },
+        {
+          "key": "owes",
+          "title": "Read what they owe",
+          "action": "get_contact",
+          "input": {
+            "contact": "cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, steps.find.out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : steps.find.out.contacts))[0].contact_id"
+          },
+          "when": "steps.find.ok",
+          "show": {
+            "label": "What they owe",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Customer",
+                "value": "row.name"
+              },
+              {
+                "label": "Owes you",
+                "value": "row.owes_you"
+              },
+              {
+                "label": "Overdue",
+                "value": "row.owes_you_overdue"
+              }
+            ]
+          }
+        },
+        {
+          "key": "invoices",
+          "title": "Find their unpaid invoices",
+          "action": "find_invoices",
+          "input": {
+            "contact_id": "cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, steps.find.out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : steps.find.out.contacts))[0].contact_id",
+            "type": "'sales'",
+            "status": "'AUTHORISED'",
+            "max": "1000"
+          },
+          "when": "steps.find.ok",
+          "show": {
+            "label": "Unpaid invoices",
+            "rows": "out.invoices.sortBy(i, text(i.due_date))",
+            "columns": [
+              {
+                "label": "Invoice",
+                "value": "text(row.number) != '' ? row.number : row.reference"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Amount due",
+                "value": "row.amount_due + ' ' + row.currency"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2038,6 +2438,70 @@
       "actions": [
         "find_contacts",
         "update_contact"
+      ],
+      "description": "Change the email address a contact gets invoices at.",
+      "inputs": [
+        {
+          "key": "contact",
+          "label": "Contact",
+          "help": "Their name or email address. If several match, type the whole name.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "New email address",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look for the contact",
+          "action": "find_contacts",
+          "input": {
+            "query": "input.contact.trim()",
+            "max": "100"
+          },
+          "expect": "size(cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : out.contacts))) == 1",
+          "show": {
+            "label": "Contacts",
+            "rows": "cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : out.contacts))",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Phone",
+                "value": "row.phone"
+              }
+            ]
+          }
+        },
+        {
+          "key": "update",
+          "title": "Change the email address",
+          "action": "update_contact",
+          "input": {
+            "contact": "cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, steps.find.out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : steps.find.out.contacts))[0].contact_id",
+            "email": "input.email.trim()"
+          },
+          "when": "steps.find.ok && cel.bind(q, input.contact.trim().lowerAscii(), cel.bind(e, steps.find.out.contacts.filter(c, text(c.name).lowerAscii() == q || text(c.email).lowerAscii() == q), size(e) > 0 ? e : steps.find.out.contacts))[0].email.lowerAscii() != input.email.trim().lowerAscii()",
+          "undo": {
+            "action": "update_contact",
+            "input": {
+              "contact": "out.contact_id",
+              "email": "text(before.email)",
+              "clear": "text(before.email) == '' ? ['email'] : []"
+            }
+          }
+        }
       ]
     },
     {
@@ -2046,6 +2510,72 @@
       "request": "In {system}, add a note to invoice INV-0042: the customer promised to pay by Friday.",
       "actions": [
         "add_invoice_note"
+      ],
+      "description": "Add a note to an invoice's or a bill's history. Xero keeps it for good.",
+      "inputs": [
+        {
+          "key": "invoice",
+          "label": "Invoice or bill",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "note",
+          "label": "Note",
+          "help": "At most 250 characters.",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "invoice",
+          "title": "Look up the invoice",
+          "action": "get_invoice",
+          "input": {
+            "invoice": "input.invoice.id"
+          },
+          "show": {
+            "label": "The invoice",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Invoice",
+                "value": "text(row.number) != '' ? row.number : row.reference"
+              },
+              {
+                "label": "Contact",
+                "value": "row.contact"
+              },
+              {
+                "label": "Email",
+                "value": "row.contact_email"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Amount due",
+                "value": "row.amount_due + ' ' + row.currency"
+              }
+            ]
+          }
+        },
+        {
+          "key": "note",
+          "title": "Add the note",
+          "action": "add_invoice_note",
+          "input": {
+            "invoice": "input.invoice.id",
+            "note": "input.note"
+          },
+          "when": "steps.invoice.ok"
+        }
       ]
     },
     {
@@ -2054,6 +2584,122 @@
       "request": "In {system}, add the customer Example Org, with Jane Doe as the contact person and jane.doe@example.org for invoices.",
       "actions": [
         "create_contact"
+      ],
+      "description": "Add a customer or a supplier.",
+      "inputs": [
+        {
+          "key": "name",
+          "label": "Name",
+          "help": "The person or business, as it shows on invoices.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "first_name",
+          "label": "First name of the contact person",
+          "type": "text"
+        },
+        {
+          "key": "last_name",
+          "label": "Last name of the contact person",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "label": "Email address for invoices",
+          "type": "text"
+        },
+        {
+          "key": "phone",
+          "label": "Phone",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Add the contact",
+          "action": "create_contact",
+          "input": {
+            "name": "input.name",
+            "first_name": "input.first_name",
+            "last_name": "input.last_name",
+            "email": "input.email",
+            "phone": "input.phone"
+          }
+        }
+      ]
+    },
+    {
+      "key": "invoices_report",
+      "title": "Invoices",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "totals",
+          "title": "Add up the invoices",
+          "action": "invoice_totals",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Invoices",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Invoices",
+                "value": "row.invoice_count"
+              },
+              {
+                "label": "Invoiced",
+                "value": "row.invoiced"
+              },
+              {
+                "label": "Paid of those",
+                "value": "row.paid"
+              },
+              {
+                "label": "Overdue now",
+                "value": "row.overdue_count"
+              },
+              {
+                "label": "Amount overdue",
+                "value": "row.overdue_amount"
+              }
+            ]
+          }
+        },
+        {
+          "key": "overdue",
+          "title": "Find the overdue invoices",
+          "action": "overdue_invoices",
+          "input": {
+            "max": "1000"
+          },
+          "show": {
+            "label": "Overdue invoices",
+            "rows": "out.invoices",
+            "columns": [
+              {
+                "label": "Invoice",
+                "value": "text(row.number) != '' ? row.number : row.reference"
+              },
+              {
+                "label": "Customer",
+                "value": "row.contact"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Amount due",
+                "value": "row.amount_due + ' ' + row.currency"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
@@ -2272,7 +2918,53 @@
       "Overdue invoices": "Facturi restante",
       "Invoices in {system} that are past their due date: {count}": "Facturi din {system} care au trecut de scadență: {count}",
       "Bills due this week": "Facturi de plătit săptămâna aceasta",
-      "Bills in {system} that are due within 7 days or overdue: {count}": "Facturi de plătit din {system} scadente în 7 zile sau restante: {count}"
+      "Bills in {system} that are due within 7 days or overdue: {count}": "Facturi de plătit din {system} scadente în 7 zile sau restante: {count}",
+      "List the sales invoices past their due date, the oldest first.": "Listează facturile de vânzare care au trecut de scadență, cele mai vechi primele.",
+      "Find the overdue invoices": "Găsește facturile restante",
+      "Invoice": "Factură",
+      "Days late": "Zile de întârziere",
+      "List the sales invoices due in the next 7 days.": "Listează facturile de vânzare scadente în următoarele 7 zile.",
+      "Find the invoices": "Găsește facturile",
+      "Due in the next 7 days": "Scadente în următoarele 7 zile",
+      "List the bills due in the next 7 days or already overdue.": "Listează facturile de plătit scadente în următoarele 7 zile sau deja restante.",
+      "Find the bills": "Găsește facturile de plătit",
+      "Bills to pay": "Facturi de plătit",
+      "Bill": "Factură de plătit",
+      "Overdue": "Restant",
+      "Look up the invoice": "Caută factura",
+      "The invoice": "Factura",
+      "Email an unpaid invoice to the customer again. An email can't be taken back.": "Trimite din nou clientului, prin e-mail, o factură neplătită. Un e-mail nu mai poate fi retras.",
+      "Pick a sales invoice that is approved and not paid yet, not a bill.": "Alege o factură de vânzare aprobată și încă neplătită, nu una de plătit.",
+      "Email it to the customer": "Trimite-o clientului prin e-mail",
+      "Add a note to an invoice's or a bill's history. Xero keeps it for good.": "Adaugă o notă în istoricul unei facturi de vânzare sau de plătit. Xero o păstrează definitiv.",
+      "Invoice or bill": "Factură de vânzare sau de plătit",
+      "At most 250 characters.": "Cel mult 250 de caractere.",
+      "Add the note": "Adaugă nota",
+      "Their name or email address. If several match, type the whole name.": "Numele sau adresa de e-mail. Dacă se potrivesc mai multe, scrie numele întreg.",
+      "Look for the contact": "Caută contactul",
+      "Name": "Nume",
+      "Phone": "Telefon",
+      "Show what a customer owes, how much of it is overdue, and their unpaid invoices.": "Arată cât datorează un client, cât din sumă este restant și facturile lui neplătite.",
+      "Read what they owe": "Citește cât datorează",
+      "What they owe": "Cât datorează",
+      "Owes you": "Îți datorează",
+      "Find their unpaid invoices": "Găsește-i facturile neplătite",
+      "Unpaid invoices": "Facturi neplătite",
+      "Change the email address a contact gets invoices at.": "Schimbă adresa de e-mail la care un contact primește facturile.",
+      "New email address": "Adresa de e-mail nouă",
+      "Change the email address": "Schimbă adresa de e-mail",
+      "Add a customer or a supplier.": "Adaugă un client sau un furnizor.",
+      "The person or business, as it shows on invoices.": "Persoana sau firma, așa cum apare pe facturi.",
+      "First name of the contact person": "Prenumele persoanei de contact",
+      "Last name of the contact person": "Numele de familie al persoanei de contact",
+      "Email address for invoices": "Adresa de e-mail pentru facturi",
+      "Add the contact": "Adaugă contactul",
+      "Add up the invoices": "Adună facturile",
+      "Invoiced": "Facturat",
+      "Paid of those": "Plătit din acestea",
+      "Overdue now": "Restante acum",
+      "Amount overdue": "Suma restantă",
+      "Add up invoices": "Adună facturile"
     }
   },
   "watches": [

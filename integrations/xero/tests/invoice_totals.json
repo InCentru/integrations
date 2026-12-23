@@ -1,0 +1,125 @@
+{
+  "action": "invoice_totals",
+  "input": {"from": "2026-11-01", "to": "2026-11-30"},
+  "connection": {
+    "api_url": "{{target}}",
+    "login_url": "{{target}}/connect/token",
+    "client_id": "0123456789ABCDEF0123456789ABCDEF"
+  },
+  "secrets": {"refresh_token": "fixture-refresh-token"},
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/connect/token",
+      "body": {
+        "access_token": "fixture-access-token",
+        "token_type": "Bearer",
+        "expires_in": 1800,
+        "refresh_token": "fixture-refresh-token-2"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/connections",
+      "body": [
+        {
+          "id": "e1eede29-0000-4000-8000-000000000001",
+          "authEventId": "d99ecdfe-0000-4000-8000-000000000002",
+          "tenantId": "3b7c0d4e-0000-4000-8000-000000000001",
+          "tenantType": "ORGANISATION",
+          "tenantName": "Example Org",
+          "createdDateUtc": "2026-12-01T10:00:00.0000000",
+          "updatedDateUtc": "2026-12-01T10:00:00.0000000"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api.xro/2.0/Invoices",
+      "query": {
+        "where": "Type==\"ACCREC\" AND Date >= DateTime(2026, 11, 01) AND Date < DateTime(2026, 12, 01)",
+        "Statuses": "AUTHORISED,PAID",
+        "order": "Date"
+      },
+      "headers": {"Date": "Tue, 15 Dec 2026 10:00:00 GMT"},
+      "body": {
+        "Invoices": [
+          {
+            "InvoiceID": "00000000-0000-4000-8000-000000000001",
+            "InvoiceNumber": "INV-1",
+            "Type": "ACCREC",
+            "Status": "PAID",
+            "Total": 120.1,
+            "AmountPaid": 120.1,
+            "AmountDue": 0.0,
+            "CurrencyCode": "EUR",
+            "DueDateString": "2026-11-20T00:00:00"
+          },
+          {
+            "InvoiceID": "00000000-0000-4000-8000-000000000002",
+            "InvoiceNumber": "INV-2",
+            "Type": "ACCREC",
+            "Status": "AUTHORISED",
+            "Total": 79.95,
+            "AmountPaid": 20,
+            "AmountDue": 59.95,
+            "CurrencyCode": "EUR",
+            "DueDateString": "2026-12-01T00:00:00"
+          },
+          {
+            "InvoiceID": "00000000-0000-4000-8000-000000000003",
+            "InvoiceNumber": "INV-3",
+            "Type": "ACCREC",
+            "Status": "AUTHORISED",
+            "Total": 500,
+            "AmountPaid": 0,
+            "AmountDue": 500,
+            "CurrencyCode": "USD",
+            "DueDateString": "2099-01-01T00:00:00"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api.xro/2.0/Invoices",
+      "query": {"where": "Type==\"ACCREC\"", "Statuses": "AUTHORISED", "order": "DueDate"},
+      "headers": {"Date": "Tue, 15 Dec 2026 10:00:00 GMT"},
+      "body": {
+        "Invoices": [
+          {
+            "InvoiceID": "00000000-0000-4000-8000-000000000002",
+            "InvoiceNumber": "INV-2",
+            "Type": "ACCREC",
+            "Status": "AUTHORISED",
+            "Total": 79.95,
+            "AmountPaid": 20,
+            "AmountDue": 59.95,
+            "CurrencyCode": "EUR",
+            "DueDateString": "2020-12-01T00:00:00"
+          },
+          {
+            "InvoiceID": "00000000-0000-4000-8000-000000000003",
+            "InvoiceNumber": "INV-3",
+            "Type": "ACCREC",
+            "Status": "AUTHORISED",
+            "Total": 500,
+            "AmountPaid": 0,
+            "AmountDue": 500,
+            "CurrencyCode": "USD",
+            "DueDateString": "2099-01-01T00:00:00"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "invoice_count": 3,
+      "invoiced": "200.05 EUR, 500.00 USD",
+      "paid": "140.10 EUR, 0.00 USD",
+      "overdue_count": 1,
+      "overdue_amount": "59.95 EUR"
+    }
+  }
+}
