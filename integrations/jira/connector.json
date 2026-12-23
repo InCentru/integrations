@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 7,
   "key": "jira",
   "name": "Jira",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions.",
@@ -127,7 +127,13 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"issue_key": {"type": "string", "description": "the issue key, such as EX-123"}},
+        "properties": {
+          "issue_key": {"type": "string", "description": "the issue key, such as EX-123"},
+          "with_person": {
+            "type": "string",
+            "description": "the account id of a person whose name to look up as well, returned as person"
+          }
+        },
         "required": ["issue_key"]
       },
       "output_schema": {
@@ -143,7 +149,8 @@
           "assignee_account_id": {"type": "string"},
           "priority": {"type": "string"},
           "labels": {"type": "array", "items": {"type": "string"}},
-          "url": {"type": "string"}
+          "url": {"type": "string"},
+          "person": {"type": "string", "description": "the name of the person asked for in with_person"}
         }
       },
       "classes": {
@@ -155,8 +162,10 @@
         "assignee_account_id": "identifier",
         "priority": "organisational",
         "labels": "text",
-        "url": "identifier"
+        "url": "identifier",
+        "person": "personal"
       },
+      "defaults": {"with_person": null},
       "require": ["issue_key"],
       "requests": [
         {
@@ -164,9 +173,18 @@
           "method": "GET",
           "path": "'/issue/' + seg(input.issue_key)",
           "query": {"fields": "'summary,status,assignee,issuetype,project,labels,priority'"}
+        },
+        {
+          "name": "person",
+          "when": "present(input.with_person)",
+          "method": "GET",
+          "path": "'/user'",
+          "query": {"accountId": "text(input.with_person)"},
+          "ok_if": "true",
+          "optional": true
         }
       ],
-      "output": "cel.bind(f, obj(get(r.get.body, 'fields')), {'key': get(r.get.body, 'key'), 'id': get(r.get.body, 'id'), 'summary': get(f, 'summary'), 'status': get(f, 'status.name'), 'issue_type': get(f, 'issuetype.name'), 'project_key': get(f, 'project.key'), 'assignee': get(f, 'assignee.displayName'), 'assignee_account_id': get(f, 'assignee.accountId'), 'priority': get(f, 'priority.name'), 'labels': get(f, 'labels', []), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.get.body, 'key', ''))})"
+      "output": "cel.bind(f, obj(get(r.get.body, 'fields')), {'key': get(r.get.body, 'key'), 'id': get(r.get.body, 'id'), 'summary': get(f, 'summary'), 'status': get(f, 'status.name'), 'issue_type': get(f, 'issuetype.name'), 'project_key': get(f, 'project.key'), 'assignee': get(f, 'assignee.displayName'), 'assignee_account_id': get(f, 'assignee.accountId'), 'person': 'person' in r && r.person.status == 200 ? get(r.person.body, 'displayName') : null, 'priority': get(f, 'priority.name'), 'labels': get(f, 'labels', []), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.get.body, 'key', ''))})"
     },
     "add_comment": {
       "title": "Add a comment",
@@ -285,7 +303,11 @@
         "properties": {
           "jql": {"type": "string", "description": "the JQL query, such as project = EX AND status = Open"},
           "max_results": {"type": "integer", "description": "how many issues to return; 50 when empty"},
-          "next_page_token": {"type": "string", "description": "the next_page_token of the previous page"}
+          "next_page_token": {"type": "string", "description": "the next_page_token of the previous page"},
+          "with_person": {
+            "type": "string",
+            "description": "the account id of a person whose name to look up as well, returned as person"
+          }
         },
         "required": ["jql"]
       },
@@ -312,16 +334,37 @@
                 "status_category": {"type": "string"},
                 "created": {"type": "string"},
                 "updated": {"type": "string"},
-                "fix_versions": {"type": "array", "items": {"type": "string"}}
+                "fix_versions": {"type": "array", "items": {"type": "string"}},
+                "priority": {"type": "string"},
+                "due_date": {"type": "string"}
               }
             }
           },
           "next_page_token": {"type": "string"},
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "person": {"type": "string", "description": "the name of the person asked for in with_person"}
         }
       },
-      "classes": {"key": "identifier", "id": "identifier", "issue_type": "organisational", "assignee": "personal", "assignee_email": "personal", "assignee_account_id": "identifier", "reporter": "personal", "reporter_email": "personal", "reporter_account_id": "identifier", "project": "identifier", "status_category": "organisational", "created": "organisational", "updated": "organisational", "fix_versions": "organisational"},
-      "defaults": {"max_results": 50, "next_page_token": null},
+      "classes": {
+        "key": "identifier",
+        "id": "identifier",
+        "issue_type": "organisational",
+        "assignee": "personal",
+        "assignee_email": "personal",
+        "assignee_account_id": "identifier",
+        "reporter": "personal",
+        "reporter_email": "personal",
+        "reporter_account_id": "identifier",
+        "project": "identifier",
+        "status_category": "organisational",
+        "created": "organisational",
+        "updated": "organisational",
+        "fix_versions": "organisational",
+        "priority": "organisational",
+        "due_date": "organisational",
+        "person": "personal"
+      },
+      "defaults": {"max_results": 50, "next_page_token": null, "with_person": null},
       "require": ["jql"],
       "requests": [
         {
@@ -332,11 +375,84 @@
             "jql": "input.jql",
             "maxResults": "int(input.max_results)",
             "nextPageToken": "input.next_page_token",
-            "fields": "'summary,status,assignee,issuetype,reporter,project,created,updated,fixVersions'"
+            "fields": "'summary,status,assignee,issuetype,reporter,project,created,updated,fixVersions,priority,duedate'"
           }
+        },
+        {
+          "name": "person",
+          "when": "present(input.with_person)",
+          "method": "GET",
+          "path": "'/user'",
+          "query": {"accountId": "text(input.with_person)"},
+          "ok_if": "true",
+          "optional": true
         }
       ],
-      "output": "cel.bind(iss, objects(get(r.search.body, 'issues', [])), {'issues': iss.map(i, {'key': get(i, 'key'), 'id': get(i, 'id'), 'summary': get(i, 'fields.summary'), 'status': get(i, 'fields.status.name'), 'issue_type': get(i, 'fields.issuetype.name'), 'assignee': get(i, 'fields.assignee.displayName'), 'assignee_email': get(i, 'fields.assignee.emailAddress'), 'assignee_account_id': get(i, 'fields.assignee.accountId'), 'reporter': get(i, 'fields.reporter.displayName'), 'reporter_email': get(i, 'fields.reporter.emailAddress'), 'reporter_account_id': get(i, 'fields.reporter.accountId'), 'project': get(i, 'fields.project.key'), 'status_category': get(i, 'fields.status.statusCategory.key'), 'created': get(i, 'fields.created'), 'updated': get(i, 'fields.updated'), 'fix_versions': objects(get(i, 'fields.fixVersions', [])).map(x, text(get(x, 'name')))}), 'next_page_token': get(r.search.body, 'nextPageToken'), 'count': size(iss)})"
+      "output": "cel.bind(iss, objects(get(r.search.body, 'issues', [])), {'issues': iss.map(i, {'key': get(i, 'key'), 'id': get(i, 'id'), 'summary': get(i, 'fields.summary'), 'status': get(i, 'fields.status.name'), 'issue_type': get(i, 'fields.issuetype.name'), 'assignee': get(i, 'fields.assignee.displayName'), 'assignee_email': get(i, 'fields.assignee.emailAddress'), 'assignee_account_id': get(i, 'fields.assignee.accountId'), 'reporter': get(i, 'fields.reporter.displayName'), 'reporter_email': get(i, 'fields.reporter.emailAddress'), 'reporter_account_id': get(i, 'fields.reporter.accountId'), 'project': get(i, 'fields.project.key'), 'status_category': get(i, 'fields.status.statusCategory.key'), 'created': get(i, 'fields.created'), 'updated': get(i, 'fields.updated'), 'priority': get(i, 'fields.priority.name'), 'due_date': get(i, 'fields.duedate'), 'fix_versions': objects(get(i, 'fields.fixVersions', [])).map(x, text(get(x, 'name')))}), 'person': 'person' in r && r.person.status == 200 ? get(r.person.body, 'displayName') : null, 'next_page_token': get(r.search.body, 'nextPageToken'), 'count': size(iss)})"
+    },
+    "count_issues": {
+      "title": "Count issues",
+      "description": "Counts issues in every project the account can see, or in one project: created between two days, moved to a done status between them, open now, and open now with a due date that has passed. Jira gives estimates: a very recent change may not be counted yet.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {"type": "string", "description": "the first day, such as 2026-11-01"},
+          "to": {"type": "string", "description": "the last day, such as 2026-11-30"},
+          "project": {"type": "string", "description": "only issues of this project, by key, such as EX"}
+        },
+        "required": ["from", "to"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "opened": {"type": "integer"},
+          "closed": {"type": "integer"},
+          "open_now": {"type": "integer"},
+          "overdue": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "opened": "organisational",
+        "closed": "organisational",
+        "open_now": "organisational",
+        "overdue": "organisational"
+      },
+      "defaults": {"project": null},
+      "require": ["from", "to"],
+      "checks": [
+        {
+          "if": "[input.from, input.to].exists(d, !text(d).matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))",
+          "error": "'Give the days as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "opened",
+          "method": "POST",
+          "path": "'/search/approximate-count'",
+          "json": "{'jql': (present(input.project) ? 'project = \"' + regexReplace(text(input.project), '[\"\\\\\\\\]', '') + '\" AND ' : '') + 'created >= \"' + text(input.from) + '\" AND created < \"' + string(timestamp(text(input.to) + 'T00:00:00Z') + duration('24h')).substring(0, 10) + '\"'}"
+        },
+        {
+          "name": "closed",
+          "method": "POST",
+          "path": "'/search/approximate-count'",
+          "json": "{'jql': (present(input.project) ? 'project = \"' + regexReplace(text(input.project), '[\"\\\\\\\\]', '') + '\" AND ' : '') + 'statusCategory = Done AND statusCategoryChangedDate >= \"' + text(input.from) + '\" AND statusCategoryChangedDate < \"' + string(timestamp(text(input.to) + 'T00:00:00Z') + duration('24h')).substring(0, 10) + '\"'}"
+        },
+        {
+          "name": "open_now",
+          "method": "POST",
+          "path": "'/search/approximate-count'",
+          "json": "{'jql': (present(input.project) ? 'project = \"' + regexReplace(text(input.project), '[\"\\\\\\\\]', '') + '\" AND ' : '') + 'created >= \"1970-01-01\" AND statusCategory != Done'}"
+        },
+        {
+          "name": "overdue",
+          "method": "POST",
+          "path": "'/search/approximate-count'",
+          "json": "{'jql': (present(input.project) ? 'project = \"' + regexReplace(text(input.project), '[\"\\\\\\\\]', '') + '\" AND ' : '') + 'due < startOfDay() AND statusCategory != Done'}"
+        }
+      ],
+      "output": "{'opened': int(get(r.opened.body, 'count', 0)), 'closed': int(get(r.closed.body, 'count', 0)), 'open_now': int(get(r.open_now.body, 'count', 0)), 'overdue': int(get(r.overdue.body, 'count', 0))}"
     },
     "list_projects": {
       "title": "List projects",
@@ -395,7 +511,10 @@
         },
         "required": ["issue_key"]
       },
-      "output_schema": {"type": "object", "properties": {"issue_key": {"type": "string"}, "assigned": {"type": "boolean"}}},
+      "output_schema": {
+        "type": "object",
+        "properties": {"issue_key": {"type": "string"}, "assigned": {"type": "boolean"}}
+      },
       "classes": {"issue_key": "identifier", "assigned": "organisational"},
       "defaults": {"account_id": null},
       "require": ["issue_key"],
@@ -409,9 +528,9 @@
       "output": "{'issue_key': input.issue_key, 'assigned': present(input.account_id)}",
       "preview": {
         "read": "get_issue",
-        "input": "{'issue_key': input.issue_key}",
+        "input": "{'issue_key': input.issue_key, 'with_person': input.account_id}",
         "target": "before == null ? text(input.issue_key) : text(get(before, 'key', input.issue_key)) + ': ' + text(get(before, 'summary'))",
-        "rows": "[{'field': 'Assignee', 'before': before == null ? '' : text(get(before, 'assignee', 'Unassigned')), 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'}]"
+        "rows": "[{'field': 'Assignee', 'before': before == null ? '' : text(get(before, 'assignee', 'Unassigned')), 'after': !present(input.account_id) ? 'Unassigned' : present(get(before, 'person')) ? text(get(before, 'person')) : text(input.account_id)}]"
       },
       "undo_note": "Assign the issue back to undo it."
     },
@@ -530,9 +649,9 @@
       "output": "cel.bind(ok, r.assign.filter(x, x.status >= 200 && x.status < 300), {'done': ok.map(x, text(x.item)), 'failed': r.assign.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_key': text(x.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errorMessages', [])) + obj(get(x.body, 'errors')).map(k, k + ': ' + text(x.body.errors[k])), '; '), e != '' ? e : 'status ' + string(x.status))}) + input.issue_keys.filter(k, !r.assign.exists(x, text(x.item) == text(k))).map(k, {'issue_key': text(k), 'error': 'no answer from Jira'}), 'count': size(ok)})",
       "preview": {
         "read": "search_issues",
-        "input": "{'jql': 'key in (' + joinPresent(input.issue_keys.map(k, text(k)), ', ') + ')', 'max_results': 100}",
+        "input": "{'jql': 'key in (' + joinPresent(input.issue_keys.map(k, text(k)), ', ') + ')', 'max_results': 100, 'with_person': input.account_id}",
         "target": "size(input.issue_keys) == 1 ? text(input.issue_keys[0]) : string(size(input.issue_keys)) + ' issues'",
-        "rows": "before == null ? [{'field': 'Assignee', 'before': '', 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'}] : objects(get(before, 'issues', [])).map(i, {'field': text(get(i, 'key')), 'before': text(get(i, 'assignee', 'Unassigned')), 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'})"
+        "rows": "before == null ? [{'field': 'Assignee', 'before': '', 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'}] : objects(get(before, 'issues', [])).map(i, {'field': text(get(i, 'key')), 'before': text(get(i, 'assignee', 'Unassigned')), 'after': !present(input.account_id) ? 'Unassigned' : present(get(before, 'person')) ? text(get(before, 'person')) : text(input.account_id)})"
       },
       "undo_note": "Assign the issues back to undo it. Each issue's history in Jira shows who had it before."
     },
@@ -1125,6 +1244,457 @@
   },
   "tasks": [
     {
+      "key": "open_issues",
+      "title": "See someone's open issues",
+      "description": "List the open issues a person has, or your own.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose issues",
+          "help": "Their name or email address. If several people match, type the whole email address. Leave empty for the account incentru uses.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the person",
+          "action": "find_user",
+          "input": {
+            "query": "input.person.trim()",
+            "max_results": "50"
+          },
+          "expect": "size(cel.bind(us, out.users.filter(u, u.active != false), cel.bind(e, us.filter(u, text(u.email).lowerAscii() == input.person.trim().lowerAscii() || text(u.display_name).lowerAscii() == input.person.trim().lowerAscii()), size(e) > 0 ? e : us))) == 1",
+          "show": {
+            "label": "People who match",
+            "rows": "cel.bind(us, out.users.filter(u, u.active != false), cel.bind(e, us.filter(u, text(u.email).lowerAscii() == input.person.trim().lowerAscii() || text(u.display_name).lowerAscii() == input.person.trim().lowerAscii()), size(e) > 0 ? e : us))",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.display_name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              }
+            ]
+          },
+          "when": "input.person.trim() != ''"
+        },
+        {
+          "key": "list",
+          "title": "List the open issues",
+          "action": "search_issues",
+          "input": {
+            "jql": "'assignee = ' + (input.person.trim() == '' ? 'currentUser()' : '\"' + cel.bind(us, steps.find.out.users.filter(u, u.active != false), cel.bind(e, us.filter(u, text(u.email).lowerAscii() == input.person.trim().lowerAscii() || text(u.display_name).lowerAscii() == input.person.trim().lowerAscii()), size(e) > 0 ? e : us))[0].account_id + '\"') + ' AND statusCategory != Done ORDER BY priority DESC, created ASC'",
+            "max_results": "100"
+          },
+          "when": "input.person.trim() == '' || steps.find.ok",
+          "show": {
+            "label": "Open issues",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "row.key"
+              },
+              {
+                "label": "Subject",
+                "value": "row.summary"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Priority",
+                "value": "row.priority"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "unassigned",
+      "title": "Assign issues nobody has picked up",
+      "request": "In {system}, list the open issues in the EX project that have no assignee. Suggest who should take each, but don't assign anything yet.",
+      "actions": [
+        "search_issues",
+        "find_user"
+      ],
+      "description": "Find the open issues of a project that nobody has, and give them to someone.",
+      "inputs": [
+        {
+          "key": "project",
+          "label": "Project",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "person",
+          "label": "Who gets them",
+          "help": "Their name or email address. If several people match, type the whole email address.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "only",
+          "label": "Only these issues",
+          "help": "Their keys, such as EX-42. Leave empty for all of them, at most 100.",
+          "type": "list"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the person",
+          "action": "find_user",
+          "input": {
+            "query": "input.person.trim()",
+            "max_results": "50"
+          },
+          "expect": "size(cel.bind(us, out.users.filter(u, u.active != false), cel.bind(e, us.filter(u, text(u.email).lowerAscii() == input.person.trim().lowerAscii() || text(u.display_name).lowerAscii() == input.person.trim().lowerAscii()), size(e) > 0 ? e : us))) == 1",
+          "show": {
+            "label": "People who match",
+            "rows": "cel.bind(us, out.users.filter(u, u.active != false), cel.bind(e, us.filter(u, text(u.email).lowerAscii() == input.person.trim().lowerAscii() || text(u.display_name).lowerAscii() == input.person.trim().lowerAscii()), size(e) > 0 ? e : us))",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.display_name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              }
+            ]
+          }
+        },
+        {
+          "key": "list",
+          "title": "Find the issues nobody has",
+          "action": "search_issues",
+          "input": {
+            "jql": "'project = \"' + regexReplace(input.project.id, '[\"\\\\\\\\]', '') + '\" AND assignee is EMPTY AND statusCategory != Done' + (size(input.only.filter(k, present(k))) > 0 ? ' AND key in (' + input.only.filter(k, present(k)).map(k, '\"' + regexReplace(text(k).trim(), '[\"\\\\\\\\]', '') + '\"').join(', ') + ')' : '') + ' ORDER BY created ASC'",
+            "max_results": "100"
+          },
+          "show": {
+            "label": "Issues nobody has",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "row.key"
+              },
+              {
+                "label": "Subject",
+                "value": "row.summary"
+              },
+              {
+                "label": "Priority",
+                "value": "row.priority"
+              },
+              {
+                "label": "Created",
+                "value": "present(row.created) ? text(row.created).substring(0, 10) : ''"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              }
+            ]
+          }
+        },
+        {
+          "key": "assign",
+          "title": "Assign them",
+          "action": "assign_issues",
+          "input": {
+            "issue_keys": "steps.list.out.issues.map(i, i.key)",
+            "account_id": "cel.bind(us, steps.find.out.users.filter(u, u.active != false), cel.bind(e, us.filter(u, text(u.email).lowerAscii() == input.person.trim().lowerAscii() || text(u.display_name).lowerAscii() == input.person.trim().lowerAscii()), size(e) > 0 ? e : us))[0].account_id"
+          },
+          "when": "steps.find.ok && steps.list.ok && size(steps.list.out.issues) > 0",
+          "undo": {
+            "action": "assign_issues",
+            "input": {
+              "issue_keys": "out.done",
+              "account_id": "''"
+            }
+          }
+        },
+        {
+          "key": "refused",
+          "title": "Look at the issues Jira refused",
+          "action": "get_issue",
+          "input": {
+            "issue_key": "item.issue_key"
+          },
+          "when": "steps.assign.ran && steps.assign.ok",
+          "each": "steps.assign.out.failed",
+          "expect": "present(out.assignee)",
+          "show": {
+            "label": "Still without anyone",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "row.key"
+              },
+              {
+                "label": "Subject",
+                "value": "row.summary"
+              },
+              {
+                "label": "Why",
+                "value": "item.error"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "stale_issues",
+      "title": "Find issues nobody has touched",
+      "request": "In {system}, list the open issues in the EX project that nobody has updated for 30 days, with who has them. Suggest what to do with each, but don't change anything yet.",
+      "actions": [
+        "search_issues",
+        "assign_issues"
+      ],
+      "description": "List the open issues nobody has changed for some time, with who has them.",
+      "inputs": [
+        {
+          "key": "project",
+          "label": "Project",
+          "help": "Leave empty for every project.",
+          "type": "other"
+        },
+        {
+          "key": "days",
+          "label": "Days without a change",
+          "type": "number",
+          "default": 30
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the issues",
+          "action": "search_issues",
+          "input": {
+            "jql": "(input.project.id != '' ? 'project = \"' + regexReplace(input.project.id, '[\"\\\\\\\\]', '') + '\" AND ' : '') + 'statusCategory != Done AND updated <= -' + string(int(input.days)) + 'd ORDER BY updated ASC'",
+            "max_results": "100"
+          },
+          "show": {
+            "label": "Issues nobody has touched",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "row.key"
+              },
+              {
+                "label": "Subject",
+                "value": "row.summary"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assignee",
+                "value": "row.assignee"
+              },
+              {
+                "label": "Last changed",
+                "value": "present(row.updated) ? text(row.updated).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "version_left",
+      "title": "See what is left in a version",
+      "description": "List the open issues still planned for a version, with who has each.",
+      "inputs": [
+        {
+          "key": "project",
+          "label": "Project",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "version",
+          "label": "Version",
+          "help": "Its name, such as 2.4. Leave empty for the next one to be released.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "version",
+          "title": "Find the version",
+          "action": "list_versions",
+          "input": {
+            "project_key": "input.project.id",
+            "query": "input.version.trim()",
+            "max_results": "100"
+          },
+          "when": "input.version.trim() != ''",
+          "expect": "out.versions.exists(v, text(v.version_name).lowerAscii() == input.version.trim().lowerAscii())",
+          "show": {
+            "label": "Version",
+            "rows": "out.versions.filter(v, text(v.version_name).lowerAscii() == input.version.trim().lowerAscii())",
+            "columns": [
+              {
+                "label": "Version",
+                "value": "row.version_name"
+              },
+              {
+                "label": "Release date",
+                "value": "row.release_date"
+              }
+            ]
+          }
+        },
+        {
+          "key": "list",
+          "title": "Find what is left",
+          "action": "search_issues",
+          "input": {
+            "jql": "'project = \"' + regexReplace(input.project.id, '[\"\\\\\\\\]', '') + '\" AND statusCategory != Done AND fixVersion = ' + (input.version.trim() == '' ? 'earliestUnreleasedVersion(\"' + regexReplace(input.project.id, '[\"\\\\\\\\]', '') + '\")' : steps.version.out.versions.filter(v, text(v.version_name).lowerAscii() == input.version.trim().lowerAscii())[0].version_id) + ' ORDER BY priority DESC'",
+            "max_results": "100"
+          },
+          "when": "input.version.trim() == '' || steps.version.ok",
+          "show": {
+            "label": "Still open",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "row.key"
+              },
+              {
+                "label": "Subject",
+                "value": "row.summary"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assignee",
+                "value": "row.assignee"
+              },
+              {
+                "label": "Version",
+                "value": "row.fix_versions.join(', ')"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "move_issue",
+      "title": "Move an issue to another status",
+      "description": "Move an issue to another status of its workflow, such as Done.",
+      "inputs": [
+        {
+          "key": "issue",
+          "label": "Issue",
+          "type": "issue",
+          "required": true
+        },
+        {
+          "key": "status",
+          "label": "New status",
+          "help": "As Jira names it, such as Done.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "issue",
+          "title": "Find the issue",
+          "action": "get_issue",
+          "input": {
+            "issue_key": "input.issue.id"
+          },
+          "show": {
+            "label": "Issue",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "row.key"
+              },
+              {
+                "label": "Subject",
+                "value": "row.summary"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assignee",
+                "value": "row.assignee"
+              }
+            ]
+          }
+        },
+        {
+          "key": "choices",
+          "title": "Find where it can move",
+          "action": "list_transitions",
+          "input": {
+            "issue_key": "input.issue.id"
+          },
+          "expect": "out.transitions.exists(t, [text(t.name), text(t.to)].exists(x, x.trim().lowerAscii() == input.status.trim().lowerAscii()))",
+          "show": {
+            "label": "It can move to",
+            "rows": "out.transitions",
+            "columns": [
+              {
+                "label": "Status",
+                "value": "row.to"
+              },
+              {
+                "label": "Move",
+                "value": "row.name"
+              }
+            ]
+          }
+        },
+        {
+          "key": "move",
+          "title": "Move the issue",
+          "action": "transition_issues",
+          "input": {
+            "issue_keys": "[input.issue.id]",
+            "transition": "input.status.trim()"
+          },
+          "when": "steps.issue.ok && steps.choices.ok && text(steps.issue.out.status).lowerAscii() != input.status.trim().lowerAscii()",
+          "expect": "out.count == 1",
+          "undo": {
+            "action": "transition_issues",
+            "input": {
+              "issue_keys": "input.issue_keys",
+              "transition": "before.issues[0].status"
+            }
+          }
+        }
+      ]
+    },
+    {
       "key": "my_open_issues",
       "title": "Summarise my open issues",
       "request": "In {system}, list the issues assigned to me that are not done, with their priority, and tell me which to start with.",
@@ -1142,24 +1712,6 @@
       ]
     },
     {
-      "key": "unassigned",
-      "title": "Assign issues nobody has picked up",
-      "request": "In {system}, list the open issues in the EX project that have no assignee. Suggest who should take each, but don't assign anything yet.",
-      "actions": [
-        "search_issues",
-        "find_user"
-      ]
-    },
-    {
-      "key": "stale_issues",
-      "title": "Find issues nobody has touched",
-      "request": "In {system}, list the open issues in the EX project that nobody has updated for 30 days, with who has them. Suggest what to do with each, but don't change anything yet.",
-      "actions": [
-        "search_issues",
-        "assign_issues"
-      ]
-    },
-    {
       "key": "release_notes",
       "title": "Write release notes for a version",
       "request": "In {system}, find the next unreleased version of the EX project and write short release notes from the issues that are done in it.",
@@ -1167,6 +1719,104 @@
         "list_versions",
         "search_issues"
       ]
+    },
+    {
+      "key": "issues_report",
+      "title": "Issues",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "count",
+          "title": "Count the issues",
+          "action": "count_issues",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Issues",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Opened",
+                "value": "row.opened"
+              },
+              {
+                "label": "Closed",
+                "value": "row.closed"
+              },
+              {
+                "label": "Open now",
+                "value": "row.open_now"
+              },
+              {
+                "label": "Past their due date",
+                "value": "row.overdue"
+              }
+            ]
+          }
+        },
+        {
+          "key": "overdue",
+          "title": "Find the issues past their due date",
+          "action": "search_issues",
+          "input": {
+            "jql": "'due < startOfDay() AND statusCategory != Done ORDER BY due ASC'",
+            "max_results": "10"
+          },
+          "show": {
+            "label": "Issues past their due date",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "row.key"
+              },
+              {
+                "label": "Subject",
+                "value": "row.summary"
+              },
+              {
+                "label": "Assignee",
+                "value": "row.assignee"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "watches": [
+    {
+      "key": "issues_overdue",
+      "title": "Issues past their due date",
+      "read": {
+        "action": "search_issues",
+        "input": {
+          "jql": "'due < startOfDay() AND statusCategory != Done ORDER BY due ASC'",
+          "max_results": "100"
+        },
+        "items": "out.issues"
+      },
+      "says": "Open issues past their due date: {count}"
+    },
+    {
+      "key": "issues_unassigned",
+      "title": "Issues nobody picked up for 3 days",
+      "read": {
+        "action": "search_issues",
+        "input": {
+          "jql": "'assignee is EMPTY AND statusCategory != Done AND created <= -3d ORDER BY created ASC'",
+          "max_results": "100"
+        },
+        "items": "out.issues"
+      },
+      "says": "Issues nobody has picked up for 3 days or more: {count}",
+      "fix": "unassigned"
     }
   ],
   "translations": {
@@ -1253,7 +1903,66 @@
       "Find issues nobody has touched": "Găsește tichetele pe care nu le-a atins nimeni",
       "In {system}, list the open issues in the EX project that nobody has updated for 30 days, with who has them. Suggest what to do with each, but don't change anything yet.": "În {system}, listează tichetele deschise din proiectul EX pe care nu le-a actualizat nimeni de 30 de zile și cine le are. Propune ce să facem cu fiecare, dar nu schimba nimic încă.",
       "Write release notes for a version": "Scrie notele de lansare pentru o versiune",
-      "In {system}, find the next unreleased version of the EX project and write short release notes from the issues that are done in it.": "În {system}, găsește următoarea versiune nelansată a proiectului EX și scrie note de lansare scurte din tichetele terminate în ea."
+      "In {system}, find the next unreleased version of the EX project and write short release notes from the issues that are done in it.": "În {system}, găsește următoarea versiune nelansată a proiectului EX și scrie note de lansare scurte din tichetele terminate în ea.",
+      "Email": "E-mail",
+      "Subject": "Subiect",
+      "List the open issues nobody has changed for some time, with who has them.": "Listează tichetele deschise pe care nu le-a schimbat nimeni de ceva timp și cine le are.",
+      "Leave empty for every project.": "Lasă gol pentru toate proiectele.",
+      "Days without a change": "Zile fără nicio schimbare",
+      "Find the issues": "Găsește tichetele",
+      "Issues nobody has touched": "Tichete pe care nu le-a atins nimeni",
+      "Issue": "Tichet",
+      "Last changed": "Ultima schimbare",
+      "List the open issues still planned for a version, with who has each.": "Listează tichetele deschise planificate încă pentru o versiune și cine îl are pe fiecare.",
+      "Find the version": "Găsește versiunea",
+      "Find what is left": "Găsește ce a mai rămas",
+      "Still open": "Încă deschise",
+      "See someone's open issues": "Vezi tichetele deschise ale cuiva",
+      "List the open issues a person has, or your own.": "Listează tichetele deschise ale unei persoane sau pe ale tale.",
+      "Whose issues": "Tichetele cui",
+      "List the open issues": "Listează tichetele deschise",
+      "Open issues": "Tichete deschise",
+      "Find the open issues of a project that nobody has, and give them to someone.": "Găsește tichetele deschise ale unui proiect pe care nu le are nimeni și dă-le cuiva.",
+      "Who gets them": "Cine le primește",
+      "Only these issues": "Doar aceste tichete",
+      "Find the issues nobody has": "Găsește tichetele pe care nu le are nimeni",
+      "Issues nobody has": "Tichete pe care nu le are nimeni",
+      "Created": "Creat",
+      "Assign them": "Atribuie-le",
+      "Still without anyone": "Încă fără responsabil",
+      "Count the issues": "Numără tichetele",
+      "Opened": "Deschise",
+      "Closed": "Închise",
+      "Open now": "Deschise acum",
+      "Past their due date": "Cu termenul depășit",
+      "Find the issues past their due date": "Găsește tichetele cu termenul depășit",
+      "Issues past their due date": "Tichete cu termenul depășit",
+      "Open issues past their due date: {count}": "Tichete deschise cu termenul depășit: {count}",
+      "Issues nobody picked up for 3 days": "Tichete pe care nu le-a luat nimeni de 3 zile",
+      "Issues nobody has picked up for 3 days or more: {count}": "Tichete pe care nu le-a luat nimeni de cel puțin 3 zile: {count}",
+      "Count issues": "Numără tichetele",
+      "Priority": "Prioritate",
+      "Due date": "Termen",
+      "Version": "Versiune",
+      "See what is left in a version": "Vezi ce a mai rămas într-o versiune",
+      "Name": "Nume",
+      "Find the person": "Găsește persoana",
+      "People who match": "Persoane care se potrivesc",
+      "Their name or email address. If several people match, type the whole email address.": "Numele sau adresa de e-mail. Dacă se potrivesc mai multe persoane, scrie toată adresa de e-mail.",
+      "Their name or email address. If several people match, type the whole email address. Leave empty for the account incentru uses.": "Numele sau adresa de e-mail. Dacă se potrivesc mai multe persoane, scrie toată adresa de e-mail. Lasă gol pentru contul pe care îl folosește incentru.",
+      "Its name, such as 2.4. Leave empty for the next one to be released.": "Numele ei, de exemplu 2.4. Lasă gol pentru următoarea care se lansează.",
+      "Move an issue to another status": "Mută un tichet în altă stare",
+      "Move an issue to another status of its workflow, such as Done.": "Mută un tichet în altă stare din fluxul lui de lucru, de exemplu Done.",
+      "New status": "Starea nouă",
+      "As Jira names it, such as Done.": "Așa cum o numește Jira, de exemplu Done.",
+      "Find the issue": "Găsește tichetul",
+      "Find where it can move": "Găsește unde poate fi mutat",
+      "It can move to": "Poate fi mutat în",
+      "Move": "Mutare",
+      "Move the issue": "Mută tichetul",
+      "Their keys, such as EX-42. Leave empty for all of them, at most 100.": "Cheile lor, de exemplu EX-42. Lasă gol pentru toate, cel mult 100.",
+      "Look at the issues Jira refused": "Verifică tichetele refuzate de Jira",
+      "Why": "Motivul"
     }
   }
 }

@@ -10,7 +10,7 @@ Create, find and read Jira issues, comment on them, assign them and move them al
 
 Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions.
 
-Key `jira`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,6 +36,7 @@ Key `jira`, declarative module, version 1.5.0, published by incentru. Capabiliti
 | `add_comment` (Add a comment) | changes | Adds a comment to an issue. |
 | `assign_issue` (Assign an issue) | changes | Assigns an issue to a person, or removes the assignee when no account is given. |
 | `assign_issues` (Assign several issues) | changes | Assigns up to 100 issues to one person, or removes their assignee when no account is given. The result lists the issues Jira refused, with the reason. |
+| `count_issues` (Count issues) | reads | Counts issues in every project the account can see, or in one project: created between two days, moved to a done status between them, open now, and open now with a due date that has passed. Jira gives estimates: a very recent change may not be counted yet. |
 | `create_issue` (Create an issue) | changes | Creates an issue in a project and returns its key and link. |
 | `create_version` (Create a version) | changes | Creates an unreleased version (release) in a project, which issues can then have as fix version. |
 | `find_user` (Find a person) | reads | Finds people by name or email. |
@@ -54,10 +55,10 @@ Key `jira`, declarative module, version 1.5.0, published by incentru. Capabiliti
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assignee_email`, `assignee`, `display_name`, `email`, `lead`, `name`, `reporter_email`, `reporter`
+- personal: `assignee_email`, `assignee`, `display_name`, `email`, `lead`, `name`, `person`, `reporter_email`, `reporter`
 - identifier: `account_id`, `assignee_account_id`, `comment_id`, `done`, `id`, `issue_id`, `issue_key`, `key`, `processed`, `project_key`, `project`, `reporter_account_id`, `task_id`, `url`, `version_id`
 - text: `description`, `error`, `labels`, `summary`
-- organisational: `archived`, `assigned`, `count`, `created`, `failed`, `fix_versions`, `found`, `inaccessible`, `issue_type`, `issues`, `moved`, `next_start`, `overdue`, `priority`, `progress`, `project_name`, `project_type`, `release_date`, `released`, `start_date`, `started`, `status_category`, `status`, `to`, `total`, `transitioned`, `unresolved`, `updated`, `version_name`
+- organisational: `archived`, `assigned`, `closed`, `count`, `created`, `due_date`, `failed`, `fix_versions`, `found`, `inaccessible`, `issue_type`, `issues`, `moved`, `next_start`, `open_now`, `opened`, `overdue`, `priority`, `progress`, `project_name`, `project_type`, `release_date`, `released`, `start_date`, `started`, `status_category`, `status`, `to`, `total`, `transitioned`, `unresolved`, `updated`, `version_name`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
