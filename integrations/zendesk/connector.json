@@ -4,7 +4,7 @@
   "language": 7,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -2369,6 +2369,71 @@
       "actions": [
         "find_user",
         "create_ticket"
+      ],
+      "description": "Open a ticket for someone who asked for help. Zendesk may email them about it. It cannot be undone.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "email",
+          "label": "Their email address",
+          "help": "Who asked, such as ann@example.org.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "name",
+          "label": "Their name",
+          "help": "Used when Zendesk does not know the address yet. The part before the @ when empty.",
+          "type": "text"
+        },
+        {"key": "subject", "label": "Subject", "type": "text", "required": true},
+        {"key": "description", "label": "What they need", "type": "text", "required": true},
+        {
+          "key": "priority",
+          "label": "Priority",
+          "type": "choice",
+          "options": [
+            {"value": "urgent", "label": "Urgent"},
+            {"value": "high", "label": "High"},
+            {"value": "normal", "label": "Normal"},
+            {"value": "low", "label": "Low"}
+          ],
+          "default": "normal"
+        }
+      ],
+      "steps": [
+        {
+          "key": "requester",
+          "title": "Look them up",
+          "action": "find_user",
+          "input": {
+            "query": "input.email.trim().matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$') ? input.email.trim() : 'nobody@invalid.invalid'"
+          },
+          "expect": "input.email.trim().matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$')",
+          "show": {
+            "label": "Already in Zendesk",
+            "rows": "input.email.trim().matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$') ? out.users.filter(u, text(u.email).lowerAscii() == input.email.trim().lowerAscii()) : [{'name': 'This is not an email address', 'email': input.email, 'role': '', 'suspended': false}]",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role == 'end-user' ? 'customer' : row.role"},
+              {"label": "Suspended", "value": "row.suspended ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Create the ticket",
+          "action": "create_ticket",
+          "when": "steps.requester.ok",
+          "input": {
+            "subject": "input.subject",
+            "description": "input.description",
+            "priority": "input.priority",
+            "requester_email": "input.email.trim()",
+            "requester_name": "input.name.trim() != '' ? input.name.trim() : input.email.trim().split('@')[0]"
+          }
+        }
       ]
     },
     {
@@ -2378,6 +2443,47 @@
       "actions": [
         "find_user",
         "suspend_user"
+      ],
+      "description": "Suspend a customer who sends spam, so what they send no longer opens tickets. It can be undone.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who sends the spam",
+          "help": "Their email address or name.",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find their account",
+          "action": "find_user",
+          "input": {
+            "query": "input.person.email.matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$') ? input.person.email : (input.person.found && input.person.name != '' ? '\"' + input.person.name.replace('\"', '') + '\"' : 'nobody@invalid.invalid')"
+          },
+          "expect": "size(out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())) == 1 && out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())[0].role == 'end-user'",
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role == 'end-user' ? 'customer' : row.role"},
+              {"label": "Suspended", "value": "row.suspended ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend them",
+          "action": "suspend_user",
+          "when": "steps.find.ok && steps.find.out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii()).exists(u, !u.suspended)",
+          "input": {
+            "user_id": "steps.find.out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())[0].id"
+          }
+        }
       ]
     },
     {
@@ -2895,7 +3001,28 @@
       "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
       "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
       "Bad ratings this week": "Evaluări proaste săptămâna aceasta",
-      "Customers who rated {system} support badly in the last 7 days: {count}": "Clienți care au evaluat prost asistența din {system} în ultimele 7 zile: {count}"
+      "Customers who rated {system} support badly in the last 7 days: {count}": "Clienți care au evaluat prost asistența din {system} în ultimele 7 zile: {count}",
+      "Open a ticket for someone who asked for help. Zendesk may email them about it. It cannot be undone.": "Deschide un tichet pentru cineva care a cerut ajutor. Zendesk îi poate trimite un e-mail despre el. Nu se poate anula.",
+      "Their email address": "Adresa de e-mail",
+      "Who asked, such as ann@example.org.": "Cine a cerut ajutor, de exemplu ann@example.org.",
+      "Their name": "Numele persoanei",
+      "Used when Zendesk does not know the address yet. The part before the @ when empty.": "Folosit când Zendesk nu cunoaște încă adresa. Dacă rămâne gol, se ia partea dinainte de @.",
+      "What they need": "De ce are nevoie",
+      "Urgent": "Urgentă",
+      "High": "Ridicată",
+      "Normal": "Normală",
+      "Low": "Scăzută",
+      "Look them up": "Caută persoana",
+      "Already in Zendesk": "Deja în Zendesk",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Suspended": "Suspendat",
+      "Create the ticket": "Creează tichetul",
+      "Suspend a customer who sends spam, so what they send no longer opens tickets. It can be undone.": "Suspendă un client care trimite spam, ca mesajele lui să nu mai deschidă tichete. Se poate anula.",
+      "Who sends the spam": "Cine trimite spamul",
+      "Their email address or name.": "Adresa de e-mail sau numele.",
+      "Find their account": "Găsește contul",
+      "Suspend them": "Suspendă persoana"
     }
   },
   "index": {
