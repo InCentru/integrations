@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- The tasks that needed an AI tool now run without one: sum up the orders since a day, refund part of an order, update stock after a delivery, put a product on sale, and look up a customer's orders.
+- New task: end a sale.
+- A new price and a new stock can be undone: incentru puts back what was there before.
+
 ## 1.4.0
 
 - Mark an order as shipped as a task with steps: pick the order, give the carrier and tracking number, and choose whether Shopify emails the customer. An order that has already shipped or was cancelled is left alone.
