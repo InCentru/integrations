@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0
+
+- Two tasks now run without an AI tool: assign the issues of a project that nobody has picked up, and find issues nobody has touched.
+- New tasks: see someone's open issues, see what is left in a version, and move an issue to another status. Each change is shown first and can be undone.
+- The reports have a section for Jira: issues opened, closed, open now and past their due date.
+- Routines can look for issues past their due date, and for issues nobody has picked up for 3 days.
+- "Search issues" also gives each issue's priority and due date.
+- New action: count issues.
+- Before issues are assigned, incentru shows the person's name instead of their account id.
+
 ## 1.5.0
 
 - Change up to 100 issues at once: assign them, move them to another status, or set their fix version. The result lists every issue Jira refused, with the reason.
