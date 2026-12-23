@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0
+
+- Every task now runs without an AI tool: see who has access to a group, block someone who left, find forgotten merge requests and see which pipelines failed.
+- "Find a user" also finds one by ID.
+- Before an account is blocked or unblocked, or someone joins or leaves a group, incentru shows the person's name.
+
 ## 1.9.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
