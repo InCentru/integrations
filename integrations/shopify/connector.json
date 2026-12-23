@@ -4,7 +4,7 @@
   "language": 7,
   "key": "shopify",
   "name": "Shopify",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.",
@@ -2606,6 +2606,44 @@
       "request": "In {system}, list the paid orders that still need to be shipped, oldest first, with what is in each one and where it goes. Don't change anything yet.",
       "actions": [
         "orders_to_ship"
+      ],
+      "description": "List the paid orders that still need to ship, oldest first, with where each one goes.",
+      "family": "shop",
+      "steps": [
+        {
+          "key": "orders",
+          "title": "Find the orders waiting to ship",
+          "action": "orders_to_ship",
+          "input": {
+            "max": "100"
+          },
+          "show": {
+            "label": "Orders waiting to ship",
+            "rows": "out.orders",
+            "columns": [
+              {
+                "label": "Order",
+                "value": "row.number"
+              },
+              {
+                "label": "Placed",
+                "value": "row.placed"
+              },
+              {
+                "label": "Ship to",
+                "value": "row.shipping_name"
+              },
+              {
+                "label": "Where",
+                "value": "row.ship_to"
+              },
+              {
+                "label": "Customer",
+                "value": "row.customer_name"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2614,6 +2652,38 @@
       "request": "In {system}, list the products with 5 or fewer left in stock, fewest first, so I know what to reorder.",
       "actions": [
         "low_stock"
+      ],
+      "description": "List the products with 5 or fewer left in stock, fewest first.",
+      "family": "shop",
+      "steps": [
+        {
+          "key": "low",
+          "title": "Find what is running low",
+          "action": "low_stock",
+          "input": {},
+          "show": {
+            "label": "Running low or sold out",
+            "rows": "out.variants",
+            "columns": [
+              {
+                "label": "Product",
+                "value": "row.product"
+              },
+              {
+                "label": "Option",
+                "value": "row.variant"
+              },
+              {
+                "label": "In stock",
+                "value": "row.stock"
+              },
+              {
+                "label": "SKU",
+                "value": "row.sku"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2701,6 +2771,77 @@
       "actions": [
         "get_order",
         "fulfil_order"
+      ],
+      "description": "Mark an order as shipped with its carrier and tracking number. Shopify can email the customer.",
+      "family": "shop",
+      "inputs": [
+        {
+          "key": "order",
+          "label": "Which order",
+          "type": "order",
+          "required": true
+        },
+        {
+          "key": "carrier",
+          "label": "Carrier",
+          "help": "As Shopify names it, such as UPS or DHL Express.",
+          "type": "text"
+        },
+        {
+          "key": "tracking_number",
+          "label": "Tracking number",
+          "type": "text"
+        },
+        {
+          "key": "notify",
+          "label": "Email the customer",
+          "type": "yes_no",
+          "default": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "order",
+          "title": "Look up the order",
+          "action": "get_order",
+          "input": {
+            "order": "input.order.id"
+          },
+          "show": {
+            "label": "The order",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Order",
+                "value": "row.number"
+              },
+              {
+                "label": "Customer",
+                "value": "row.customer_name"
+              },
+              {
+                "label": "Shipping",
+                "value": "row.fulfilment"
+              },
+              {
+                "label": "Ship to",
+                "value": "row.shipping_name"
+              }
+            ]
+          }
+        },
+        {
+          "key": "ship",
+          "title": "Mark it as shipped",
+          "action": "fulfil_order",
+          "when": "input.order.found && steps.order.ok && steps.order.out.fulfilment != 'fulfilled' && !steps.order.out.cancelled",
+          "input": {
+            "order_id": "input.order.id",
+            "carrier": "input.carrier",
+            "tracking_number": "input.tracking_number",
+            "notify_customer": "input.notify"
+          }
+        }
       ]
     },
     {
@@ -2729,6 +2870,86 @@
       "request": "In {system}, find the customer jane.doe@example.com and list their latest orders with what each cost and whether it has shipped.",
       "actions": [
         "get_customer"
+      ]
+    },
+    {
+      "key": "shop",
+      "title": "Shop",
+      "family": "shop",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "count",
+          "title": "Count the orders waiting to ship",
+          "action": "orders_to_ship",
+          "input": {
+            "max": "250"
+          },
+          "show": {
+            "label": "Shipping",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Orders to ship",
+                "value": "row.more ? string(row.count) + '+' : string(row.count)"
+              },
+              {
+                "label": "Oldest placed",
+                "value": "size(row.orders) > 0 ? row.orders[0].placed : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "orders",
+          "title": "Find the orders waiting to ship",
+          "action": "orders_to_ship",
+          "input": {
+            "max": "10"
+          },
+          "show": {
+            "label": "Orders waiting to ship",
+            "rows": "out.orders",
+            "columns": [
+              {
+                "label": "Order",
+                "value": "row.number"
+              },
+              {
+                "label": "Placed",
+                "value": "row.placed"
+              },
+              {
+                "label": "Ship to",
+                "value": "row.shipping_name"
+              }
+            ]
+          }
+        },
+        {
+          "key": "low",
+          "title": "Find what is running low",
+          "action": "low_stock",
+          "input": {},
+          "show": {
+            "label": "Running low or sold out",
+            "rows": "out.variants",
+            "columns": [
+              {
+                "label": "Product",
+                "value": "row.product"
+              },
+              {
+                "label": "Option",
+                "value": "row.variant"
+              },
+              {
+                "label": "In stock",
+                "value": "row.stock"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
@@ -2958,7 +3179,30 @@
       "Paid orders not shipped": "Comenzi plătite neexpediate",
       "Paid orders that haven't shipped in 2 days: {count}": "Comenzi plătite care nu au fost expediate de 2 zile: {count}",
       "Products running low": "Produse pe terminate",
-      "Products that are sold out or running low: {count}": "Produse epuizate sau pe terminate: {count}"
+      "Products that are sold out or running low: {count}": "Produse epuizate sau pe terminate: {count}",
+      "As Shopify names it, such as UPS or DHL Express.": "Așa cum îl numește Shopify, de exemplu UPS sau DHL Express.",
+      "Carrier": "Curier",
+      "Count the orders waiting to ship": "Numără comenzile care așteaptă expedierea",
+      "Email the customer": "Trimite un email clientului",
+      "Find the orders waiting to ship": "Găsește comenzile care așteaptă expedierea",
+      "Find what is running low": "Găsește ce e pe terminate",
+      "Mark it as shipped": "Marchează comanda ca expediată",
+      "Oldest placed": "Cea mai veche plasată",
+      "Option": "Variantă",
+      "Orders to ship": "Comenzi de expediat",
+      "Orders waiting to ship": "Comenzi care așteaptă expedierea",
+      "Placed": "Plasată",
+      "Product": "Produs",
+      "Running low or sold out": "Pe terminate sau epuizate",
+      "SKU": "SKU",
+      "Ship to": "Destinatar",
+      "Shop": "Magazin",
+      "Tracking number": "Număr de urmărire",
+      "Where": "Unde",
+      "Which order": "Ce comandă",
+      "List the paid orders that still need to ship, oldest first, with where each one goes.": "Listează comenzile plătite care încă trebuie expediate, cele mai vechi primele, cu destinația fiecăreia.",
+      "List the products with 5 or fewer left in stock, fewest first.": "Listează produsele cu cel mult 5 bucăți în stoc, cele cu cele mai puține primele.",
+      "Mark an order as shipped with its carrier and tracking number. Shopify can email the customer.": "Marchează o comandă ca expediată, cu curierul și numărul de urmărire. Shopify poate trimite un email clientului."
     }
   },
   "watches": [
