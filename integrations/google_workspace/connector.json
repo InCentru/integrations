@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 8,
+  "language": 9,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -1538,7 +1538,11 @@
               "message": {"type": "string"},
               "start": {"type": "string"},
               "end": {"type": "string"},
-              "only_domain": {"type": "boolean"}
+              "only_domain": {"type": "boolean"},
+              "settings": {
+                "type": "object",
+                "description": "the reply exactly as Gmail keeps it, to give restore_out_of_office to put it back"
+              }
             }
           }
         }
@@ -1558,7 +1562,8 @@
         "message": "text",
         "start": "organisational",
         "end": "organisational",
-        "only_domain": "organisational"
+        "only_domain": "organisational",
+        "settings": "text"
       },
       "require": ["user"],
       "checks": [
@@ -1581,7 +1586,7 @@
         {"name": "delegates", "method": "GET", "path": "'/users/me/settings/delegates'"},
         {"name": "vacation", "method": "GET", "path": "'/users/me/settings/vacation'"}
       ],
-      "output": "cel.bind(vac, obj(r.vacation.body), {'user': input.user, 'forwarding': {'enabled': get(r.fwd.body, 'enabled', false) == true, 'to': text(get(r.fwd.body, 'emailAddress')), 'keep': text(get(r.fwd.body, 'disposition'))}, 'forwarding_addresses': objects(get(r.addrs.body, 'forwardingAddresses', [])).map(a, {'email': text(get(a, 'forwardingEmail')), 'status': text(get(a, 'verificationStatus'))}), 'delegates': objects(get(r.delegates.body, 'delegates', [])).map(d, {'email': text(get(d, 'delegateEmail')), 'status': text(get(d, 'verificationStatus'))}), 'out_of_office': {'enabled': get(vac, 'enableAutoReply', false) == true, 'subject': text(get(vac, 'responseSubject')), 'message': text(first([get(vac, 'responseBodyPlainText'), htmlText(text(get(vac, 'responseBodyHtml')))])), 'start': truthy(get(vac, 'startTime')) ? string(timestamp(int(text(vac.startTime)) / 1000)) : '', 'end': truthy(get(vac, 'endTime')) ? string(timestamp(int(text(vac.endTime)) / 1000)) : '', 'only_domain': get(vac, 'restrictToDomain', false) == true}})"
+      "output": "cel.bind(vac, obj(r.vacation.body), {'user': input.user, 'forwarding': {'enabled': get(r.fwd.body, 'enabled', false) == true, 'to': text(get(r.fwd.body, 'emailAddress')), 'keep': text(get(r.fwd.body, 'disposition'))}, 'forwarding_addresses': objects(get(r.addrs.body, 'forwardingAddresses', [])).map(a, {'email': text(get(a, 'forwardingEmail')), 'status': text(get(a, 'verificationStatus'))}), 'delegates': objects(get(r.delegates.body, 'delegates', [])).map(d, {'email': text(get(d, 'delegateEmail')), 'status': text(get(d, 'verificationStatus'))}), 'out_of_office': {'enabled': get(vac, 'enableAutoReply', false) == true, 'subject': text(get(vac, 'responseSubject')), 'message': text(first([get(vac, 'responseBodyPlainText'), htmlText(text(get(vac, 'responseBodyHtml')))])), 'start': truthy(get(vac, 'startTime')) ? string(timestamp(int(text(vac.startTime)) / 1000)) : '', 'end': truthy(get(vac, 'endTime')) ? string(timestamp(int(text(vac.endTime)) / 1000)) : '', 'only_domain': get(vac, 'restrictToDomain', false) == true, 'settings': vac}})"
     },
     "turn_off_forwarding": {
       "title": "Turn off a person's mail forwarding",
@@ -1742,6 +1747,10 @@
         {
           "if": "(truthy(input.start) && !matches(text(input.start), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (truthy(input.end) && !matches(text(input.end), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
           "error": "'start and end must be days such as 2026-12-22'"
+        },
+        {
+          "if": "truthy(input.start) && truthy(input.end) && text(input.end) < text(input.start)",
+          "error": "'The last day is before the first day.'"
         }
       ],
       "vars": [
@@ -1766,7 +1775,49 @@
         "target": "text(input.user)",
         "rows": "[{'field': 'Out-of-office reply', 'before': get(before, 'out_of_office.enabled', false) == true ? 'on' : 'off', 'after': input.on == true ? 'on' : 'off'}] + (input.on == true ? [{'field': 'Message', 'before': text(get(before, 'out_of_office.message')), 'after': text(input.message)}] : [])"
       },
-      "undo_note": "Set the reply again as it was, or turn it off, to undo it."
+      "undo": {
+        "action": "restore_out_of_office",
+        "input": {"user": "input.user", "settings": "before.out_of_office.settings"}
+      }
+    },
+    "restore_out_of_office": {
+      "title": "Put back a person's out-of-office reply",
+      "description": "Puts a person's Gmail out-of-office reply back exactly as get_mail_settings gave it before: its text, days, who gets it and whether it was on.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the person's email address"},
+          "settings": {"type": "object", "description": "out_of_office.settings as get_mail_settings gave it"}
+        },
+        "required": ["user"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "string"}}},
+      "classes": {"user": "personal"},
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {"if": "!present(input.settings)", "error": "'Give settings, as get_mail_settings gave them.'"}
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [{"method": "PUT", "path": "'/users/me/settings/vacation'", "json": "input.settings"}],
+      "output": "{'user': input.user}",
+      "preview": {
+        "read": "get_mail_settings",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "[{'field': 'Out-of-office reply', 'before': (get(before, 'out_of_office.enabled', false) == true ? 'on' : 'off'), 'after': (get(input.settings, 'enableAutoReply', false) == true ? 'on' : 'off')}, {'field': 'Message', 'before': text(get(before, 'out_of_office.message')), 'after': text(first([get(input.settings, 'responseBodyPlainText'), htmlText(text(get(input.settings, 'responseBodyHtml')))]))}]"
+      },
+      "undo": false
     },
     "list_rooms": {
       "title": "List rooms and other bookable resources",
@@ -2382,6 +2433,42 @@
       "request": "In {system}, list the users who have never signed in or haven't signed in for 90 days. Don't change anything yet.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the accounts that have not signed in since a day you pick, with those that never have.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Not signed in since",
+          "help": "Accounts that have not signed in since the start of this day are listed. Suspended accounts are left out.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the accounts nobody uses",
+          "action": "list_users",
+          "input": {"max_results": "500"},
+          "show": {
+            "label": "Accounts not used since then (of the first 500, by email address)",
+            "rows": "out.rows.filter(u, !u.suspended && text(u.lastLoginTime) < input.since)",
+            "columns": [
+              {"label": "Name", "value": "row.fullName"},
+              {"label": "Email address", "value": "row.primaryEmail"},
+              {"label": "Never signed in", "value": "text(row.lastLoginTime).startsWith('1970')"},
+              {
+                "label": "Last sign-in",
+                "value": "text(row.lastLoginTime).startsWith('1970') ? '' : text(row.lastLoginTime).substring(0, 10)"
+              },
+              {
+                "label": "Created",
+                "value": "present(row.creationTime) ? text(row.creationTime).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2431,6 +2518,45 @@
         "suspend_user",
         "list_groups",
         "group_remove_member"
+      ],
+      "description": "Suspend the account of someone who left and remove them from their groups. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who is leaving", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Look at their account",
+          "action": "get_user",
+          "when": "input.person.found",
+          "input": {"user_key": "input.person.id"},
+          "show": {
+            "label": "Their account",
+            "rows": "[out.user]",
+            "columns": [
+              {"label": "Name", "value": "get(row, 'name.fullName', '')"},
+              {"label": "Email address", "value": "get(row, 'primaryEmail', '')"},
+              {"label": "Suspended", "value": "get(row, 'suspended', false)"},
+              {"label": "Organisational unit", "value": "get(row, 'orgUnitPath', '')"}
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend their account",
+          "action": "suspend_user",
+          "when": "input.person.found && !(steps.account.ok && get(steps.account.out.user, 'suspended', false) == true)",
+          "input": {"user_key": "input.person.id"},
+          "after_failure": true
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from their groups",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {"group_key": "item", "member_key": "input.person.email"}
+        }
       ]
     },
     {
@@ -2440,6 +2566,55 @@
       "actions": [
         "list_org_units",
         "list_users"
+      ],
+      "description": "List the people in an organisational unit, with their email address and when they last signed in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "unit",
+          "label": "Department (organisational unit)",
+          "help": "Its path, such as /Sales or /Sales/Field. A / alone means the whole organisation.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "units",
+          "title": "Find the unit",
+          "action": "list_org_units",
+          "input": {"type": "'all'"},
+          "expect": "(input.unit.trim().startsWith('/') ? input.unit.trim() : '/' + input.unit.trim()) == '/' || out.rows.exists(o, o.orgUnitPath == (input.unit.trim().startsWith('/') ? input.unit.trim() : '/' + input.unit.trim()))",
+          "show": {
+            "label": "Organisational units",
+            "rows": "out.rows",
+            "columns": [{"label": "Path", "value": "row.orgUnitPath"}, {"label": "Name", "value": "row.name"}]
+          }
+        },
+        {
+          "key": "people",
+          "title": "List the people in it",
+          "action": "list_users",
+          "when": "steps.units.ok",
+          "input": {
+            "org_unit_path": "(input.unit.trim().startsWith('/') ? input.unit.trim() : '/' + input.unit.trim())",
+            "max_results": "500"
+          },
+          "show": {
+            "label": "People in this unit and the units below it (at most 500)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Name", "value": "row.fullName"},
+              {"label": "Email address", "value": "row.primaryEmail"},
+              {"label": "Unit", "value": "row.orgUnitPath"},
+              {"label": "Suspended", "value": "row.suspended"},
+              {
+                "label": "Last sign-in",
+                "value": "text(row.lastLoginTime).startsWith('1970') ? '' : present(row.lastLoginTime) ? text(row.lastLoginTime).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2577,6 +2752,67 @@
       "actions": [
         "get_mail_settings",
         "set_out_of_office"
+      ],
+      "description": "Turn on someone's out-of-office reply, for the days you pick. It can be undone.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Whose mailbox", "type": "person", "required": true},
+        {"key": "first_day", "label": "First day", "help": "Leave it empty to start now.", "type": "date"},
+        {
+          "key": "last_day",
+          "label": "Last day",
+          "help": "Leave it empty to keep it on until it is turned off.",
+          "type": "date"
+        },
+        {"key": "subject", "label": "Subject", "type": "text", "default": "Out of office"},
+        {
+          "key": "message",
+          "label": "Message",
+          "help": "Such as: Ann is away until 4 January. Please write to team@example.org.",
+          "type": "long_text",
+          "required": true
+        },
+        {
+          "key": "only_domain",
+          "label": "Answer only people in the organisation",
+          "type": "yes_no",
+          "default": false
+        }
+      ],
+      "steps": [
+        {
+          "key": "current",
+          "title": "Look at the reply they have now",
+          "action": "get_mail_settings",
+          "when": "input.person.found",
+          "input": {"user": "input.person.email"},
+          "show": {
+            "label": "The reply now",
+            "rows": "[out.out_of_office]",
+            "columns": [
+              {"label": "Turned on", "value": "row.enabled"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Message", "value": "row.message"},
+              {"label": "From", "value": "present(row.start) ? text(row.start).substring(0, 10) : ''"},
+              {"label": "Until", "value": "present(row.end) ? text(row.end).substring(0, 10) : ''"}
+            ]
+          }
+        },
+        {
+          "key": "reply",
+          "title": "Turn on the out-of-office reply",
+          "action": "set_out_of_office",
+          "when": "input.person.found && steps.current.ok",
+          "input": {
+            "user": "input.person.email",
+            "on": "true",
+            "subject": "input.subject",
+            "message": "input.message",
+            "start": "input.first_day",
+            "end": "input.last_day",
+            "only_domain": "input.only_domain"
+          }
+        }
       ]
     },
     {
@@ -2950,7 +3186,6 @@
       "Room": "Sală",
       "Seats": "Locuri",
       "Set someone's out-of-office reply": "Setează răspunsul automat de absență al cuiva",
-      "Set the reply again as it was, or turn it off, to undo it.": "Setează răspunsul din nou cum era, sau oprește-l, ca să anulezi.",
       "Show a group's settings": "Arată setările unui grup",
       "Show a person's mail forwarding, delegates and out-of-office": "Arată redirecționarea e-mailului, delegații și răspunsul de absență ale unei persoane",
       "Show a room": "Arată o sală",
@@ -3047,7 +3282,46 @@
       "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
       "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
       "Storage nearly full": "Spațiu de stocare aproape plin",
-      "People in {system} who have used over 90% of their storage: {count}": "Persoane din {system} care au folosit peste 90% din spațiul de stocare: {count}"
+      "People in {system} who have used over 90% of their storage: {count}": "Persoane din {system} care au folosit peste 90% din spațiul de stocare: {count}",
+      "List the accounts that have not signed in since a day you pick, with those that never have.": "Listează conturile care nu s-au autentificat dintr-o zi aleasă de tine, inclusiv cele care nu s-au autentificat niciodată.",
+      "Not signed in since": "Fără autentificare din",
+      "Accounts that have not signed in since the start of this day are listed. Suspended accounts are left out.": "Sunt listate conturile fără nicio autentificare de la începutul acestei zile. Conturile suspendate nu apar.",
+      "Find the accounts nobody uses": "Găsește conturile nefolosite",
+      "Accounts not used since then (of the first 500, by email address)": "Conturi nefolosite de atunci (dintre primele 500, după adresa de e-mail)",
+      "Email address": "Adresa de e-mail",
+      "Never signed in": "Nu s-a autentificat niciodată",
+      "Last sign-in": "Ultima autentificare",
+      "Created": "Creat",
+      "Suspend the account of someone who left and remove them from their groups. It can be undone.": "Suspendă contul cuiva care a plecat și îl scoate din grupuri. Se poate anula.",
+      "Who is leaving": "Cine pleacă",
+      "Look at their account": "Vezi contul persoanei",
+      "Their account": "Contul persoanei",
+      "Suspended": "Suspendat",
+      "List the people in an organisational unit, with their email address and when they last signed in.": "Listează persoanele dintr-o unitate organizatorică, cu adresa de e-mail și ultima autentificare.",
+      "Department (organisational unit)": "Departament (unitate organizatorică)",
+      "Its path, such as /Sales or /Sales/Field. A / alone means the whole organisation.": "Calea ei, de exemplu /Sales sau /Sales/Field. Doar / înseamnă toată organizația.",
+      "Find the unit": "Găsește unitatea",
+      "Organisational units": "Unități organizatorice",
+      "Path": "Cale",
+      "List the people in it": "Listează persoanele din ea",
+      "People in this unit and the units below it (at most 500)": "Persoane din această unitate și din cele de sub ea (cel mult 500)",
+      "Unit": "Unitate",
+      "Turn on someone's out-of-office reply, for the days you pick. It can be undone.": "Activează răspunsul automat de absență al cuiva, pentru zilele alese de tine. Se poate anula.",
+      "Whose mailbox": "A cui e căsuța de e-mail",
+      "First day": "Prima zi",
+      "Leave it empty to start now.": "Lasă gol ca să înceapă acum.",
+      "Last day": "Ultima zi",
+      "Leave it empty to keep it on until it is turned off.": "Lasă gol ca să rămână activ până este oprit.",
+      "Subject": "Subiect",
+      "Such as: Ann is away until 4 January. Please write to team@example.org.": "De exemplu: Ann lipsește până pe 4 ianuarie. Scrieți la team@example.org.",
+      "Answer only people in the organisation": "Răspunde doar persoanelor din organizație",
+      "Look at the reply they have now": "Vezi răspunsul de acum",
+      "The reply now": "Răspunsul de acum",
+      "Turned on": "Pornită",
+      "From": "De la",
+      "Until": "Până la",
+      "Turn on the out-of-office reply": "Activează răspunsul automat de absență",
+      "Put back a person's out-of-office reply": "Pune la loc răspunsul automat de absență"
     }
   },
   "index": {

@@ -28,7 +28,7 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.15.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -85,6 +85,7 @@ Key `google_workspace`, declarative module, version 1.14.0, published by incentr
 | `remove_file_share` (Stop sharing a file with someone) | changes | Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. Get the permission_id from list_file_shares. Opens the file as owner. |
 | `remove_mail_delegate` (Take away someone's access to a person's mailbox) | changes | Removes a delegate from a person's Gmail mailbox. |
 | `remove_shared_drive_member` (Remove someone from a shared drive) | changes | Removes a person or group from a shared drive. They lose access to its files unless they are shared with them another way. |
+| `restore_out_of_office` (Put back a person's out-of-office reply) | changes | Puts a person's Gmail out-of-office reply back exactly as get_mail_settings gave it before: its text, days, who gets it and whether it was on. |
 | `set_out_of_office` (Turn a person's out-of-office reply on or off) | changes | Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
 | `storage_per_person` (Show how much storage each person uses) | reads | Shows, for each person (or one person), the storage used in all, in Drive and in Gmail, in MB, on a given day. Google fills in a day's figures two to three days later; an empty result with a warning means the day is not ready yet, so try an earlier day. Needs the admin.reports.usage.readonly scope delegated. |
@@ -101,7 +102,7 @@ Key `google_workspace`, declarative module, version 1.14.0, published by incentr
 - credential: `next_page_token`
 - personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
 - identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
-- text: `description`, `file_name`, `message`, `out_of_office`, `subject`, `title`, `warnings`
+- text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
 - organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
