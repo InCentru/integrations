@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Every task now runs without an AI tool: see how the website is doing, the most visited pages, where visitors come from, the visits week by week and who is on the site now.
+
 ## 1.2.0
 
 - A Website section for the report: visitors, visits, page views, bounce rate and visit time for the report's period, and its most visited pages.
