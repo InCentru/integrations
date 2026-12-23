@@ -4,7 +4,7 @@
   "language": 9,
   "key": "okta",
   "name": "Okta",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -1102,6 +1102,32 @@
       "request": "In {system}, list the users whose account was never activated or is still waiting for them to set it up. Don't change anything yet.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the accounts that were never activated or still wait for their owner to set them up.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the accounts not activated",
+          "action": "list_users",
+          "input": {"limit": "1000", "filter": "'status eq \"STAGED\" or status eq \"PROVISIONED\"'"},
+          "show": {
+            "label": "Not activated (at most 1000)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Name", "value": "joinPresent([row.firstName, row.lastName], ' ')"},
+              {"label": "Sign-in name", "value": "row.login"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              },
+              {
+                "label": "Account made",
+                "value": "text(row.created) == '' ? '' : text(row.created).substring(0, 10)"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1173,13 +1199,82 @@
     },
     {
       "key": "offboard",
-      "title": "Deactivate someone who left",
+      "title": "Turn off the account of someone who left",
       "request": "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.",
       "actions": [
         "list_users",
         "list_groups",
         "group_remove_member",
         "deactivate_user"
+      ],
+      "description": "Suspend the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "[out.user]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'profile.firstName'), get(row, 'profile.lastName')], ' ')"
+              },
+              {"label": "Sign-in name", "value": "get(row, 'profile.login', '')"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              },
+              {
+                "label": "Last signed in (UTC)",
+                "value": "text(get(row, 'lastLogin', '')) == '' ? 'never' : text(row.lastLogin).substring(0, 10)"
+              }
+            ]
+          }
+        },
+        {
+          "key": "memberships",
+          "title": "Look at their groups",
+          "action": "list_groups",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"limit": "200"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.rows.filter(g, g.id in input.person.groups)",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "Members can be removed here", "value": "row.type == 'OKTA_GROUP' ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend the account",
+          "action": "suspend_user",
+          "when": "steps.account.ok && steps.account.ran && !(steps.account.out.user.status in ['SUSPENDED', 'DEPROVISIONED'])",
+          "input": {"user_id": "input.person.id"}
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"user_id": "input.person.id"}
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran && steps.memberships.ran",
+          "each": "input.person.groups.filter(g, !steps.memberships.out.rows.exists(x, x.id == g && x.type != 'OKTA_GROUP'))",
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1189,6 +1284,43 @@
       "actions": [
         "list_users",
         "sign_out_everywhere"
+      ],
+      "description": "Sign someone out everywhere and forget their remembered devices, for example after a lost laptop. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "[out.user]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'profile.firstName'), get(row, 'profile.lastName')], ' ')"
+              },
+              {"label": "Sign-in name", "value": "get(row, 'profile.login', '')"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              },
+              {
+                "label": "Last signed in (UTC)",
+                "value": "text(get(row, 'lastLogin', '')) == '' ? 'never' : text(row.lastLogin).substring(0, 10)"
+              }
+            ]
+          }
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1199,6 +1331,30 @@
         "list_apps",
         "app_users",
         "remove_from_app"
+      ],
+      "description": "List who can use an app, and whether each has it directly or through a group.",
+      "family": "people",
+      "inputs": [{"key": "app", "label": "App", "type": "other", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List who can use the app",
+          "action": "app_users",
+          "input": {"app_id": "input.app.id"},
+          "show": {
+            "label": "People with access (at most 500)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Sign-in name", "value": "row.login"},
+              {"label": "How", "value": "row.how"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1315,6 +1471,21 @@
       "recipe": "someone_leaving",
       "steps": [
         {
+          "key": "memberships",
+          "title": "Look at their groups",
+          "action": "list_groups",
+          "when": "input.person.found",
+          "input": {"limit": "200"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.rows.filter(g, g.id in input.person.groups)",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "Members can be removed here", "value": "row.type == 'OKTA_GROUP' ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
           "key": "suspend",
           "title": "Suspend the account",
           "action": "suspend_user",
@@ -1339,7 +1510,7 @@
           "action": "group_remove_member",
           "optional": true,
           "when": "input.person.found",
-          "each": "input.person.groups",
+          "each": "input.person.groups.filter(g, !steps.memberships.out.rows.exists(x, x.id == g && x.type != 'OKTA_GROUP'))",
           "input": {
             "group_id": "item",
             "user_id": "input.person.id"
@@ -1384,7 +1555,6 @@
       "In {system}, give jordan@example.org a new temporary password and tell me what it is.": "În {system}, dă-i lui jordan@example.org o parolă temporară nouă și spune-mi care este.",
       "Let a suspended person back in": "Lasă din nou înăuntru o persoană suspendată",
       "In {system}, unsuspend jordan@example.org so they can sign in again.": "În {system}, anulează suspendarea lui jordan@example.org ca să se poată conecta din nou.",
-      "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
       "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.": "În {system}, dezactivează-l pe sam@example.org, care a plecat, și scoate-l din grupurile lui.",
       "Sign someone out after a lost laptop": "Deconectează pe cineva după un laptop pierdut",
       "In {system}, jordan@example.org lost their laptop: sign them out everywhere.": "În {system}, jordan@example.org și-a pierdut laptopul: deconectează-l peste tot.",
@@ -1474,7 +1644,28 @@
       "Apps": "Aplicații",
       "Sign-on mode": "Mod de autentificare",
       "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
-      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}"
+      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
+      "List the accounts that were never activated or still wait for their owner to set them up.": "Listează conturile care nu au fost activate niciodată sau pe care proprietarii nu le-au configurat încă.",
+      "List the accounts not activated": "Listează conturile neactivate",
+      "Not activated (at most 1000)": "Neactivate (cel mult 1000)",
+      "Sign-in name": "Numele de autentificare",
+      "Account made": "Cont creat la",
+      "Turn off the account of someone who left": "Oprește contul cuiva care a plecat",
+      "Suspend the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.": "Suspendă contul cuiva care a plecat, îl deconectează și îl scoate din grupuri. Deconectarea nu se poate anula.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "Account": "Cont",
+      "Last signed in (UTC)": "Ultima conectare (UTC)",
+      "Look at their groups": "Vezi grupurile persoanei",
+      "Their groups": "Grupurile persoanei",
+      "Members can be removed here": "Membrii pot fi scoși de aici",
+      "Sign someone out everywhere and forget their remembered devices, for example after a lost laptop. It cannot be undone.": "Deconectează o persoană peste tot și uită dispozitivele memorate, de exemplu după un laptop pierdut. Nu se poate anula.",
+      "Who": "Cine",
+      "List who can use an app, and whether each has it directly or through a group.": "Listează cine poate folosi o aplicație și dacă are acces direct sau printr-un grup.",
+      "App": "Aplicație",
+      "List who can use the app": "Listează cine poate folosi aplicația",
+      "People with access (at most 500)": "Persoane cu acces (cel mult 500)",
+      "How": "Cum"
     }
   },
   "index": {

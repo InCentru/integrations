@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Every task now runs without an AI tool: find accounts never activated, turn off someone who left, sign someone out after a lost laptop and check who can use an app.
+- Turning off someone who left suspends the account, which can be undone.
+- "Someone is leaving" no longer tries to remove people from "Everyone" or from groups that come from an app, which Okta refuses.
+
 ## 1.11.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
