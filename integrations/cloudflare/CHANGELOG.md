@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Point a name at a server as a task with steps: pick the domain, the record type, the name and where it points, see the records the domain already has with that name, then add the record.
+- The tasks that list a domain's records, the records that are not proxied, the certificates and the domains now run as steps and show their lists.
+- A Domains section for the report: how many domains there are and which are not active, and the certificates that expire within 30 days of the end of the report's period.
+
 ## 1.2.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
