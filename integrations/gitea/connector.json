@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 8,
+  "language": 9,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
@@ -227,7 +227,13 @@
           "json": "{'prohibit_login': true}"
         }
       ],
-      "output": "{'username': input.username, 'suspended': true}"
+      "output": "{'username': input.username, 'suspended': true}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'username': input.username}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Sign-in', 'before': before == null || before.found != true ? '' : (before.suspended == true ? 'blocked' : 'allowed'), 'after': 'blocked'}]"
+      }
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
@@ -247,7 +253,13 @@
           "json": "{'prohibit_login': false}"
         }
       ],
-      "output": "{'username': input.username, 'suspended': false}"
+      "output": "{'username': input.username, 'suspended': false}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'username': input.username}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Sign-in', 'before': before == null || before.found != true ? '' : (before.suspended == true ? 'blocked' : 'allowed'), 'after': 'allowed'}]"
+      }
     },
     "delete_user": {
       "title": "Delete a user",
@@ -646,7 +658,13 @@
           "path": "'/teams/' + seg(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id) + '/members/' + seg(input.username)"
         }
       ],
-      "output": "{'team': input.team, 'username': input.username, 'added': true}"
+      "output": "{'team': input.team, 'username': input.username, 'added': true}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'username': input.username}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Team', 'before': '', 'after': input.team}]"
+      }
     },
     "remove_from_team": {
       "title": "Remove a user from a team",
@@ -694,7 +712,13 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'team': input.team, 'username': input.username, 'removed': true}"
+      "output": "{'team': input.team, 'username': input.username, 'removed': true}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'username': input.username}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Team', 'before': input.team, 'after': ''}]"
+      }
     },
     "create_issue": {
       "title": "Create an issue",
@@ -1621,6 +1645,40 @@
       "actions": [
         "list_teams",
         "list_org_members"
+      ],
+      "description": "List the teams of your organisation and who is in each one.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "teams",
+          "title": "List the teams",
+          "action": "list_teams",
+          "input": {"limit": "50"},
+          "show": {
+            "label": "Teams (at most 50)",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Permission", "value": "row.permission"}
+            ]
+          }
+        },
+        {
+          "key": "members",
+          "title": "List who is in each team",
+          "action": "list_team_members",
+          "when": "steps.teams.ok",
+          "each": "steps.teams.out.teams",
+          "input": {"team_id": "int(item.id)", "limit": "50"},
+          "show": {
+            "label": "Members (at most 50 a team)",
+            "rows": "out.members",
+            "columns": [
+              {"label": "Team", "value": "item.name"},
+              {"label": "Username", "value": "row.username"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1675,6 +1733,64 @@
       "actions": [
         "find_user",
         "suspend_user"
+      ],
+      "description": "Block the sign-in of someone who left and take them out of their teams. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "find_user",
+          "input": {"username": "input.person.login"},
+          "expect": "out.found",
+          "show": {
+            "label": "Account",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Name", "value": "text(get(row, 'full_name', ''))"},
+              {"label": "Username", "value": "text(get(row, 'username', ''))"},
+              {
+                "label": "Sign-in",
+                "value": "row.found != true ? 'no account' : (row.suspended == true ? 'blocked' : 'allowed')"
+              },
+              {"label": "Site administrator", "value": "get(row, 'is_admin', false) == true ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"limit": "50", "empty_without_organisation": "true"},
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, text(t.id) in input.person.groups)",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Permission", "value": "row.permission"}
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Block their sign-in",
+          "action": "suspend_user",
+          "when": "steps.account.ok && steps.account.ran && !(steps.account.out.suspended == true)",
+          "input": {"username": "input.person.login"},
+          "undo": {"action": "unsuspend_user", "input": {"username": "input.username"}}
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each team",
+          "action": "remove_from_team",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran && steps.teams.ok",
+          "each": "steps.teams.out.teams.filter(t, text(t.id) in input.person.groups)",
+          "input": {"team": "item.name", "username": "input.person.login"},
+          "undo": {"action": "add_to_team", "input": {"team": "input.team", "username": "input.username"}}
+        }
       ]
     },
     {
@@ -1683,6 +1799,27 @@
       "request": "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.",
       "actions": [
         "list_pull_requests"
+      ],
+      "description": "List the open pull requests with no change since a date you choose, with their repository and author.",
+      "inputs": [{"key": "since", "label": "No change since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the pull requests",
+          "action": "list_pull_requests",
+          "input": {"not_updated_since": "input.since"},
+          "show": {
+            "label": "Open pull requests with no change since then (at most 50)",
+            "rows": "out.pull_requests",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Number", "value": "'#' + text(row.number)"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Author", "value": "row.author"},
+              {"label": "Last change", "value": "text(row.updated).substring(0, 10)"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1691,6 +1828,27 @@
       "request": "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.",
       "actions": [
         "failing_workflow_runs"
+      ],
+      "description": "List the workflow runs that failed, with their repository, workflow and branch.",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the failed runs",
+          "action": "failing_workflow_runs",
+          "input": {"since": "input.since"},
+          "show": {
+            "label": "Failed runs, newest first (at most 50)",
+            "rows": "out.runs",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Workflow", "value": "row.workflow"},
+              {"label": "Run", "value": "row.title"},
+              {"label": "Branch", "value": "row.branch"},
+              {"label": "Started (UTC)", "value": "text(row.started).substring(0, 16).replace('T', ' ')"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -2088,7 +2246,36 @@
       "Failing workflow runs": "Rulări de workflow eșuate",
       "Workflow runs in {system} that failed since yesterday: {count}": "Rulări de workflow din {system} care au eșuat de ieri încoace: {count}",
       "Pull requests untouched for a month": "Pull request-uri neatinse de o lună",
-      "Pull requests in {system} that haven't changed for a month: {count}": "Pull request-uri din {system} care nu s-au schimbat de o lună: {count}"
+      "Pull requests in {system} that haven't changed for a month: {count}": "Pull request-uri din {system} care nu s-au schimbat de o lună: {count}",
+      "List the teams of your organisation and who is in each one.": "Listează echipele organizației și cine face parte din fiecare.",
+      "List the teams": "Listează echipele",
+      "Teams (at most 50)": "Echipe (cel mult 50)",
+      "List who is in each team": "Listează membrii fiecărei echipe",
+      "Members (at most 50 a team)": "Membri (cel mult 50 pe echipă)",
+      "Block the sign-in of someone who left and take them out of their teams. It can be undone.": "Blochează conectarea cuiva care a plecat și îl scoate din echipe. Se poate anula.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "Account": "Cont",
+      "Name": "Nume",
+      "Sign-in": "Autentificare",
+      "Site administrator": "Administrator al serverului",
+      "List the open pull requests with no change since a date you choose, with their repository and author.": "Listează pull request-urile deschise, neschimbate de la o dată aleasă, cu depozitul și autorul.",
+      "No change since": "Neschimbate din",
+      "List the pull requests": "Listează pull request-urile",
+      "Open pull requests with no change since then (at most 50)": "Pull request-uri deschise, neschimbate de atunci (cel mult 50)",
+      "Number": "Număr",
+      "Title": "Titlu",
+      "Last change": "Ultima modificare",
+      "List the workflow runs that failed, with their repository, workflow and branch.": "Listează rulările de workflow eșuate, cu depozitul, workflow-ul și ramura.",
+      "Since": "Începând cu",
+      "List the failed runs": "Listează rulările eșuate",
+      "Failed runs, newest first (at most 50)": "Rulări eșuate, cele mai noi primele (cel mult 50)",
+      "Workflow": "Workflow",
+      "Run": "Rulare",
+      "Branch": "Ramură",
+      "Started (UTC)": "Început (UTC)",
+      "blocked": "blocată",
+      "allowed": "permisă"
     }
   },
   "watches": [
