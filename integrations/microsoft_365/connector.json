@@ -4,7 +4,7 @@
   "language": 7,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -1535,6 +1535,36 @@
       "actions": [
         "find_forwarding",
         "list_forwarding_rules"
+      ],
+      "description": "List the inbox rules that forward or redirect mail to addresses outside your organisation.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "domains",
+          "label": "Your other email domains",
+          "help": "Optional, such as example.net. Mail to the person's own domain already counts as inside.",
+          "type": "list"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look through the inbox rules",
+          "action": "find_forwarding",
+          "input": {"internal_domains": "input.domains", "max_people": "1000"},
+          "show": {
+            "label": "Rules that send mail outside (at most 1000 people are checked)",
+            "rows": "out.forwarding",
+            "columns": [
+              {"label": "Person", "value": "row.name"},
+              {"label": "Email address", "value": "row.user"},
+              {"label": "Rule", "value": "row.rule_name"},
+              {"label": "What it does", "value": "row.kind"},
+              {"label": "To", "value": "row.address"},
+              {"label": "Turned on", "value": "row.enabled"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1545,6 +1575,83 @@
         "list_teams",
         "list_team_members",
         "add_team_owner"
+      ],
+      "description": "List the teams that have no owner, with their members, so you can pick one for each.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "teams",
+          "title": "Find the teams without an owner",
+          "action": "list_teams",
+          "input": {"only_without_owner": "true", "max_items": "1000"},
+          "show": {
+            "label": "Teams without an owner (of at most 1000 teams)",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.team_name"},
+              {"label": "Visibility", "value": "row.visibility"},
+              {"label": "Created", "value": "present(row.created) ? text(row.created).substring(0, 10) : ''"}
+            ]
+          }
+        },
+        {
+          "key": "members",
+          "title": "See who is in them",
+          "action": "list_team_members",
+          "when": "steps.teams.ok",
+          "each": "steps.teams.out.teams.slice(0, math.least([size(steps.teams.out.teams), 200]))",
+          "input": {"team_id": "item.team_id"},
+          "show": {
+            "label": "Members (of at most 200 of these teams)",
+            "rows": "out.members",
+            "columns": [
+              {"label": "Team", "value": "item.team_name"},
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email address", "value": "row.email"},
+              {"label": "Role", "value": "row.role"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "give_team_owner",
+      "title": "Give a team an owner",
+      "description": "Make someone an owner of a team. It can be undone; someone who was not in the team stays in it as a member.",
+      "family": "people",
+      "inputs": [
+        {"key": "team", "label": "Team", "type": "group", "required": true},
+        {
+          "key": "email",
+          "label": "Who becomes its owner",
+          "help": "Their sign-in address, such as ann@example.org.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "members",
+          "title": "See who is in the team",
+          "action": "list_team_members",
+          "input": {"team_id": "input.team.id"},
+          "show": {
+            "label": "In the team now",
+            "rows": "out.members",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email address", "value": "row.email"},
+              {"label": "Role", "value": "row.role"}
+            ]
+          }
+        },
+        {
+          "key": "owner",
+          "title": "Make them an owner",
+          "action": "add_team_owner",
+          "when": "steps.members.ok",
+          "input": {"team_id": "input.team.id", "user": "input.email.trim()"}
+        }
       ]
     },
     {
@@ -1756,7 +1863,34 @@
       "Who can open it": "Cine îl poate deschide",
       "Access": "Acces",
       "Ends": "Expiră",
-      "Link": "Link"
+      "Link": "Link",
+      "List the inbox rules that forward or redirect mail to addresses outside your organisation.": "Listează regulile din Inbox care redirecționează e-mailuri către adrese din afara organizației.",
+      "Your other email domains": "Celelalte domenii de e-mail ale voastre",
+      "Optional, such as example.net. Mail to the person's own domain already counts as inside.": "Opțional, de exemplu example.net. Domeniul propriu al persoanei este deja considerat intern.",
+      "Look through the inbox rules": "Caută în regulile din Inbox",
+      "Rules that send mail outside (at most 1000 people are checked)": "Reguli care trimit e-mailuri în afară (sunt verificate cel mult 1000 de persoane)",
+      "Person": "Persoană",
+      "Email address": "Adresa de e-mail",
+      "Rule": "Regulă",
+      "What it does": "Ce face",
+      "To": "Către",
+      "Turned on": "Activat",
+      "List the teams that have no owner, with their members, so you can pick one for each.": "Listează echipele fără proprietar, cu membrii lor, ca să alegi unul pentru fiecare.",
+      "Find the teams without an owner": "Găsește echipele fără proprietar",
+      "Teams without an owner (of at most 1000 teams)": "Echipe fără proprietar (din cel mult 1000 de echipe)",
+      "Team": "Echipă",
+      "Created": "Creat",
+      "See who is in them": "Vezi cine face parte din ele",
+      "Members (of at most 200 of these teams)": "Membri (din cel mult 200 dintre aceste echipe)",
+      "Name": "Nume",
+      "Role": "Rol",
+      "Give a team an owner": "Dă un proprietar unei echipe",
+      "Make someone an owner of a team. It can be undone; someone who was not in the team stays in it as a member.": "Fă pe cineva proprietar al unei echipe. Se poate anula; cine nu era în echipă rămâne în ea ca membru.",
+      "Who becomes its owner": "Cine devine proprietar",
+      "Their sign-in address, such as ann@example.org.": "Adresa de autentificare a persoanei, de exemplu ann@example.org.",
+      "See who is in the team": "Vezi cine face parte din echipă",
+      "In the team now": "Acum în echipă",
+      "Make them an owner": "Fă persoana proprietar"
     }
   },
   "index": {
