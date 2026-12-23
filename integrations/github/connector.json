@@ -4,7 +4,7 @@
   "language": 7,
   "key": "github",
   "name": "GitHub",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
@@ -174,7 +174,13 @@
       "classes": {"username": "identifier", "removed": "organisational"},
       "require": ["username"],
       "requests": [{"method": "DELETE", "path": "'/orgs/' + seg(conn.organisation) + '/members/' + seg(input.username)"}],
-      "output": "{'username': input.username, 'removed': true}"
+      "output": "{'username': input.username, 'removed': true}",
+      "preview": {
+        "read": "list_members",
+        "input": "{'per_page': 100}",
+        "target": "text(input.username)",
+        "rows": "cel.bind(m, (before == null ? [] : objects(get(before, 'members', []))).filter(x, text(get(x, 'login')).lowerAscii() == text(input.username).lowerAscii()), [{'field': 'Member', 'before': size(m) == 0 ? '' : (get(m[0], 'admin') == true ? 'owner' : 'member'), 'after': 'removed'}])"
+      }
     },
     "list_teams": {
       "title": "List teams",
@@ -421,7 +427,13 @@
           "json": "{'role': text(input.role)}"
         }
       ],
-      "output": "{'team_slug': input.team_slug, 'username': input.username, 'state': get(r.add.body, 'state'), 'role': get(r.add.body, 'role')}"
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'state': get(r.add.body, 'state'), 'role': get(r.add.body, 'role')}",
+      "preview": {
+        "read": "list_team_members",
+        "input": "{'team_slug': input.team_slug, 'per_page': 100}",
+        "target": "text(input.username) + ' · ' + text(input.team_slug)",
+        "rows": "cel.bind(m, before == null ? [] : objects(get(before, 'members', [])), [{'field': 'In the team', 'before': before == null ? '' : (m.exists(x, text(get(x, 'login')).lowerAscii() == text(input.username).lowerAscii()) ? 'yes' : (get(before, 'next_page', null) == null ? 'no' : '')), 'after': 'yes'}])"
+      }
     },
     "remove_from_team": {
       "title": "Remove from a team",
@@ -446,7 +458,13 @@
           "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)"
         }
       ],
-      "output": "{'team_slug': input.team_slug, 'username': input.username, 'removed': true}"
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'removed': true}",
+      "preview": {
+        "read": "list_team_members",
+        "input": "{'team_slug': input.team_slug, 'per_page': 100}",
+        "target": "text(input.username) + ' · ' + text(input.team_slug)",
+        "rows": "cel.bind(m, before == null ? [] : objects(get(before, 'members', [])), [{'field': 'In the team', 'before': before == null ? '' : (m.exists(x, text(get(x, 'login')).lowerAscii() == text(input.username).lowerAscii()) ? 'yes' : (get(before, 'next_page', null) == null ? 'no' : '')), 'after': 'no'}])"
+      }
     },
     "create_issue": {
       "title": "Create an issue",
@@ -1432,6 +1450,48 @@
       "actions": [
         "list_members",
         "list_teams"
+      ],
+      "description": "List the organisation's members, its teams and who is in each team.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_members",
+          "input": {"per_page": "100"},
+          "show": {
+            "label": "Members (at most 100)",
+            "rows": "out.members",
+            "columns": [{"label": "Username", "value": "row.login"}, {"label": "Owner", "value": "row.admin"}]
+          }
+        },
+        {
+          "key": "teams",
+          "title": "List the teams",
+          "action": "list_teams",
+          "input": {"per_page": "100"},
+          "show": {
+            "label": "Teams (at most 100)",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Visibility", "value": "row.privacy"}
+            ]
+          }
+        },
+        {
+          "key": "team_members",
+          "title": "See who is in each team",
+          "action": "list_team_members",
+          "when": "steps.teams.ok",
+          "each": "steps.teams.out.teams",
+          "input": {"team_slug": "item.slug", "per_page": "100"},
+          "show": {
+            "label": "Who is in each team (at most 100 a team)",
+            "rows": "out.members",
+            "columns": [{"label": "Team", "value": "item.name"}, {"label": "Username", "value": "row.login"}]
+          }
+        }
       ]
     },
     {
@@ -1505,6 +1565,44 @@
       "actions": [
         "list_members",
         "remove_member"
+      ],
+      "description": "Remove a person from the organisation, with their access to its repositories. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who is leaving", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "input.person.found",
+          "input": {"per_page": "100"},
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, t.slug in input.person.groups)",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Visibility", "value": "row.privacy"}
+            ]
+          }
+        },
+        {
+          "key": "teams_out",
+          "title": "Take them out of each team (no undo)",
+          "action": "remove_from_team",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {"username": "input.person.login"}
+        }
       ]
     },
     {
@@ -1513,6 +1611,39 @@
       "request": "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.",
       "actions": [
         "list_pull_requests"
+      ],
+      "description": "List the open pull requests that have not changed since a day you pick, the longest untouched first.",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Not changed since",
+          "help": "Pull requests with no change since the start of this day are listed.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the forgotten pull requests",
+          "action": "list_pull_requests",
+          "input": {"not_updated_since": "input.since"},
+          "show": {
+            "label": "Forgotten pull requests (at most 100, the longest untouched first)",
+            "rows": "out.pull_requests",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Number", "value": "'#' + text(row.number)"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Author", "value": "row.author"},
+              {"label": "Draft", "value": "row.draft"},
+              {
+                "label": "Last changed",
+                "value": "present(row.updated) ? text(row.updated).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1521,6 +1652,35 @@
       "request": "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.",
       "actions": [
         "failing_workflow_runs"
+      ],
+      "description": "Count the workflow runs that failed since a day, by repository, with the names of the workflows.",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Failed since",
+          "help": "Runs that failed from the start of this day until now are counted.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "runs",
+          "title": "Find the failed runs",
+          "action": "failing_workflow_runs",
+          "input": {"since": "input.since"},
+          "show": {
+            "label": "Failed runs by repository (the newest 20 of each of up to 50)",
+            "rows": "out.runs.map(r, text(r.repository)).distinct().map(n, cel.bind(rs, out.runs.filter(x, text(x.repository) == n), {'repository': n, 'failed': size(rs), 'workflows': rs.map(x, text(x.workflow)).distinct().join(', '), 'latest': rs.map(x, text(x.created).substring(0, 10)).sort()[size(rs) - 1], 'problem': ''})).sortBy(row, -row.failed) + out.failed.map(f, {'repository': f.repository, 'failed': 0, 'workflows': '', 'latest': '', 'problem': f.error})",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Failed runs", "value": "row.failed"},
+              {"label": "Workflows", "value": "row.workflows"},
+              {"label": "Latest", "value": "row.latest"},
+              {"label": "Could not be read", "value": "row.problem"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1529,6 +1689,28 @@
       "request": "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.",
       "actions": [
         "security_alerts"
+      ],
+      "description": "List the organisation's open security alerts, with their repository and severity.",
+      "steps": [
+        {
+          "key": "alerts",
+          "title": "List the open security alerts",
+          "action": "security_alerts",
+          "input": {},
+          "show": {
+            "label": "Open security alerts (at most 300 of each kind)",
+            "rows": "out.alerts.map(a, {'repository': a.repository, 'kind': a.kind, 'severity': a.severity, 'title': a.title, 'package': a.package, 'since': a.created, 'problem': ''}) + out.unavailable.map(u, {'repository': '', 'kind': u.kind, 'severity': '', 'title': '', 'package': '', 'since': '', 'problem': u.reason})",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Kind", "value": "row.kind"},
+              {"label": "Severity", "value": "row.severity"},
+              {"label": "Problem", "value": "row.title"},
+              {"label": "Package", "value": "row.package"},
+              {"label": "Open since", "value": "present(row.since) ? text(row.since).substring(0, 10) : ''"},
+              {"label": "Could not be checked", "value": "row.problem"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1839,7 +2021,51 @@
       "Failing workflow runs": "Rulări de workflow eșuate",
       "Workflow runs in {system} that failed since yesterday: {count}": "Rulări de workflow din {system} care au eșuat de ieri încoace: {count}",
       "Pull requests untouched for a month": "Pull request-uri neatinse de o lună",
-      "Pull requests in {system} that haven't changed for a month: {count}": "Pull request-uri din {system} care nu s-au schimbat de o lună: {count}"
+      "Pull requests in {system} that haven't changed for a month: {count}": "Pull request-uri din {system} care nu s-au schimbat de o lună: {count}",
+      "List the organisation's members, its teams and who is in each team.": "Listează membrii organizației, echipele ei și cine face parte din fiecare echipă.",
+      "List the members": "Listează membrii",
+      "Members (at most 100)": "Membri (cel mult 100)",
+      "Username": "Nume de utilizator",
+      "Owner": "Proprietar",
+      "List the teams": "Listează echipele",
+      "Teams (at most 100)": "Echipe (cel mult 100)",
+      "See who is in each team": "Vezi cine face parte din fiecare echipă",
+      "Who is in each team (at most 100 a team)": "Cine face parte din fiecare echipă (cel mult 100 pe echipă)",
+      "Remove a person from the organisation, with their access to its repositories. It cannot be undone.": "Elimină o persoană din organizație, împreună cu accesul ei la depozite. Nu se poate anula.",
+      "Who is leaving": "Cine pleacă",
+      "List the open pull requests that have not changed since a day you pick, the longest untouched first.": "Listează pull request-urile deschise nemodificate dintr-o zi aleasă de tine, cele mai vechi primele.",
+      "Not changed since": "Nemodificate din",
+      "Pull requests with no change since the start of this day are listed.": "Sunt listate pull request-urile fără nicio modificare de la începutul acestei zile.",
+      "Find the forgotten pull requests": "Găsește pull request-urile uitate",
+      "Forgotten pull requests (at most 100, the longest untouched first)": "Pull request-uri uitate (cel mult 100, cele mai vechi primele)",
+      "Number": "Număr",
+      "Title": "Titlu",
+      "Draft": "Ciornă",
+      "Last changed": "Ultima schimbare",
+      "Count the workflow runs that failed since a day, by repository, with the names of the workflows.": "Numără rulările de workflow eșuate dintr-o zi încoace, pe depozite, cu numele workflow-urilor.",
+      "Failed since": "Eșuate de la",
+      "Runs that failed from the start of this day until now are counted.": "Sunt numărate rulările eșuate de la începutul acestei zile până acum.",
+      "Find the failed runs": "Găsește rulările eșuate",
+      "Failed runs by repository (the newest 20 of each of up to 50)": "Rulări eșuate pe depozit (ultimele 20 din fiecare, cel mult 50 de depozite)",
+      "Failed runs": "Rulări eșuate",
+      "Workflows": "Workflow-uri",
+      "Latest": "Cea mai recentă",
+      "Could not be read": "Nu s-a putut citi",
+      "List the organisation's open security alerts, with their repository and severity.": "Listează alertele de securitate deschise ale organizației, cu depozitul și gravitatea.",
+      "List the open security alerts": "Listează alertele de securitate deschise",
+      "Open security alerts (at most 300 of each kind)": "Alerte de securitate deschise (cel mult 300 din fiecare fel)",
+      "Kind": "Tip",
+      "Severity": "Gravitate",
+      "Problem": "Problemă",
+      "Package": "Pachet",
+      "Open since": "Deschisă din",
+      "Could not be checked": "Nu s-a putut verifica",
+      "In the team": "În echipă",
+      "yes": "da",
+      "no": "nu",
+      "Member": "Membru",
+      "owner": "proprietar",
+      "member": "membru"
     }
   },
   "watches": [

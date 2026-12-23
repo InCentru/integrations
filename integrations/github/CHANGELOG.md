@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- More tasks run without an AI tool: see who has access, remove someone who left, find forgotten pull requests, see failed builds and review security alerts.
+- Removing a member and adding or taking someone out of a team show what changes before you agree.
+
 ## 1.9.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
