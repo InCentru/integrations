@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- Every task now runs without an AI tool: see who joined or left in a period, list the people in a department, look up a colleague, and see who is out.
+- "See who is out" can cover a number of days from today.
+- The check for people who are leaving leads to the task that lists who joined or left.
+
 ## 1.7.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
