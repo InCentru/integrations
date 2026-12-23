@@ -4,7 +4,7 @@
   "language": 7,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -1576,7 +1576,7 @@
     },
     "oldest_open_tickets": {
       "title": "List the oldest open tickets",
-      "description": "Lists the open and pending tickets, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 open and pending tickets and sorts them.",
+      "description": "Lists the open and pending tickets, or only those no agent has yet, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 of them and sorts them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -1586,7 +1586,8 @@
             "description": "the most to list; 10 when empty",
             "minimum": 1,
             "maximum": 300
-          }
+          },
+          "unassigned": {"type": "boolean", "description": "true lists only the tickets no agent has yet"}
         }
       },
       "output_schema": {
@@ -1630,7 +1631,8 @@
         "total": "organisational"
       },
       "defaults": {
-        "max": 10
+        "max": 10,
+        "unassigned": false
       },
       "requests": [
         {
@@ -1638,7 +1640,7 @@
           "method": "GET",
           "path": "'/search/tickets'",
           "query": {
-            "query": "'\"status:2 OR status:3\"'",
+            "query": "input.unassigned == true ? '\"agent_id:null AND (status:2 OR status:3)\"' : '\"status:2 OR status:3\"'",
             "page": "page.number"
           },
           "paginate": {
@@ -1778,6 +1780,29 @@
       "request": "In {system}, list the open tickets that have no agent yet, oldest first.",
       "actions": [
         "search_tickets"
+      ],
+      "description": "List the open and pending tickets that no agent has yet, oldest first.",
+      "family": "helpdesk",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets with no agent",
+          "action": "oldest_open_tickets",
+          "input": {"unassigned": "true", "max": "100"},
+          "show": {
+            "label": "Tickets with no agent (at most 100)",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.ticket_id"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Status", "value": "row.status"},
+              {
+                "label": "Opened",
+                "value": "row.created_at.substring(0, 10 < size(row.created_at) ? 10 : size(row.created_at))"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1788,6 +1813,44 @@
         "find_contacts",
         "list_tickets",
         "get_ticket"
+      ],
+      "description": "List a customer's tickets, newest first, with where each one stands.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Customer",
+          "help": "Their email address or name.",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "tickets",
+          "title": "List their tickets",
+          "action": "list_tickets",
+          "input": {
+            "requester_id": "input.person.found ? dyn(input.person.id) : dyn(null)",
+            "email": "input.person.found ? dyn(null) : dyn(input.person.email)",
+            "updated_since": "'1970-01-01T00:00:00Z'",
+            "order_by": "'created_at'",
+            "order_type": "'desc'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Their tickets (at most 100)",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.ticket_id"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Priority", "value": "row.priority"},
+              {"label": "Opened", "value": "text(row.created_at).substring(0, 10)"},
+              {"label": "Last changed", "value": "text(row.updated_at).substring(0, 10)"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -2193,7 +2256,15 @@
       "Tickets and satisfaction": "Tichete și satisfacție",
       "Bad ratings this week": "Evaluări proaste săptămâna aceasta",
       "Customers who rated {system} support badly in the last 7 days: {count}": "Clienți care au evaluat prost asistența din {system} în ultimele 7 zile: {count}",
-      "Tickets in {system} that are past their due date: {count}": "Tichete din {system} care și-au depășit termenul: {count}"
+      "Tickets in {system} that are past their due date: {count}": "Tichete din {system} care și-au depășit termenul: {count}",
+      "List the open and pending tickets that no agent has yet, oldest first.": "Listează tichetele deschise și în așteptare care nu au încă un agent, cele mai vechi întâi.",
+      "Find the tickets with no agent": "Găsește tichetele fără agent",
+      "Tickets with no agent (at most 100)": "Tichete fără agent (cel mult 100)",
+      "List a customer's tickets, newest first, with where each one stands.": "Listează tichetele unui client, cele mai noi întâi, cu stadiul fiecăruia.",
+      "Customer": "Client",
+      "Their email address or name.": "Adresa de e-mail sau numele.",
+      "List their tickets": "Listează tichetele clientului",
+      "Their tickets (at most 100)": "Tichetele clientului (cel mult 100)"
     }
   },
   "index": {

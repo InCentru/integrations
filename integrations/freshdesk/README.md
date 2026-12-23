@@ -10,7 +10,7 @@ Find and read Freshdesk tickets, contacts and help articles, reply to customers,
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,7 +42,7 @@ Key `freshdesk`, declarative module, version 1.9.0, published by incentru. Capab
 | `list_contacts` (List contacts) | reads | Lists the contacts of the helpdesk, a page at a time, with their email address and job title. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_tickets` (List tickets) | reads | Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time. |
-| `oldest_open_tickets` (List the oldest open tickets) | reads | Lists the open and pending tickets, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 open and pending tickets and sorts them. |
+| `oldest_open_tickets` (List the oldest open tickets) | reads | Lists the open and pending tickets, or only those no agent has yet, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 of them and sorts them. |
 | `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets. |
 | `reply_to_ticket` (Reply to a ticket) | changes | Sends a reply on a ticket, which the requester receives by email. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys. |
