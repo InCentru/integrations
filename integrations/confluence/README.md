@@ -10,7 +10,7 @@ Search your Confluence pages and read any page as plain text.
 
 Search and read your Confluence pages, find the ones nobody has changed in a long time, archive them, and see or limit who can open a page.
 
-Key `confluence`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 

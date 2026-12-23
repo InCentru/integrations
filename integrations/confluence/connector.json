@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 7,
   "key": "confluence",
   "name": "Confluence",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Search and read your Confluence pages, find the ones nobody has changed in a long time, archive them, and see or limit who can open a page.",
@@ -909,6 +909,139 @@
       "actions": [
         "stale_pages",
         "archive_pages"
+      ],
+      "description": "List the pages nobody has changed for some time, the oldest first, with who changed them last.",
+      "inputs": [
+        {"key": "days", "label": "Days without a change", "type": "number", "default": 365},
+        {
+          "key": "space",
+          "label": "Space",
+          "help": "The key of one space, such as DOCS. Leave empty for every space.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the pages",
+          "action": "stale_pages",
+          "input": {
+            "days": "int(input.days)",
+            "space": "input.space.trim() == '' ? dyn(null) : dyn(input.space.trim())",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Pages nobody has changed (at most 100)",
+            "rows": "out.articles",
+            "columns": [
+              {"label": "Page", "value": "row.article_title"},
+              {"label": "Space", "value": "row.space"},
+              {
+                "label": "Last changed",
+                "value": "present(row.updated_at) ? text(row.updated_at).substring(0, 10) : ''"
+              },
+              {"label": "By", "value": "row.updated_by"},
+              {"label": "Address", "value": "row.article_url"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "archive_stale",
+      "title": "Archive an old page",
+      "description": "Archive one page on Confluence Cloud. To undo it, restore the page from the archived pages of its space.",
+      "inputs": [{"key": "page", "label": "Page", "type": "page", "required": true}],
+      "steps": [
+        {
+          "key": "page",
+          "title": "Look at the page",
+          "action": "get_article",
+          "input": {"article_id": "input.page.id"},
+          "expect": "out.status == 'current'",
+          "show": {
+            "label": "Page",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Page", "value": "row.article_title"},
+              {"label": "Status", "value": "row.status"},
+              {
+                "label": "Last changed",
+                "value": "present(row.updated_at) ? text(row.updated_at).substring(0, 10) : ''"
+              },
+              {"label": "Address", "value": "row.article_url"}
+            ]
+          }
+        },
+        {
+          "key": "archive",
+          "title": "Archive the page",
+          "action": "archive_pages",
+          "when": "steps.page.ok",
+          "input": {"article_ids": "[input.page.id]"}
+        },
+        {
+          "key": "result",
+          "title": "Check the result",
+          "action": "get_archive_task",
+          "when": "steps.archive.ran && steps.archive.ok",
+          "input": {"task_id": "steps.archive.out.task_id"},
+          "expect": "size(out.errors) == 0 && (!out.finished || out.successful)",
+          "show": {
+            "label": "Archiving",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Finished", "value": "row.finished ? 'yes' : 'not yet'"},
+              {"label": "Percent done", "value": "row.progress"},
+              {"label": "Errors", "value": "row.errors.join('; ')"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "page_access",
+      "title": "See who can open a page",
+      "description": "Show whether a page is restricted, and to whom. A page above it can restrict it too. Confluence Cloud only.",
+      "inputs": [{"key": "page", "label": "Page", "type": "page", "required": true}],
+      "steps": [
+        {
+          "key": "state",
+          "title": "Check whether it is restricted",
+          "action": "get_page_access",
+          "input": {"article_id": "input.page.id"},
+          "show": {
+            "label": "Page",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Page", "value": "row.article_title"},
+              {
+                "label": "Can be opened by",
+                "value": "row.restricted == 'view' ? 'only the people and groups listed' : 'everyone who can see the space'"
+              },
+              {
+                "label": "Can be edited by",
+                "value": "row.restricted == 'none' ? 'everyone who can edit in the space' : 'only the people and groups listed'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "who",
+          "title": "List the people and groups",
+          "action": "get_page_access",
+          "input": {"article_id": "input.page.id"},
+          "when": "steps.state.ok && steps.state.out.restricted != 'none'",
+          "show": {
+            "label": "People and groups",
+            "rows": "out.people.map(p, {'who': text(first([p.name, p.account_id])), 'kind': 'person', 'access': text(p.access)}) + out.groups.map(g, {'who': text(g.group), 'kind': 'group', 'access': text(g.access)})",
+            "columns": [
+              {"label": "Name", "value": "row.who"},
+              {"label": "Kind", "value": "row.kind"},
+              {"label": "Access", "value": "row.access"}
+            ]
+          }
+        }
       ]
     }
   ],
@@ -987,7 +1120,50 @@
       "archived": "arhivată",
       "current": "curentă",
       "Find pages that may be out of date": "Găsește paginile care pot fi depășite",
-      "In {system}, list the pages of the DOCS space that nobody has changed for a year, with who changed them last. Suggest which to archive, but don't archive anything yet.": "În {system}, listează paginile din spațiul DOCS pe care nu le-a modificat nimeni de un an și cine le-a modificat ultima dată. Propune pe care să le arhivăm, dar nu arhiva nimic încă."
+      "In {system}, list the pages of the DOCS space that nobody has changed for a year, with who changed them last. Suggest which to archive, but don't archive anything yet.": "În {system}, listează paginile din spațiul DOCS pe care nu le-a modificat nimeni de un an și cine le-a modificat ultima dată. Propune pe care să le arhivăm, dar nu arhiva nimic încă.",
+      "List the pages nobody has changed for some time, the oldest first, with who changed them last.": "Listează paginile pe care nu le-a modificat nimeni de ceva timp, întâi cele mai vechi, cu cine le-a modificat ultima dată.",
+      "Days without a change": "Zile fără nicio schimbare",
+      "The key of one space, such as DOCS. Leave empty for every space.": "Cheia unui spațiu, de exemplu DOCS. Lasă gol pentru toate spațiile.",
+      "Find the pages": "Găsește paginile",
+      "Pages nobody has changed (at most 100)": "Pagini nemodificate (cel mult 100)",
+      "Page": "Pagină",
+      "Last changed": "Ultima schimbare",
+      "By": "De către",
+      "Address": "Adresă",
+      "Archive an old page": "Arhivează o pagină veche",
+      "Archive one page on Confluence Cloud. To undo it, restore the page from the archived pages of its space.": "Arhivează o pagină pe Confluence Cloud. Pentru a anula, restaurează pagina din paginile arhivate ale spațiului ei.",
+      "Look at the page": "Vezi pagina",
+      "Archive the page": "Arhivează pagina",
+      "Check the result": "Verifică rezultatul",
+      "Archiving": "Arhivare",
+      "Finished": "Terminat",
+      "Percent done": "Procent finalizat",
+      "Errors": "Erori",
+      "See who can open a page": "Vezi cine poate deschide o pagină",
+      "Show whether a page is restricted, and to whom. A page above it can restrict it too. Confluence Cloud only.": "Arată dacă o pagină este restricționată și pentru cine. O poate restricționa și o pagină de deasupra ei. Doar pe Confluence Cloud.",
+      "Check whether it is restricted": "Verifică dacă este restricționată",
+      "Can be opened by": "Poate fi deschisă de",
+      "Can be edited by": "Poate fi editată de",
+      "List the people and groups": "Listează oamenii și grupurile",
+      "People and groups": "Oameni și grupuri",
+      "Name": "Nume",
+      "Kind": "Tip",
+      "Access": "Acces",
+      "Pages unchanged for a year": "Pagini nemodificate de un an",
+      "Pages in {system} nobody has changed for a year: {count}": "Pagini din {system} nemodificate de un an: {count}"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "stale_pages",
+      "title": "Pages unchanged for a year",
+      "read": {
+        "action": "stale_pages",
+        "input": {"days": "365", "limit": "100"},
+        "items": "out.articles.map(a, {'id': a.article_id, 'title': a.article_title})"
+      },
+      "says": "Pages in {system} nobody has changed for a year: {count}",
+      "fix": "stale_pages"
+    }
+  ]
 }
