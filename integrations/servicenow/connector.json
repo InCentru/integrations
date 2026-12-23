@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 9,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -116,6 +116,10 @@
           "short_description": {"type": "string", "description": "a one-line summary of the incident"},
           "description": {"type": "string", "description": "the full description"},
           "caller": {"type": "string", "description": "the person reporting it, by name or user name"},
+          "caller_id": {
+            "type": "string",
+            "description": "the sys_id of the person reporting it, used in place of caller; leave category and assignment_group empty with it, and give urgency and impact as numbers"
+          },
           "urgency": {"type": "string", "description": "the urgency, such as 1, 2 or 3"},
           "impact": {"type": "string", "description": "the impact, such as 1, 2 or 3"},
           "category": {"type": "string", "description": "the category, such as software or network"},
@@ -139,7 +143,8 @@
         "urgency": null,
         "impact": null,
         "category": null,
-        "assignment_group": null
+        "assignment_group": null,
+        "caller_id": null
       },
       "require": ["short_description"],
       "requests": [
@@ -148,14 +153,28 @@
           "method": "POST",
           "path": "'/table/incident'",
           "query": {
-            "sysparm_input_display_value": "'true'",
+            "sysparm_input_display_value": "present(input.caller_id) ? 'false' : 'true'",
             "sysparm_display_value": "'true'",
             "sysparm_exclude_reference_link": "'true'"
           },
-          "json": "compact({'short_description': input.short_description, 'description': input.description, 'caller_id': input.caller, 'urgency': present(input.urgency) ? dyn(text(input.urgency)) : null, 'impact': present(input.impact) ? dyn(text(input.impact)) : null, 'category': input.category, 'assignment_group': input.assignment_group})"
+          "json": "compact({'short_description': input.short_description, 'description': input.description, 'caller_id': present(input.caller_id) ? dyn(text(input.caller_id)) : dyn(input.caller), 'urgency': present(input.urgency) ? dyn(text(input.urgency)) : null, 'impact': present(input.impact) ? dyn(text(input.impact)) : null, 'category': input.category, 'assignment_group': input.assignment_group})"
         }
       ],
-      "output": "cel.bind(x, obj(get(r.create.body, 'result')), {'sys_id': get(x, 'sys_id'), 'number': get(x, 'number'), 'state': get(x, 'state'), 'created': true})"
+      "output": "cel.bind(x, obj(get(r.create.body, 'result')), {'sys_id': get(x, 'sys_id'), 'number': get(x, 'number'), 'state': get(x, 'state'), 'created': true})",
+      "checks": [
+        {
+          "if": "present(input.caller_id) && !text(input.caller_id).matches('^[0-9a-f]{32}$')",
+          "error": "'A caller_id is the 32 letters and digits of a user, from find_user or query_table.'"
+        },
+        {
+          "if": "present(input.caller_id) && (present(input.category) || present(input.assignment_group))",
+          "error": "'Give category and assignment_group with a caller name, not with caller_id.'"
+        }
+      ],
+      "preview": {
+        "target": "text(input.short_description)",
+        "rows": "(present(input.caller) ? [{'field': 'Caller', 'before': '', 'after': text(input.caller)}] : []) + (present(input.urgency) ? [{'field': 'Urgency', 'before': '', 'after': text(input.urgency)}] : [])"
+      }
     },
     "update_incident": {
       "title": "Update an incident",
@@ -401,23 +420,92 @@
     },
     "deactivate_user": {
       "title": "Deactivate a user",
-      "description": "Deactivates a user account and locks it out.",
+      "description": "Deactivates a user account and locks it out. An account that is already deactivated is left as it is.",
       "input_schema": {
         "type": "object",
         "properties": {"sys_id": {"type": "string", "description": "the sys_id of the user, as find_user gives it"}},
         "required": ["sys_id"]
       },
-      "output_schema": {"type": "object", "properties": {"sys_id": {"type": "string"}, "active": {"type": "boolean"}}},
-      "classes": {"sys_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "active": {"type": "boolean"},
+          "changed": {"type": "boolean"},
+          "was_locked_out": {"type": "boolean"}
+        }
+      },
+      "classes": {"sys_id": "identifier", "changed": "organisational", "was_locked_out": "organisational"},
       "require": ["sys_id"],
       "requests": [
         {
+          "name": "before",
+          "method": "GET",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "query": {"sysparm_fields": "'active,locked_out'"}
+        },
+        {
+          "name": "change",
+          "when": "text(get(r.before.body, 'result.active', '')) == 'true'",
           "method": "PATCH",
           "path": "'/table/sys_user/' + seg(input.sys_id)",
           "json": "{'active': 'false', 'locked_out': 'true'}"
         }
       ],
-      "output": "{'sys_id': input.sys_id, 'active': false}"
+      "output": "{'sys_id': input.sys_id, 'active': false, 'changed': text(get(r.before.body, 'result.active', '')) == 'true', 'was_locked_out': text(get(r.before.body, 'result.locked_out', '')) == 'true'}",
+      "preview": {
+        "read": "get_record",
+        "input": "{'table': 'sys_user', 'sys_id': input.sys_id, 'fields': 'name,user_name,active,locked_out'}",
+        "target": "before == null ? 'User ' + text(input.sys_id) : text(first([get(before, 'record.name'), get(before, 'record.user_name'), input.sys_id]))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (text(get(before, 'record.active', '')) == 'true' ? 'active' : 'deactivated'), 'after': 'deactivated'}]"
+      },
+      "undo": {"action": "reactivate_user", "input": {"sys_id": "input.sys_id", "locked_out": "out.was_locked_out"}}
+    },
+    "reactivate_user": {
+      "title": "Reactivate a user",
+      "description": "Turns a deactivated account back on and unlocks it, or leaves it locked out when locked_out is true. An account that is already active is left as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string", "description": "the sys_id of the user, as find_user gives it"},
+          "locked_out": {"type": "boolean", "description": "true keeps the account locked out"}
+        },
+        "required": ["sys_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "active": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"sys_id": "identifier", "active": "organisational", "changed": "organisational"},
+      "defaults": {"locked_out": false},
+      "require": ["sys_id"],
+      "requests": [
+        {
+          "name": "before",
+          "method": "GET",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "query": {"sysparm_fields": "'active,locked_out'"}
+        },
+        {
+          "name": "change",
+          "when": "!(text(get(r.before.body, 'result.active', '')) == 'true')",
+          "method": "PATCH",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "json": "{'active': 'true', 'locked_out': input.locked_out == true ? 'true' : 'false'}"
+        }
+      ],
+      "output": "{'sys_id': input.sys_id, 'active': true, 'changed': !(text(get(r.before.body, 'result.active', '')) == 'true')}",
+      "preview": {
+        "read": "get_record",
+        "input": "{'table': 'sys_user', 'sys_id': input.sys_id, 'fields': 'name,user_name,active,locked_out'}",
+        "target": "before == null ? 'User ' + text(input.sys_id) : text(first([get(before, 'record.name'), get(before, 'record.user_name'), input.sys_id]))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (text(get(before, 'record.active', '')) == 'true' ? 'active' : 'deactivated'), 'after': 'active'}]"
+      },
+      "undo": "deactivate_user"
     },
     "update_records": {
       "title": "Update several records",
@@ -948,14 +1036,85 @@
       "actions": [
         "query_table",
         "get_record"
+      ],
+      "description": "List the open incidents, highest priority first, with who has each one.",
+      "family": "helpdesk",
+      "steps": [
+        {
+          "key": "find",
+          "title": "List the open incidents",
+          "action": "query_table",
+          "input": {
+            "table": "'incident'",
+            "query": "'active=true^ORDERBYpriority^ORDERBYsys_created_on'",
+            "fields": "'number,short_description,priority,state,assigned_to,assignment_group,sys_created_on'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Open incidents (at most 100)",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Incident", "value": "row.number"},
+              {"label": "Short description", "value": "row.short_description"},
+              {"label": "Priority", "value": "row.priority"},
+              {"label": "State", "value": "row.state"},
+              {
+                "label": "Assigned to",
+                "value": "text(get(row, 'assigned_to', '')) == '' ? 'nobody' : text(get(row, 'assigned_to', ''))"
+              },
+              {"label": "Group", "value": "text(get(row, 'assignment_group', ''))"},
+              {"label": "Opened", "value": "row.sys_created_on"}
+            ]
+          }
+        }
       ]
     },
     {
       "key": "todays_incidents",
-      "title": "Summarise today's incidents",
+      "title": "Summarise a day's incidents",
       "request": "In {system}, summarise the incidents opened today and what they are about.",
       "actions": [
         "query_table"
+      ],
+      "description": "List the incidents opened on a day, with what each is about and who has it.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "day",
+          "label": "Opened on",
+          "help": "Today's date shows what came in today.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "List the incidents opened that day",
+          "action": "query_table",
+          "input": {
+            "table": "'incident'",
+            "query": "'sys_created_onBETWEENjavascript:gs.dateGenerate(\\'' + (input.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') ? input.day : '1900-01-01') + '\\',\\'00:00:00\\')@javascript:gs.dateGenerate(\\'' + (input.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') ? input.day : '1900-01-01') + '\\',\\'23:59:59\\')^ORDERBYsys_created_on'",
+            "fields": "'number,short_description,priority,state,assigned_to,assignment_group,sys_created_on'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Incidents opened that day (at most 100)",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Incident", "value": "row.number"},
+              {"label": "Short description", "value": "row.short_description"},
+              {"label": "Priority", "value": "row.priority"},
+              {"label": "State", "value": "row.state"},
+              {
+                "label": "Assigned to",
+                "value": "text(get(row, 'assigned_to', '')) == '' ? 'nobody' : text(get(row, 'assigned_to', ''))"
+              },
+              {"label": "Group", "value": "text(get(row, 'assignment_group', ''))"},
+              {"label": "Opened", "value": "row.sys_created_on"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -965,6 +1124,72 @@
       "actions": [
         "find_user",
         "create_incident"
+      ],
+      "description": "Open an incident for the person who reports it. ServiceNow may email them. It cannot be undone.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "short_description",
+          "label": "What is wrong",
+          "help": "In one line, such as The printer on floor 2 does not print.",
+          "type": "text",
+          "required": true
+        },
+        {"key": "description", "label": "More about it", "type": "long_text"},
+        {
+          "key": "caller",
+          "label": "Who reports it",
+          "help": "Their email address, user name or full name.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "urgency",
+          "label": "Urgency",
+          "type": "choice",
+          "options": [
+            {"value": "1", "label": "High"},
+            {"value": "2", "label": "Medium"},
+            {"value": "3", "label": "Low"}
+          ],
+          "default": "3"
+        }
+      ],
+      "steps": [
+        {
+          "key": "caller",
+          "title": "Find who reports it",
+          "action": "query_table",
+          "input": {
+            "table": "'sys_user'",
+            "query": "cel.bind(q, input.caller.replace('^', '').replace('\\r', ' ').replace('\\n', ' ').trim(), q == '' || q.lowerAscii().contains('javascript:') ? 'sys_id=-1' : 'active=true^email=' + q + '^ORuser_name=' + q + '^ORname=' + q)",
+            "fields": "'sys_id,name,user_name,email'",
+            "limit": "10"
+          },
+          "expect": "size(out.records) == 1",
+          "show": {
+            "label": "People found: exactly one is needed",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "User name", "value": "row.user_name"},
+              {"label": "Email", "value": "row.email"}
+            ]
+          }
+        },
+        {
+          "key": "open",
+          "title": "Open the incident",
+          "action": "create_incident",
+          "when": "steps.caller.ok",
+          "input": {
+            "short_description": "input.short_description",
+            "description": "input.description.trim() == '' ? dyn(null) : dyn(input.description)",
+            "caller": "steps.caller.out.records[0].name",
+            "caller_id": "steps.caller.out.records[0].sys_id",
+            "urgency": "input.urgency"
+          }
+        }
       ]
     },
     {
@@ -974,6 +1199,38 @@
       "actions": [
         "find_user",
         "deactivate_user"
+      ],
+      "description": "Turn off the account of someone who left, and show the incidents they still have. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the open incidents assigned to them",
+          "action": "query_table",
+          "input": {
+            "table": "'incident'",
+            "query": "'active=true^assigned_to=' + input.person.id.replace('^', '')",
+            "fields": "'sys_id,number,short_description,state,priority'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Their open incidents",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Incident", "value": "row.number"},
+              {"label": "Short description", "value": "row.short_description"},
+              {"label": "State", "value": "row.state"},
+              {"label": "Priority", "value": "row.priority"}
+            ]
+          }
+        },
+        {
+          "key": "deactivate",
+          "title": "Turn off their account",
+          "action": "deactivate_user",
+          "input": {"sys_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1136,7 +1393,6 @@
       "Check the instance address: it is the one you open ServiceNow at, such as https://example.service-now.com. A hibernating developer instance must be woken first.": "Verifică adresa instanței: este cea la care deschizi ServiceNow, de exemplu https://example.service-now.com. O instanță de dezvoltare aflată în hibernare trebuie trezită mai întâi.",
       "Summarise open incidents": "Rezumă incidentele deschise",
       "In {system}, summarise the open incidents with the highest priority and say which have nobody assigned.": "În {system}, rezumă incidentele deschise cu cea mai mare prioritate și spune-mi care nu au pe nimeni alocat.",
-      "Summarise today's incidents": "Rezumă incidentele de azi",
       "In {system}, summarise the incidents opened today and what they are about.": "În {system}, rezumă incidentele deschise azi și despre ce sunt.",
       "Report a problem": "Raportează o problemă",
       "In {system}, open an incident saying the printer on the second floor doesn't print, reported by jordan@example.org.": "În {system}, deschide un incident care spune că imprimanta de la etajul al doilea nu printează, raportat de jordan@example.org.",
@@ -1179,7 +1435,38 @@
       "Solved": "Rezolvate",
       "Opened": "Deschise",
       "Count the tickets": "Numără tichetele",
-      "Count tickets": "Numără tichetele"
+      "Count tickets": "Numără tichetele",
+      "List the open incidents, highest priority first, with who has each one.": "Listează incidentele deschise, cele mai prioritare întâi, cu cine se ocupă de fiecare.",
+      "List the open incidents": "Listează incidentele deschise",
+      "Open incidents (at most 100)": "Incidente deschise (cel mult 100)",
+      "Group": "Grup",
+      "Summarise a day's incidents": "Rezumă incidentele dintr-o zi",
+      "List the incidents opened on a day, with what each is about and who has it.": "Listează incidentele deschise într-o zi, cu subiectul fiecăruia și cine se ocupă de el.",
+      "Opened on": "Deschise în ziua",
+      "Today's date shows what came in today.": "Data de azi arată ce a venit azi.",
+      "List the incidents opened that day": "Listează incidentele din ziua aceea",
+      "Incidents opened that day (at most 100)": "Incidente deschise în ziua aceea (cel mult 100)",
+      "Open an incident for the person who reports it. ServiceNow may email them. It cannot be undone.": "Deschide un incident pentru cine îl raportează. ServiceNow îi poate trimite un e-mail. Nu se poate anula.",
+      "What is wrong": "Ce nu merge",
+      "In one line, such as The printer on floor 2 does not print.": "Pe un rând, de exemplu Imprimanta de la etajul 2 nu tipărește.",
+      "More about it": "Detalii",
+      "Who reports it": "Cine raportează",
+      "Their email address, user name or full name.": "Adresa de e-mail, numele de utilizator sau numele complet.",
+      "Urgency": "Urgență",
+      "High": "Ridicată",
+      "Medium": "Medie",
+      "Low": "Scăzută",
+      "Find who reports it": "Găsește cine raportează",
+      "People found: exactly one is needed": "Persoane găsite: trebuie exact una",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Open the incident": "Deschide incidentul",
+      "Turn off the account of someone who left, and show the incidents they still have. It can be undone.": "Dezactivează contul cuiva care a plecat și arată incidentele pe care le mai are. Se poate anula.",
+      "Who left": "Cine a plecat",
+      "Account": "Cont",
+      "active": "activ",
+      "deactivated": "dezactivat",
+      "Reactivate a user": "Reactivează un utilizator"
     }
   },
   "index": {

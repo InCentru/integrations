@@ -10,7 +10,7 @@ Open and update ServiceNow incidents, update records in bulk, see breached SLAs 
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -38,10 +38,11 @@ Key `servicenow`, declarative module, version 1.10.0, published by incentru. Cap
 | `breached_slas` (List breached SLAs) | reads | Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to, the deadline in UTC and how much of the SLA's time has been used, over 100 percent once breached. |
 | `create_incident` (Create an incident) | changes | Opens a new incident. |
 | `create_user` (Create a user) | changes | Creates an active user account. |
-| `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. |
+| `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. An account that is already deactivated is left as it is. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
 | `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
 | `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored. |
+| `reactivate_user` (Reactivate a user) | changes | Turns a deactivated account back on and unlocks it, or leaves it locked out when locked_out is true. An account that is already active is left as it is. |
 | `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
 | `ticket_counts` (Count tickets) | reads | Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
@@ -52,7 +53,7 @@ Key `servicenow`, declarative module, version 1.10.0, published by incentru. Cap
 - personal: `assigned_to`, `email`, `first_name`, `last_name`, `record`, `records`, `title`
 - identifier: `about`, `next_offset`, `number`, `sys_id`, `user_name`
 - text: `answer`, `close_notes`, `comments`, `description`, `error`, `short_description`, `work_notes`
-- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `opened`, `priority`, `question`, `sla`, `slas`, `solved`, `state`, `survey`, `table`, `taken`, `updated`, `value`, `waiting`
+- organisational: `active`, `answers`, `assignment_group`, `changed`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `opened`, `priority`, `question`, `sla`, `slas`, `solved`, `state`, `survey`, `table`, `taken`, `updated`, `value`, `waiting`, `was_locked_out`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 - recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)

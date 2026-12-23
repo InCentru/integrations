@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0
+
+- "Summarise open incidents", "Summarise a day's incidents", "Report a problem" and "Deactivate someone who left" run without an AI tool.
+- New action: reactivate a user. Deactivating a user can be undone, also in "Someone is leaving".
+- Deactivating a user shows their name first, and leaves an account that is already deactivated as it is.
+- "Create an incident" takes the caller's ID, so it names the right person when several share a name.
+
 ## 1.10.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
