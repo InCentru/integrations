@@ -4,7 +4,7 @@
   "language": 7,
   "key": "dropbox",
   "name": "Dropbox",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
@@ -1171,6 +1171,35 @@
       "request": "In {system}, list every shared link that anyone with the link can open, with its owner and when it expires. Don't change anything yet.",
       "actions": [
         "list_shared_links"
+      ],
+      "description": "List the shared links anyone can open, with their owner and when they expire.",
+      "steps": [
+        {
+          "key": "links",
+          "title": "Find the links anyone can open",
+          "action": "list_shared_links",
+          "input": {
+            "visibility": "'public'"
+          },
+          "show": {
+            "label": "Links anyone can open",
+            "rows": "out.links",
+            "columns": [
+              {
+                "label": "Owner",
+                "value": "row.member_email"
+              },
+              {
+                "label": "File",
+                "value": "row.file_name"
+              },
+              {
+                "label": "Expires",
+                "value": "'expires' in row ? row.expires : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1180,6 +1209,60 @@
       "actions": [
         "list_shared_links",
         "remove_shared_link"
+      ],
+      "description": "Remove a shared link, so the people who have it can no longer open the file.",
+      "inputs": [
+        {
+          "key": "owner",
+          "label": "Whose link",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "link",
+          "label": "Which link",
+          "type": "file",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "links",
+          "title": "Find the link",
+          "action": "list_shared_links",
+          "when": "input.owner.found",
+          "input": {
+            "member": "input.owner.id"
+          },
+          "show": {
+            "label": "The link",
+            "rows": "out.links.filter(l, l.url == input.link.id)",
+            "columns": [
+              {
+                "label": "File",
+                "value": "row.file_name"
+              },
+              {
+                "label": "Who can open it",
+                "value": "row.visibility"
+              },
+              {
+                "label": "Expires",
+                "value": "'expires' in row ? row.expires : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove the link",
+          "action": "remove_shared_link",
+          "when": "steps.links.ok && size(steps.links.out.links.filter(l, l.url == input.link.id)) > 0",
+          "input": {
+            "member": "input.owner.id",
+            "url": "input.link.id"
+          }
+        }
       ]
     },
     {
@@ -1197,6 +1280,59 @@
       "actions": [
         "get_member",
         "suspend_member"
+      ],
+      "description": "Suspend a member so they can't sign in. Their files stay, and you can let them back in later.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "wipe",
+          "label": "Also delete their files from their devices",
+          "type": "yes_no"
+        }
+      ],
+      "steps": [
+        {
+          "key": "member",
+          "title": "Look up the member",
+          "action": "get_member",
+          "when": "input.person.found",
+          "input": {
+            "member": "input.person.id"
+          },
+          "show": {
+            "label": "The member",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "'name' in row ? row.name : ''"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              }
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend them",
+          "action": "suspend_member",
+          "when": "input.person.found && steps.member.ok && steps.member.out.status == 'active'",
+          "input": {
+            "member": "input.person.id",
+            "wipe_devices": "input.wipe"
+          }
+        }
       ]
     },
     {
@@ -1206,6 +1342,53 @@
       "actions": [
         "get_member",
         "unsuspend_member"
+      ],
+      "description": "Let a suspended member sign in to Dropbox again.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "member",
+          "title": "Look up the member",
+          "action": "get_member",
+          "when": "input.person.found",
+          "input": {
+            "member": "input.person.id"
+          },
+          "show": {
+            "label": "The member",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "'name' in row ? row.name : ''"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              }
+            ]
+          }
+        },
+        {
+          "key": "unsuspend",
+          "title": "Let them back in",
+          "action": "unsuspend_member",
+          "when": "input.person.found && steps.member.ok && steps.member.out.status == 'suspended'",
+          "input": {
+            "member": "input.person.id"
+          }
+        }
       ]
     },
     {
@@ -1215,6 +1398,65 @@
       "actions": [
         "get_member",
         "remove_member"
+      ],
+      "description": "Remove a member from the team and give their files to a colleague.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "colleague",
+          "label": "Who gets their files",
+          "type": "person"
+        },
+        {
+          "key": "keep_account",
+          "label": "Keep their own files in a free Basic account",
+          "type": "yes_no"
+        }
+      ],
+      "steps": [
+        {
+          "key": "member",
+          "title": "Look up the member",
+          "action": "get_member",
+          "when": "input.person.found",
+          "input": {
+            "member": "input.person.id"
+          },
+          "show": {
+            "label": "The member",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "'name' in row ? row.name : ''"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              }
+            ]
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the team",
+          "action": "remove_member",
+          "when": "input.person.found && steps.member.ok && steps.member.out.status != 'removed'",
+          "input": {
+            "member": "input.person.id",
+            "transfer_to": "input.colleague.found ? input.colleague.id : ''",
+            "keep_account": "input.keep_account"
+          }
+        }
       ]
     }
   ],
@@ -1365,7 +1607,32 @@
       "Links anyone can open": "Linkuri pe care le poate deschide oricine",
       "Files in {system} that anyone with the link can open: {count}": "Fișiere din {system} pe care le poate deschide oricine are linkul: {count}",
       "Storage nearly full": "Spațiu de stocare aproape plin",
-      "{system} is over 90% full": "{system} este plin în proporție de peste 90%"
+      "{system} is over 90% full": "{system} este plin în proporție de peste 90%",
+      "Also delete their files from their devices": "Șterge și fișierele de pe dispozitivele lor",
+      "Email": "E-mail",
+      "File": "Fișier",
+      "Find the link": "Găsește linkul",
+      "Find the links anyone can open": "Găsește linkurile pe care le poate deschide oricine",
+      "Keep their own files in a free Basic account": "Păstrează-le fișierele proprii într-un cont Basic gratuit",
+      "Let a suspended member sign in to Dropbox again.": "Permite unui membru suspendat să se conecteze din nou la Dropbox.",
+      "Let them back in": "Permite-i accesul din nou",
+      "List the shared links anyone can open, with their owner and when they expire.": "Listează linkurile partajate pe care le poate deschide oricine, cu proprietarul lor și data la care expiră.",
+      "Look up the member": "Caută membrul",
+      "Name": "Nume",
+      "Owner": "Proprietar",
+      "Remove a member from the team and give their files to a colleague.": "Scoate un membru din echipă și dă-i fișierele unui coleg.",
+      "Remove a shared link, so the people who have it can no longer open the file.": "Șterge un link partajat, ca cei care îl au să nu mai poată deschide fișierul.",
+      "Remove the link": "Șterge linkul",
+      "Remove them from the team": "Scoate persoana din echipă",
+      "Suspend a member so they can't sign in. Their files stay, and you can let them back in later.": "Suspendă un membru ca să nu se mai poată conecta. Fișierele rămân, iar mai târziu îi poți permite accesul din nou.",
+      "Suspend them": "Suspendă persoana",
+      "The link": "Linkul",
+      "The member": "Membrul",
+      "Which link": "Ce link",
+      "Who": "Cine",
+      "Who can open it": "Cine îl poate deschide",
+      "Who gets their files": "Cine primește fișierele",
+      "Whose link": "Al cui este linkul"
     }
   },
   "watches": [
