@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- Every task now runs without an AI tool: post an announcement, post a reminder, and list the channels where nobody has written since a date.
+
 ## 1.5.0
 
 - Joins the "Send an announcement" task: incentru posts the message in the webhook's channel, with the title in bold on the first line, after showing you the message and getting your OK.

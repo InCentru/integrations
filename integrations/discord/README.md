@@ -12,7 +12,7 @@ Archiving channels and scheduling messages are not covered: Discord offers neith
 
 Post messages to a Discord channel, list the server's channels and members, and change channel topics.
 
-Key `discord`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
