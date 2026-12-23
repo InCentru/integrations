@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+- Every task now runs without an AI tool: open an alert, close an alert, see who is on call, and pause alerts for maintenance for a few hours.
+- New task: end maintenance early.
+- "Start a maintenance window" takes a number of hours instead of an end time, and shows the names of the services.
+- Undoing an alert closes it, and undoing a maintenance window works: it used to fail because the window's ID was missing.
+- The check for open incidents leads to the task that shows who is on call.
+
 ## 1.7.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.

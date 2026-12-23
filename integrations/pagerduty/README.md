@@ -10,7 +10,7 @@ Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who 
 
 Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.
 
-Key `pagerduty`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `pagerduty`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,7 +42,7 @@ Key `pagerduty`, declarative module, version 1.7.0, published by incentru. Capab
 | `list_maintenance_windows` (List maintenance windows) | reads | Lists maintenance windows, 100 a page: open (ongoing or still to come) by default, or ongoing, future, past or all. While a window is on, its services create no incidents. |
 | `list_services` (List services) | reads | Lists services with their IDs and status (active, warning, critical, maintenance or disabled), 100 a page, optionally those whose name matches a search text. A service in maintenance shows maintenance. |
 | `resolve_alert` (Resolve an alert) | changes | Closes an alert. |
-| `start_maintenance_window` (Start a maintenance window) | changes | Puts services into maintenance until a time: while it lasts, PagerDuty creates no incidents for them, so nobody is paged. It starts now, or at start when given; a start in the past becomes now. Needs the connection's email address of a PagerDuty user, whom PagerDuty records as its creator. |
+| `start_maintenance_window` (Start a maintenance window) | changes | Puts services into maintenance until a time or for a number of hours: while it lasts, PagerDuty creates no incidents for them, so nobody is paged. It starts now, or at start when given; a start in the past becomes now. Needs the connection's email address of a PagerDuty user, whom PagerDuty records as its creator. |
 | `trigger_alert` (Trigger an alert) | changes | Opens an alert, or adds to the open one with the same dedup key, on the service of the integration. |
 | `who_is_on_call` (Show who is on call) | reads | Shows who is on call now on each escalation policy and level, with the schedule that puts them there (null when they are on the policy directly) and when their shift ends (null when it does not). Sorted by policy, then level, 100 a page. |
 
