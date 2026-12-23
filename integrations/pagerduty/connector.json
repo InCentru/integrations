@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 9,
   "key": "pagerduty",
   "name": "PagerDuty",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.",
@@ -150,7 +150,12 @@
           "json": "compact({'routing_key': text(conn.routing_key), 'event_action': 'trigger', 'dedup_key': text(first([input.dedup_key, call.idempotency_key])), 'client': 'InCentru', 'payload': compact({'summary': input.summary, 'source': text(input.source), 'severity': text(input.severity), 'component': input.component, 'group': input.group, 'class': input.class, 'custom_details': input.details}), 'links': present(input.link) ? dyn([{'href': input.link}]) : null})"
         }
       ],
-      "output": "{'dedup_key': get(r.send.body, 'dedup_key'), 'status': get(r.send.body, 'status'), 'triggered': true}"
+      "output": "{'dedup_key': get(r.send.body, 'dedup_key'), 'status': get(r.send.body, 'status'), 'triggered': true}",
+      "undo": {"action": "resolve_alert", "input": {"dedup_key": "out.dedup_key"}},
+      "preview": {
+        "target": "text(input.summary)",
+        "rows": "[{'field': 'Severity', 'before': '', 'after': text(input.severity)}] + (present(input.dedup_key) ? [{'field': 'Dedup key', 'before': '', 'after': text(input.dedup_key)}] : [])"
+      }
     },
     "acknowledge_alert": {
       "title": "Acknowledge an alert",
@@ -633,7 +638,7 @@
     },
     "start_maintenance_window": {
       "title": "Start a maintenance window",
-      "description": "Puts services into maintenance until a time: while it lasts, PagerDuty creates no incidents for them, so nobody is paged. It starts now, or at start when given; a start in the past becomes now. Needs the connection's email address of a PagerDuty user, whom PagerDuty records as its creator.",
+      "description": "Puts services into maintenance until a time or for a number of hours: while it lasts, PagerDuty creates no incidents for them, so nobody is paged. It starts now, or at start when given; a start in the past becomes now. Needs the connection's email address of a PagerDuty user, whom PagerDuty records as its creator.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -644,12 +649,15 @@
           },
           "until": {
             "type": "string",
-            "description": "when it ends, with seconds and the time zone, such as 2026-12-18T09:00:00+02:00"
+            "description": "when it ends, with seconds and the time zone, such as 2026-12-18T09:00:00+02:00; give this or hours"
+          },
+          "hours": {
+            "type": "integer",
+            "description": "how many hours it lasts from now, 1 to 720; give this or until, and leave start empty"
           },
           "start": {"type": "string", "description": "when it starts, in the same form; now when empty"},
           "description": {"type": "string", "description": "why, such as Database upgrade"}
-        },
-        "required": ["until"]
+        }
       },
       "output_schema": {
         "type": "object",
@@ -672,8 +680,7 @@
         "service_ids": "identifier",
         "created_by": "personal"
       },
-      "defaults": {"service_ids": [], "start": null, "description": null},
-      "require": ["until"],
+      "defaults": {"service_ids": [], "until": null, "hours": null, "start": null, "description": null},
       "checks": [
         {
           "if": "!present(conn.api_token)",
@@ -688,19 +695,47 @@
           "if": "input.service_ids.exists(x, !text(x).matches('^[A-Z0-9]+$'))",
           "error": "'The IDs in service_ids look like PXXXXXX: list_services and the other list actions give them.'"
         },
+        {"if": "present(input.until) == present(input.hours)", "error": "'Give either until or hours.'"},
         {
-          "if": "!text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$') || (present(input.start) && !text(input.start).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$'))",
+          "if": "present(input.hours) && (int(input.hours) < 1 || int(input.hours) > 720)",
+          "error": "'hours is from 1 to 720.'"
+        },
+        {
+          "if": "present(input.hours) && present(input.start)",
+          "error": "'hours counts from now: give until when you give start.'"
+        },
+        {
+          "if": "(present(input.until) && !text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$')) || (present(input.start) && !text(input.start).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$'))",
           "error": "'Give until and start with seconds and the time zone, such as 2026-12-18T09:00:00+02:00.'"
         }
       ],
       "vars": [{"name": "rest", "expr": "true"}],
       "requests": [
         {
+          "name": "clock",
+          "when": "present(input.hours)",
+          "method": "GET",
+          "path": "'/maintenance_windows'",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "query": {"limit": "1"},
+          "after": [
+            {
+              "if": "r.clock.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            },
+            {
+              "if": "size(text(get(r.clock.headers, 'date', '')).split(' ')) != 6",
+              "error": "'PagerDuty did not say what time it is: give until instead of hours.'"
+            }
+          ]
+        },
+        {
           "name": "create",
           "method": "POST",
           "path": "'/maintenance_windows'",
           "headers": {"accept": "'application/vnd.pagerduty+json;version=2'", "from": "text(conn.from_email)"},
-          "json": "{'maintenance_window': compact({'type': 'maintenance_window', 'start_time': present(input.start) ? input.start : '2020-01-01T00:00:00Z', 'end_time': input.until, 'description': input.description, 'services': input.service_ids.map(s, {'id': s, 'type': 'service_reference'})})}",
+          "json": "{'maintenance_window': compact({'type': 'maintenance_window', 'start_time': present(input.start) ? input.start : '2020-01-01T00:00:00Z', 'end_time': (present(input.hours) ? cel.bind(d, text(get(r.clock.headers, 'date', '')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(d[2]) / 3 + 1, string(timestamp(d[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + d[1] + 'T' + d[4] + 'Z') + duration(string(int(input.hours)) + 'h')))) : text(input.until)), 'description': input.description, 'services': input.service_ids.map(s, {'id': s, 'type': 'service_reference'})})}",
           "ok_status": [400],
           "after": [
             {
@@ -717,10 +752,12 @@
       ],
       "output": "cel.bind(w, obj(get(r.create.body, 'maintenance_window')), {'window_id': get(w, 'id'), 'description': get(w, 'description'), 'start': get(w, 'start_time'), 'end': get(w, 'end_time'), 'services': objects(get(w, 'services', [])).map(s, text(get(s, 'summary'))), 'service_ids': objects(get(w, 'services', [])).map(s, text(get(s, 'id'))), 'created_by': get(w, 'created_by.summary')})",
       "preview": {
-        "target": "size(input.service_ids) == 1 ? '1 service' : string(size(input.service_ids)) + ' services'",
-        "rows": "[{'field': 'Services', 'before': '', 'after': input.service_ids}, {'field': 'Until', 'before': '', 'after': input.until}]"
+        "read": "list_services",
+        "input": "{}",
+        "target": "cel.bind(ss, before == null ? [] : objects(get(before, 'services', [])).filter(s, input.service_ids.exists(i, text(i) == text(get(s, 'service_id')))), size(ss) == size(input.service_ids) && size(ss) > 0 ? ss.map(s, text(get(s, 'service'))).join(', ') : (size(input.service_ids) == 1 ? '1 service' : string(size(input.service_ids)) + ' services'))",
+        "rows": "[{'field': 'Services', 'before': '', 'after': input.service_ids}, present(input.hours) ? {'field': 'Hours', 'before': '', 'after': string(int(input.hours))} : {'field': 'Until', 'before': '', 'after': text(input.until)}]"
       },
-      "undo": "end_maintenance_window"
+      "undo": {"action": "end_maintenance_window", "input": {"window_id": "out.window_id"}}
     },
     "end_maintenance_window": {
       "title": "End a maintenance window",
@@ -804,6 +841,47 @@
       "request": "In {system}, open an alert saying the example.org website is down, with the dedup key website-down.",
       "actions": [
         "trigger_alert"
+      ],
+      "description": "Open an alert on the service of the integration key, which pages who is on call. It can be undone.",
+      "inputs": [
+        {
+          "key": "summary",
+          "label": "What is wrong",
+          "help": "In one line, such as The website example.org is down.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "severity",
+          "label": "How urgent",
+          "type": "choice",
+          "options": [
+            {"value": "critical", "label": "Critical"},
+            {"value": "error", "label": "Error"},
+            {"value": "warning", "label": "Warning"},
+            {"value": "info", "label": "For information"}
+          ],
+          "default": "error"
+        },
+        {
+          "key": "dedup_key",
+          "label": "Name for this alert",
+          "help": "Optional, such as website-down. Use the same name to close the alert later. If an alert with this name is already open, this one is added to it, and undoing closes it.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "raise",
+          "title": "Open the alert",
+          "action": "trigger_alert",
+          "input": {
+            "summary": "input.summary.trim()",
+            "severity": "input.severity",
+            "dedup_key": "input.dedup_key.trim() == '' ? dyn(null) : dyn(input.dedup_key.trim())"
+          },
+          "expect": "out.triggered"
+        }
       ]
     },
     {
@@ -812,6 +890,24 @@
       "request": "In {system}, resolve the alert with the dedup key website-down; the website is back.",
       "actions": [
         "resolve_alert"
+      ],
+      "description": "Close an alert that incentru or another tool opened, by its name.",
+      "inputs": [
+        {
+          "key": "dedup_key",
+          "label": "Name of the alert",
+          "help": "The name it was opened with, such as website-down. PagerDuty calls it the dedup key.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "resolve",
+          "title": "Close the alert",
+          "action": "resolve_alert",
+          "input": {"dedup_key": "input.dedup_key.trim()"}
+        }
       ]
     },
     {
@@ -821,6 +917,48 @@
       "actions": [
         "who_is_on_call",
         "list_incidents"
+      ],
+      "description": "Show who is on call now, until when, and the incidents that are still open.",
+      "steps": [
+        {
+          "key": "oncall",
+          "title": "See who is on call",
+          "action": "who_is_on_call",
+          "input": {},
+          "show": {
+            "label": "On call now (at most 100)",
+            "rows": "out.oncalls",
+            "columns": [
+              {"label": "Person", "value": "row.person"},
+              {"label": "Escalation policy", "value": "row.policy"},
+              {"label": "Level", "value": "row.level"},
+              {"label": "Schedule", "value": "row.schedule"},
+              {
+                "label": "Until (UTC)",
+                "value": "present(row.end) ? text(row.end).substring(0, 16).replace('T', ' ') : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "incidents",
+          "title": "List the open incidents",
+          "action": "list_incidents",
+          "input": {},
+          "after_failure": true,
+          "show": {
+            "label": "Open incidents (at most 100)",
+            "rows": "out.incidents",
+            "columns": [
+              {"label": "Incident", "value": "'#' + text(row.number)"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Urgency", "value": "row.urgency"},
+              {"label": "Service", "value": "row.service"},
+              {"label": "Assigned to", "value": "row.assigned_to.join(', ')"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -830,6 +968,96 @@
       "actions": [
         "list_services",
         "start_maintenance_window"
+      ],
+      "description": "Put a service into maintenance for a few hours: nobody is paged for it. It can be undone.",
+      "inputs": [
+        {"key": "service", "label": "Service", "type": "other", "required": true},
+        {"key": "hours", "label": "For how many hours", "type": "number", "default": 2},
+        {"key": "description", "label": "Why", "type": "text", "default": "Planned maintenance"}
+      ],
+      "steps": [
+        {
+          "key": "windows",
+          "title": "Look for maintenance already planned",
+          "action": "list_maintenance_windows",
+          "input": {"service_ids": "[input.service.id]"},
+          "show": {
+            "label": "Already planned for this service",
+            "rows": "out.windows",
+            "columns": [
+              {"label": "Why", "value": "row.description"},
+              {"label": "Services", "value": "row.services.join(', ')"},
+              {
+                "label": "From (UTC)",
+                "value": "present(row.start) ? text(row.start).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {
+                "label": "Until (UTC)",
+                "value": "present(row.end) ? text(row.end).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Started by", "value": "row.created_by"}
+            ]
+          }
+        },
+        {
+          "key": "start",
+          "title": "Start the maintenance",
+          "action": "start_maintenance_window",
+          "when": "steps.windows.ok",
+          "input": {
+            "service_ids": "[input.service.id]",
+            "hours": "int(input.hours)",
+            "description": "input.description"
+          }
+        }
+      ]
+    },
+    {
+      "key": "end_maintenance",
+      "title": "End maintenance early",
+      "description": "End the maintenance a service is in now, so its alerts page people again. It cannot be undone.",
+      "inputs": [
+        {
+          "key": "service",
+          "label": "Service",
+          "help": "If the maintenance covers other services too, it ends for them as well.",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "windows",
+          "title": "Find the maintenance",
+          "action": "list_maintenance_windows",
+          "input": {"service_ids": "[input.service.id]", "filter": "'ongoing'"},
+          "expect": "size(out.windows) > 0",
+          "show": {
+            "label": "Maintenance on now",
+            "rows": "out.windows",
+            "columns": [
+              {"label": "Why", "value": "row.description"},
+              {"label": "Services", "value": "row.services.join(', ')"},
+              {
+                "label": "From (UTC)",
+                "value": "present(row.start) ? text(row.start).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {
+                "label": "Until (UTC)",
+                "value": "present(row.end) ? text(row.end).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Started by", "value": "row.created_by"}
+            ]
+          }
+        },
+        {
+          "key": "end",
+          "title": "End the maintenance",
+          "action": "end_maintenance_window",
+          "when": "steps.windows.ok",
+          "each": "steps.windows.out.windows",
+          "input": {"window_id": "item.window_id"}
+        }
       ]
     }
   ],
@@ -894,7 +1122,49 @@
       "Service": "Serviciu",
       "Assigned to": "Atribuit lui",
       "Status": "Stare",
-      "Escalation policy": "Politică de escaladare"
+      "Escalation policy": "Politică de escaladare",
+      "Open an alert on the service of the integration key, which pages who is on call. It can be undone.": "Deschide o alertă pe serviciul cheii de integrare, care anunță persoana de gardă. Se poate anula.",
+      "What is wrong": "Ce nu merge",
+      "In one line, such as The website example.org is down.": "Într-un rând, de exemplu The website example.org is down.",
+      "How urgent": "Cât de urgent",
+      "Critical": "Critic",
+      "Error": "Eroare",
+      "Warning": "Avertisment",
+      "For information": "Pentru informare",
+      "Name for this alert": "Nume pentru această alertă",
+      "Optional, such as website-down. Use the same name to close the alert later. If an alert with this name is already open, this one is added to it, and undoing closes it.": "Opțional, de exemplu website-down. Folosește același nume ca să închizi alerta mai târziu. Dacă există deja o alertă deschisă cu acest nume, aceasta i se adaugă, iar anularea o închide.",
+      "Open the alert": "Deschide alerta",
+      "Close an alert that incentru or another tool opened, by its name.": "Închide, după nume, o alertă deschisă de incentru sau de alt instrument.",
+      "Name of the alert": "Numele alertei",
+      "The name it was opened with, such as website-down. PagerDuty calls it the dedup key.": "Numele cu care a fost deschisă, de exemplu website-down. PagerDuty îl numește „dedup key”.",
+      "Close the alert": "Închide alerta",
+      "Show who is on call now, until when, and the incidents that are still open.": "Arată cine este de gardă acum, până când, și incidentele încă deschise.",
+      "On call now (at most 100)": "De gardă acum (cel mult 100)",
+      "Person": "Persoană",
+      "Level": "Nivel",
+      "Schedule": "Program",
+      "Until (UTC)": "Până la (UTC)",
+      "List the open incidents": "Listează incidentele deschise",
+      "Open incidents (at most 100)": "Incidente deschise (cel mult 100)",
+      "Incident": "Incident",
+      "Title": "Titlu",
+      "Put a service into maintenance for a few hours: nobody is paged for it. It can be undone.": "Pune un serviciu în mentenanță pentru câteva ore: nimeni nu este anunțat pentru el. Se poate anula.",
+      "For how many hours": "Pentru câte ore",
+      "Why": "Motivul",
+      "Look for maintenance already planned": "Caută mentenanța deja planificată",
+      "Already planned for this service": "Deja planificată pentru acest serviciu",
+      "From (UTC)": "De la (UTC)",
+      "Started by": "Pornită de",
+      "Start the maintenance": "Pornește mentenanța",
+      "End maintenance early": "Încheie mentenanța mai devreme",
+      "End the maintenance a service is in now, so its alerts page people again. It cannot be undone.": "Încheie mentenanța în care este acum un serviciu, ca alertele lui să anunțe din nou oamenii. Nu se poate anula.",
+      "If the maintenance covers other services too, it ends for them as well.": "Dacă mentenanța acoperă și alte servicii, se încheie și pentru ele.",
+      "Find the maintenance": "Găsește mentenanța",
+      "Maintenance on now": "Mentenanță în curs",
+      "End the maintenance": "Încheie mentenanța",
+      "Hours": "Ore",
+      "Severity": "Gravitate",
+      "Dedup key": "Dedup key"
     }
   },
   "watches": [
@@ -907,7 +1177,8 @@
         "input": {},
         "items": "out.incidents.map(i, {'id': i.incident_id, 'title': i.title})"
       },
-      "says": "Open incidents in {system}: {count}"
+      "says": "Open incidents in {system}: {count}",
+      "fix": "on_call_now"
     }
   ],
   "index": {
