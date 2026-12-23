@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- A Website section for the report: visitors, visits, page views, bounce rate and visit time for the report's period, and its most visited pages.
+
 ## 1.1.0
 
 - A watch for routines: visitors in the last 7 days fell by over 30% from the 7 days before.
