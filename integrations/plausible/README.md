@@ -31,7 +31,7 @@ Or run `scripts/test-live.sh plausible`, which does all three.
 
 See visitors, top pages, where visitors come from, countries and visits over time in Plausible Analytics. Read only.
 
-Key `plausible`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `plausible`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
