@@ -4,7 +4,7 @@
   "language": 9,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -168,18 +168,47 @@
     },
     "get_user": {
       "title": "Get a user",
-      "description": "Reads one user's record.",
+      "description": "Reads one user's record, with whether they can sign in and the licence plans they have.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
-      "classes": {"user": "personal"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "object"},
+          "licences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"sku_id": {"type": "string"}, "plan": {"type": "string"}}
+            },
+            "description": "the names of the user's licence plans"
+          }
+        }
+      },
+      "classes": {"user": "personal", "licences": "organisational", "sku_id": "identifier", "plan": "organisational"},
       "require": ["user_id"],
-      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
-      "output": "{'user': obj(r.get.body)}"
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {
+            "$select": "'businessPhones,displayName,givenName,id,jobTitle,mail,mobilePhone,officeLocation,preferredLanguage,surname,userPrincipalName,accountEnabled,createdDateTime,userType,department,companyName,employeeId,usageLocation,assignedLicenses,licenseAssignmentStates'"
+          }
+        },
+        {
+          "name": "details",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/licenseDetails'",
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "{'user': obj(r.get.body), 'licences': 'details' in r && r.details.status < 300 ? objects(get(r.details.body, 'value', [])).map(l, {'sku_id': get(l, 'skuId'), 'plan': get(l, 'skuPartNumber')}) : []}"
     },
     "create_user": {
       "title": "Create a user",
@@ -602,7 +631,12 @@
         "type": "object",
         "properties": {
           "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
-          "sku_id": {"type": "string", "description": "the licence plan ID, as list_licenses gives it as skuId"}
+          "sku_id": {"type": "string", "description": "the licence plan ID, as list_licenses gives it as skuId"},
+          "disabled_plans": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the IDs of the services in the plan to leave turned off; none by default"
+          }
         },
         "required": ["user_id", "sku_id"]
       },
@@ -616,7 +650,7 @@
         {
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/assignLicense'",
-          "json": "{'addLicenses': [{'skuId': input.sku_id, 'disabledPlans': []}], 'removeLicenses': []}"
+          "json": "{'addLicenses': [{'skuId': input.sku_id, 'disabledPlans': asList(input.disabled_plans)}], 'removeLicenses': []}"
         }
       ],
       "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'assigned': true}",
@@ -626,7 +660,8 @@
         "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "[{'field': 'Licence', 'before': '', 'after': text(input.sku_id)}]"
       },
-      "undo": "remove_license"
+      "undo": "remove_license",
+      "defaults": {"disabled_plans": []}
     },
     "remove_license": {
       "title": "Remove a licence",
@@ -657,9 +692,16 @@
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
-        "rows": "[{'field': 'Licence', 'before': text(input.sku_id), 'after': ''}]"
+        "rows": "[{'field': 'Licence', 'before': cel.bind(n, (before == null ? [] : objects(get(before, 'licences', []))).filter(l, text(get(l, 'sku_id')) == text(input.sku_id)), size(n) > 0 ? text(get(n[0], 'plan')) : text(input.sku_id)), 'after': ''}]"
       },
-      "undo": "assign_license"
+      "undo": {
+        "action": "assign_license",
+        "input": {
+          "user_id": "input.user_id",
+          "sku_id": "input.sku_id",
+          "disabled_plans": "cel.bind(d, (before == null ? [] : objects(get(before, 'user.licenseAssignmentStates', []))).filter(s, text(get(s, 'skuId')) == text(input.sku_id) && get(s, 'assignedByGroup', null) == null), size(d) > 0 ? asList(get(d[0], 'disabledPlans', [])) : [])"
+        }
+      }
     },
     "list_apps": {
       "title": "List apps",
@@ -933,6 +975,25 @@
       "request": "In {system}, list the accounts that can't sign in, with their job title. Don't change anything yet.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the accounts that can't sign in, with their job title.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the accounts that are turned off",
+          "action": "list_users",
+          "input": {"filter": "'accountEnabled eq false'", "top": "999"},
+          "show": {
+            "label": "Accounts that are turned off (at most 999)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Name", "value": "row.displayName"},
+              {"label": "Sign-in name", "value": "row.userPrincipalName"},
+              {"label": "Job title", "value": "row.jobTitle"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -941,6 +1002,29 @@
       "request": "In {system}, show each licence plan we pay for, how many are in use and how many are free.",
       "actions": [
         "list_licenses"
+      ],
+      "description": "Show each licence plan, how many are in use and how many are free.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "plans",
+          "title": "Count the licences",
+          "action": "list_licenses",
+          "input": {},
+          "show": {
+            "label": "Licence plans",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Licence plan", "value": "row.skuPartNumber"},
+              {"label": "In use", "value": "row.consumed"},
+              {"label": "Bought", "value": "row.total"},
+              {
+                "label": "Free",
+                "value": "present(row.total) && present(row.consumed) ? string(int(row.total) - int(row.consumed)) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -992,6 +1076,54 @@
         "list_groups",
         "group_remove_member",
         "remove_license"
+      ],
+      "description": "Turn off someone's account and remove them from their groups; taking back licences is optional. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who is leaving", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "licences",
+          "title": "See their licences",
+          "action": "get_user",
+          "when": "input.person.found",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Their licences (one that comes from a group goes only when they leave the group)",
+            "rows": "objects(get(out.user, 'licenseAssignmentStates', [])).map(s, cel.bind(n, out.licences.filter(l, l.sku_id == get(s, 'skuId', '')), {'plan': size(n) > 0 ? n[0].plan : get(s, 'skuId', ''), 'group': get(s, 'assignedByGroup', null) != null}))",
+            "columns": [
+              {"label": "Licence plan", "value": "row.plan"},
+              {"label": "From a group", "value": "row.group"}
+            ]
+          }
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "when": "input.person.found && !(steps.licences.ok && get(steps.licences.out.user, 'accountEnabled', true) == false)",
+          "input": {"user_id": "input.person.id"},
+          "after_failure": true
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "licences_out",
+          "title": "Take back the licences given to them directly",
+          "action": "remove_license",
+          "optional": true,
+          "off": true,
+          "after_failure": true,
+          "when": "input.person.found && steps.licences.ok",
+          "each": "steps.licences.ok ? objects(get(steps.licences.out.user, 'licenseAssignmentStates', [])).filter(s, get(s, 'assignedByGroup', null) == null).map(s, get(s, 'skuId', '')) : []",
+          "input": {"user_id": "input.person.id", "sku_id": "item"}
+        }
       ]
     },
     {
@@ -1337,7 +1469,23 @@
       "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile, secretele și certificatele lor.",
       "List app secrets and certificates": "Listează secretele și certificatele aplicațiilor",
       "App secrets and certificates running out": "Secrete și certificate de aplicații care expiră",
-      "App secrets and certificates in {system} that stop working within 30 days: {count}": "Secrete și certificate de aplicații din {system} care nu vor mai funcționa în următoarele 30 de zile: {count}"
+      "App secrets and certificates in {system} that stop working within 30 days: {count}": "Secrete și certificate de aplicații din {system} care nu vor mai funcționa în următoarele 30 de zile: {count}",
+      "List the accounts that can't sign in, with their job title.": "Listează conturile care nu se pot autentifica, cu funcția fiecăruia.",
+      "Find the accounts that are turned off": "Găsește conturile dezactivate",
+      "Accounts that are turned off (at most 999)": "Conturi dezactivate (cel mult 999)",
+      "Show each licence plan, how many are in use and how many are free.": "Arată fiecare plan de licențe, câte sunt folosite și câte sunt libere.",
+      "Count the licences": "Numără licențele",
+      "Licence plans": "Planuri de licențe",
+      "Licence plan": "Plan de licență",
+      "In use": "Folosite",
+      "Bought": "Cumpărate",
+      "Free": "Libere",
+      "Turn off someone's account and remove them from their groups; taking back licences is optional. It can be undone.": "Dezactivează contul cuiva și îl scoate din grupuri; retragerea licențelor este opțională. Se poate anula.",
+      "Who is leaving": "Cine pleacă",
+      "See their licences": "Vezi licențele persoanei",
+      "Their licences (one that comes from a group goes only when they leave the group)": "Licențele persoanei (cele primite printr-un grup dispar doar la ieșirea din grup)",
+      "From a group": "Printr-un grup",
+      "Take back the licences given to them directly": "Retrage licențele atribuite direct"
     }
   },
   "watches": [

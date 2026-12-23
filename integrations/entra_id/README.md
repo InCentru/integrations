@@ -10,7 +10,7 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.11.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.12.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -43,7 +43,7 @@ Key `entra_id`, declarative module, version 1.11.0, published by incentru. Capab
 | `disable_user` (Disable a user) | changes | Stops a user from signing in. |
 | `enable_user` (Enable a user) | changes | Lets a user sign in. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
-| `get_user` (Get a user) | reads | Reads one user's record. |
+| `get_user` (Get a user) | reads | Reads one user's record, with whether they can sign in and the licence plans they have. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
 | `list_apps` (List apps) | reads | Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission. |
@@ -60,7 +60,7 @@ Key `entra_id`, declarative module, version 1.11.0, published by incentru. Capab
 - credential: `next_link`
 - personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `user`, `userprincipalname`, `users`
 - identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `app`, `assigned`, `assignment_required`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `kind`, `label`, `publisher`, `removed`, `securityenabled`
+- organisational: `accountenabled`, `app`, `assigned`, `assignment_required`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `kind`, `label`, `licences`, `plan`, `publisher`, `removed`, `securityenabled`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

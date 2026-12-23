@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- More tasks run without an AI tool: find accounts that are turned off, check unused licences, and turn off the account of someone who left.
+- Reading a user now says whether they can sign in and which licences they have, so changes show the sign-in state before you agree.
+- Undoing "Remove a licence" gives the licence back with the same services turned off as before.
+
 ## 1.11.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
