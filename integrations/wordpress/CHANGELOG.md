@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+- The tasks that needed an AI tool now run without one: check plugins and themes, check the site's health, and remove someone who left. Only writing a draft still needs one.
+- New task: schedule a post.
+- "Schedule a post or page" works with a time given without seconds, which WordPress used to refuse.
+- Undoing a new account removes it, and keeps what the person wrote: it used to fail because the account's ID was missing.
+
 ## 1.8.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
