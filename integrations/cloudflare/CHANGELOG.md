@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Every task now runs without an AI tool, including: clear the cached copy of pages, see what the firewall stopped today and turn on Under Attack mode.
+- Setting the security level can be undone: it goes back to the level from before.
+
 ## 1.3.0
 
 - Point a name at a server as a task with steps: pick the domain, the record type, the name, where it points and, for a mail server, its priority, see the records the domain already has with that name, then add the record.
