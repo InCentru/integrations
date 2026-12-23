@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+
+- "Log a request" and "Stop a spam sender" run without an AI tool.
+- "Stop a spam sender" suspends customers only, not agents or admins, and can be undone.
+
 ## 1.12.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
