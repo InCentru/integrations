@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 8,
+  "language": 9,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -90,7 +90,7 @@
   "actions": {
     "find_user": {
       "title": "Find a user",
-      "description": "Finds users by exact username or by a search text.",
+      "description": "Finds users by exact username, by their ID or by a search text.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -100,7 +100,8 @@
             "type": "string",
             "description": "text matched against name, username and email; ignored when a username is given"
           },
-          "limit": {"type": "integer", "description": "how many users to return; 20 when empty"}
+          "limit": {"type": "integer", "description": "how many users to return; 20 when empty"},
+          "user_id": {"type": "string", "description": "the user ID; the other inputs are ignored when it is given"}
         }
       },
       "output_schema": {
@@ -123,11 +124,11 @@
         }
       },
       "classes": {"id": "identifier", "username": "identifier", "name": "personal", "found": "organisational"},
-      "defaults": {"username": null, "search": null, "limit": 20},
+      "defaults": {"username": null, "search": null, "limit": 20, "user_id": null},
       "checks": [
         {
-          "if": "!present(input.username) && !present(input.search)",
-          "error": "'give a username or something to search for'"
+          "if": "!present(input.username) && !present(input.search) && !present(input.user_id)",
+          "error": "'give a username, a user ID or something to search for'"
         }
       ],
       "requests": [
@@ -139,10 +140,17 @@
             "username": "present(input.username) ? input.username : null",
             "search": "!present(input.username) && present(input.search) ? input.search : null",
             "per_page": "int(input.limit)"
-          }
+          },
+          "when": "!present(input.user_id)"
+        },
+        {
+          "name": "get",
+          "when": "present(input.user_id)",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)"
         }
       ],
-      "output": "cel.bind(us, objects(r.find.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'name': get(u, 'name'), 'state': get(u, 'state')}), 'found': size(us) > 0, 'count': size(us)})"
+      "output": "cel.bind(us, ('get' in r ? [obj(r.get.body)] : objects(r.find.body)), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'name': get(u, 'name'), 'state': get(u, 'state')}), 'found': size(us) > 0, 'count': size(us)})"
     },
     "list_group_members": {
       "title": "List group members",
@@ -725,7 +733,13 @@
           "json": "{'user_id': input.user_id, 'access_level': {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)]}"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'access_level': get(r.add.body, 'access_level'), 'added': true}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'access_level': get(r.add.body, 'access_level'), 'added': true}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
+        "rows": "[{'field': 'Group', 'before': '', 'after': input.group_id}]"
+      }
     },
     "remove_from_group": {
       "title": "Remove from a group",
@@ -745,7 +759,13 @@
       "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [{"method": "DELETE", "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)"}],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
+        "rows": "[{'field': 'Group', 'before': input.group_id, 'after': ''}]"
+      }
     },
     "create_issue": {
       "title": "Create an issue",
@@ -820,7 +840,13 @@
       "classes": {"user_id": "identifier", "blocked": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/block'"}],
-      "output": "{'user_id': input.user_id, 'blocked': true}"
+      "output": "{'user_id': input.user_id, 'blocked': true}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
+        "rows": "[{'field': 'Account', 'before': cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? '' : (text(get(us[0], 'state', '')) == 'active' ? 'can sign in' : text(get(us[0], 'state', '')))), 'after': 'blocked'}]"
+      }
     },
     "unblock_user": {
       "title": "Unblock a user",
@@ -834,7 +860,13 @@
       "classes": {"user_id": "identifier", "blocked": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/unblock'"}],
-      "output": "{'user_id': input.user_id, 'blocked': false}"
+      "output": "{'user_id': input.user_id, 'blocked': false}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
+        "rows": "[{'field': 'Account', 'before': cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? '' : (text(get(us[0], 'state', '')) == 'active' ? 'can sign in' : text(get(us[0], 'state', '')))), 'after': 'can sign in'}]"
+      }
     },
     "get_project": {
       "title": "Get a project",
@@ -1649,6 +1681,30 @@
       "request": "In {system}, list the members of the example-org group with their access level.",
       "actions": [
         "list_group_members"
+      ],
+      "description": "List the members of a group and the role of each. Members of a parent group are not listed.",
+      "family": "people",
+      "inputs": [{"key": "group", "label": "Group", "type": "group", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the members",
+          "action": "list_group_members",
+          "input": {"group_id": "text(input.group.id)", "per_page": "100"},
+          "show": {
+            "label": "Members added to this group itself (at most 100)",
+            "rows": "out.members",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Username", "value": "row.username"},
+              {
+                "label": "Role",
+                "value": "cel.bind(w, {10: 'Guest', 15: 'Planner', 20: 'Reporter', 30: 'Developer', 40: 'Maintainer', 50: 'Owner'}, int(row.access_level) in w ? w[int(row.access_level)] : text(row.access_level))"
+              },
+              {"label": "Account", "value": "row.state == 'active' ? 'can sign in' : row.state"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1731,6 +1787,60 @@
       "actions": [
         "find_user",
         "block_user"
+      ],
+      "description": "Block the account of someone who left, so they can no longer sign in. It can be undone, except for taking them out of groups.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "find_user",
+          "input": {"username": "input.person.login"},
+          "expect": "size(out.users.filter(u, u.username == input.person.login)) == 1",
+          "show": {
+            "label": "Account",
+            "rows": "out.users",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Username", "value": "row.username"},
+              {"label": "Account", "value": "row.state == 'active' ? 'can sign in' : row.state"}
+            ]
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Find their groups",
+          "action": "list_groups",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"limit": "100"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups.filter(g, text(g.id) in input.person.groups)",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Visibility", "value": "row.visibility"}
+            ]
+          }
+        },
+        {
+          "key": "block",
+          "title": "Block their account",
+          "action": "block_user",
+          "when": "steps.account.ok && steps.account.ran && !steps.account.out.users.exists(u, u.username == input.person.login && u.state in ['blocked', 'ldap_blocked', 'banned'])",
+          "input": {"user_id": "input.person.id"},
+          "undo": {"action": "unblock_user", "input": {"user_id": "input.user_id"}}
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each group (no undo)",
+          "action": "remove_from_group",
+          "optional": true,
+          "off": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "each": "input.person.groups",
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1739,6 +1849,37 @@
       "request": "In {system}, list the open merge requests of the example-org group nobody has touched in the last month, with their project and author. Suggest what to do with each.",
       "actions": [
         "list_merge_requests"
+      ],
+      "description": "List the open merge requests with no change since a date you choose, the longest untouched first.",
+      "inputs": [
+        {"key": "since", "label": "No change since", "type": "date", "required": true},
+        {
+          "key": "group",
+          "label": "Group",
+          "help": "Leave empty to look at the 50 projects that were active most recently.",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the merge requests",
+          "action": "list_merge_requests",
+          "input": {
+            "group_id": "input.group.id == '' ? dyn(null) : dyn(text(input.group.id))",
+            "not_updated_since": "input.since"
+          },
+          "show": {
+            "label": "Open merge requests, longest untouched first (at most 100 for a group)",
+            "rows": "out.merge_requests",
+            "columns": [
+              {"label": "Merge request", "value": "row.reference"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Author", "value": "row.author"},
+              {"label": "Last change", "value": "text(row.updated).substring(0, 10)"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1747,6 +1888,27 @@
       "request": "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.",
       "actions": [
         "failed_pipelines"
+      ],
+      "description": "List the pipelines that failed, with their project and branch.",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the failed pipelines",
+          "action": "failed_pipelines",
+          "input": {"since": "input.since"},
+          "show": {
+            "label": "Failed pipelines (50 recently active projects, 20 each at most)",
+            "rows": "out.pipelines.map(p, {'project': p.project, 'branch': text(p.branch), 'when': text(p.updated).substring(0, 16).replace('T', ' '), 'address': text(p.url), 'readable': 'yes'}) + out.failed.map(f, {'project': f.project, 'branch': '', 'when': '', 'address': '', 'readable': 'no: ' + text(f.error)})",
+            "columns": [
+              {"label": "Project", "value": "row.project"},
+              {"label": "Branch", "value": "row.branch"},
+              {"label": "Last change (UTC)", "value": "row.when"},
+              {"label": "Could it be read?", "value": "row.readable"},
+              {"label": "Address", "value": "row.address"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -2111,7 +2273,34 @@
       "Failing pipelines": "Pipeline-uri eșuate",
       "Pipelines in {system} that failed since yesterday: {count}": "Pipeline-uri din {system} care au eșuat de ieri încoace: {count}",
       "Merge requests untouched for a month": "Merge request-uri neatinse de o lună",
-      "Merge requests in {system} that haven't changed for a month: {count}": "Merge request-uri din {system} care nu s-au schimbat de o lună: {count}"
+      "Merge requests in {system} that haven't changed for a month: {count}": "Merge request-uri din {system} care nu s-au schimbat de o lună: {count}",
+      "List the members of a group and the role of each. Members of a parent group are not listed.": "Listează membrii unui grup și rolul fiecăruia. Membrii grupului părinte nu sunt listați.",
+      "List the members": "Listează membrii",
+      "Members added to this group itself (at most 100)": "Membri adăugați direct în acest grup (cel mult 100)",
+      "Name": "Nume",
+      "Username": "Nume de utilizator",
+      "Account": "Cont",
+      "Block the account of someone who left, so they can no longer sign in. It can be undone, except for taking them out of groups.": "Blochează contul cuiva care a plecat, ca să nu se mai poată conecta. Se poate anula, cu excepția scoaterii din grupuri.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "List the open merge requests with no change since a date you choose, the longest untouched first.": "Listează merge request-urile deschise, neschimbate de la o dată aleasă, începând cu cele neatinse de cel mai mult timp.",
+      "No change since": "Neschimbate din",
+      "Leave empty to look at the 50 projects that were active most recently.": "Lasă gol ca să cauți în cele 50 de proiecte cu activitate recentă.",
+      "List the merge requests": "Listează merge request-urile",
+      "Open merge requests, longest untouched first (at most 100 for a group)": "Merge request-uri deschise, cele mai vechi neatinse primele (cel mult 100 pentru un grup)",
+      "Merge request": "Merge request",
+      "Title": "Titlu",
+      "Last change": "Ultima modificare",
+      "List the pipelines that failed, with their project and branch.": "Listează pipeline-urile eșuate, cu proiectul și ramura.",
+      "Since": "Începând cu",
+      "List the failed pipelines": "Listează pipeline-urile eșuate",
+      "Failed pipelines (50 recently active projects, 20 each at most)": "Pipeline-uri eșuate (cel mult 50 de proiecte active recent, câte 20 fiecare)",
+      "Branch": "Ramură",
+      "Last change (UTC)": "Ultima modificare (UTC)",
+      "Could it be read?": "S-a putut citi?",
+      "Address": "Adresă",
+      "blocked": "blocată",
+      "can sign in": "se poate conecta"
     }
   },
   "watches": [

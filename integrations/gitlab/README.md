@@ -12,7 +12,7 @@ Security alerts are not covered: GitLab reports vulnerabilities only in its Ulti
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -43,7 +43,7 @@ Key `gitlab`, declarative module, version 1.9.0, published by incentru. Capabili
 | `create_issue` (Create an issue) | changes | Opens an issue in a project. |
 | `create_release` (Create a release) | changes | Publishes a release of a project at once: GitLab has no draft releases. Everyone who can see the project's releases sees it, and people who follow its releases are notified. It creates the tag from ref when the tag does not exist yet. |
 | `failed_pipelines` (List failed pipelines) | reads | Lists the CI/CD pipelines that failed and last changed since a day (UTC), up to the 20 newest of each project. Without project_ids it looks at the 50 projects of the account that were active most recently. Child pipelines are not listed, only the pipeline that started them. more says that projects or pipelines were left out; projects it could not read are listed under failed. |
-| `find_user` (Find a user) | reads | Finds users by exact username or by a search text. |
+| `find_user` (Find a user) | reads | Finds users by exact username, by their ID or by a search text. |
 | `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected, who can push to it and merge into it, and whether force pushes are allowed. by_wildcard means a rule for several branches, such as release/*, protects it; that rule's settings are not shown. |
 | `get_project` (Get a project) | reads | Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has. |
 | `list_access_tokens` (List personal access tokens) | reads | Lists the active personal access tokens, the ones that stop working soonest first. An administrator's token sees everyone's tokens, any other token only its own. With expires_before it lists only those that expire on or before that day. It reads at most 10000 tokens. |
