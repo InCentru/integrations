@@ -289,11 +289,23 @@
         "properties": {"user_key": {"type": "string", "description": "the user's primary email address or unique ID"}},
         "required": ["user_key"]
       },
-      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_key": "identifier", "suspended": "organisational"},
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string"}, "suspended": {"type": "boolean"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_key": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_key"],
-      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': true}"}],
-      "output": "{'user_key': input.user_key, 'suspended': true}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_key)",
+          "ok_if": "true",
+          "optional": true
+        },
+        {"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': true}"}
+      ],
+      "output": "{'user_key': input.user_key, 'suspended': true, 'changed': !('now' in r && r.now.status < 300 && get(r.now.body, 'suspended', false) == true)}",
       "preview": {
         "read": "get_user",
         "input": "{'user_key': input.user_key}",
@@ -602,11 +614,23 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"group_key": {"type": "string"}, "member_key": {"type": "string"}, "changed": {"type": "boolean"}}
+        "properties": {
+          "group_key": {"type": "string"},
+          "member_key": {"type": "string"},
+          "changed": {"type": "boolean"},
+          "role": {"type": "string", "description": "the role they had in the group"}
+        }
       },
-      "classes": {"group_key": "identifier", "member_key": "identifier", "changed": "organisational"},
+      "classes": {"group_key": "identifier", "member_key": "identifier", "changed": "organisational", "role": "organisational"},
       "require": ["group_key", "member_key"],
       "requests": [
+        {
+          "name": "member",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_key) + '/members/' + seg(input.member_key)",
+          "ok_if": "true",
+          "optional": true
+        },
         {
           "name": "remove",
           "method": "DELETE",
@@ -614,15 +638,17 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0}",
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0, 'role': 'member' in r && r.member.status < 300 ? text(get(r.member.body, 'role', 'MEMBER')) : 'MEMBER'}",
       "preview": {
         "read": "get_group",
         "input": "{'group_key': input.group_key}",
         "target": "text(input.member_key)",
         "rows": "[{'field': 'Group', 'before': text(get(before, 'group.name', input.group_key)), 'after': ''}]"
       },
-      "undo": "group_add_member",
-      "undo_note": "Add them to the group again, with the role they had, to undo it."
+      "undo": {
+        "action": "group_add_member",
+        "input": {"group_key": "input.group_key", "member_key": "input.member_key", "role": "out.role"}
+      }
     },
     "list_org_units": {
       "title": "List organisational units",
@@ -1799,7 +1825,7 @@
           "if": "!text(input.user).contains('@')",
           "error": "'user must be an email address, such as ada@example.org'"
         },
-        {"if": "!present(input.settings)", "error": "'Give settings, as get_mail_settings gave them.'"}
+        {"if": "type(input.settings) != map", "error": "'Give settings, as get_mail_settings gave them.'"}
       ],
       "vars": [
         {"name": "api", "expr": "'gmail'"},
@@ -3105,7 +3131,6 @@
       "Get a user": "Obține un utilizator",
       "Add a group member": "Adaugă un membru într-un grup",
       "Remove a group member": "Elimină un membru dintr-un grup",
-      "Add them to the group again, with the role they had, to undo it.": "Adaugă-l din nou în grup, cu rolul pe care îl avea, ca să anulezi acțiunea.",
       "List groups": "Listează grupurile",
       "List who is in a group": "Listează membrii unui grup",
       "People": "Persoane",
@@ -3317,7 +3342,7 @@
       "Answer only people in the organisation": "Răspunde doar persoanelor din organizație",
       "Look at the reply they have now": "Vezi răspunsul de acum",
       "The reply now": "Răspunsul de acum",
-      "Turned on": "Pornită",
+      "Turned on": "Pornit",
       "From": "De la",
       "Until": "Până la",
       "Turn on the out-of-office reply": "Activează răspunsul automat de absență",

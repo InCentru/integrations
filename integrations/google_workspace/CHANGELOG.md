@@ -4,6 +4,8 @@
 
 - More tasks run without an AI tool: find accounts nobody uses, suspend someone who left, list the people in a department and set an out-of-office reply.
 - Turning an out-of-office reply on or off can be undone: the reply is put back as it was, including when it was off.
+- Suspending an account that is already suspended changes nothing, so undoing it does not turn the account on.
+- Undoing "Remove a group member" gives the person back the role they had in the group.
 
 ## 1.14.0
 
