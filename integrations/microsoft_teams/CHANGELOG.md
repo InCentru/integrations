@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- Every task now runs without an AI tool: post an announcement, and tell the channel about planned maintenance.
+
 ## 1.4.0
 
 - Joins the "Send an announcement" task: incentru posts the title and message in the Teams channel of the workflow, after showing you the message and getting your OK.
