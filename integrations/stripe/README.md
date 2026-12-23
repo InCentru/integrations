@@ -55,7 +55,7 @@ incentru connector test --live --env-file <file> integrations/stripe
 
 Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.
 
-Key `stripe`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `stripe`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -91,10 +91,11 @@ Key `stripe`, declarative module, version 1.3.0, published by incentru. Capabili
 | `get_subscription` (Look at a subscription) | reads | Shows one subscription: customer, status, each price and quantity, the day it renews, and whether it is set to end. |
 | `keep_subscription` (Keep a subscription) | changes | Undoes a cancellation at the end of the period, so the subscription renews as before. Only while the period has not ended. |
 | `list_disputes` (List disputes) | reads | Lists disputes (chargebacks), those that need an answer first, soonest due first, with the amount, reason and the day evidence is due. open is every dispute not yet decided. |
-| `list_payments` (List payments) | reads | Lists payments (PaymentIntents), newest first, with amount, status, what was refunded and the customer. Filters by status, a start day and a customer (id or email). Failed means the last try to charge failed. |
+| `list_payments` (List payments) | reads | Lists payments (PaymentIntents), newest first, with amount, status, what was refunded and the customer. Filters by status, a first and last day and a customer (id or email). Failed means the last try to charge failed. |
 | `list_payouts` (List payouts) | reads | Lists payouts to your bank account, newest first, with amount, status, the day they arrive and why one failed. |
 | `list_refunds` (List refunds) | reads | Lists refunds, newest first: amount, status, reason and the payment refunded. Filters by payment and a start day. |
 | `list_subscriptions` (List subscriptions) | reads | Lists subscriptions, newest first, with the customer, plan, amount and the day they renew. past_due: a payment failed and Stripe is retrying; canceling: set to end at the end of the period. |
+| `payment_totals` (Add up payments) | reads | Adds up the payments made between two days, per currency: how many were paid and how much they brought in, what was refunded in those days, and the payments that failed. It looks at the latest 1000 payments and refunds of the period; an amount with a + is at least that much. |
 | `refund_payment` (Refund a payment) | changes | Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. You can keep a note on the refund, such as why. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days. |
 | `save_dispute_evidence` (Save evidence for a dispute) | changes | Saves written evidence on a dispute without submitting it, so it can still be changed. Give only the fields to set; others keep what was saved. Submit it in the Stripe Dashboard once it is complete. |
 
@@ -103,7 +104,7 @@ Key `stripe`, declarative module, version 1.3.0, published by incentru. Capabili
 - personal: `billing_address`, `customer_email_address`, `customer_email`, `customer_name`, `email`, `name`, `phone`, `shipping_address`
 - identifier: `charge_id`, `customer_id`, `dashboard_url`, `dispute_id`, `next`, `payment_id`, `payout_id`, `price_id`, `refund_id`, `subscription_id`
 - text: `access_activity_log`, `cancellation_policy_disclosure`, `cancellation_rebuttal`, `description`, `duplicate_charge_explanation`, `failure_message`, `failure`, `product_description`, `refund_policy_disclosure`, `refund_refusal_explanation`, `service_date`, `shipping_carrier`, `shipping_date`, `shipping_tracking_number`, `uncategorized_text`
-- organisational: `account`, `amount`, `arrival_date`, `available`, `cancel_at`, `canceling`, `checks`, `count`, `created`, `currency`, `customers`, `delinquent`, `disputes`, `due_by`, `ended`, `ends`, `evidence_saved`, `evidence`, `failed`, `failure_code`, `failure_reason`, `interval`, `items`, `key`, `left_to_refund`, `live`, `method`, `mode`, `more`, `needs_response`, `ok`, `past_due`, `payments`, `payouts`, `pending`, `plan`, `quantity`, `reason`, `received`, `refunded`, `refunds`, `renews`, `saved`, `status`, `submitted`, `subscriptions`, `title`, `trial_end`
+- organisational: `account`, `amount`, `arrival_date`, `available`, `cancel_at`, `canceling`, `checks`, `count`, `created`, `currency`, `customers`, `delinquent`, `disputes`, `due_by`, `ended`, `ends`, `evidence_saved`, `evidence`, `failed_count`, `failed`, `failure_code`, `failure_reason`, `interval`, `items`, `key`, `left_to_refund`, `live`, `method`, `mode`, `more`, `needs_response`, `not_paid`, `ok`, `paid_count`, `past_due`, `payments`, `payouts`, `pending`, `plan`, `quantity`, `reason`, `received`, `refunded`, `refunds`, `renews`, `saved`, `status`, `submitted`, `subscriptions`, `title`, `trial_end`
 - `billing_address` hides behind a `value` placeholder
 - `customer_email` hides behind a `email` placeholder
 - `customer_email_address` hides behind a `email` placeholder

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Seven tasks now run without an AI tool: failed payments, disputes that need an answer, subscriptions past due, payouts and the balance, a customer's payments, refund a payment, and cancel a subscription at the end of its period. Refunds and cancellations are shown first and wait for your OK; a cancellation can be undone.
+- The reports have a section for Stripe: payments made, money received and refunded, payments that failed, and disputes waiting for an answer.
+- "List payments" can also stop at a last day.
+- New action: add up the payments of a period, per currency.
+
 ## 1.3.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
