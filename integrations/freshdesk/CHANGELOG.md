@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- "Find tickets nobody has picked up" and "Check a customer's history" run without an AI tool.
+- "List the oldest open tickets" can list only the tickets no agent has yet.
+
 ## 1.9.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
