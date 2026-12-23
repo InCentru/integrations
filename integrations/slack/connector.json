@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 6,
+  "language": 9,
   "key": "slack",
   "name": "Slack",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
@@ -268,7 +268,13 @@
           ]
         }
       ],
-      "output": "{'channel_id': get(r.create.body, 'channel.id'), 'name': get(r.create.body, 'channel.name'), 'created': true}"
+      "output": "{'channel_id': get(r.create.body, 'channel.id'), 'name': get(r.create.body, 'channel.name'), 'created': true}",
+      "preview": {
+        "target": "'#' + text(input.name)",
+        "rows": "[{'field': 'Channel', 'before': '', 'after': truthy(input.is_private) ? 'private' : 'public'}]"
+      },
+      "undo": {"action": "archive_channel", "input": {"channel": "out.channel_id"}},
+      "undo_note": "Undoing it archives the channel: Slack does not let incentru delete one."
     },
     "invite_to_channel": {
       "title": "Invite to a channel",
@@ -301,7 +307,14 @@
           ]
         }
       ],
-      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.invite.body, 'ok') == true}"
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.invite.body, 'ok') == true}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel': input.channel}",
+        "target": "before == null ? text(input.channel) : '#' + text(get(before, 'name', input.channel))",
+        "rows": "[{'field': 'Person', 'before': '', 'after': text(input.user_id)}]"
+      },
+      "undo": "remove_from_channel"
     },
     "remove_from_channel": {
       "title": "Remove from a channel",
@@ -334,7 +347,14 @@
           ]
         }
       ],
-      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.kick.body, 'ok') == true}"
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.kick.body, 'ok') == true}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel': input.channel}",
+        "target": "before == null ? text(input.channel) : '#' + text(get(before, 'name', input.channel))",
+        "rows": "[{'field': 'Person', 'before': text(input.user_id), 'after': ''}]"
+      },
+      "undo": "invite_to_channel"
     },
     "schedule_message": {
       "title": "Schedule a message",
@@ -1202,6 +1222,44 @@
         "find_user_by_email",
         "list_channels",
         "invite_to_channel"
+      ],
+      "description": "Add a person to a channel the bot is in. It can be undone.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "channel",
+          "label": "Channel",
+          "help": "The bot must be in it.",
+          "type": "other",
+          "required": true
+        },
+        {"key": "person", "label": "Who", "type": "person", "required": true}
+      ],
+      "steps": [
+        {
+          "key": "channel",
+          "title": "Look at the channel",
+          "action": "get_channel",
+          "input": {"channel": "input.channel.id"},
+          "expect": "!out.is_archived",
+          "show": {
+            "label": "Channel",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Channel", "value": "'#' + text(row.name)"},
+              {"label": "Topic", "value": "row.topic"},
+              {"label": "Members", "value": "row.num_members"},
+              {"label": "Archived", "value": "row.is_archived ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "add",
+          "title": "Add them to the channel",
+          "action": "invite_to_channel",
+          "when": "steps.channel.ok",
+          "input": {"channel": "input.channel.id", "user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1212,6 +1270,71 @@
         "create_channel",
         "find_user_by_email",
         "invite_to_channel"
+      ],
+      "description": "Create a channel and add people to it. Undoing it archives the channel.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "name",
+          "label": "Name of the channel",
+          "help": "Such as project-website. Slack allows lower-case letters, digits, hyphens and underscores.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "private",
+          "label": "Private",
+          "help": "Only the people added see a private channel.",
+          "type": "yes_no",
+          "default": true
+        },
+        {
+          "key": "people",
+          "label": "Who to add",
+          "help": "Their email addresses. If one is not in Slack, nothing is created.",
+          "type": "list"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the people",
+          "action": "find_user_by_email",
+          "when": "size(input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()) > 0",
+          "each": "input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()",
+          "input": {"email": "item"},
+          "expect": "out.found && !out.deleted",
+          "show": {
+            "label": "People",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Email", "value": "item"},
+              {
+                "label": "Name",
+                "value": "out.found ? text(first([row.real_name, row.name])) : 'not in Slack'"
+              },
+              {"label": "Account", "value": "!out.found ? '' : row.deleted ? 'turned off' : 'active'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Create the channel",
+          "action": "create_channel",
+          "when": "size(input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()) == 0 || steps.find.ok",
+          "input": {
+            "name": "regexReplace(input.name.trim().lowerAscii(), '[^\\\\p{L}\\\\p{N}_-]+', '-')",
+            "is_private": "input.private"
+          }
+        },
+        {
+          "key": "add",
+          "title": "Add the people",
+          "action": "invite_to_channel",
+          "when": "steps.create.ran && steps.create.ok && size(input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()) > 0",
+          "each": "steps.find.out",
+          "input": {"channel": "steps.create.out.channel_id", "user_id": "item.user_id"}
+        }
       ]
     },
     {
@@ -1221,6 +1344,26 @@
       "actions": [
         "quiet_channels",
         "archive_channel"
+      ],
+      "description": "List the public channels nobody has written in since a day. The bot can read only channels it is in.",
+      "inputs": [{"key": "since", "label": "No message since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the quiet channels",
+          "action": "quiet_channels",
+          "input": {"quiet_since": "input.since"},
+          "show": {
+            "label": "Quiet channels, among the first 50 the bot is in",
+            "rows": "out.channels.map(c, {'name': c.name, 'last': present(c.last_message) ? text(c.last_message).substring(0, 10) : 'no message found', 'created': present(c.created) ? string(timestamp(int(c.created))).substring(0, 10) : '', 'problem': ''}) + out.failed.map(c, {'name': c.name, 'last': '', 'created': '', 'problem': text(c.error)})",
+            "columns": [
+              {"label": "Channel", "value": "'#' + text(row.name)"},
+              {"label": "Last message", "value": "row.last"},
+              {"label": "Created", "value": "row.created"},
+              {"label": "Could not be read", "value": "row.problem"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1246,6 +1389,38 @@
             "channel": "conn.announcement_channel",
             "text": "present(input.title) ? '*' + input.title + '*\\n\\n' + input.message : input.message"
           }
+        }
+      ]
+    },
+    {
+      "key": "archive_channel",
+      "title": "Archive a channel",
+      "description": "Close a channel: its messages stay readable. Only a person can bring it back, in Slack.",
+      "family": "messages",
+      "inputs": [{"key": "channel", "label": "Channel", "type": "other", "required": true}],
+      "steps": [
+        {
+          "key": "channel",
+          "title": "Look at the channel",
+          "action": "get_channel",
+          "input": {"channel": "input.channel.id"},
+          "show": {
+            "label": "Channel",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Channel", "value": "'#' + text(row.name)"},
+              {"label": "Topic", "value": "row.topic"},
+              {"label": "Members", "value": "row.num_members"},
+              {"label": "Archived", "value": "row.is_archived ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "archive",
+          "title": "Archive the channel",
+          "action": "archive_channel",
+          "when": "steps.channel.ok && !steps.channel.out.is_archived",
+          "input": {"channel": "input.channel.id"}
         }
       ]
     }
@@ -1399,7 +1574,49 @@
       "List people": "Listează persoanele",
       "People": "Persoane",
       "Private channels": "Canale private",
-      "Role": "Rol"
+      "Role": "Rol",
+      "Add a person to a channel the bot is in. It can be undone.": "Adaugă o persoană într-un canal în care este botul. Se poate anula.",
+      "The bot must be in it.": "Botul trebuie să fie în el.",
+      "Who": "Cine",
+      "Look at the channel": "Vezi canalul",
+      "Add them to the channel": "Adaugă persoana în canal",
+      "Create a channel and add people to it. Undoing it archives the channel.": "Creează un canal și adaugă oameni în el. Anularea arhivează canalul.",
+      "Name of the channel": "Numele canalului",
+      "Such as project-website. Slack allows lower-case letters, digits, hyphens and underscores.": "De exemplu project-website. Slack permite litere mici, cifre, cratime și caractere de subliniere.",
+      "Private": "Privat",
+      "Only the people added see a private channel.": "Un canal privat este văzut doar de oamenii adăugați.",
+      "Who to add": "Pe cine adaugi",
+      "Their email addresses. If one is not in Slack, nothing is created.": "Adresele lor de email. Dacă una nu este în Slack, nu se creează nimic.",
+      "Find the people": "Găsește oamenii",
+      "Email": "E-mail",
+      "Name": "Nume",
+      "Account": "Cont",
+      "Create the channel": "Creează canalul",
+      "Add the people": "Adaugă oamenii",
+      "List the public channels nobody has written in since a day. The bot can read only channels it is in.": "Listează canalele publice în care nu a mai scris nimeni dintr-o anumită zi. Botul poate citi doar canalele în care este.",
+      "No message since": "Fără mesaje din",
+      "Find the quiet channels": "Găsește canalele liniștite",
+      "Quiet channels, among the first 50 the bot is in": "Canale fără activitate, dintre primele 50 în care este botul",
+      "Last message": "Ultimul mesaj",
+      "Created": "Creat",
+      "Could not be read": "Nu s-a putut citi",
+      "Close a channel: its messages stay readable. Only a person can bring it back, in Slack.": "Închide un canal: mesajele lui rămân lizibile. Doar o persoană îl poate readuce, din Slack.",
+      "Archive the channel": "Arhivează canalul",
+      "Undoing it archives the channel: Slack does not let incentru delete one.": "Anularea arhivează canalul: Slack nu îi permite lui incentru să șteargă unul.",
+      "private": "privat",
+      "public": "public",
+      "Person": "Persoană",
+      "New admins": "Administratori noi",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {"kind": "person", "changes": ["admin_given"]},
+      "says": "People made admins in {system}: {count}"
+    }
+  ]
 }

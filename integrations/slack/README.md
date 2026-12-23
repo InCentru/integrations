@@ -12,7 +12,7 @@ incentru can archive a channel but not unarchive it: Slack allows that only to p
 
 Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 

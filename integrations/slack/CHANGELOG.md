@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+
+- Three tasks now run without an AI tool: add someone to a channel, start a project channel, and list quiet channels.
+- New task: archive a channel.
+- Routines can look for new admins.
+- Before someone is added to or removed from a channel, incentru shows the channel's name. Both can be undone, and undoing a new channel archives it.
+
 ## 1.6.0
 
 - New action: list the workspace's people, with the users:read scope.
