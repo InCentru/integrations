@@ -3,6 +3,7 @@
 ## 1.4.0
 
 - Every task now runs without an AI tool, including: see how the last campaign did, who unsubscribed since a date, how big the audiences are, and send a test of a draft to the addresses you type.
+- "List who unsubscribed" since a date leaves out people who unsubscribed earlier and were changed since.
 
 ## 1.3.0
 
