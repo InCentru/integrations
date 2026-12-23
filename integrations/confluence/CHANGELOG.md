@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- "Find pages that may be out of date" now runs without an AI tool.
+- New tasks: archive an old page, and see who can open a page.
+- Routines can look for pages nobody has changed for a year.
+
 ## 1.4.0
 
 - List the spaces, and find the pages nobody has changed for a number of days, with who changed them last.
