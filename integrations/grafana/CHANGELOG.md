@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.0
+
+- Every task now runs without an AI tool: see who has access, change someone's role, turn off someone who left, check what is firing, and silence an alert for a few hours.
+- New task: turn an account back on.
+- "Someone is leaving" also turns off the person's Grafana account.
+- "Silence an alert" takes a number of hours instead of an end time.
+- Before a role changes or an account is turned on or off, incentru shows the person's name and what they have now. Turning an account on or off can be undone.
+- When a service account token is used to turn accounts on or off, the error says that Grafana needs a server administrator's sign-in for it.
+- Undoing a silence works: it used to fail because the silence's ID was missing.
+- People who never signed in show no last activity, not a date ten years ago.
+
 ## 1.8.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.

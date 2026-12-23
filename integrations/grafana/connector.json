@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 9,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -196,7 +196,7 @@
           "query": {"query": "text(input.query)", "perpage": "int(input.per_page)", "page": "int(input.page)"}
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false), 'last_seen': get(u, 'lastSeenAge', '').endsWith(' years') && int(get(u, 'lastSeenAge').split(' ')[0]) >= 10 ? null : get(u, 'lastSeenAt')}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false), 'last_seen': text(first([get(u, 'lastSeenAtAge'), text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')]))])).endsWith(' years') && int(text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')])).split(' ')[0]) >= 10 ? null : get(u, 'lastSeenAt')}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
     },
     "create_user": {
       "title": "Create a person",
@@ -275,7 +275,13 @@
         }
       ],
       "requests": [{"method": "PATCH", "path": "'/org/users/' + seg(input.user_id)", "json": "{'role': input.role}"}],
-      "output": "{'user_id': input.user_id, 'role': input.role}"
+      "output": "{'user_id': input.user_id, 'role': input.role}",
+      "preview": {
+        "read": "list_users",
+        "input": "{'per_page': 1000}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), size(us) > 0 ? text(first([get(us[0], 'name'), get(us[0], 'login'), input.user_id])) : text(input.user_id))",
+        "rows": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), [{'field': 'Role', 'before': size(us) > 0 ? text(get(us[0], 'role')) : '', 'after': input.role}])"
+      }
     },
     "remove_from_org": {
       "title": "Remove a person from the organisation",
@@ -336,8 +342,29 @@
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/admin/users/' + seg(input.user_id) + '/disable'"}],
-      "output": "{'user_id': input.user_id, 'disabled': true}"
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/admin/users/' + seg(input.user_id) + '/disable'",
+          "name": "change",
+          "ok_status": [401, 403],
+          "after": [
+            {
+              "if": "r.change.status in [401, 403]",
+              "error": "'Turning accounts on and off needs the username and password of a Grafana server administrator: a service account token cannot do it. Grafana said: ' + text(get(r.change.body, 'message', 'permission denied'))",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'disabled': true}",
+      "preview": {
+        "read": "list_users",
+        "input": "{'per_page': 1000}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), size(us) > 0 ? text(first([get(us[0], 'name'), get(us[0], 'login'), input.user_id])) : text(input.user_id))",
+        "rows": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), [{'field': 'Account', 'before': size(us) == 0 ? '' : (get(us[0], 'disabled', false) == true ? 'turned off' : 'active'), 'after': 'turned off'}])"
+      },
+      "undo": "enable_user"
     },
     "enable_user": {
       "title": "Enable a person",
@@ -350,8 +377,29 @@
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/admin/users/' + seg(input.user_id) + '/enable'"}],
-      "output": "{'user_id': input.user_id, 'disabled': false}"
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/admin/users/' + seg(input.user_id) + '/enable'",
+          "name": "change",
+          "ok_status": [401, 403],
+          "after": [
+            {
+              "if": "r.change.status in [401, 403]",
+              "error": "'Turning accounts on and off needs the username and password of a Grafana server administrator: a service account token cannot do it. Grafana said: ' + text(get(r.change.body, 'message', 'permission denied'))",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'disabled': false}",
+      "preview": {
+        "read": "list_users",
+        "input": "{'per_page': 1000}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), size(us) > 0 ? text(first([get(us[0], 'name'), get(us[0], 'login'), input.user_id])) : text(input.user_id))",
+        "rows": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), [{'field': 'Account', 'before': size(us) == 0 ? '' : (get(us[0], 'disabled', false) == true ? 'turned off' : 'active'), 'after': 'active'}])"
+      },
+      "undo": "disable_user"
     },
     "list_teams": {
       "title": "List teams",
@@ -589,14 +637,18 @@
     },
     "silence_alert": {
       "title": "Silence an alert",
-      "description": "Stops the notifications of one alert rule until a time, optionally only for the instances with some labels. The alert still fires and shows in Grafana; only its notifications stop. firing_alerts gives the rule_uid.",
+      "description": "Stops the notifications of one alert rule until a time or for a number of hours, optionally only for the instances with some labels. The alert still fires and shows in Grafana; only its notifications stop. firing_alerts gives the rule_uid.",
       "input_schema": {
         "type": "object",
         "properties": {
           "rule_uid": {"type": "string", "description": "the alert rule's UID, from firing_alerts"},
           "until": {
             "type": "string",
-            "description": "when the silence ends, with seconds and the time zone, such as 2026-12-18T09:00:00+02:00"
+            "description": "when the silence ends, with seconds and the time zone, such as 2026-12-18T09:00:00+02:00; give this or hours"
+          },
+          "hours": {
+            "type": "integer",
+            "description": "how many hours the silence lasts from now, 1 to 720; give this or until"
           },
           "labels": {
             "type": "object",
@@ -605,18 +657,23 @@
           },
           "comment": {"type": "string", "description": "why, such as Planned database upgrade"}
         },
-        "required": ["rule_uid", "until"]
+        "required": ["rule_uid"]
       },
       "output_schema": {
         "type": "object",
         "properties": {"silence_id": {"type": "string"}, "rule_uid": {"type": "string"}, "until": {"type": "string"}}
       },
       "classes": {"silence_id": "identifier", "rule_uid": "identifier", "until": "organisational"},
-      "defaults": {"labels": {}, "comment": "Silenced through incentru"},
-      "require": ["rule_uid", "until"],
+      "defaults": {"until": null, "hours": null, "labels": {}, "comment": "Silenced through incentru"},
+      "require": ["rule_uid"],
       "checks": [
+        {"if": "present(input.until) == present(input.hours)", "error": "'Give either until or hours.'"},
         {
-          "if": "!text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$')",
+          "if": "present(input.hours) && (int(input.hours) < 1 || int(input.hours) > 720)",
+          "error": "'hours is from 1 to 720.'"
+        },
+        {
+          "if": "present(input.until) && !text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$')",
           "error": "'Give until with seconds and the time zone, such as 2026-12-18T09:00:00+02:00.'"
         },
         {
@@ -626,10 +683,22 @@
       ],
       "requests": [
         {
+          "name": "clock",
+          "when": "present(input.hours)",
+          "method": "GET",
+          "path": "'/health'",
+          "after": [
+            {
+              "if": "size(text(get(r.clock.headers, 'date', '')).split(' ')) != 6",
+              "error": "'Grafana did not say what time it is: give until instead of hours.'"
+            }
+          ]
+        },
+        {
           "name": "create",
           "method": "POST",
           "path": "'/alertmanager/grafana/api/v2/silences'",
-          "json": "{'matchers': [{'name': '__alert_rule_uid__', 'value': input.rule_uid, 'isRegex': false, 'isEqual': true}] + obj(input.labels).map(k, {'name': k, 'value': text(input.labels[k]), 'isRegex': false, 'isEqual': true}), 'startsAt': '2020-01-01T00:00:00Z', 'endsAt': input.until, 'createdBy': 'incentru', 'comment': text(first([input.comment, 'Silenced through incentru']))}",
+          "json": "{'matchers': [{'name': '__alert_rule_uid__', 'value': input.rule_uid, 'isRegex': false, 'isEqual': true}] + obj(input.labels).map(k, {'name': k, 'value': text(input.labels[k]), 'isRegex': false, 'isEqual': true}), 'startsAt': '2020-01-01T00:00:00Z', 'endsAt': (present(input.hours) ? cel.bind(d, text(get(r.clock.headers, 'date', '')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(d[2]) / 3 + 1, string(timestamp(d[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + d[1] + 'T' + d[4] + 'Z') + duration(string(int(input.hours)) + 'h')))) : text(input.until)), 'createdBy': 'incentru', 'comment': text(first([input.comment, 'Silenced through incentru']))}",
           "ok_status": [400],
           "after": [
             {
@@ -643,14 +712,14 @@
           ]
         }
       ],
-      "output": "{'silence_id': get(r.create.body, 'silenceID'), 'rule_uid': input.rule_uid, 'until': input.until}",
+      "output": "{'silence_id': get(r.create.body, 'silenceID'), 'rule_uid': input.rule_uid, 'until': (present(input.hours) ? cel.bind(d, text(get(r.clock.headers, 'date', '')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(d[2]) / 3 + 1, string(timestamp(d[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + d[1] + 'T' + d[4] + 'Z') + duration(string(int(input.hours)) + 'h')))) : text(input.until))}",
       "preview": {
         "read": "firing_alerts",
         "input": "{'include_silenced': true}",
         "target": "cel.bind(xs, before == null ? [] : objects(get(before, 'alerts', [])).filter(a, get(a, 'rule_uid') == input.rule_uid), size(xs) > 0 ? text(get(xs[0], 'alert')) : text(input.rule_uid))",
-        "rows": "cel.bind(xs, before == null ? [] : objects(get(before, 'alerts', [])).filter(a, get(a, 'rule_uid') == input.rule_uid), (before != null && size(xs) == 0 ? [{'field': 'Alert', 'before': 'Not firing now', 'after': 'Not firing now'}] : (size(xs) > 0 ? [{'field': 'Firing now', 'before': string(size(xs)), 'after': string(size(xs))}] : [])) + (size(input.labels) > 0 ? [{'field': 'Only', 'before': '', 'after': obj(input.labels).map(k, k + '=' + text(input.labels[k]))}] : []) + [{'field': 'Notifications off until', 'before': '', 'after': input.until}])"
+        "rows": "cel.bind(xs, before == null ? [] : objects(get(before, 'alerts', [])).filter(a, get(a, 'rule_uid') == input.rule_uid), (before != null && size(xs) == 0 ? [{'field': 'Alert', 'before': 'Not firing now', 'after': 'Not firing now'}] : (size(xs) > 0 ? [{'field': 'Firing now', 'before': string(size(xs)), 'after': string(size(xs))}] : [])) + (size(input.labels) > 0 ? [{'field': 'Only', 'before': '', 'after': obj(input.labels).map(k, k + '=' + text(input.labels[k]))}] : []) + [present(input.hours) ? {'field': 'Hours without notifications', 'before': '', 'after': string(int(input.hours))} : {'field': 'Notifications off until', 'before': '', 'after': text(input.until)}])"
       },
-      "undo": "remove_silence"
+      "undo": {"action": "remove_silence", "input": {"silence_id": "out.silence_id"}}
     },
     "remove_silence": {
       "title": "Remove a silence",
@@ -892,15 +961,93 @@
       "request": "In {system}, list the people in the organisation with their role, and point out who is an Admin.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the people in the organisation with their role and when they were last active, admins first.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the people",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "show": {
+            "label": "People",
+            "rows": "out.users.filter(u, u.role == 'Admin') + out.users.filter(u, u.role != 'Admin')",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          }
+        }
       ]
     },
     {
       "key": "make_editor",
-      "title": "Let someone edit dashboards",
+      "title": "Change someone's role",
       "request": "In {system}, give jordan@example.org the Editor role.",
       "actions": [
         "find_user",
         "set_role"
+      ],
+      "description": "Let someone edit dashboards, or change what else they may do. It can be undone.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Who", "type": "person", "required": true},
+        {
+          "key": "role",
+          "label": "New role",
+          "help": "A Viewer looks at dashboards, an Editor also changes them, and an Admin manages the organisation.",
+          "type": "choice",
+          "options": [
+            {"value": "Viewer", "label": "Viewer"},
+            {"value": "Editor", "label": "Editor"},
+            {"value": "Admin", "label": "Admin"}
+          ],
+          "default": "Editor"
+        }
+      ],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "expect": "size(out.users.filter(u, text(u.user_id) == text(input.person.id))) == 1",
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, text(u.user_id) == text(input.person.id))",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "role",
+          "title": "Change the role",
+          "action": "set_role",
+          "input": {"user_id": "input.person.id", "role": "input.role"},
+          "when": "steps.account.ok && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && u.role != input.role)",
+          "undo": {
+            "action": "set_role",
+            "input": {
+              "user_id": "input.user_id",
+              "role": "objects(before.users).filter(u, text(u.user_id) == text(input.user_id))[0].role"
+            }
+          }
+        }
       ]
     },
     {
@@ -910,6 +1057,48 @@
       "actions": [
         "find_user",
         "disable_user"
+      ],
+      "description": "Turn off the account of someone who left, so they can no longer sign in. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "expect": "size(out.users.filter(u, text(u.user_id) == text(input.person.id))) == 1",
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, text(u.user_id) == text(input.person.id))",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "input": {"user_id": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && !u.disabled)"
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_from_org",
+          "input": {"user_id": "input.person.id"},
+          "optional": true,
+          "off": true,
+          "when": "steps.account.ok && steps.account.ran"
+        }
       ]
     },
     {
@@ -919,6 +1108,45 @@
       "actions": [
         "firing_alerts",
         "data_source_health"
+      ],
+      "description": "List the alerts that fire now, and the data sources that do not work.",
+      "steps": [
+        {
+          "key": "alerts",
+          "title": "List the alerts",
+          "action": "firing_alerts",
+          "input": {},
+          "show": {
+            "label": "Alerts firing",
+            "rows": "out.alerts",
+            "columns": [
+              {"label": "Alert", "value": "row.alert"},
+              {"label": "Folder", "value": "row.folder"},
+              {"label": "Summary", "value": "row.summary"},
+              {
+                "label": "Since",
+                "value": "present(row.since) ? text(row.since).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Labels", "value": "row.labels.join(', ')"}
+            ]
+          }
+        },
+        {
+          "key": "sources",
+          "title": "Check the data sources",
+          "action": "data_source_health",
+          "input": {},
+          "show": {
+            "label": "Data sources with a problem",
+            "rows": "out.sources.filter(s, s.health != 'ok' && s.health != 'no health check')",
+            "columns": [
+              {"label": "Data source", "value": "row.source"},
+              {"label": "Type", "value": "row.type"},
+              {"label": "Health", "value": "row.health"},
+              {"label": "Message", "value": "row.message"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -928,6 +1156,108 @@
       "actions": [
         "firing_alerts",
         "silence_alert"
+      ],
+      "description": "Stop the notifications of an alert that fires now, for a few hours. It can be undone.",
+      "inputs": [
+        {
+          "key": "alert",
+          "label": "Alert",
+          "help": "Its name in Grafana, such as Example disk almost full. It has to be firing now.",
+          "type": "text",
+          "required": true
+        },
+        {"key": "hours", "label": "For how many hours", "type": "number", "default": 2},
+        {"key": "comment", "label": "Why", "type": "text", "default": "Planned maintenance"}
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the alert",
+          "action": "firing_alerts",
+          "input": {"include_silenced": "true"},
+          "expect": "size(cel.bind(q, input.alert.trim().lowerAscii(), uniqueBy(out.alerts.filter(a, text(a.alert).lowerAscii() == q), 'rule_uid'))) == 1",
+          "show": {
+            "label": "Alerts firing",
+            "rows": "out.alerts",
+            "columns": [
+              {"label": "Alert", "value": "row.alert"},
+              {"label": "Folder", "value": "row.folder"},
+              {"label": "Summary", "value": "row.summary"},
+              {"label": "Already silenced", "value": "row.silenced ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "silence",
+          "title": "Silence the alert",
+          "action": "silence_alert",
+          "when": "steps.find.ok",
+          "input": {
+            "rule_uid": "cel.bind(q, input.alert.trim().lowerAscii(), uniqueBy(steps.find.out.alerts.filter(a, text(a.alert).lowerAscii() == q), 'rule_uid'))[0].rule_uid",
+            "hours": "int(input.hours)",
+            "comment": "input.comment"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Turn an account back on",
+      "description": "Turn a switched-off account back on, so the person can sign in again.",
+      "family": "people",
+      "fits": ["off"],
+      "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "enable",
+          "title": "Turn the account back on",
+          "action": "enable_user",
+          "input": {"user_id": "input.person.id"}
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Turn off their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, text(u.user_id) == text(input.person.id))",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          },
+          "when": "input.person.found"
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "input": {"user_id": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && !u.disabled)"
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_from_org",
+          "input": {"user_id": "input.person.id"},
+          "optional": true,
+          "off": true,
+          "when": "steps.account.ok && steps.account.ran"
+        }
       ]
     }
   ],
@@ -965,7 +1295,6 @@
       "Use the address you open Grafana at, such as https://grafana.example.org, without /api. If Grafana lives in a sub-folder, include it in the address.": "Folosește adresa la care deschizi Grafana, de exemplu https://grafana.example.org, fără /api. Dacă Grafana se află într-un subfolder, include-l în adresă.",
       "See who has access": "Vezi cine are acces",
       "In {system}, list the people in the organisation with their role, and point out who is an Admin.": "În {system}, listează persoanele din organizație cu rolul lor și arată cine este Admin.",
-      "Let someone edit dashboards": "Lasă pe cineva să editeze dashboard-uri",
       "In {system}, give jordan@example.org the Editor role.": "În {system}, dă-i lui jordan@example.org rolul Editor.",
       "Turn off someone who left": "Oprește pe cineva care a plecat",
       "In {system}, disable the account of sam@example.org, who has left.": "În {system}, dezactivează contul lui sam@example.org, care a plecat.",
@@ -1005,7 +1334,54 @@
       "People": "Persoane",
       "Teams": "Echipe",
       "Role": "Rol",
-      "Members": "Membri"
+      "Members": "Membri",
+      "List the people in the organisation with their role and when they were last active, admins first.": "Listează oamenii din organizație, cu rolul lor și când au fost activi ultima dată, întâi administratorii.",
+      "List the people": "Listează oamenii",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Account": "Cont",
+      "Last active": "Ultima activitate",
+      "Change someone's role": "Schimbă rolul cuiva",
+      "Let someone edit dashboards, or change what else they may do. It can be undone.": "Lasă pe cineva să editeze tablourile de bord sau schimbă ce mai poate face. Se poate anula.",
+      "Who": "Cine",
+      "New role": "Rolul nou",
+      "A Viewer looks at dashboards, an Editor also changes them, and an Admin manages the organisation.": "Un Viewer se uită la tablourile de bord, un Editor le și modifică, iar un Admin administrează organizația.",
+      "Viewer": "Viewer",
+      "Editor": "Editor",
+      "Admin": "Admin",
+      "Find their account": "Găsește contul",
+      "Change the role": "Schimbă rolul",
+      "Turn off the account of someone who left, so they can no longer sign in. It can be undone.": "Dezactivează contul cuiva care a plecat, ca să nu se mai poată conecta. Se poate anula.",
+      "Who left": "Cine a plecat",
+      "Turn off the account": "Oprește contul",
+      "Remove them from the organisation (no undo)": "Elimină persoana din organizație (fără anulare)",
+      "List the alerts that fire now, and the data sources that do not work.": "Listează alertele declanșate acum și sursele de date care nu funcționează.",
+      "List the alerts": "Listează alertele",
+      "Folder": "Dosar",
+      "Summary": "Rezumat",
+      "Since": "Din",
+      "Labels": "Etichete",
+      "Check the data sources": "Verifică sursele de date",
+      "Data sources with a problem": "Surse de date cu probleme",
+      "Data source": "Sursă de date",
+      "Type": "Tip",
+      "Health": "Stare",
+      "Message": "Mesaj",
+      "Stop the notifications of an alert that fires now, for a few hours. It can be undone.": "Oprește notificările unei alerte declanșate acum, pentru câteva ore. Se poate anula.",
+      "Its name in Grafana, such as Example disk almost full. It has to be firing now.": "Numele ei din Grafana, de exemplu Example disk almost full. Trebuie să fie declanșată acum.",
+      "For how many hours": "Pentru câte ore",
+      "Why": "Motivul",
+      "Find the alert": "Găsește alerta",
+      "Already silenced": "Deja oprită",
+      "Silence the alert": "Oprește notificările alertei",
+      "Turn an account back on": "Reactivează un cont",
+      "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar.",
+      "Whose account": "Contul cui",
+      "Turn the account back on": "Pornește din nou contul",
+      "Turn off their account": "Oprește-le contul",
+      "turned off": "dezactivat",
+      "active": "activ",
+      "Hours without notifications": "Ore fără notificări"
     }
   },
   "watches": [

@@ -10,7 +10,7 @@ Manage Grafana people, roles and teams, see firing alerts and silence them, list
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -53,7 +53,7 @@ Key `grafana`, declarative module, version 1.8.0, published by incentru. Capabil
 | `remove_from_team` (Remove a person from a team) | changes | Removes a person from a team. Nothing changes if they are not in it. |
 | `remove_silence` (Remove a silence) | changes | Ends a silence, so the alerts it muted send notifications again at once. list_silences gives the silence_id. |
 | `set_role` (Set a role) | changes | Sets a person's role in the organisation. |
-| `silence_alert` (Silence an alert) | changes | Stops the notifications of one alert rule until a time, optionally only for the instances with some labels. The alert still fires and shows in Grafana; only its notifications stop. firing_alerts gives the rule_uid. |
+| `silence_alert` (Silence an alert) | changes | Stops the notifications of one alert rule until a time or for a number of hours, optionally only for the instances with some labels. The alert still fires and shows in Grafana; only its notifications stop. firing_alerts gives the rule_uid. |
 
 **Privacy defaults** on this connector's connections
 
