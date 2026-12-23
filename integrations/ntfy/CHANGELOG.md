@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Every task now runs without an AI tool: send an urgent notification and send a reminder, to the topic you type or the connection's announcement topic.
+
 ## 1.3.0
 
 - Joins the "Send an announcement" task: incentru sends the title and message as a notification to the topic you give under "Topic for announcements" in the connection's advanced settings, after showing it to you and getting your OK. Leave that empty to keep ntfy out of announcements.
