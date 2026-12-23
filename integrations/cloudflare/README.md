@@ -12,7 +12,7 @@ To connect, create a Cloudflare API token with only the permissions you want you
 
 See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.
 
-Key `cloudflare`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `cloudflare`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 

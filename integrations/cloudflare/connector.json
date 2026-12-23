@@ -4,7 +4,7 @@
   "language": 7,
   "key": "cloudflare",
   "name": "Cloudflare",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "website",
   "description": "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.",
@@ -1442,9 +1442,7 @@
         "input": "{'zone': input.zone}",
         "target": "text(input.zone)",
         "rows": "[{'field': 'Security level', 'before': before == null ? '' : text(before.level), 'after': text(input.level)}]"
-      },
-      "undo": false,
-      "undo_note": "Set the level back with Set the security level, giving the previous level this action returned."
+      }
     }
   },
   "checks": [
@@ -1840,6 +1838,26 @@
       "request": "In {system}, clear the cached copy of https://www.example.org/pricing.",
       "actions": [
         "purge_cache"
+      ],
+      "description": "Clear Cloudflare's cached copy of some pages, so visitors get the current version. It cannot be undone.",
+      "inputs": [
+        {"key": "domain", "label": "Which domain", "type": "domain", "required": true},
+        {
+          "key": "addresses",
+          "label": "Page addresses",
+          "help": "The full addresses, such as https://www.example.org/pricing. At most 100.",
+          "type": "list",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "clear",
+          "title": "Clear the cached copies",
+          "action": "purge_cache",
+          "when": "input.domain.found",
+          "input": {"zone": "input.domain.id", "urls": "input.addresses"}
+        }
       ]
     },
     {
@@ -1848,6 +1866,28 @@
       "request": "In {system}, show what the firewall blocked or challenged on example.org in the last 24 hours, and which countries and pages it came from.",
       "actions": [
         "firewall_events"
+      ],
+      "description": "Show what the firewall blocked or challenged in the last 24 hours, with the page and the country.",
+      "inputs": [{"key": "domain", "label": "Which domain", "type": "domain", "required": true}],
+      "steps": [
+        {
+          "key": "events",
+          "title": "List what the firewall stopped",
+          "action": "firewall_events",
+          "when": "input.domain.found",
+          "input": {"zone": "input.domain.id", "limit": "1000"},
+          "show": {
+            "label": "Blocked or challenged (from the newest 1000 firewall events)",
+            "rows": "out.events.filter(e, !(e.action in ['log', 'skip', 'allow']))",
+            "columns": [
+              {"label": "Time (UTC)", "value": "text(row.time).substring(0, 16).replace('T', ' ')"},
+              {"label": "Action", "value": "row.action"},
+              {"label": "Page", "value": "text(row.host) + text(row.path)"},
+              {"label": "Country", "value": "row.country"},
+              {"label": "Stopped by", "value": "row.source"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1856,6 +1896,48 @@
       "request": "In {system}, set the security level of example.org to under_attack.",
       "actions": [
         "set_security_level"
+      ],
+      "description": "Check the visitors of a domain more strictly while it is under attack, or set the level back. It can be undone.",
+      "inputs": [
+        {"key": "domain", "label": "Which domain", "type": "domain", "required": true},
+        {
+          "key": "level",
+          "label": "Security level",
+          "type": "choice",
+          "options": [
+            {"value": "under_attack", "label": "Under Attack: every visitor sees a check page"},
+            {"value": "high", "label": "High"},
+            {"value": "medium", "label": "Medium, the usual"},
+            {"value": "low", "label": "Low"},
+            {"value": "essentially_off", "label": "Essentially off"}
+          ],
+          "default": "under_attack"
+        }
+      ],
+      "steps": [
+        {
+          "key": "now",
+          "title": "See the level now",
+          "action": "get_security_level",
+          "when": "input.domain.found",
+          "input": {"zone": "input.domain.id"},
+          "show": {
+            "label": "Level now",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Domain", "value": "input.domain.title"},
+              {"label": "Security level", "value": "row.level"}
+            ]
+          }
+        },
+        {
+          "key": "set",
+          "title": "Set the security level",
+          "action": "set_security_level",
+          "when": "input.domain.found && steps.now.ok && steps.now.ran && steps.now.out.level != input.level",
+          "input": {"zone": "input.domain.id", "level": "input.level"},
+          "undo": {"action": "set_security_level", "input": {"zone": "input.zone", "level": "out.previous"}}
+        }
       ]
     },
     {
@@ -1999,7 +2081,6 @@
       "Cache": "Memoria cache",
       "cleared completely": "golită complet",
       "Set the security level": "Setează nivelul de securitate",
-      "Set the level back with Set the security level, giving the previous level this action returned.": "Pune nivelul înapoi cu Setează nivelul de securitate, dând nivelul anterior returnat de această acțiune.",
       "Security level": "Nivel de securitate",
       "Change a DNS record": "Schimbă o înregistrare DNS",
       "Change it back with Change a DNS record, giving the old values shown in the approval.": "Schimb-o înapoi cu Schimbă o înregistrare DNS, dând valorile vechi arătate la aprobare.",
@@ -2044,14 +2125,33 @@
       "Not proxied": "Fără proxy",
       "Only for A, AAAA and CNAME records.": "Doar pentru înregistrările A, AAAA și CNAME.",
       "Points to": "Indică spre",
-      "Priority": "Prioritate",
       "For MX records: lower numbers are tried first.": "Pentru înregistrările MX: numerele mai mici sunt încercate primele.",
       "Record type": "Tipul înregistrării",
       "Records it already has": "Înregistrări pe care le are deja",
       "Send traffic through Cloudflare": "Trimite traficul prin Cloudflare",
       "Such as www or www.example.org.": "De exemplu www sau www.example.org.",
       "TXT: text": "TXT: text",
-      "Which domain": "Ce domeniu"
+      "Which domain": "Ce domeniu",
+      "Clear Cloudflare's cached copy of some pages, so visitors get the current version. It cannot be undone.": "Șterge copiile din cache-ul Cloudflare ale unor pagini, ca vizitatorii să primească versiunea actuală. Nu se poate anula.",
+      "Page addresses": "Adresele paginilor",
+      "The full addresses, such as https://www.example.org/pricing. At most 100.": "Adresele complete, de exemplu https://www.example.org/pricing. Cel mult 100.",
+      "Clear the cached copies": "Șterge copiile din cache",
+      "Show what the firewall blocked or challenged in the last 24 hours, with the page and the country.": "Arată ce a blocat sau a verificat firewallul în ultimele 24 de ore, cu pagina și țara.",
+      "List what the firewall stopped": "Listează ce a oprit firewallul",
+      "Blocked or challenged (from the newest 1000 firewall events)": "Blocate sau verificate (din cele mai noi 1000 de evenimente ale firewallului)",
+      "Time (UTC)": "Ora (UTC)",
+      "Action": "Acțiune",
+      "Page": "Pagină",
+      "Country": "Țară",
+      "Stopped by": "Oprit de",
+      "Check the visitors of a domain more strictly while it is under attack, or set the level back. It can be undone.": "Verifică mai strict vizitatorii unui domeniu cât timp este atacat sau readu nivelul cum era. Se poate anula.",
+      "Under Attack: every visitor sees a check page": "Under Attack: fiecare vizitator vede o pagină de verificare",
+      "High": "Ridicată",
+      "Medium, the usual": "Mediu, cel obișnuit",
+      "Low": "Scăzută",
+      "Essentially off": "Practic oprit",
+      "See the level now": "Vezi nivelul de acum",
+      "Level now": "Nivelul de acum"
     }
   },
   "watches": [
