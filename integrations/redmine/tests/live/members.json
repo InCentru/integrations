@@ -1,5 +1,5 @@
 {
-  "description": "Add a user to a project with a role and remove them again",
+  "description": "Add a user to a project with a role, assign them an issue, take it back and remove them again",
   "connection": {"base_url": "${REDMINE_URL}"},
   "secrets": {"api_key": "${REDMINE_TOKEN}"},
   "steps": [
@@ -7,6 +7,13 @@
      "save": {"user": "/user_id"}, "expect": {"output": {"created": true}}},
     {"action": "add_project_member", "input": {"project": "${REDMINE_PROJECT}", "user_id": "${user}", "role": "${REDMINE_ROLE}"},
      "expect": {"output": {"project": "${REDMINE_PROJECT}", "user_id": "${user}", "role": "${REDMINE_ROLE}", "added": true}}},
+    {"action": "create_issue", "input": {"project": "${REDMINE_PROJECT}", "subject": "Issue to hand over ${run}"}, "save": {"issue": "/issue_id"}},
+    {"action": "update_issues", "input": {"issue_ids": ["${issue}"], "assigned_to_id": "${user}"},
+     "expect": {"output": {"count": 1, "/updated/0/assigned_to": "Ben Example"}}},
+    {"action": "list_issues", "input": {"issue_ids": ["${issue}"], "assigned_to_id": "${user}", "with_person": "${user}"},
+     "expect": {"output": {"count": 1, "person": "Ben Example"}}},
+    {"action": "update_issues", "input": {"issue_ids": ["${issue}"], "assigned_to_id": "none"}, "expect": {"output": {"count": 1}}},
+    {"action": "list_issues", "input": {"issue_ids": ["${issue}"], "assigned_to_id": "none"}, "expect": {"output": {"count": 1}}},
     {"action": "remove_project_member", "input": {"project": "${REDMINE_PROJECT}", "user_id": "${user}"},
      "expect": {"output": {"project": "${REDMINE_PROJECT}", "user_id": "${user}", "removed": true}}}
   ],

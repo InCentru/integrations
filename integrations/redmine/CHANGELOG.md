@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+
+- The tasks now run without an AI tool: report a problem, lock and unlock an account, list the projects, find issues nobody has touched and see what is left in a version.
+- New tasks: see someone's open issues, and assign the issues of a project that nobody has picked up. Each change is shown first and can be undone.
+- "Someone is leaving" can hand over the person's open issues and lock their Redmine account.
+- The reports have a section for Redmine: issues opened, closed, open now and past their due date.
+- Routines can look for issues past their due date, and for issues nobody has picked up for 3 days.
+- "List issues" can list issues nobody has, issues past their due date, issues created some days ago and issues not changed for some days, and says when each is due.
+- "Update several issues" can also take the person off issues, with none as the person.
+- New actions: read one user account, and count issues.
+- Locking and unlocking a person, and creating an issue, show what will change first. Locking and unlocking can be undone.
+
 ## 1.5.0
 
 - New action: list the user accounts, with an administrator's API key.

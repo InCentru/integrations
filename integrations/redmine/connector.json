@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 5,
+  "language": 7,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.",
@@ -139,7 +139,14 @@
           "json": "{'issue': compact({'project_id': input.project, 'subject': input.subject, 'description': input.description, 'tracker_id': 'trackers' in r ? objects(r.trackers.body.trackers).filter(t, get(t, 'name') == input.tracker)[0].id : null, 'priority_id': 'priorities' in r ? objects(r.priorities.body.issue_priorities).filter(p, get(p, 'name') == input.priority)[0].id : null, 'assigned_to_id': present(input.assigned_to_id) ? dyn(int(input.assigned_to_id)) : null})}"
         }
       ],
-      "output": "{'issue_id': text(get(r.create.body, 'issue.id', '')), 'status': get(r.create.body, 'issue.status.name'), 'created': true}"
+      "output": "{'issue_id': text(get(r.create.body, 'issue.id', '')), 'status': get(r.create.body, 'issue.status.name'), 'created': true}",
+      "preview": {
+        "read": "list_projects",
+        "input": "{'limit': 100}",
+        "target": "text(input.subject)",
+        "rows": "[{'field': 'Project', 'before': '', 'after': cel.bind(m, before == null ? [] : objects(get(before, 'projects', [])).filter(p, text(get(p, 'id')) == text(input.project)), size(m) > 0 ? text(get(m[0], 'name')) : text(input.project))}, {'field': 'Subject', 'before': '', 'after': text(input.subject)}] + (present(input.description) ? [{'field': 'Description', 'before': '', 'after': text(input.description)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : []) + (present(input.tracker) ? [{'field': 'Tracker', 'before': '', 'after': text(input.tracker)}] : [])"
+      },
+      "undo_note": "Delete the issue in Redmine to undo it."
     },
     "get_issue": {
       "title": "Get an issue",
@@ -278,6 +285,36 @@
       ],
       "output": "cel.bind(q, input.login_or_email.lowerAscii(), cel.bind(m, objects(get(r.search.body, 'users')).filter(u, text(get(u, 'login')).lowerAscii() == q || text(get(u, 'mail')).lowerAscii() == q), cel.bind(u, size(m) > 0 ? m[0] : {}, {'found': size(u) > 0, 'user_id': text(get(u, 'id', '')), 'login': get(u, 'login'), 'first_name': get(u, 'firstname'), 'last_name': get(u, 'lastname'), 'email': get(u, 'mail'), 'locked': get(u, 'status') == 3.0})))"
     },
+    "get_user": {
+      "title": "Get a user",
+      "description": "Reads one user account by its id: the name, login, email address and whether it is locked. Needs an administrator's API key.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "name": {"type": "string"},
+          "login": {"type": "string"},
+          "email": {"type": "string"},
+          "locked": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "login": "identifier",
+        "email": "personal",
+        "locked": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [{"name": "user", "method": "GET", "path": "'/users/' + seg(text(input.user_id)) + '.json'"}],
+      "output": "{'user_id': text(get(r.user.body, 'user.id')), 'name': joinPresent([get(r.user.body, 'user.firstname'), get(r.user.body, 'user.lastname')], ' '), 'login': get(r.user.body, 'user.login'), 'email': get(r.user.body, 'user.mail'), 'locked': text(get(r.user.body, 'user.status')) == '3'}"
+    },
     "create_user": {
       "title": "Create a user",
       "description": "Creates a Redmine user. A password is generated unless one is given.",
@@ -318,17 +355,23 @@
         "properties": {"user_id": {"type": "string", "description": "the user id"}},
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}},
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}
+      },
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [
-        {
-          "method": "PUT",
-          "path": "'/users/' + seg(input.user_id) + '.json'",
-          "json": "{'user': {'status': 3}}"
-        }
+        {"method": "PUT", "path": "'/users/' + seg(input.user_id) + '.json'", "json": "{'user': {'status': 3}}"}
       ],
-      "output": "{'user_id': input.user_id, 'locked': true}"
+      "output": "{'user_id': input.user_id, 'locked': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : text(before.name)",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : before.locked ? 'locked' : 'active', 'after': 'locked'}]"
+      },
+      "undo": "unlock_user"
     },
     "unlock_user": {
       "title": "Unlock a user",
@@ -338,17 +381,23 @@
         "properties": {"user_id": {"type": "string", "description": "the user id"}},
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}},
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}
+      },
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [
-        {
-          "method": "PUT",
-          "path": "'/users/' + seg(input.user_id) + '.json'",
-          "json": "{'user': {'status': 1}}"
-        }
+        {"method": "PUT", "path": "'/users/' + seg(input.user_id) + '.json'", "json": "{'user': {'status': 1}}"}
       ],
-      "output": "{'user_id': input.user_id, 'locked': false}"
+      "output": "{'user_id': input.user_id, 'locked': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : text(before.name)",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : before.locked ? 'locked' : 'active', 'after': 'active'}]"
+      },
+      "undo": "lock_user"
     },
     "add_project_member": {
       "title": "Add a project member",
@@ -472,7 +521,7 @@
     },
     "list_issues": {
       "title": "List issues",
-      "description": "Lists the issues of every project the key can see, open and closed, a page at a time. It can list only those that are open or closed, in one project, assigned to one person, planned for one version, or not changed since a date, for issues nobody has touched.",
+      "description": "Lists the issues of every project the key can see, open and closed, a page at a time. It can list only those that are open or closed, in one project, assigned to one person or to nobody, planned for one version, past their due date, created some days ago, or not changed since a date, for issues nobody has touched.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -487,17 +536,33 @@
             "type": "string",
             "description": "only issues last changed on or before this day, such as 2026-11-01; not together with updated_since"
           },
+          "not_updated_days": {
+            "type": "integer",
+            "description": "only issues nobody has changed for this many days; not together with updated_since or updated_before"
+          },
+          "created_days_ago": {"type": "integer", "description": "only issues created at least this many days ago"},
+          "overdue": {
+            "type": "boolean",
+            "description": "true lists only issues whose due date has passed, the earliest first"
+          },
           "status": {"type": "string", "description": "open, closed or all; all when not given"},
           "project": {
             "type": "string",
             "description": "only issues of this project, by identifier or number; Redmine usually includes its subprojects"
           },
-          "assigned_to_id": {"type": "string", "description": "only issues assigned to the user with this id"},
+          "assigned_to_id": {
+            "type": "string",
+            "description": "only issues assigned to the user with this id; me for the account the key belongs to, none for issues nobody has"
+          },
           "version_id": {"type": "string", "description": "only issues planned for the version with this id"},
           "issue_ids": {
             "type": "array",
             "items": {"type": "string"},
             "description": "only the issues with these numbers"
+          },
+          "with_person": {
+            "type": "string",
+            "description": "the id of a user whose name to look up as well, returned as person"
           }
         }
       },
@@ -518,12 +583,14 @@
                 "project": {"type": "string"},
                 "created_on": {"type": "string"},
                 "updated_on": {"type": "string"},
+                "due_date": {"type": "string"},
                 "assigned_to": {"type": "string"},
                 "assigned_to_id": {"type": "string"},
                 "version": {"type": "string"}
               }
             }
           },
+          "person": {"type": "string", "description": "the name of the user asked for in with_person"},
           "next_offset": {"type": "integer"},
           "count": {"type": "integer"}
         }
@@ -538,8 +605,10 @@
         "project": "identifier",
         "created_on": "organisational",
         "updated_on": "organisational",
+        "due_date": "organisational",
         "assigned_to": "personal",
         "assigned_to_id": "identifier",
+        "person": "personal",
         "version": "organisational",
         "next_offset": "identifier"
       },
@@ -551,7 +620,11 @@
         "project": null,
         "assigned_to_id": null,
         "version_id": null,
-        "issue_ids": null
+        "issue_ids": null,
+        "not_updated_days": null,
+        "created_days_ago": null,
+        "overdue": null,
+        "with_person": null
       },
       "checks": [
         {
@@ -565,6 +638,18 @@
         {
           "if": "present(input.status) && !(text(input.status) in ['open', 'closed', 'all'])",
           "error": "'The status is open, closed or all.'"
+        },
+        {
+          "if": "present(input.not_updated_days) && (present(get(input, 'updated_since')) || present(input.updated_before))",
+          "error": "'Give not_updated_days, or updated_since or updated_before, not both.'"
+        },
+        {
+          "if": "[input.not_updated_days, input.created_days_ago].exists(d, present(d) && int(d) < 1)",
+          "error": "'Give the number of days as 1 or more.'"
+        },
+        {
+          "if": "present(input.assigned_to_id) && !text(input.assigned_to_id).matches('^([0-9]+|me|none)$')",
+          "error": "'Give the person by their id, from find_user, or me or none.'"
         }
       ],
       "requests": [
@@ -574,18 +659,102 @@
           "path": "'/issues.json'",
           "query": {
             "status_id": "text(input.status) == 'open' ? 'o' : text(input.status) == 'closed' ? 'c' : '*'",
-            "sort": "'id'",
+            "sort": "input.overdue == true ? 'due_date' : 'id'",
             "limit": "math.least(int(input.limit), 100)",
             "offset": "int(input.offset)",
-            "updated_on": "present(get(input, 'updated_since')) ? dyn('>=' + text(input.updated_since)) : present(input.updated_before) ? dyn('<=' + text(input.updated_before)) : null",
+            "updated_on": "present(get(input, 'updated_since')) ? dyn('>=' + text(input.updated_since)) : present(input.updated_before) ? dyn('<=' + text(input.updated_before)) : present(input.not_updated_days) ? dyn('<t-' + string(int(input.not_updated_days))) : null",
+            "created_on": "present(input.created_days_ago) ? dyn('<t-' + string(int(input.created_days_ago))) : null",
+            "due_date": "input.overdue == true ? dyn('<t-1') : null",
             "project_id": "input.project",
-            "assigned_to_id": "input.assigned_to_id",
+            "assigned_to_id": "text(input.assigned_to_id) == 'none' ? dyn('!*') : input.assigned_to_id",
             "fixed_version_id": "input.version_id",
             "issue_id": "joinPresent(asList(input.issue_ids), ',')"
           }
+        },
+        {
+          "name": "person",
+          "when": "present(input.with_person)",
+          "method": "GET",
+          "path": "'/users/' + seg(text(input.with_person)) + '.json'",
+          "ok_if": "true",
+          "optional": true
         }
       ],
-      "output": "cel.bind(is, objects(get(r.list.body, 'issues')), {'issues': is.map(i, {'id': text(get(i, 'id', '')), 'subject': get(i, 'subject'), 'status': get(i, 'status.name'), 'closed': get(i, 'status.is_closed') != null ? get(i, 'status.is_closed') == true : present(get(i, 'closed_on')), 'tracker': get(i, 'tracker.name'), 'priority': get(i, 'priority.name'), 'project': get(i, 'project.name'), 'created_on': get(i, 'created_on'), 'updated_on': get(i, 'updated_on'), 'assigned_to': get(i, 'assigned_to.name'), 'assigned_to_id': text(get(i, 'assigned_to.id')), 'version': get(i, 'fixed_version.name')}), 'next_offset': int(input.offset) + math.least(int(input.limit), 100) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + math.least(int(input.limit), 100)) : null, 'count': size(is)})"
+      "output": "cel.bind(is, objects(get(r.list.body, 'issues')), {'issues': is.map(i, {'id': text(get(i, 'id', '')), 'subject': get(i, 'subject'), 'status': get(i, 'status.name'), 'closed': get(i, 'status.is_closed') != null ? get(i, 'status.is_closed') == true : present(get(i, 'closed_on')), 'tracker': get(i, 'tracker.name'), 'priority': get(i, 'priority.name'), 'project': get(i, 'project.name'), 'created_on': get(i, 'created_on'), 'updated_on': get(i, 'updated_on'), 'due_date': get(i, 'due_date'), 'assigned_to': get(i, 'assigned_to.name'), 'assigned_to_id': text(get(i, 'assigned_to.id')), 'version': get(i, 'fixed_version.name')}), 'person': 'person' in r && r.person.status == 200 ? dyn(joinPresent([get(r.person.body, 'user.firstname'), get(r.person.body, 'user.lastname')], ' ')) : null, 'next_offset': int(input.offset) + math.least(int(input.limit), 100) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + math.least(int(input.limit), 100)) : null, 'count': size(is)})"
+    },
+    "count_issues": {
+      "title": "Count issues",
+      "description": "Counts the issues of every project the key can see, or of one project: created between two days, closed between them and still closed, open now, and open now with a due date that has passed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {"type": "string", "description": "the first day, such as 2026-11-01"},
+          "to": {"type": "string", "description": "the last day, such as 2026-11-30"},
+          "project": {"type": "string", "description": "only issues of this project, by identifier or number"}
+        },
+        "required": ["from", "to"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "opened": {"type": "integer"},
+          "closed": {"type": "integer"},
+          "open_now": {"type": "integer"},
+          "overdue": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "opened": "organisational",
+        "closed": "organisational",
+        "open_now": "organisational",
+        "overdue": "organisational"
+      },
+      "defaults": {"project": null},
+      "require": ["from", "to"],
+      "checks": [
+        {
+          "if": "[input.from, input.to].exists(d, !text(d).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give the days as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "opened",
+          "method": "GET",
+          "path": "'/issues.json'",
+          "query": {
+            "status_id": "'*'",
+            "created_on": "'><' + text(input.from) + '|' + text(input.to)",
+            "project_id": "input.project",
+            "limit": "1"
+          }
+        },
+        {
+          "name": "closed",
+          "method": "GET",
+          "path": "'/issues.json'",
+          "query": {
+            "status_id": "'c'",
+            "closed_on": "'><' + text(input.from) + '|' + text(input.to)",
+            "project_id": "input.project",
+            "limit": "1"
+          }
+        },
+        {
+          "name": "open_now",
+          "method": "GET",
+          "path": "'/issues.json'",
+          "query": {"status_id": "'o'", "project_id": "input.project", "limit": "1"}
+        },
+        {
+          "name": "overdue",
+          "method": "GET",
+          "path": "'/issues.json'",
+          "query": {"status_id": "'o'", "due_date": "'<t-1'", "project_id": "input.project", "limit": "1"}
+        }
+      ],
+      "output": "{'opened': int(get(r.opened.body, 'total_count', 0)), 'closed': int(get(r.closed.body, 'total_count', 0)), 'open_now': int(get(r.open_now.body, 'total_count', 0)), 'overdue': int(get(r.overdue.body, 'total_count', 0))}"
     },
     "list_versions": {
       "title": "List a project's versions",
@@ -783,7 +952,7 @@
     },
     "update_issues": {
       "title": "Update several issues",
-      "description": "Changes up to 100 issues at once: assigns them to a person, sets their status, moves them to another project, plans them for a version or adds the same note to each. Redmine ignores a change the workflow or the account's role does not allow, so each issue is read again afterwards and those that did not take every change are listed under failed, with what stayed as it was. Whether a note was added is not checked.",
+      "description": "Changes up to 100 issues at once: assigns them to a person or to nobody, sets their status, moves them to another project, plans them for a version or adds the same note to each. Redmine ignores a change the workflow or the account's role does not allow, so each issue is read again afterwards and those that did not take every change are listed under failed, with what stayed as it was. Whether a note was added is not checked.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -796,7 +965,7 @@
           },
           "assigned_to_id": {
             "type": "string",
-            "description": "the id of the user to assign them to, as find_user gives it; unchanged when empty"
+            "description": "the id of the user to assign them to, as find_user gives it, or none for nobody; unchanged when empty"
           },
           "status": {"type": "string", "description": "the new status name, such as Closed; unchanged when empty"},
           "project": {
@@ -866,8 +1035,8 @@
           "error": "'Say what to change: the person, the status, the project, the version or a note.'"
         },
         {
-          "if": "[input.assigned_to_id, input.version_id].exists(x, present(x) && !text(x).matches('^[0-9]+$'))",
-          "error": "'Give the person and the version by their id, from find_user and list_versions.'"
+          "if": "(present(input.assigned_to_id) && !text(input.assigned_to_id).matches('^([0-9]+|none)$')) || (present(input.version_id) && !text(input.version_id).matches('^[0-9]+$'))",
+          "error": "'Give the person and the version by their id, from find_user and list_versions, or none for no person.'"
         }
       ],
       "requests": [
@@ -896,7 +1065,7 @@
           "concurrency": 4,
           "method": "PUT",
           "path": "'/issues/' + seg(text(item)) + '.json'",
-          "json": "{'issue': compact({'notes': present(input.notes) ? input.notes : null, 'status_id': 'statuses' in r ? dyn(int(text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id))) : null, 'project_id': 'project' in r ? dyn(int(text(get(r.project.body, 'project.id')))) : null, 'assigned_to_id': present(input.assigned_to_id) ? dyn(int(text(input.assigned_to_id))) : null, 'fixed_version_id': present(input.version_id) ? dyn(int(text(input.version_id))) : null})}",
+          "json": "{'issue': compact({'notes': present(input.notes) ? input.notes : null, 'status_id': 'statuses' in r ? dyn(int(text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id))) : null, 'project_id': 'project' in r ? dyn(int(text(get(r.project.body, 'project.id')))) : null, 'assigned_to_id': text(input.assigned_to_id) == 'none' ? dyn('') : present(input.assigned_to_id) ? dyn(int(text(input.assigned_to_id))) : null, 'fixed_version_id': present(input.version_id) ? dyn(int(text(input.version_id))) : null})}",
           "ok_if": "true",
           "optional": true,
           "after": [
@@ -918,12 +1087,12 @@
           "optional": true
         }
       ],
-      "output": "cel.bind(ok, r.now.filter(x, x.status >= 200 && x.status < 300 && joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != text(input.assigned_to_id) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') == ''), {'updated': ok.map(x, {'issue_id': text(x.item), 'status': get(x.body, 'issue.status.name'), 'assigned_to': get(x.body, 'issue.assigned_to.name'), 'project': get(x.body, 'issue.project.name'), 'version': get(x.body, 'issue.fixed_version.name')}), 'failed': r.put.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_id': text(x.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errors')), '; '), e != '' ? e : x.status == 404 ? 'the issue does not exist or the key cannot see it' : x.status == 403 ? 'the account may not change this issue' : 'status ' + string(x.status))}) + r.now.filter(x, x.status >= 200 && x.status < 300 && joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != text(input.assigned_to_id) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') != '').map(x, {'issue_id': text(x.item), 'error': 'Redmine did not change: ' + joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != text(input.assigned_to_id) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') + '; the workflow, the role or the project does not allow it'}) + r.put.filter(p, p.status >= 200 && p.status < 300 && !r.now.exists(x, text(x.item) == text(p.item) && x.status >= 200 && x.status < 300)).map(p, {'issue_id': text(p.item), 'error': 'the change was sent, but the issue could not be read again to check it'}) + input.issue_ids.filter(i, !r.put.exists(x, text(x.item) == text(i))).map(i, {'issue_id': text(i), 'error': 'no answer from Redmine'}), 'count': size(ok)})",
+      "output": "cel.bind(ok, r.now.filter(x, x.status >= 200 && x.status < 300 && joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != (text(input.assigned_to_id) == 'none' ? '' : text(input.assigned_to_id)) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') == ''), {'updated': ok.map(x, {'issue_id': text(x.item), 'status': get(x.body, 'issue.status.name'), 'assigned_to': get(x.body, 'issue.assigned_to.name'), 'project': get(x.body, 'issue.project.name'), 'version': get(x.body, 'issue.fixed_version.name')}), 'failed': r.put.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'issue_id': text(x.item), 'error': cel.bind(e, joinPresent(asList(get(x.body, 'errors')), '; '), e != '' ? e : x.status == 404 ? 'the issue does not exist or the key cannot see it' : x.status == 403 ? 'the account may not change this issue' : 'status ' + string(x.status))}) + r.now.filter(x, x.status >= 200 && x.status < 300 && joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != (text(input.assigned_to_id) == 'none' ? '' : text(input.assigned_to_id)) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') != '').map(x, {'issue_id': text(x.item), 'error': 'Redmine did not change: ' + joinPresent([present(input.status) && text(get(x.body, 'issue.status.id')) != text(objects(r.statuses.body.issue_statuses).filter(s, text(get(s, 'name')).lowerAscii() == text(input.status).lowerAscii())[0].id) ? 'status' : '', present(input.assigned_to_id) && text(get(x.body, 'issue.assigned_to.id')) != (text(input.assigned_to_id) == 'none' ? '' : text(input.assigned_to_id)) ? 'assignee' : '', present(input.project) && text(get(x.body, 'issue.project.id')) != text(get(r.project.body, 'project.id')) ? 'project' : '', present(input.version_id) && text(get(x.body, 'issue.fixed_version.id')) != text(input.version_id) ? 'version' : ''], ', ') + '; the workflow, the role or the project does not allow it'}) + r.put.filter(p, p.status >= 200 && p.status < 300 && !r.now.exists(x, text(x.item) == text(p.item) && x.status >= 200 && x.status < 300)).map(p, {'issue_id': text(p.item), 'error': 'the change was sent, but the issue could not be read again to check it'}) + input.issue_ids.filter(i, !r.put.exists(x, text(x.item) == text(i))).map(i, {'issue_id': text(i), 'error': 'no answer from Redmine'}), 'count': size(ok)})",
       "preview": {
         "read": "list_issues",
-        "input": "{'issue_ids': input.issue_ids}",
+        "input": "{'issue_ids': input.issue_ids, 'with_person': present(input.assigned_to_id) && text(input.assigned_to_id) != 'none' ? dyn(text(input.assigned_to_id)) : null}",
         "target": "size(input.issue_ids) == 1 ? '#' + text(input.issue_ids[0]) : string(size(input.issue_ids)) + ' issues'",
-        "rows": "(present(input.assigned_to_id) ? (before == null ? [{'field': 'Assignee', 'before': '', 'after': text(input.assigned_to_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'assigned_to')), 'after': text(input.assigned_to_id)})) : []) + (present(input.status) ? (before == null ? [{'field': 'Status', 'before': '', 'after': text(input.status)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'status')), 'after': text(input.status)})) : []) + (present(input.project) ? (before == null ? [{'field': 'Project', 'before': '', 'after': text(input.project)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'project')), 'after': text(input.project)})) : []) + (present(input.version_id) ? (before == null ? [{'field': 'Version', 'before': '', 'after': text(input.version_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'version')), 'after': text(input.version_id)})) : []) + (present(input.notes) ? [{'field': 'Note', 'before': '', 'after': text(input.notes)}] : [])"
+        "rows": "(present(input.assigned_to_id) ? (before == null ? [{'field': 'Assignee', 'before': '', 'after': text(input.assigned_to_id) == 'none' ? 'nobody' : present(get(before, 'person')) ? text(get(before, 'person')) : text(input.assigned_to_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'assigned_to')), 'after': text(input.assigned_to_id) == 'none' ? 'nobody' : present(get(before, 'person')) ? text(get(before, 'person')) : text(input.assigned_to_id)})) : []) + (present(input.status) ? (before == null ? [{'field': 'Status', 'before': '', 'after': text(input.status)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'status')), 'after': text(input.status)})) : []) + (present(input.project) ? (before == null ? [{'field': 'Project', 'before': '', 'after': text(input.project)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'project')), 'after': text(input.project)})) : []) + (present(input.version_id) ? (before == null ? [{'field': 'Version', 'before': '', 'after': text(input.version_id)}] : objects(get(before, 'issues', [])).map(i, {'field': '#' + text(i.id), 'before': text(get(i, 'version')), 'after': text(input.version_id)})) : []) + (present(input.notes) ? [{'field': 'Note', 'before': '', 'after': text(input.notes)}] : [])"
       },
       "undo_note": "Change the issues back to undo it. Each issue's history in Redmine shows its earlier values; a note stays unless you delete it there, and people following the issue may already have been notified."
     },
@@ -1046,38 +1215,232 @@
   },
   "tasks": [
     {
-      "key": "project_list",
-      "title": "List the projects",
-      "request": "In {system}, list the projects with a one-line description of each.",
-      "actions": [
-        "list_projects"
+      "key": "open_issues",
+      "title": "See someone's open issues",
+      "description": "List the open issues a person has, or your own.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose issues",
+          "help": "Leave empty for the account incentru uses.",
+          "type": "person"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the account",
+          "action": "find_user",
+          "input": {
+            "login_or_email": "input.person.login != '' ? input.person.login : input.person.email"
+          },
+          "expect": "out.found",
+          "when": "!input.person.found && (input.person.login != '' || input.person.email != '')",
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([row.first_name, row.last_name], ' ')"
+              },
+              {
+                "label": "Login",
+                "value": "row.login"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Status",
+                "value": "row.locked ? 'locked' : 'active'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "list",
+          "title": "List the open issues",
+          "action": "list_issues",
+          "input": {
+            "status": "'open'",
+            "limit": "100",
+            "assigned_to_id": "input.person.found ? input.person.id : steps.find.ran ? steps.find.out.user_id : 'me'"
+          },
+          "when": "!(!input.person.found && (input.person.login != '' || input.person.email != '')) || steps.find.ok",
+          "show": {
+            "label": "Open issues",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "'#' + text(row.id)"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Project",
+                "value": "row.project"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Priority",
+                "value": "row.priority"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              }
+            ]
+          }
+        }
       ]
     },
     {
-      "key": "new_issue",
-      "title": "Report a problem",
-      "request": "In {system}, create an issue in the Website project saying the contact form doesn't send, with high priority.",
-      "actions": [
-        "list_projects",
-        "create_issue"
-      ]
-    },
-    {
-      "key": "offboard",
-      "title": "Lock someone who left",
-      "request": "In {system}, lock the account of sam@example.org, who has left.",
-      "actions": [
-        "find_user",
-        "lock_user"
-      ]
-    },
-    {
-      "key": "unlock",
-      "title": "Let a locked person back in",
-      "request": "In {system}, unlock the account of jordan@example.org.",
-      "actions": [
-        "find_user",
-        "unlock_user"
+      "key": "unassigned",
+      "title": "Assign issues nobody has picked up",
+      "description": "Find the open issues of a project that nobody has, and give them to someone.",
+      "inputs": [
+        {
+          "key": "project",
+          "label": "Project",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "person",
+          "label": "Who gets them",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "only",
+          "label": "Only these issues",
+          "help": "Their numbers, such as 42. Leave empty for all of them, at most 100.",
+          "type": "list"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the account",
+          "action": "find_user",
+          "input": {
+            "login_or_email": "input.person.login != '' ? input.person.login : input.person.email"
+          },
+          "expect": "out.found",
+          "when": "!input.person.found",
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([row.first_name, row.last_name], ' ')"
+              },
+              {
+                "label": "Login",
+                "value": "row.login"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Status",
+                "value": "row.locked ? 'locked' : 'active'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "list",
+          "title": "Find the issues nobody has",
+          "action": "list_issues",
+          "input": {
+            "status": "'open'",
+            "assigned_to_id": "'none'",
+            "project": "input.project.id",
+            "limit": "100",
+            "issue_ids": "input.only.filter(i, present(i)).map(i, cel.bind(d, regexReplace(text(i), '^#', ''), d.matches('^[0-9]+$') ? d : '0'))"
+          },
+          "show": {
+            "label": "Issues nobody has",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "'#' + text(row.id)"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Priority",
+                "value": "row.priority"
+              },
+              {
+                "label": "Created",
+                "value": "present(row.created_on) ? text(row.created_on).substring(0, 10) : ''"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              }
+            ]
+          }
+        },
+        {
+          "key": "assign",
+          "title": "Assign them",
+          "action": "update_issues",
+          "input": {
+            "issue_ids": "steps.list.out.issues.map(i, i.id)",
+            "assigned_to_id": "input.person.found ? input.person.id : steps.find.out.user_id"
+          },
+          "when": "steps.list.ok && size(steps.list.out.issues) > 0 && (input.person.found || steps.find.ok)",
+          "undo": {
+            "action": "update_issues",
+            "input": {
+              "issue_ids": "out.updated.map(u, u.issue_id)",
+              "assigned_to_id": "'none'"
+            }
+          }
+        },
+        {
+          "key": "check",
+          "title": "Check that all were assigned",
+          "action": "list_issues",
+          "input": {
+            "status": "'open'",
+            "assigned_to_id": "'none'",
+            "issue_ids": "steps.list.out.issues.map(i, i.id)",
+            "limit": "100"
+          },
+          "when": "steps.assign.ran",
+          "expect": "size(out.issues) == 0",
+          "show": {
+            "label": "Still without anyone",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "'#' + text(row.id)"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1087,6 +1450,60 @@
       "actions": [
         "list_projects",
         "list_issues"
+      ],
+      "description": "List the open issues nobody has changed for some time, with who has them.",
+      "inputs": [
+        {
+          "key": "project",
+          "label": "Project",
+          "help": "Leave empty for every project.",
+          "type": "other"
+        },
+        {
+          "key": "days",
+          "label": "Days without a change",
+          "type": "number",
+          "default": 30
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the issues",
+          "action": "list_issues",
+          "input": {
+            "status": "'open'",
+            "project": "input.project.id",
+            "not_updated_days": "int(input.days)",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Issues nobody has touched",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "'#' + text(row.id)"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Project",
+                "value": "row.project"
+              },
+              {
+                "label": "Assignee",
+                "value": "row.assigned_to"
+              },
+              {
+                "label": "Last changed",
+                "value": "present(row.updated_on) ? text(row.updated_on).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1096,7 +1513,487 @@
       "actions": [
         "list_versions",
         "list_issues"
+      ],
+      "description": "List the open issues still planned for a version, with who has each.",
+      "inputs": [
+        {
+          "key": "project",
+          "label": "Project",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "version",
+          "label": "Version",
+          "help": "Its name, such as 2.4. Leave empty for the open version that is due first.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "version",
+          "title": "Find the version",
+          "action": "list_versions",
+          "input": {
+            "project": "input.project.id"
+          },
+          "expect": "cel.bind(vs, out.versions.filter(v, input.version == '' ? v.status == 'open' : text(v.version).lowerAscii() == input.version.lowerAscii()), size(vs) > 0)",
+          "show": {
+            "label": "Version",
+            "rows": "cel.bind(vs, out.versions.filter(v, input.version == '' ? v.status == 'open' : text(v.version).lowerAscii() == input.version.lowerAscii()), (size(vs.filter(v, present(v.due_date))) > 0 ? [vs.filter(v, present(v.due_date)).sortBy(v, text(v.due_date))[0]] : size(vs) > 0 ? [vs[0]] : []))",
+            "columns": [
+              {
+                "label": "Version",
+                "value": "row.version"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              }
+            ]
+          }
+        },
+        {
+          "key": "list",
+          "title": "Find what is left",
+          "action": "list_issues",
+          "input": {
+            "status": "'open'",
+            "project": "input.project.id",
+            "limit": "100",
+            "version_id": "cel.bind(vs, steps.version.out.versions.filter(v, input.version == '' ? v.status == 'open' : text(v.version).lowerAscii() == input.version.lowerAscii()), (size(vs.filter(v, present(v.due_date))) > 0 ? [vs.filter(v, present(v.due_date)).sortBy(v, text(v.due_date))[0]] : size(vs) > 0 ? [vs[0]] : [])[0].version_id)"
+          },
+          "when": "steps.version.ok",
+          "show": {
+            "label": "Still open",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "'#' + text(row.id)"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assignee",
+                "value": "row.assigned_to"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              }
+            ]
+          }
+        }
       ]
+    },
+    {
+      "key": "new_issue",
+      "title": "Report a problem",
+      "request": "In {system}, create an issue in the Website project saying the contact form doesn't send, with high priority.",
+      "actions": [
+        "list_projects",
+        "create_issue"
+      ],
+      "description": "Create an issue in a project.",
+      "inputs": [
+        {
+          "key": "project",
+          "label": "Project",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "subject",
+          "label": "What is wrong",
+          "help": "A few words, such as: The contact form doesn't send.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "description",
+          "label": "Details",
+          "type": "long_text"
+        },
+        {
+          "key": "priority",
+          "label": "Priority",
+          "help": "As Redmine names it, such as High. Leave empty for the usual one.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the issue",
+          "action": "create_issue",
+          "input": {
+            "project": "input.project.id",
+            "subject": "input.subject",
+            "description": "input.description",
+            "priority": "input.priority"
+          }
+        }
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Lock someone who left",
+      "request": "In {system}, lock the account of sam@example.org, who has left.",
+      "actions": [
+        "find_user",
+        "lock_user"
+      ],
+      "description": "Lock the account of someone who left, so they can no longer sign in.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the account",
+          "action": "find_user",
+          "input": {
+            "login_or_email": "input.person.login != '' ? input.person.login : input.person.email"
+          },
+          "expect": "out.found",
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([row.first_name, row.last_name], ' ')"
+              },
+              {
+                "label": "Login",
+                "value": "row.login"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Status",
+                "value": "row.locked ? 'locked' : 'active'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "lock",
+          "title": "Lock the account",
+          "action": "lock_user",
+          "input": {
+            "user_id": "steps.find.out.user_id"
+          },
+          "when": "steps.find.ok && !steps.find.out.locked"
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let a locked person back in",
+      "request": "In {system}, unlock the account of jordan@example.org.",
+      "actions": [
+        "find_user",
+        "unlock_user"
+      ],
+      "description": "Unlock an account, so the person can sign in again.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the account",
+          "action": "find_user",
+          "input": {
+            "login_or_email": "input.person.login != '' ? input.person.login : input.person.email"
+          },
+          "expect": "out.found",
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([row.first_name, row.last_name], ' ')"
+              },
+              {
+                "label": "Login",
+                "value": "row.login"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Status",
+                "value": "row.locked ? 'locked' : 'active'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "unlock",
+          "title": "Unlock the account",
+          "action": "unlock_user",
+          "input": {
+            "user_id": "steps.find.out.user_id"
+          },
+          "when": "steps.find.ok && steps.find.out.locked"
+        }
+      ]
+    },
+    {
+      "key": "project_list",
+      "title": "List the projects",
+      "request": "In {system}, list the projects with a one-line description of each.",
+      "actions": [
+        "list_projects"
+      ],
+      "description": "See every project, with its status and whether it is public.",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the projects",
+          "action": "list_projects",
+          "input": {
+            "limit": "100"
+          },
+          "show": {
+            "label": "Projects",
+            "rows": "out.projects",
+            "columns": [
+              {
+                "label": "Project",
+                "value": "row.name"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Public",
+                "value": "row.is_public ? 'yes' : 'no'"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Hand over their issues and lock their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "issues",
+          "title": "Find their open issues",
+          "action": "list_issues",
+          "input": {
+            "status": "'open'",
+            "assigned_to_id": "input.person.id",
+            "limit": "100"
+          },
+          "when": "input.person.found",
+          "show": {
+            "label": "Their open issues",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "'#' + text(row.id)"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Project",
+                "value": "row.project"
+              }
+            ]
+          }
+        },
+        {
+          "key": "account",
+          "title": "Check the account",
+          "action": "get_user",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "when": "input.person.found",
+          "show": {
+            "label": "Account",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Login",
+                "value": "row.login"
+              },
+              {
+                "label": "Status",
+                "value": "row.locked ? 'locked' : 'active'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Give their open issues to the new person",
+          "action": "update_issues",
+          "input": {
+            "issue_ids": "steps.issues.out.issues.map(i, i.id)",
+            "assigned_to_id": "input.successor.id"
+          },
+          "optional": true,
+          "when": "input.person.found && input.successor.found && steps.issues.ok && size(steps.issues.out.issues) > 0",
+          "undo": {
+            "action": "update_issues",
+            "input": {
+              "issue_ids": "out.updated.map(u, u.issue_id)",
+              "assigned_to_id": "before.issues[0].assigned_to_id"
+            }
+          }
+        },
+        {
+          "key": "lock",
+          "title": "Lock the account",
+          "action": "lock_user",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "when": "steps.account.ok && steps.account.ran && !steps.account.out.locked"
+        }
+      ]
+    },
+    {
+      "key": "issues_report",
+      "title": "Issues",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "count",
+          "title": "Count the issues",
+          "action": "count_issues",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Issues",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Opened",
+                "value": "row.opened"
+              },
+              {
+                "label": "Closed",
+                "value": "row.closed"
+              },
+              {
+                "label": "Open now",
+                "value": "row.open_now"
+              },
+              {
+                "label": "Past their due date",
+                "value": "row.overdue"
+              }
+            ]
+          }
+        },
+        {
+          "key": "overdue",
+          "title": "Find the issues past their due date",
+          "action": "list_issues",
+          "input": {
+            "status": "'open'",
+            "overdue": "true",
+            "limit": "10"
+          },
+          "show": {
+            "label": "Issues past their due date",
+            "rows": "out.issues",
+            "columns": [
+              {
+                "label": "Issue",
+                "value": "'#' + text(row.id)"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Assignee",
+                "value": "row.assigned_to"
+              },
+              {
+                "label": "Due date",
+                "value": "row.due_date"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "watches": [
+    {
+      "key": "issues_overdue",
+      "title": "Issues past their due date",
+      "read": {
+        "action": "list_issues",
+        "input": {
+          "status": "'open'",
+          "overdue": "true",
+          "limit": "100"
+        },
+        "items": "out.issues"
+      },
+      "says": "Open issues past their due date: {count}"
+    },
+    {
+      "key": "issues_unassigned",
+      "title": "Issues nobody picked up for 3 days",
+      "read": {
+        "action": "list_issues",
+        "input": {
+          "status": "'open'",
+          "assigned_to_id": "'none'",
+          "created_days_ago": "3",
+          "limit": "100"
+        },
+        "items": "out.issues"
+      },
+      "says": "Issues nobody has picked up for 3 days or more: {count}",
+      "fix": "unassigned"
     }
   ],
   "index": {
@@ -1246,7 +2143,73 @@
       "See what is left in a version": "Vezi ce a mai rămas într-o versiune",
       "In {system}, find the next open version of the Website project and list the open issues still planned for it, with who has each.": "În {system}, găsește următoarea versiune deschisă a proiectului Website și listează tichetele deschise planificate încă pentru ea, cu persoana care îl are pe fiecare.",
       "List users": "Listează utilizatorii",
-      "People": "Persoane"
+      "People": "Persoane",
+      "See every project, with its status and whether it is public.": "Vezi fiecare proiect, cu starea lui și dacă este public.",
+      "Create an issue in a project.": "Creează un tichet într-un proiect.",
+      "What is wrong": "Ce nu merge",
+      "A few words, such as: The contact form doesn't send.": "Câteva cuvinte, de exemplu: Formularul de contact nu trimite.",
+      "Details": "Detalii",
+      "As Redmine names it, such as High. Leave empty for the usual one.": "Așa cum o numește Redmine, de exemplu High. Lasă gol pentru cea obișnuită.",
+      "Create the issue": "Creează tichetul",
+      "Check the account": "Verifică contul",
+      "Whose account": "Contul cui",
+      "Account": "Cont",
+      "Login": "Nume de utilizator",
+      "Email": "E-mail",
+      "active": "activ",
+      "nobody": "nimeni",
+      "Subject": "Subiect",
+      "Find the account": "Găsește contul",
+      "Lock the account of someone who left, so they can no longer sign in.": "Blochează contul cuiva care a plecat, ca să nu se mai poată autentifica.",
+      "Lock the account": "Blochează contul",
+      "Unlock an account, so the person can sign in again.": "Deblochează un cont, ca persoana să se poată autentifica din nou.",
+      "Unlock the account": "Deblochează contul",
+      "List the open issues nobody has changed for some time, with who has them.": "Listează tichetele deschise pe care nu le-a schimbat nimeni de ceva timp și cine le are.",
+      "Leave empty for every project.": "Lasă gol pentru toate proiectele.",
+      "Days without a change": "Zile fără nicio schimbare",
+      "Find the issues": "Găsește tichetele",
+      "Issues nobody has touched": "Tichete pe care nu le-a atins nimeni",
+      "Issue": "Tichet",
+      "Last changed": "Ultima schimbare",
+      "List the open issues still planned for a version, with who has each.": "Listează tichetele deschise planificate încă pentru o versiune și cine îl are pe fiecare.",
+      "Its name, such as 2.4. Leave empty for the open version that is due first.": "Numele ei, de exemplu 2.4. Lasă gol pentru versiunea deschisă cu cel mai apropiat termen.",
+      "Find the version": "Găsește versiunea",
+      "Find what is left": "Găsește ce a mai rămas",
+      "Still open": "Încă deschise",
+      "See someone's open issues": "Vezi tichetele deschise ale cuiva",
+      "List the open issues a person has, or your own.": "Listează tichetele deschise ale unei persoane sau pe ale tale.",
+      "Whose issues": "Tichetele cui",
+      "Leave empty for the account incentru uses.": "Lasă gol pentru contul pe care îl folosește incentru.",
+      "List the open issues": "Listează tichetele deschise",
+      "Open issues": "Tichete deschise",
+      "Assign issues nobody has picked up": "Atribuie tichetele pe care nu le-a luat nimeni",
+      "Find the open issues of a project that nobody has, and give them to someone.": "Găsește tichetele deschise ale unui proiect pe care nu le are nimeni și dă-le cuiva.",
+      "Who gets them": "Cine le primește",
+      "Only these issues": "Doar aceste tichete",
+      "Their numbers, such as 42. Leave empty for all of them, at most 100.": "Numerele lor, de exemplu 42. Lasă gol pentru toate, cel mult 100.",
+      "Find the issues nobody has": "Găsește tichetele pe care nu le are nimeni",
+      "Issues nobody has": "Tichete pe care nu le are nimeni",
+      "Created": "Creat",
+      "Assign them": "Atribuie-le",
+      "Check that all were assigned": "Verifică dacă au fost atribuite toate",
+      "Still without anyone": "Încă fără responsabil",
+      "Hand over their issues and lock their account": "Predă-i tichetele și blochează-i contul",
+      "Find their open issues": "Găsește-i tichetele deschise",
+      "Their open issues": "Tichetele deschise ale persoanei",
+      "Give their open issues to the new person": "Dă tichetele deschise persoanei care preia",
+      "Count the issues": "Numără tichetele",
+      "Opened": "Deschise",
+      "Closed": "Închise",
+      "Open now": "Deschise acum",
+      "Past their due date": "Cu termenul depășit",
+      "Find the issues past their due date": "Găsește tichetele cu termenul depășit",
+      "Issues past their due date": "Tichete cu termenul depășit",
+      "Open issues past their due date: {count}": "Tichete deschise cu termenul depășit: {count}",
+      "Issues nobody picked up for 3 days": "Tichete pe care nu le-a luat nimeni de 3 zile",
+      "Issues nobody has picked up for 3 days or more: {count}": "Tichete pe care nu le-a luat nimeni de cel puțin 3 zile: {count}",
+      "Delete the issue in Redmine to undo it.": "Șterge tichetul în Redmine ca să anulezi acțiunea.",
+      "Get a user": "Obține un utilizator",
+      "Count issues": "Numără tichetele"
     }
   }
 }
