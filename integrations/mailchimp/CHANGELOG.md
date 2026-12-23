@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Every task now runs without an AI tool, including: see how the last campaign did, who unsubscribed since a date, how big the audiences are, and send a test of a draft to the addresses you type.
+- "List who unsubscribed" since a date leaves out people who unsubscribed earlier and were changed since.
+
 ## 1.3.0
 
 - Unsubscribe someone as a task with steps: pick the person, see every audience they are subscribed to, then unsubscribe them from all of them. Mailchimp keeps them as unsubscribed, and each one can be undone.
