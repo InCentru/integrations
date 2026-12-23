@@ -4,7 +4,7 @@
   "language": 9,
   "key": "hubspot",
   "name": "HubSpot",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "crm",
   "description": "Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions.",
@@ -570,7 +570,7 @@
     },
     "update_contact": {
       "title": "Change a contact's details",
-      "description": "Changes a contact's email address, name, phone, company, job title or lifecycle stage. Give only what changes.",
+      "description": "Changes a contact's email address, name, phone, company, job title or lifecycle stage. Give only what changes; clear empties a detail.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -617,6 +617,21 @@
               "other"
             ],
             "description": "where they are in the sales process; HubSpot moves it only forward"
+          },
+          "clear": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "email",
+                "first_name",
+                "last_name",
+                "phone",
+                "company",
+                "job_title"
+              ]
+            },
+            "description": "details to empty, such as phone"
           }
         },
         "required": [
@@ -677,16 +692,25 @@
         "phone": null,
         "company": null,
         "job_title": null,
-        "lifecycle_stage": null
+        "lifecycle_stage": null,
+        "clear": null
       },
       "checks": [
         {
-          "if": "!present(input.email) && !present(input.first_name) && !present(input.last_name) && !present(input.phone) && !present(input.company) && !present(input.job_title) && !present(input.lifecycle_stage)",
+          "if": "!present(input.email) && !present(input.first_name) && !present(input.last_name) && !present(input.phone) && !present(input.company) && !present(input.job_title) && !present(input.lifecycle_stage) && size(asList(input.clear)) == 0",
           "error": "'Give at least one detail to change, such as email or phone.'"
         },
         {
           "if": "present(input.email) && !input.email.trim().matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')",
           "error": "'Give a whole email address, such as jane.doe@example.org.'"
+        },
+        {
+          "if": "asList(input.clear).exists(f, !(text(f) in ['email', 'first_name', 'last_name', 'phone', 'company', 'job_title']))",
+          "error": "'clear takes email, first_name, last_name, phone, company and job_title.'"
+        },
+        {
+          "if": "asList(input.clear).exists(f, present(input[text(f)]))",
+          "error": "'Give a detail a new value or clear it, not both.'"
         }
       ],
       "requests": [
@@ -713,7 +737,7 @@
           "name": "u",
           "method": "PATCH",
           "path": "'/crm/v3/objects/contacts/' + seg(r.c.body.id)",
-          "json": "{'properties': compact({'email': present(input.email) ? dyn(input.email.trim()) : null, 'firstname': present(input.first_name) ? dyn(input.first_name.trim()) : null, 'lastname': present(input.last_name) ? dyn(input.last_name.trim()) : null, 'phone': present(input.phone) ? dyn(input.phone.trim()) : null, 'company': present(input.company) ? dyn(input.company.trim()) : null, 'jobtitle': present(input.job_title) ? dyn(input.job_title.trim()) : null, 'lifecyclestage': present(input.lifecycle_stage) ? dyn(input.lifecycle_stage.trim()) : null})}",
+          "json": "{'properties': compact({'email': 'email' in asList(input.clear) ? dyn('') : present(input.email) ? dyn(input.email.trim()) : null, 'firstname': 'first_name' in asList(input.clear) ? dyn('') : present(input.first_name) ? dyn(input.first_name.trim()) : null, 'lastname': 'last_name' in asList(input.clear) ? dyn('') : present(input.last_name) ? dyn(input.last_name.trim()) : null, 'phone': 'phone' in asList(input.clear) ? dyn('') : present(input.phone) ? dyn(input.phone.trim()) : null, 'company': 'company' in asList(input.clear) ? dyn('') : present(input.company) ? dyn(input.company.trim()) : null, 'jobtitle': 'job_title' in asList(input.clear) ? dyn('') : present(input.job_title) ? dyn(input.job_title.trim()) : null, 'lifecyclestage': present(input.lifecycle_stage) ? dyn(input.lifecycle_stage.trim()) : null})}",
           "ok_status": [
             409
           ],
@@ -731,9 +755,8 @@
         "read": "get_contact",
         "input": "{'contact': input.contact}",
         "target": "before == null ? input.contact : (before.name != '' ? before.name + ' <' + before.email + '>' : before.email)",
-        "rows": "[{'field': 'email', 'before': before == null ? '' : before.email, 'after': text(input.email)}, {'field': 'first_name', 'before': before == null ? '' : before.first_name, 'after': text(input.first_name)}, {'field': 'last_name', 'before': before == null ? '' : before.last_name, 'after': text(input.last_name)}, {'field': 'phone', 'before': before == null ? '' : before.phone, 'after': text(input.phone)}, {'field': 'company', 'before': before == null ? '' : before.company, 'after': text(input.company)}, {'field': 'job_title', 'before': before == null ? '' : before.job_title, 'after': text(input.job_title)}, {'field': 'lifecycle_stage', 'before': before == null ? '' : before.lifecycle_stage, 'after': text(input.lifecycle_stage)}].filter(x, x.after != '')"
+        "rows": "[{'field': 'email', 'before': before == null ? '' : before.email, 'after': text(input.email)}, {'field': 'first_name', 'before': before == null ? '' : before.first_name, 'after': text(input.first_name)}, {'field': 'last_name', 'before': before == null ? '' : before.last_name, 'after': text(input.last_name)}, {'field': 'phone', 'before': before == null ? '' : before.phone, 'after': text(input.phone)}, {'field': 'company', 'before': before == null ? '' : before.company, 'after': text(input.company)}, {'field': 'job_title', 'before': before == null ? '' : before.job_title, 'after': text(input.job_title)}, {'field': 'lifecycle_stage', 'before': before == null ? '' : before.lifecycle_stage, 'after': text(input.lifecycle_stage)}].filter(x, x.after != '' || x.field in asList(input.clear))"
       },
-      "undo": false,
       "undo_note": "Change the details back with Change a contact's details; the preview showed what they were."
     },
     "find_companies": {
@@ -951,7 +974,7 @@
     },
     "find_deals": {
       "title": "Find deals",
-      "description": "Finds deals by stage, owner, closing date, company, contact, words in their name, or when they last changed, most recently changed first. not_changed_since finds deals nobody has touched for a while. With with_contacts, gives the email addresses of each deal's contacts (for the first 100 deals).",
+      "description": "Finds deals by stage, owner, closing date, company, contact, words in their name, or when they last changed, most recently changed first. not_changed_since and not_changed_days find deals nobody has touched for a while. closing_this_month finds those closing in the current month. With with_contacts, gives the email addresses of each deal's contacts (for the first 100 deals).",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -980,6 +1003,10 @@
             "type": "string",
             "description": "only deals closing on or before this day, such as 2026-12-31"
           },
+          "closing_this_month": {
+            "type": "boolean",
+            "description": "only deals closing in the current month; not together with closing_after or closing_before"
+          },
           "company": {
             "type": "string",
             "description": "only deals of this company, by id"
@@ -995,6 +1022,11 @@
           "not_changed_since": {
             "type": "string",
             "description": "only deals last changed before this day, such as 2026-11-01"
+          },
+          "not_changed_days": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "only deals nobody has changed for this many days; not together with not_changed_since"
           },
           "with_contacts": {
             "type": "boolean",
@@ -1098,7 +1130,9 @@
         "not_changed_since": null,
         "with_contacts": false,
         "max": 100,
-        "after": null
+        "after": null,
+        "closing_this_month": false,
+        "not_changed_days": null
       },
       "checks": [
         {
@@ -1118,8 +1152,16 @@
           "error": "'Give the day like 2026-12-31.'"
         },
         {
-          "if": "(present(input.stage) ? 1 : 0) + (present(input.owner) ? 1 : 0) + (input.open_only == true ? 1 : 0) + (present(input.closing_after) ? 1 : 0) + (present(input.closing_before) ? 1 : 0) + (present(input.company) ? 1 : 0) + (present(input.contact) ? 1 : 0) + (present(input.since) ? 1 : 0) + (present(input.not_changed_since) ? 1 : 0) > 6",
-          "error": "'HubSpot takes at most 6 filters at once: leave out some of stage, owner, open_only, closing_after, closing_before, company, contact, since or not_changed_since.'"
+          "if": "(present(input.stage) ? 1 : 0) + (present(input.owner) ? 1 : 0) + (input.open_only == true ? 1 : 0) + (present(input.closing_after) ? 1 : 0) + (present(input.closing_before) ? 1 : 0) + (present(input.company) ? 1 : 0) + (present(input.contact) ? 1 : 0) + (present(input.since) ? 1 : 0) + (present(input.not_changed_since) ? 1 : 0) + (input.closing_this_month == true ? 2 : 0) + (present(input.not_changed_days) ? 1 : 0) > 6",
+          "error": "'HubSpot takes at most 6 filters at once: leave out some of stage, owner, open_only, closing_after, closing_before, closing_this_month (it counts as two), company, contact, since not_changed_since or not_changed_days.'"
+        },
+        {
+          "if": "input.closing_this_month == true && (present(input.closing_after) || present(input.closing_before))",
+          "error": "'Give closing_this_month, or closing_after and closing_before, not both.'"
+        },
+        {
+          "if": "present(input.not_changed_days) && (present(input.not_changed_since) || int(input.not_changed_days) < 1)",
+          "error": "'Give not_changed_days as 1 or more, and without not_changed_since.'"
         }
       ],
       "requests": [
@@ -1132,7 +1174,7 @@
           "name": "list",
           "method": "POST",
           "path": "'/crm/v3/objects/deals/search'",
-          "json": "cel.bind(f, (present(input.stage) ? [{'propertyName': 'dealstage', 'operator': 'EQ', 'value': input.stage.trim()}] : []) + (present(input.owner) ? [{'propertyName': 'hubspot_owner_id', 'operator': 'EQ', 'value': input.owner.trim()}] : []) + (input.open_only == true ? [{'propertyName': 'hs_is_closed', 'operator': 'EQ', 'value': 'false'}] : []) + (present(input.closing_after) ? [{'propertyName': 'closedate', 'operator': 'GTE', 'value': string(int(timestamp(size(input.closing_after) == 10 ? input.closing_after + 'T00:00:00Z' : input.closing_after)) * 1000)}] : []) + (present(input.closing_before) ? [{'propertyName': 'closedate', 'operator': 'LTE', 'value': string(int(timestamp(input.closing_before + 'T23:59:59Z')) * 1000)}] : []) + (present(input.company) ? [{'propertyName': 'associations.company', 'operator': 'EQ', 'value': input.company.trim()}] : []) + (present(input.contact) ? [{'propertyName': 'associations.contact', 'operator': 'EQ', 'value': input.contact.trim()}] : []) + (present(input.since) ? [{'propertyName': 'hs_lastmodifieddate', 'operator': 'GTE', 'value': string(int(timestamp(size(input.since) == 10 ? input.since + 'T00:00:00Z' : input.since)) * 1000)}] : []) + (present(input.not_changed_since) ? [{'propertyName': 'hs_lastmodifieddate', 'operator': 'LT', 'value': string(int(timestamp(size(input.not_changed_since) == 10 ? input.not_changed_since + 'T00:00:00Z' : input.not_changed_since)) * 1000)}] : []), compact({'filterGroups': size(f) == 0 ? [] : [{'filters': f}], 'properties': ['dealname', 'amount', 'deal_currency_code', 'dealstage', 'pipeline', 'closedate', 'hubspot_owner_id', 'hs_is_closed', 'hs_is_closed_won', 'createdate', 'hs_lastmodifieddate'], 'limit': page.size, 'after': page.index == 0 ? input.after : page.cursor, 'sorts': [{'propertyName': 'hs_lastmodifieddate', 'direction': 'DESCENDING'}], 'query': present(input.query) ? dyn(input.query.trim()) : null}))",
+          "json": "cel.bind(f, (present(input.stage) ? [{'propertyName': 'dealstage', 'operator': 'EQ', 'value': input.stage.trim()}] : []) + (present(input.owner) ? [{'propertyName': 'hubspot_owner_id', 'operator': 'EQ', 'value': input.owner.trim()}] : []) + (input.open_only == true ? [{'propertyName': 'hs_is_closed', 'operator': 'EQ', 'value': 'false'}] : []) + (present(input.closing_after) ? [{'propertyName': 'closedate', 'operator': 'GTE', 'value': string(int(timestamp(size(input.closing_after) == 10 ? input.closing_after + 'T00:00:00Z' : input.closing_after)) * 1000)}] : []) + (present(input.closing_before) ? [{'propertyName': 'closedate', 'operator': 'LTE', 'value': string(int(timestamp(input.closing_before + 'T23:59:59Z')) * 1000)}] : []) + (present(input.company) ? [{'propertyName': 'associations.company', 'operator': 'EQ', 'value': input.company.trim()}] : []) + (present(input.contact) ? [{'propertyName': 'associations.contact', 'operator': 'EQ', 'value': input.contact.trim()}] : []) + (present(input.since) ? [{'propertyName': 'hs_lastmodifieddate', 'operator': 'GTE', 'value': string(int(timestamp(size(input.since) == 10 ? input.since + 'T00:00:00Z' : input.since)) * 1000)}] : []) + (present(input.not_changed_since) ? [{'propertyName': 'hs_lastmodifieddate', 'operator': 'LT', 'value': string(int(timestamp(size(input.not_changed_since) == 10 ? input.not_changed_since + 'T00:00:00Z' : input.not_changed_since)) * 1000)}] : []) + (input.closing_this_month == true ? cel.bind(first_day, cel.bind(p, text(get(r.pl.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1])).substring(0, 8) + '01T00:00:00Z', [{'propertyName': 'closedate', 'operator': 'GTE', 'value': string(int(timestamp(first_day)) * 1000)}, {'propertyName': 'closedate', 'operator': 'LT', 'value': string(int(timestamp(string(timestamp(first_day) + duration('768h')).substring(0, 8) + '01T00:00:00Z')) * 1000)}]) : []) + (present(input.not_changed_days) ? [{'propertyName': 'hs_lastmodifieddate', 'operator': 'LT', 'value': string(int(timestamp(cel.bind(p, text(get(r.pl.headers, 'date')).split(' '), p[3] + '-' + cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, (m < 10 ? '0' : '') + string(m)) + '-' + (size(p[1]) == 1 ? '0' + p[1] : p[1])) + 'T00:00:00Z') - duration(string(int(input.not_changed_days) * 24) + 'h')) * 1000)}] : []), compact({'filterGroups': size(f) == 0 ? [] : [{'filters': f}], 'properties': ['dealname', 'amount', 'deal_currency_code', 'dealstage', 'pipeline', 'closedate', 'hubspot_owner_id', 'hs_is_closed', 'hs_is_closed_won', 'createdate', 'hs_lastmodifieddate'], 'limit': page.size, 'after': page.index == 0 ? input.after : page.cursor, 'sorts': [{'propertyName': 'hs_lastmodifieddate', 'direction': 'DESCENDING'}], 'query': present(input.query) ? dyn(input.query.trim()) : null}))",
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'results', []))",
@@ -1159,6 +1201,92 @@
         }
       ],
       "output": "cel.bind(cm, 'who' in r ? r.who.map(p, objects(get(p.body, 'results', []))).flatten() : [], cel.bind(lk, 'links' in r ? objects(get(r.links.body, 'results', [])) : [], cel.bind(ds, r.list.items.map(d, merge({'deal_id': d.id, 'deal_name': text(get(d, 'properties.dealname')), 'amount': text(get(d, 'properties.amount')) == '' ? '' : '%.2f'.format([double(text(get(d, 'properties.amount')))]), 'currency': text(get(d, 'properties.deal_currency_code')), 'stage': text(get(d, 'properties.dealstage')), 'stage_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(d, 'properties.pipeline'))), size(ps) == 0 ? '' : cel.bind(ss, objects(ps[0].stages).filter(x, x.id == text(get(d, 'properties.dealstage'))), size(ss) == 0 ? '' : ss[0].label)), 'pipeline': text(get(d, 'properties.pipeline')), 'pipeline_label': cel.bind(ps, objects(get(r.pl.body, 'results', [])).filter(x, x.id == text(get(d, 'properties.pipeline'))), size(ps) == 0 ? '' : ps[0].label), 'close_date': get(d, 'properties.closedate'), 'owner_id': text(get(d, 'properties.hubspot_owner_id')), 'closed': text(get(d, 'properties.hs_is_closed')) == 'true', 'won': text(get(d, 'properties.hs_is_closed_won')) == 'true', 'created': get(d, 'properties.createdate'), 'updated': get(d, 'properties.hs_lastmodifieddate')}, {'contact_emails': cel.bind(to, lk.filter(x, text(get(x, 'from.id')) == d.id).map(x, objects(get(x, 'to', [])).map(t, string(int(t.toObjectId))).join(',')).join(',').split(','), cm.filter(c, c.id in to).map(c, text(get(c, 'properties.email'))).filter(e, e != ''))})), {'deals': ds, 'count': size(ds), 'total': int(get(r.list.body, 'total', 0)), 'more': r.list.more, 'next': r.list.next})))"
+    },
+    "count_deals": {
+      "title": "Count deals",
+      "description": "Counts the deals created between two days, those won and lost in those days by their closing date, what the won ones are worth per currency, and the deals open now. The worth adds up the first 1000 won deals; an amount with a + is at least that much.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, such as 2026-11-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, such as 2026-11-30"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created_count": {
+            "type": "integer"
+          },
+          "won_count": {
+            "type": "integer"
+          },
+          "won_amount": {
+            "type": "string"
+          },
+          "lost_count": {
+            "type": "integer"
+          },
+          "open_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "[input.from, input.to].exists(d, !text(d).matches('^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$'))",
+          "error": "'Give the day like 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "created",
+          "method": "POST",
+          "path": "'/crm/v3/objects/deals/search'",
+          "json": "{'filterGroups': [{'filters': [{'propertyName': 'createdate', 'operator': 'GTE', 'value': string(int(timestamp(input.from + 'T00:00:00Z')) * 1000)}, {'propertyName': 'createdate', 'operator': 'LT', 'value': string(int(timestamp(input.to + 'T00:00:00Z') + duration('24h')) * 1000)}]}], 'properties': ['amount', 'deal_currency_code'], 'limit': 1}"
+        },
+        {
+          "name": "closed",
+          "method": "POST",
+          "path": "'/crm/v3/objects/deals/search'",
+          "json": "{'filterGroups': [{'filters': [{'propertyName': 'closedate', 'operator': 'GTE', 'value': string(int(timestamp(input.from + 'T00:00:00Z')) * 1000)}, {'propertyName': 'closedate', 'operator': 'LT', 'value': string(int(timestamp(input.to + 'T00:00:00Z') + duration('24h')) * 1000)}, {'propertyName': 'hs_is_closed', 'operator': 'EQ', 'value': 'true'}]}], 'properties': ['amount', 'deal_currency_code'], 'limit': 1}"
+        },
+        {
+          "name": "won",
+          "method": "POST",
+          "path": "'/crm/v3/objects/deals/search'",
+          "json": "compact({'filterGroups': [{'filters': [{'propertyName': 'closedate', 'operator': 'GTE', 'value': string(int(timestamp(input.from + 'T00:00:00Z')) * 1000)}, {'propertyName': 'closedate', 'operator': 'LT', 'value': string(int(timestamp(input.to + 'T00:00:00Z') + duration('24h')) * 1000)}, {'propertyName': 'hs_is_closed_won', 'operator': 'EQ', 'value': 'true'}]}], 'properties': ['amount', 'deal_currency_code'], 'limit': page.size, 'after': page.index == 0 ? null : page.cursor})",
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'results', []))",
+            "next": "cel.bind(a, get(resp.body, 'paging.next.after'), a == null || int(a) >= 10000 ? null : a)",
+            "size": "100",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "open",
+          "method": "POST",
+          "path": "'/crm/v3/objects/deals/search'",
+          "json": "{'filterGroups': [{'filters': [{'propertyName': 'hs_is_closed', 'operator': 'EQ', 'value': 'false'}]}], 'properties': ['amount', 'deal_currency_code'], 'limit': 1}"
+        }
+      ],
+      "output": "{'created_count': int(get(r.created.body, 'total', 0)), 'won_count': int(get(r.won.body, 'total', 0)), 'won_amount': cel.bind(cs, r.won.items.filter(d, text(get(d, 'properties.amount')) != '').map(d, text(get(d, 'properties.deal_currency_code'))).distinct().sort(), size(cs) == 0 ? '0' : cs.map(cur, ('%.2f'.format([double(cel.bind(f0, r.won.items.filter(d, text(get(d, 'properties.deal_currency_code')) == cur && text(get(d, 'properties.amount')) != '').map(d, int(math.round(double(text(get(d, 'properties.amount'))) * 100.0))), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, int(f0[2 * i]) + (2 * i + 1 < size(f0) ? int(f0[2 * i + 1]) : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, int(f1[2 * i]) + (2 * i + 1 < size(f1) ? int(f1[2 * i + 1]) : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, int(f2[2 * i]) + (2 * i + 1 < size(f2) ? int(f2[2 * i + 1]) : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, int(f3[2 * i]) + (2 * i + 1 < size(f3) ? int(f3[2 * i + 1]) : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, int(f4[2 * i]) + (2 * i + 1 < size(f4) ? int(f4[2 * i + 1]) : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, int(f5[2 * i]) + (2 * i + 1 < size(f5) ? int(f5[2 * i + 1]) : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, int(f6[2 * i]) + (2 * i + 1 < size(f6) ? int(f6[2 * i + 1]) : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, int(f7[2 * i]) + (2 * i + 1 < size(f7) ? int(f7[2 * i + 1]) : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, int(f8[2 * i]) + (2 * i + 1 < size(f8) ? int(f8[2 * i + 1]) : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, int(f9[2 * i]) + (2 * i + 1 < size(f9) ? int(f9[2 * i + 1]) : 0)), (size(f10) > 0 ? int(f10[0]) : 0))))))))))))) / 100.0]) + ' ' + cur).trim()).join(', ')) + (r.won.more ? '+' : ''), 'lost_count': math.greatest(0, int(get(r.closed.body, 'total', 0)) - int(get(r.won.body, 'total', 0))), 'open_count': int(get(r.open.body, 'total', 0))}"
     },
     "get_deal": {
       "title": "Look at a deal",
@@ -1390,7 +1518,6 @@
         "target": "before == null ? 'Deal ' + input.deal : before.deal_name",
         "rows": "[{'field': 'Stage', 'before': before == null ? '' : before.stage_label, 'after': input.stage}]"
       },
-      "undo": false,
       "undo_note": "Move the deal back to the stage it was in; the result names it."
     },
     "list_pipelines": {
@@ -1800,8 +1927,61 @@
         "target": "(present(input.contact) ? 'Contact ' : (present(input.company) ? 'Company ' : 'Deal ')) + text(first([input.contact, input.company, input.deal]))",
         "rows": "[{'field': 'Note', 'before': '', 'after': input.body}]"
       },
-      "undo": false,
-      "undo_note": "Delete the note from the record's Activities in HubSpot."
+      "undo": {
+        "action": "archive_note",
+        "input": {
+          "note": "out.note_id"
+        }
+      }
+    },
+    "archive_note": {
+      "title": "Delete a note",
+      "description": "Deletes a note from HubSpot, by the id Add a note returned. The contact, company or deal it was on stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "the note's id, from Add a note"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "note_id": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "note"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.note).trim().matches('^[0-9]+$')",
+          "error": "'Give the note\\'s id, a number.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "n",
+          "method": "DELETE",
+          "path": "'/crm/v3/objects/notes/' + seg(text(input.note).trim())"
+        }
+      ],
+      "output": "{'note_id': text(input.note).trim(), 'archived': true}",
+      "preview": {
+        "target": "'Note ' + text(input.note)",
+        "rows": "[{'field': 'Note', 'before': '', 'after': 'in the recycling bin'}]"
+      },
+      "undo": false
     },
     "list_owners": {
       "title": "List owners",
@@ -1966,7 +2146,12 @@
       "company": "personal",
       "job_title": "personal",
       "contact_emails": "personal",
-      "value": "personal"
+      "value": "personal",
+      "created_count": "organisational",
+      "won_count": "organisational",
+      "won_amount": "organisational",
+      "lost_count": "organisational",
+      "open_count": "organisational"
     },
     "kinds": {
       "name": "name",
@@ -2007,6 +2192,85 @@
         "find_contacts",
         "get_contact",
         "find_deals"
+      ],
+      "description": "Look for a contact and see their details and open deals.",
+      "inputs": [
+        {
+          "key": "text",
+          "label": "Who",
+          "help": "A name, an email address, a phone number or a company.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look for the contact",
+          "action": "find_contacts",
+          "input": {
+            "query": "input.text.trim()",
+            "max": "20"
+          },
+          "show": {
+            "label": "Contacts",
+            "rows": "out.contacts",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Phone",
+                "value": "row.phone"
+              },
+              {
+                "label": "Company",
+                "value": "row.company"
+              },
+              {
+                "label": "Job title",
+                "value": "row.job_title"
+              }
+            ]
+          }
+        },
+        {
+          "key": "deals",
+          "title": "Find their open deals",
+          "action": "find_deals",
+          "input": {
+            "contact": "steps.find.out.contacts[0].contact_id",
+            "open_only": "true"
+          },
+          "when": "steps.find.ok && size(steps.find.out.contacts) == 1",
+          "show": {
+            "label": "Open deals",
+            "rows": "out.deals",
+            "columns": [
+              {
+                "label": "Deal",
+                "value": "row.deal_name"
+              },
+              {
+                "label": "Amount",
+                "value": "(row.amount + ' ' + row.currency).trim()"
+              },
+              {
+                "label": "Stage",
+                "value": "row.stage_label"
+              },
+              {
+                "label": "Closes",
+                "value": "present(row.close_date) ? text(row.close_date).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2016,6 +2280,53 @@
       "actions": [
         "find_deals",
         "list_owners"
+      ],
+      "description": "List the open deals that should close this month, the biggest first.",
+      "steps": [
+        {
+          "key": "owners",
+          "title": "Read who owns deals",
+          "action": "list_owners",
+          "input": {
+            "max": "1000"
+          }
+        },
+        {
+          "key": "list",
+          "title": "Find the deals",
+          "action": "find_deals",
+          "input": {
+            "open_only": "true",
+            "closing_this_month": "true",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Closing this month",
+            "rows": "out.deals.sortBy(d, d.amount == '' ? 0.0 : -1.0 * double(d.amount))",
+            "columns": [
+              {
+                "label": "Deal",
+                "value": "row.deal_name"
+              },
+              {
+                "label": "Amount",
+                "value": "(row.amount + ' ' + row.currency).trim()"
+              },
+              {
+                "label": "Stage",
+                "value": "row.stage_label"
+              },
+              {
+                "label": "Owner",
+                "value": "cel.bind(o, steps.owners.out.owners.filter(o, o.owner_id == row.owner_id), size(o) == 0 ? '' : o[0].name != '' ? o[0].name : o[0].email)"
+              },
+              {
+                "label": "Closes",
+                "value": "present(row.close_date) ? text(row.close_date).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2026,6 +2337,93 @@
         "find_deals",
         "list_pipelines",
         "move_deal"
+      ],
+      "description": "Move a deal to the next stage of its pipeline, or to a stage you name.",
+      "inputs": [
+        {
+          "key": "deal",
+          "label": "Deal",
+          "help": "Pick a deal, not a company.",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "stage",
+          "label": "Stage",
+          "help": "Its name, such as Contract sent. Leave empty for the next one; a deal is marked won or lost only when you name that stage.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "deal",
+          "title": "Look up the deal",
+          "action": "get_deal",
+          "input": {
+            "deal": "input.deal.id"
+          },
+          "show": {
+            "label": "The deal",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Deal",
+                "value": "row.deal_name"
+              },
+              {
+                "label": "Amount",
+                "value": "(row.amount + ' ' + row.currency).trim()"
+              },
+              {
+                "label": "Stage",
+                "value": "row.stage_label"
+              },
+              {
+                "label": "Pipeline",
+                "value": "row.pipeline_label"
+              }
+            ]
+          }
+        },
+        {
+          "key": "stages",
+          "title": "Read the stages of its pipeline",
+          "action": "list_pipelines",
+          "input": {},
+          "when": "steps.deal.ok",
+          "expect": "cel.bind(ss, out.pipelines.filter(p, p.pipeline_id == steps.deal.out.pipeline).map(p, p.stages).flatten(), cel.bind(to, input.stage.trim() != '' ? ss.filter(s, s.label.lowerAscii() == input.stage.trim().lowerAscii()) : steps.deal.out.closed ? [] : cel.bind(at, lists.range(size(ss)).filter(i, ss[i].stage_id == steps.deal.out.stage), size(at) == 0 ? [] : lists.range(size(ss)).filter(i, i > at[0] && !ss[i].closes).map(i, ss[i])), size(to) > 0))",
+          "show": {
+            "label": "Stages",
+            "rows": "out.pipelines.filter(p, p.pipeline_id == steps.deal.out.pipeline).map(p, p.stages).flatten()",
+            "columns": [
+              {
+                "label": "Stage",
+                "value": "row.label"
+              },
+              {
+                "label": "Now",
+                "value": "row.stage_id == steps.deal.out.stage ? 'here' : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "move",
+          "title": "Move the deal",
+          "action": "move_deal",
+          "input": {
+            "deal": "input.deal.id",
+            "stage": "cel.bind(ss, steps.stages.out.pipelines.filter(p, p.pipeline_id == steps.deal.out.pipeline).map(p, p.stages).flatten(), cel.bind(to, input.stage.trim() != '' ? ss.filter(s, s.label.lowerAscii() == input.stage.trim().lowerAscii()) : steps.deal.out.closed ? [] : cel.bind(at, lists.range(size(ss)).filter(i, ss[i].stage_id == steps.deal.out.stage), size(at) == 0 ? [] : lists.range(size(ss)).filter(i, i > at[0] && !ss[i].closes).map(i, ss[i])), size(ss.filter(s, s.label.lowerAscii() == to[0].label.lowerAscii())) == 1 ? to[0].label : to[0].stage_id))"
+          },
+          "when": "steps.stages.ran && steps.stages.ok && cel.bind(ss, steps.stages.out.pipelines.filter(p, p.pipeline_id == steps.deal.out.pipeline).map(p, p.stages).flatten(), cel.bind(to, input.stage.trim() != '' ? ss.filter(s, s.label.lowerAscii() == input.stage.trim().lowerAscii()) : steps.deal.out.closed ? [] : cel.bind(at, lists.range(size(ss)).filter(i, ss[i].stage_id == steps.deal.out.stage), size(at) == 0 ? [] : lists.range(size(ss)).filter(i, i > at[0] && !ss[i].closes).map(i, ss[i])), size(to) > 0 && to[0].stage_id != steps.deal.out.stage))",
+          "undo": {
+            "action": "move_deal",
+            "input": {
+              "deal": "input.deal",
+              "stage": "out.before_stage"
+            }
+          }
+        }
       ]
     },
     {
@@ -2034,6 +2432,68 @@
       "request": "In {system}, add a note to the contact jane.doe@example.org: called today, she wants a quote for 20 seats by Friday.",
       "actions": [
         "add_note"
+      ],
+      "description": "Add a note to a contact, such as what was said on a call.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Contact",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "note",
+          "label": "Note",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "contact",
+          "title": "Look up the contact",
+          "action": "get_contact",
+          "input": {
+            "contact": "input.person.found ? input.person.id : input.person.email"
+          },
+          "when": "input.person.found || input.person.email != ''",
+          "show": {
+            "label": "The contact",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Phone",
+                "value": "row.phone"
+              },
+              {
+                "label": "Company",
+                "value": "row.company"
+              },
+              {
+                "label": "Job title",
+                "value": "row.job_title"
+              }
+            ]
+          }
+        },
+        {
+          "key": "note",
+          "title": "Add the note",
+          "action": "add_note",
+          "input": {
+            "contact": "steps.contact.out.contact_id",
+            "body": "input.note"
+          },
+          "when": "steps.contact.ran && steps.contact.ok"
+        }
       ]
     },
     {
@@ -2043,6 +2503,48 @@
       "actions": [
         "list_forms",
         "list_form_submissions"
+      ],
+      "description": "List what people sent through your forms, newest first.",
+      "inputs": [
+        {
+          "key": "period",
+          "label": "Period",
+          "type": "period",
+          "default": "last_7_days"
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Read the forms",
+          "action": "list_form_submissions",
+          "input": {
+            "since": "input.period.from",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Form submissions",
+            "rows": "out.submissions.filter(s, s.submitted <= input.period.to + 'T23:59:59Z')",
+            "columns": [
+              {
+                "label": "When",
+                "value": "text(row.submitted).substring(0, 16).replace('T', ' ')"
+              },
+              {
+                "label": "Form",
+                "value": "row.form_name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "What they wrote",
+                "value": "row.fields.filter(f, f.field != 'email' && f.value != '').map(f, f.field + ': ' + f.value).join('; ')"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2052,6 +2554,61 @@
       "actions": [
         "find_deals",
         "list_owners"
+      ],
+      "description": "List the open deals nobody has changed for some time, with their owner.",
+      "inputs": [
+        {
+          "key": "days",
+          "label": "Days without a change",
+          "type": "number",
+          "default": 30
+        }
+      ],
+      "steps": [
+        {
+          "key": "owners",
+          "title": "Read who owns deals",
+          "action": "list_owners",
+          "input": {
+            "max": "1000"
+          }
+        },
+        {
+          "key": "list",
+          "title": "Find the deals",
+          "action": "find_deals",
+          "input": {
+            "open_only": "true",
+            "not_changed_days": "int(input.days)",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Deals nobody has touched",
+            "rows": "out.deals",
+            "columns": [
+              {
+                "label": "Deal",
+                "value": "row.deal_name"
+              },
+              {
+                "label": "Amount",
+                "value": "(row.amount + ' ' + row.currency).trim()"
+              },
+              {
+                "label": "Stage",
+                "value": "row.stage_label"
+              },
+              {
+                "label": "Owner",
+                "value": "cel.bind(o, steps.owners.out.owners.filter(o, o.owner_id == row.owner_id), size(o) == 0 ? '' : o[0].name != '' ? o[0].name : o[0].email)"
+              },
+              {
+                "label": "Last changed",
+                "value": "present(row.updated) ? text(row.updated).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2060,6 +2617,110 @@
       "request": "In {system}, change the phone number of jane.doe@example.org to +1 555 0100 and her job title to Head of Operations.",
       "actions": [
         "update_contact"
+      ],
+      "description": "Change the details you fill in; the others stay as they are.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Contact",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "type": "text"
+        },
+        {
+          "key": "first_name",
+          "label": "First name",
+          "type": "text"
+        },
+        {
+          "key": "last_name",
+          "label": "Last name",
+          "type": "text"
+        },
+        {
+          "key": "phone",
+          "label": "Phone",
+          "type": "text"
+        },
+        {
+          "key": "company",
+          "label": "Company",
+          "type": "text"
+        },
+        {
+          "key": "job_title",
+          "label": "Job title",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "contact",
+          "title": "Look up the contact",
+          "action": "get_contact",
+          "input": {
+            "contact": "input.person.found ? input.person.id : input.person.email"
+          },
+          "when": "input.person.found || input.person.email != ''",
+          "show": {
+            "label": "The contact",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Phone",
+                "value": "row.phone"
+              },
+              {
+                "label": "Company",
+                "value": "row.company"
+              },
+              {
+                "label": "Job title",
+                "value": "row.job_title"
+              }
+            ]
+          }
+        },
+        {
+          "key": "update",
+          "title": "Change the details",
+          "action": "update_contact",
+          "input": {
+            "contact": "steps.contact.out.contact_id",
+            "email": "input.email.trim()",
+            "first_name": "input.first_name.trim()",
+            "last_name": "input.last_name.trim()",
+            "phone": "input.phone.trim()",
+            "company": "input.company.trim()",
+            "job_title": "input.job_title.trim()"
+          },
+          "when": "steps.contact.ran && steps.contact.ok && [input.email, input.first_name, input.last_name, input.phone, input.company, input.job_title].exists(x, x.trim() != '')",
+          "undo": {
+            "action": "update_contact",
+            "input": {
+              "contact": "input.contact",
+              "email": "text(input.email) != '' ? before.email : ''",
+              "first_name": "text(input.first_name) != '' ? before.first_name : ''",
+              "last_name": "text(input.last_name) != '' ? before.last_name : ''",
+              "phone": "text(input.phone) != '' ? before.phone : ''",
+              "company": "text(input.company) != '' ? before.company : ''",
+              "job_title": "text(input.job_title) != '' ? before.job_title : ''",
+              "clear": "[['email', text(input.email), text(before.email)], ['first_name', text(input.first_name), text(before.first_name)], ['last_name', text(input.last_name), text(before.last_name)], ['phone', text(input.phone), text(before.phone)], ['company', text(input.company), text(before.company)], ['job_title', text(input.job_title), text(before.job_title)]].filter(x, x[1] != '' && x[2] == '').map(x, x[0])"
+            }
+          }
+        }
       ]
     },
     {
@@ -2069,6 +2730,156 @@
       "actions": [
         "find_companies",
         "find_deals"
+      ],
+      "description": "List a company's deals, open and closed.",
+      "inputs": [
+        {
+          "key": "company",
+          "label": "Company",
+          "help": "Its name or website, such as example.org.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "company",
+          "title": "Look for the company",
+          "action": "find_companies",
+          "input": {
+            "query": "input.company.trim()",
+            "max": "100"
+          },
+          "expect": "size(cel.bind(e, out.companies.filter(c, c.company_name.lowerAscii() == input.company.trim().lowerAscii() || c.domain.lowerAscii() == input.company.trim().lowerAscii()), size(e) > 0 ? e : out.companies)) == 1",
+          "show": {
+            "label": "Companies",
+            "rows": "cel.bind(e, out.companies.filter(c, c.company_name.lowerAscii() == input.company.trim().lowerAscii() || c.domain.lowerAscii() == input.company.trim().lowerAscii()), size(e) > 0 ? e : out.companies)",
+            "columns": [
+              {
+                "label": "Company",
+                "value": "row.company_name"
+              },
+              {
+                "label": "Website",
+                "value": "row.domain"
+              },
+              {
+                "label": "City",
+                "value": "row.city"
+              }
+            ]
+          }
+        },
+        {
+          "key": "deals",
+          "title": "Find its deals",
+          "action": "find_deals",
+          "input": {
+            "company": "cel.bind(e, steps.company.out.companies.filter(c, c.company_name.lowerAscii() == input.company.trim().lowerAscii() || c.domain.lowerAscii() == input.company.trim().lowerAscii()), size(e) > 0 ? e : steps.company.out.companies)[0].company_id",
+            "max": "1000"
+          },
+          "when": "steps.company.ok",
+          "show": {
+            "label": "Deals",
+            "rows": "out.deals",
+            "columns": [
+              {
+                "label": "Deal",
+                "value": "row.deal_name"
+              },
+              {
+                "label": "Amount",
+                "value": "(row.amount + ' ' + row.currency).trim()"
+              },
+              {
+                "label": "Stage",
+                "value": "row.stage_label"
+              },
+              {
+                "label": "Status",
+                "value": "row.won ? 'won' : row.closed ? 'lost' : 'open'"
+              },
+              {
+                "label": "Closes",
+                "value": "present(row.close_date) ? text(row.close_date).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "deals_report",
+      "title": "Deals",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "count",
+          "title": "Count the deals",
+          "action": "count_deals",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Deals",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "New",
+                "value": "row.created_count"
+              },
+              {
+                "label": "Won",
+                "value": "row.won_count"
+              },
+              {
+                "label": "Worth of those won",
+                "value": "row.won_amount"
+              },
+              {
+                "label": "Lost",
+                "value": "row.lost_count"
+              },
+              {
+                "label": "Open now",
+                "value": "row.open_count"
+              }
+            ]
+          }
+        },
+        {
+          "key": "closing",
+          "title": "Find the deals closing this month",
+          "action": "find_deals",
+          "input": {
+            "open_only": "true",
+            "closing_this_month": "true",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Closing this month",
+            "rows": "out.deals.sortBy(d, d.amount == '' ? 0.0 : -1.0 * double(d.amount))",
+            "columns": [
+              {
+                "label": "Deal",
+                "value": "row.deal_name"
+              },
+              {
+                "label": "Amount",
+                "value": "(row.amount + ' ' + row.currency).trim()"
+              },
+              {
+                "label": "Stage",
+                "value": "row.stage_label"
+              },
+              {
+                "label": "Closes",
+                "value": "present(row.close_date) ? text(row.close_date).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
@@ -2229,7 +3040,6 @@
       "See a company's deals": "Vezi tranzacțiile unei companii",
       "In {system}, find the company Example Org and list all its deals, open and closed, with amount and stage.": "În {system}, găsește compania Example Org și listează toate tranzacțiile ei, deschise și închise, cu suma și etapa.",
       "Add a note": "Adaugă o notiță",
-      "Delete the note from the record's Activities in HubSpot.": "Șterge notița din Activities ale înregistrării, în HubSpot.",
       "Note": "Notiță",
       "Archive a contact": "Arhivează un contact",
       "Restore the contact from Contacts → Actions → Restore records in HubSpot within 90 days.": "Restaurează contactul din Contacts → Actions → Restore records în HubSpot, în cel mult 90 de zile.",
@@ -2267,7 +3077,69 @@
       "Deals": "Tranzacții",
       "Amount": "Sumă",
       "New form submissions": "Formulare trimise recent",
-      "Forms filled in on {system} since yesterday: {count}": "Formulare completate în {system} de ieri încoace: {count}"
+      "Forms filled in on {system} since yesterday: {count}": "Formulare completate în {system} de ieri încoace: {count}",
+      "Look for a contact and see their details and open deals.": "Caută un contact și vezi-i detaliile și tranzacțiile deschise.",
+      "Who": "Cine",
+      "A name, an email address, a phone number or a company.": "Un nume, o adresă de e-mail, un număr de telefon sau o companie.",
+      "Look for the contact": "Caută contactul",
+      "Find their open deals": "Găsește-i tranzacțiile deschise",
+      "Open deals": "Tranzacții deschise",
+      "Deal": "Tranzacție",
+      "Closes": "Se închide",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Phone": "Telefon",
+      "Job title": "Funcție",
+      "List the open deals that should close this month, the biggest first.": "Listează tranzacțiile deschise care ar trebui să se închidă luna aceasta, cele mai mari primele.",
+      "Read who owns deals": "Citește cine are tranzacții",
+      "Find the deals": "Găsește tranzacțiile",
+      "Closing this month": "Se închid luna aceasta",
+      "Owner": "Responsabil",
+      "List the open deals nobody has changed for some time, with their owner.": "Listează tranzacțiile deschise pe care nu le-a schimbat nimeni de ceva timp, cu responsabilul lor.",
+      "Days without a change": "Zile fără nicio schimbare",
+      "Deals nobody has touched": "Tranzacții pe care nu le-a atins nimeni",
+      "Last changed": "Ultima schimbare",
+      "Move a deal to the next stage of its pipeline, or to a stage you name.": "Mută o tranzacție în etapa următoare din fluxul ei sau într-o etapă pe care o alegi tu.",
+      "Pick a deal, not a company.": "Alege o tranzacție, nu o companie.",
+      "Its name, such as Contract sent. Leave empty for the next one; a deal is marked won or lost only when you name that stage.": "Numele ei, de exemplu Contract sent. Lasă gol pentru cea următoare; o tranzacție este marcată câștigată sau pierdută doar când scrii tu acea etapă.",
+      "Look up the deal": "Caută tranzacția",
+      "The deal": "Tranzacția",
+      "Pipeline": "Flux de vânzări",
+      "Read the stages of its pipeline": "Citește etapele fluxului ei",
+      "Stages": "Etape",
+      "Now": "Acum",
+      "Move the deal": "Mută tranzacția",
+      "Add a note to a contact, such as what was said on a call.": "Adaugă o notă la un contact, de exemplu ce s-a discutat la telefon.",
+      "Look up the contact": "Caută contactul",
+      "The contact": "Contactul",
+      "Add the note": "Adaugă nota",
+      "List what people sent through your forms, newest first.": "Listează ce au trimis oamenii prin formularele tale, cele mai noi primele.",
+      "Period": "Perioada",
+      "Read the forms": "Citește formularele",
+      "Form submissions": "Formulare trimise",
+      "When": "Când",
+      "Form": "Formular",
+      "What they wrote": "Ce au scris",
+      "Change the details you fill in; the others stay as they are.": "Schimbă detaliile pe care le completezi; celelalte rămân cum sunt.",
+      "First name": "Prenume",
+      "Last name": "Nume de familie",
+      "Change the details": "Schimbă detaliile",
+      "List a company's deals, open and closed.": "Listează tranzacțiile unei companii, deschise și închise.",
+      "Its name or website, such as example.org.": "Numele sau site-ul ei, de exemplu example.org.",
+      "Look for the company": "Caută compania",
+      "Website": "Site",
+      "City": "Oraș",
+      "Find its deals": "Găsește-i tranzacțiile",
+      "Status": "Stare",
+      "Count the deals": "Numără tranzacțiile",
+      "New": "Noi",
+      "Won": "Câștigate",
+      "Worth of those won": "Valoarea celor câștigate",
+      "Lost": "Pierdute",
+      "Open now": "Deschise acum",
+      "Find the deals closing this month": "Găsește tranzacțiile care se închid luna aceasta",
+      "Delete a note": "Șterge o notă",
+      "Count deals": "Numără tranzacțiile"
     }
   },
   "watches": [
