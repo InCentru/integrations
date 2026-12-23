@@ -4,7 +4,7 @@
   "language": 7,
   "key": "mailchimp",
   "name": "Mailchimp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "mail",
   "description": "Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.",
@@ -1770,6 +1770,54 @@
       "request": "In {system}, check whether jane.doe@example.org is in any audience and what her status is.",
       "actions": [
         "find_members"
+      ],
+      "description": "Look up a person in every audience, with their status in each.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "audiences",
+          "title": "List the audiences",
+          "action": "list_audiences",
+          "input": {}
+        },
+        {
+          "key": "find",
+          "title": "Look them up",
+          "action": "find_members",
+          "when": "input.person.found",
+          "input": {
+            "query": "input.person.email"
+          },
+          "show": {
+            "label": "Where they are",
+            "rows": "out.rows.filter(r, text(r.email).lowerAscii() == input.person.email.lowerAscii())",
+            "columns": [
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Audience",
+                "value": "cel.bind(m, steps.audiences.out.rows.filter(a, a.audience_id == row.list_id), size(m) > 0 ? m[0].name : row.list_id)"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.last_changed"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1796,6 +1844,61 @@
       "actions": [
         "list_audiences",
         "unsubscribe_member"
+      ],
+      "description": "Unsubscribe a person from every audience they are subscribed to. Mailchimp keeps them as unsubscribed.",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "audiences",
+          "title": "List the audiences",
+          "action": "list_audiences",
+          "input": {}
+        },
+        {
+          "key": "find",
+          "title": "Find where they are subscribed",
+          "action": "find_members",
+          "when": "input.person.found",
+          "input": {
+            "query": "input.person.email"
+          },
+          "show": {
+            "label": "Subscribed to",
+            "rows": "out.rows.filter(r, text(r.email).lowerAscii() == input.person.email.lowerAscii() && r.status == 'subscribed')",
+            "columns": [
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Audience",
+                "value": "cel.bind(m, steps.audiences.out.rows.filter(a, a.audience_id == row.list_id), size(m) > 0 ? m[0].name : row.list_id)"
+              },
+              {
+                "label": "Subscribed since",
+                "value": "row.subscribed_at"
+              }
+            ]
+          }
+        },
+        {
+          "key": "unsubscribe",
+          "title": "Unsubscribe them",
+          "action": "unsubscribe_member",
+          "when": "input.person.found && steps.find.ok",
+          "each": "steps.find.out.rows.filter(r, text(r.email).lowerAscii() == input.person.email.lowerAscii() && r.status == 'subscribed')",
+          "input": {
+            "list_id": "item.list_id",
+            "email": "item.email"
+          }
+        }
       ]
     }
   ],
@@ -1974,7 +2077,19 @@
       "Reasons for unsubscribing": "Motivele dezabonării",
       "How your AI reads the reasons people typed when they unsubscribed. They write them themselves, so the names in them are hidden unless you choose otherwise.": "Cum citește AI-ul tău motivele scrise de oameni când s-au dezabonat. Le scriu ei înșiși, deci numele din ele sunt ascunse dacă nu alegi altfel.",
       "Many people unsubscribed": "Multe dezabonări",
-      "Audiences in {system} that lost many people since the last newsletter: {count}": "Audiențe din {system} care au pierdut mulți abonați de la ultimul newsletter: {count}"
+      "Audiences in {system} that lost many people since the last newsletter: {count}": "Audiențe din {system} care au pierdut mulți abonați de la ultimul newsletter: {count}",
+      "Email": "E-mail",
+      "Find where they are subscribed": "Găsește unde sunt abonați",
+      "Last changed": "Ultima schimbare",
+      "List the audiences": "Listează audiențele",
+      "Look them up": "Caută persoana",
+      "Look up a person in every audience, with their status in each.": "Caută o persoană în fiecare audiență, cu starea ei în fiecare.",
+      "Subscribed since": "Abonat din",
+      "Subscribed to": "Abonat la",
+      "Unsubscribe a person from every audience they are subscribed to. Mailchimp keeps them as unsubscribed.": "Dezabonează o persoană de la fiecare audiență la care este abonată. Mailchimp o păstrează ca dezabonată.",
+      "Unsubscribe them": "Dezabonează persoana",
+      "Where they are": "Unde se află",
+      "Who": "Cine"
     }
   },
   "watches": [
