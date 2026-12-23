@@ -5,6 +5,7 @@
 - More tasks run without an AI tool: find accounts that are turned off, check unused licences, and turn off the account of someone who left.
 - Reading a user now says whether they can sign in and which licences they have, so changes show the sign-in state before you agree.
 - Undoing "Remove a licence" gives the licence back with the same services turned off as before.
+- Turning off an account that is already off changes nothing, so undoing it does not turn the account on.
 
 ## 1.11.0
 

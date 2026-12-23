@@ -40,7 +40,7 @@ Key `entra_id`, declarative module, version 1.12.0, published by incentru. Capab
 | `assign_license` (Assign a licence) | changes | Gives a user a licence plan. |
 | `create_user` (Create a user) | changes | Creates a user with an initial password. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Entra ID keeps it recoverable for a limited time. |
-| `disable_user` (Disable a user) | changes | Stops a user from signing in. |
+| `disable_user` (Disable a user) | changes | Stops a user from signing in. An account that is already turned off is left as it is. |
 | `enable_user` (Enable a user) | changes | Lets a user sign in. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
 | `get_user` (Get a user) | reads | Reads one user's record, with whether they can sign in and the licence plans they have. |

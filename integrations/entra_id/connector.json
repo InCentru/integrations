@@ -308,17 +308,30 @@
     },
     "disable_user": {
       "title": "Disable a user",
-      "description": "Stops a user from signing in.",
+      "description": "Stops a user from signing in. An account that is already turned off is left as it is.",
       "input_schema": {
         "type": "object",
         "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': false}"}],
-      "output": "{'user_id': input.user_id, 'enabled': false}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {"$select": "'accountEnabled'"},
+          "ok_if": "true",
+          "optional": true
+        },
+        {"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': false}"}
+      ],
+      "output": "{'user_id': input.user_id, 'enabled': false, 'changed': !('now' in r && r.now.status < 300 && get(r.now.body, 'accountEnabled', true) == false)}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
