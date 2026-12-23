@@ -4,7 +4,7 @@
   "language": 7,
   "key": "dropbox",
   "name": "Dropbox",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
@@ -1163,6 +1163,52 @@
       "actions": [
         "team_storage",
         "list_members"
+      ],
+      "description": "Show how full the team space is, and which five people use the most of it.",
+      "steps": [
+        {
+          "key": "team",
+          "title": "Check the team space",
+          "action": "team_storage",
+          "input": {},
+          "show": {
+            "label": "Team space",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Used",
+                "value": "present(row.used_bytes) ? string(double((int(row.used_bytes) * 10 + 536870912) / 1073741824) / 10.0) + ' GB' : ''"
+              },
+              {
+                "label": "Plan allows",
+                "value": "present(row.quota_bytes) ? string(double((int(row.quota_bytes) * 10 + 536870912) / 1073741824) / 10.0) + ' GB' : ''"
+              },
+              {"label": "Full", "value": "'percent_used' in row ? string(row.percent_used) + '%' : ''"},
+              {
+                "label": "Licences used",
+                "value": "'licences_used' in row ? string(row.licences_used) + ' of ' + string(row.licences) : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "members",
+          "title": "Find who uses the most space",
+          "action": "list_members",
+          "input": {"with_storage": "true", "limit": "100"},
+          "show": {
+            "label": "Using the most space (of the first 100 members)",
+            "rows": "cel.bind(ms, out.members.filter(m, 'used_bytes' in m).sortBy(m, -int(m.used_bytes)), lists.range(size(ms) < 5 ? size(ms) : 5).map(i, ms[i]))",
+            "columns": [
+              {"label": "Name", "value": "'name' in row ? row.name : ''"},
+              {"label": "Email", "value": "row.email"},
+              {
+                "label": "Used",
+                "value": "present(row.used_bytes) ? string(double((int(row.used_bytes) * 10 + 536870912) / 1073741824) / 10.0) + ' GB' : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1271,6 +1317,40 @@
       "request": "In {system}, find files with budget in the name in jordan@example.org's Dropbox and tell me where they are.",
       "actions": [
         "find_files"
+      ],
+      "description": "Find files by name in a person's Dropbox and show where they are.",
+      "inputs": [
+        {"key": "person", "label": "Whose Dropbox", "type": "person", "required": true},
+        {
+          "key": "words",
+          "label": "Part of the file name",
+          "help": "Such as budget.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "files",
+          "title": "Search their files",
+          "action": "find_files",
+          "when": "input.person.found",
+          "input": {"member": "input.person.id", "query": "input.words.trim()", "max": "100"},
+          "show": {
+            "label": "Matching files (at most 100)",
+            "rows": "out.files",
+            "columns": [
+              {"label": "Name", "value": "row.file_name"},
+              {"label": "Where", "value": "'path' in row ? row.path : ''"},
+              {"label": "Kind", "value": "row.kind"},
+              {
+                "label": "Size",
+                "value": "'size' in row ? (int(row.size) < 1048576 ? string((int(row.size) + 1023) / 1024) + ' KB' : string((int(row.size) + 524288) / 1048576) + ' MB') : ''"
+              },
+              {"label": "Changed", "value": "'modified' in row ? text(row.modified).substring(0, 10) : ''"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1634,7 +1714,26 @@
       "Who": "Cine",
       "Who can open it": "Cine îl poate deschide",
       "Who gets their files": "Cine primește fișierele",
-      "Whose link": "Al cui este linkul"
+      "Whose link": "Al cui este linkul",
+      "Show how full the team space is, and which five people use the most of it.": "Arată cât de plin este spațiul echipei și care cinci persoane folosesc cel mai mult din el.",
+      "Check the team space": "Verifică spațiul echipei",
+      "Team space": "Spațiul echipei",
+      "Used": "Folosit",
+      "Plan allows": "Permis de abonament",
+      "Full": "Ocupat",
+      "Licences used": "Licențe folosite",
+      "Find who uses the most space": "Găsește cine folosește cel mai mult spațiu",
+      "Using the most space (of the first 100 members)": "Folosesc cel mai mult spațiu (dintre primii 100 de membri)",
+      "Find files by name in a person's Dropbox and show where they are.": "Găsește fișiere după nume în Dropboxul unei persoane și arată unde sunt.",
+      "Whose Dropbox": "Al cui Dropbox",
+      "Part of the file name": "O parte din numele fișierului",
+      "Such as budget.": "De exemplu: budget.",
+      "Search their files": "Caută în fișierele lor",
+      "Matching files (at most 100)": "Fișiere găsite (cel mult 100)",
+      "Where": "Unde",
+      "Kind": "Tip",
+      "Size": "Dimensiune",
+      "Changed": "Schimbat"
     }
   },
   "watches": [

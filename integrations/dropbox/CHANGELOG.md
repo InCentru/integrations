@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Every task now runs without an AI tool, including: check how full the team space is and who uses the most, and find a file in someone's Dropbox.
+
 ## 1.3.0
 
 - Suspending someone, letting them back in, and removing them from the team are tasks with steps: pick the person, see their name and status, then make the change. Removing can give their files to a colleague or keep them in a free Basic account. A step that has nothing to do, such as suspending someone already suspended, is skipped.
