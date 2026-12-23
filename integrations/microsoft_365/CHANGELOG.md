@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- More tasks run without an AI tool: find mail forwarded outside the organisation and find teams without an owner.
+- New task: give a team an owner.
+
 ## 1.5.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
