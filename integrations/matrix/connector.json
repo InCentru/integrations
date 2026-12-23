@@ -4,7 +4,7 @@
   "language": 7,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.",
@@ -807,6 +807,43 @@
       "request": "In {system}, send a message to the room #general:example.org saying the office is closed on Friday.",
       "actions": [
         "send_message"
+      ],
+      "description": "Send a message to a room. It cannot be undone.",
+      "inputs": [
+        {"key": "room", "label": "Room", "type": "other", "required": true},
+        {
+          "key": "message",
+          "label": "Message",
+          "help": "Such as: The office is closed on Friday.",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "room",
+          "title": "Look at the room",
+          "action": "get_room",
+          "input": {"room": "input.room.id"},
+          "show": {
+            "label": "The room",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Room", "value": "present(row.name) ? text(row.name) : text(row.room_id)"},
+              {"label": "Address", "value": "present(row.alias) ? text(row.alias) : ''"},
+              {"label": "Members", "value": "row.member_count"},
+              {"label": "Encrypted", "value": "row.encrypted ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "post",
+          "title": "Send the message",
+          "action": "send_message",
+          "when": "steps.room.ok",
+          "input": {"room": "input.room.id", "message": "input.message.trim()"},
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -815,6 +852,37 @@
       "request": "In {system}, list who is in the room #support:example.org.",
       "actions": [
         "list_room_members"
+      ],
+      "description": "List who is in a room.",
+      "inputs": [{"key": "room", "label": "Room", "type": "other", "required": true}],
+      "steps": [
+        {
+          "key": "room",
+          "title": "Look at the room",
+          "action": "get_room",
+          "input": {"room": "input.room.id"},
+          "show": {
+            "label": "The room",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Room", "value": "present(row.name) ? text(row.name) : text(row.room_id)"},
+              {"label": "Address", "value": "present(row.alias) ? text(row.alias) : ''"},
+              {"label": "Members", "value": "row.member_count"},
+              {"label": "Encrypted", "value": "row.encrypted ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_room_members",
+          "input": {"room": "input.room.id"},
+          "show": {
+            "label": "Members",
+            "rows": "out.members",
+            "columns": [{"label": "Account", "value": "row"}]
+          }
+        }
       ]
     },
     {
@@ -824,6 +892,37 @@
       "actions": [
         "get_user",
         "deactivate_user"
+      ],
+      "description": "Deactivate the account of someone who left: they are signed out and cannot sign in. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user": "input.person.id"},
+          "expect": "out.found",
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {"label": "Name", "value": "present(row.display_name) ? text(row.display_name) : ''"},
+              {"label": "Account", "value": "row.user_id"},
+              {"label": "Email", "value": "row.emails.join(', ')"},
+              {"label": "Administrator", "value": "row.admin ? 'yes' : 'no'"},
+              {"label": "Status", "value": "row.deactivated ? 'deactivated' : 'active'"}
+            ]
+          }
+        },
+        {
+          "key": "deactivate",
+          "title": "Deactivate their account (no undo)",
+          "action": "deactivate_user",
+          "input": {"user": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.found && !steps.account.out.deactivated",
+          "expect": "out.deactivated"
+        }
       ]
     },
     {
@@ -832,6 +931,25 @@
       "request": "In {system}, list the rooms nobody has written in for three months, with how many members each has.",
       "actions": [
         "quiet_rooms"
+      ],
+      "description": "Find the rooms where nobody has written since a date, the longest silent first, and how many members each has.",
+      "inputs": [{"key": "since", "label": "No messages since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the quiet rooms",
+          "action": "quiet_rooms",
+          "input": {"quiet_since": "input.since", "limit": "100"},
+          "show": {
+            "label": "Quiet rooms (the first 100 rooms of the server are checked)",
+            "rows": "out.rooms.map(x, {'room': first([x.name, x.alias, x.room_id]), 'members': string(x.member_count), 'last': present(x.last_message) ? text(x.last_message).substring(0, 10) : 'never'}) + out.failed.map(x, {'room': first([x.name, x.room_id]), 'members': '', 'last': 'could not be read: ' + text(x.error)})",
+            "columns": [
+              {"label": "Room", "value": "row.room"},
+              {"label": "Members", "value": "row.members"},
+              {"label": "Last message", "value": "row.last"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -848,6 +966,41 @@
             "room": "conn.announcement_channel",
             "message": "present(input.title) ? input.title + '\\n\\n' + input.message : input.message"
           }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Deactivate their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {"label": "Name", "value": "present(row.display_name) ? text(row.display_name) : ''"},
+              {"label": "Account", "value": "row.user_id"},
+              {"label": "Email", "value": "row.emails.join(', ')"},
+              {"label": "Administrator", "value": "row.admin ? 'yes' : 'no'"},
+              {"label": "Status", "value": "row.deactivated ? 'deactivated' : 'active'"}
+            ]
+          },
+          "when": "input.person.found"
+        },
+        {
+          "key": "deactivate",
+          "title": "Deactivate their account (no undo)",
+          "action": "deactivate_user",
+          "input": {"user": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.found && !steps.account.out.deactivated",
+          "expect": "out.deactivated",
+          "optional": true,
+          "off": true
         }
       ]
     }
@@ -941,7 +1094,32 @@
       "The room the \"Send an announcement\" task posts in: its ID, such as !abc123:example.org, or its address, such as #general:example.org. Invite the incentru user to that room first. Leave it empty to leave Matrix out of announcements.": "Camera în care postează sarcina \"Trimite un anunț\": ID-ul ei, de exemplu !abc123:example.org, sau adresa ei, de exemplu #general:example.org. Invită mai întâi utilizatorul incentru în acea cameră. Lasă gol ca Matrix să nu primească anunțurile.",
       "#general:example.org": "#general:example.org",
       "Post it in the Matrix room": "Postează-l în camera Matrix",
-      "Post the announcement": "Postează anunțul"
+      "Post the announcement": "Postează anunțul",
+      "Send a message to a room. It cannot be undone.": "Trimite un mesaj într-o cameră. Nu se poate anula.",
+      "Room": "Cameră",
+      "Message": "Mesaj",
+      "Such as: The office is closed on Friday.": "De exemplu: Biroul este închis vineri.",
+      "Look at the room": "Citește camera",
+      "The room": "Camera",
+      "Address": "Adresă",
+      "Send the message": "Trimite mesajul",
+      "List who is in a room.": "Listează cine este într-o cameră.",
+      "List the members": "Listează membrii",
+      "Account": "Cont",
+      "Deactivate the account of someone who left: they are signed out and cannot sign in. It cannot be undone.": "Dezactivează contul cuiva care a plecat: este deconectat și nu se mai poate conecta. Nu se poate anula.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Administrator": "Administrator",
+      "Status": "Stare",
+      "Deactivate their account (no undo)": "Dezactivează contul (nu se poate anula)",
+      "Find the rooms where nobody has written since a date, the longest silent first, and how many members each has.": "Găsește camerele în care nu a scris nimeni de la o dată, începând cu cele care tac de cel mai mult timp, și câți membri are fiecare.",
+      "No messages since": "Fără mesaje de la",
+      "Find the quiet rooms": "Găsește camerele fără mesaje",
+      "Quiet rooms (the first 100 rooms of the server are checked)": "Camere fără mesaje (sunt verificate primele 100 de camere ale serverului)",
+      "Last message": "Ultimul mesaj",
+      "Deactivate their account": "Dezactivează contul"
     }
   },
   "watches": [
