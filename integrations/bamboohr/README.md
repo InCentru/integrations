@@ -10,7 +10,7 @@ Look up employees, see who joined, left or changed since a date, and see who is 
 
 Look up employees, see who joined, left or changed since a date, and see who is out.
 
-Key `bamboohr`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -39,7 +39,7 @@ Key `bamboohr`, declarative module, version 1.7.0, published by incentru. Capabi
 | `list_people` (List people) | reads | Lists everyone in BambooHR, those who left included, with their status (Active or Inactive), work email, job title, department and the day they leave or left, when one is set. |
 | `list_time_off` (List time off) | reads | Lists the time off requests that fall between two dates, with who asked, the kind of leave, the dates and whether it is approved. |
 | `starters_and_leavers` (List starters and leavers) | reads | Lists the people whose hire date, and those whose termination date, falls between two days (both included), sorted by date. It reads up to 10000 employees; more says that some were left out. A hire or termination date the key may not see counts as hidden: hidden says how many people had one, so the lists can be incomplete. changed_employees shows other changes. |
-| `whos_out` (See who is out) | reads | Lists who is out between two days and the company holidays then. It shows only approved time off, for everyone the key may see, whatever calendar filter the key's user has saved. Without start it begins today; without end it covers 14 days from the start. list_time_off also lists requests that are not approved yet. |
+| `whos_out` (See who is out) | reads | Lists who is out between two days and the company holidays then. It shows only approved time off, for everyone the key may see, whatever calendar filter the key's user has saved. Without start it begins today; it ends at end, or covers days when given, or 14 days from the start. list_time_off also lists requests that are not approved yet. |
 
 **Privacy defaults** on this connector's connections
 

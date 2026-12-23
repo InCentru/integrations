@@ -4,7 +4,7 @@
   "language": 7,
   "key": "bamboohr",
   "name": "BambooHR",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "hr",
   "description": "Look up employees, see who joined, left or changed since a date, and see who is out.",
@@ -322,7 +322,7 @@
     },
     "whos_out": {
       "title": "See who is out",
-      "description": "Lists who is out between two days and the company holidays then. It shows only approved time off, for everyone the key may see, whatever calendar filter the key's user has saved. Without start it begins today; without end it covers 14 days from the start. list_time_off also lists requests that are not approved yet.",
+      "description": "Lists who is out between two days and the company holidays then. It shows only approved time off, for everyone the key may see, whatever calendar filter the key's user has saved. Without start it begins today; it ends at end, or covers days when given, or 14 days from the start. list_time_off also lists requests that are not approved yet.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -331,6 +331,10 @@
           "end": {
             "type": "string",
             "description": "the last day, such as 2027-01-03; 14 days after the start when empty"
+          },
+          "days": {
+            "type": "integer",
+            "description": "how many days to cover from the start, 1 to 366; instead of end"
           }
         }
       },
@@ -367,19 +371,40 @@
         "holiday": "organisational",
         "count": "organisational"
       },
-      "defaults": {"start": null, "end": null},
+      "defaults": {"start": null, "end": null, "days": null},
       "checks": [
         {
           "if": "(present(input.start) && !text(input.start).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (present(input.end) && !text(input.end).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
           "error": "'Give start and end as year-month-day, such as 2026-12-31.'"
+        },
+        {"if": "present(input.days) && present(input.end)", "error": "'Give either end or days.'"},
+        {
+          "if": "present(input.days) && (int(input.days) < 1 || int(input.days) > 366)",
+          "error": "'days is from 1 to 366.'"
         }
       ],
       "requests": [
         {
+          "name": "clock",
+          "when": "present(input.days) && !present(input.start)",
+          "method": "GET",
+          "path": "'/time_off/whos_out'",
+          "after": [
+            {
+              "if": "size(text(get(r.clock.headers, 'date', '')).split(' ')) != 6",
+              "error": "'BambooHR did not say what day it is: give end instead of days.'"
+            }
+          ]
+        },
+        {
           "name": "out",
           "method": "GET",
           "path": "'/time_off/whos_out'",
-          "query": {"start": "input.start", "end": "input.end", "filter": "'off'"}
+          "query": {
+            "start": "input.start",
+            "end": "!present(input.days) ? input.end : dyn((present(input.start) ? string(timestamp(text(input.start) + 'T00:00:00Z') + duration(string(int(input.days) * 24 - 24) + 'h')) : cel.bind(d, text(get(r.clock.headers, 'date', '')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(d[2]) / 3 + 1, string(timestamp(d[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + d[1] + 'T' + d[4] + 'Z') + duration(string(int(int(input.days) * 24 - 24)) + 'h'))))).substring(0, 10))",
+            "filter": "'off'"
+          }
         }
       ],
       "output": "cel.bind(xs, objects(r.out.body), cel.bind(ps, xs.filter(x, get(x, 'type') != 'holiday').map(x, {'employee_id': text(get(x, 'employeeId', '')), 'name': get(x, 'name'), 'start': get(x, 'start'), 'end': get(x, 'end')}), {'people': ps, 'holidays': xs.filter(x, get(x, 'type') == 'holiday').map(x, {'holiday': get(x, 'name'), 'start': get(x, 'start'), 'end': get(x, 'end')}), 'count': size(ps)}))"
@@ -577,11 +602,71 @@
   "tasks": [
     {
       "key": "joiners_leavers",
-      "title": "See who joined or left this month",
+      "title": "See who joined or left",
       "request": "In {system}, tell me who joined the company, changed jobs or left since the start of this month.",
       "actions": [
         "changed_employees",
         "get_employee"
+      ],
+      "description": "List the people whose first or last day falls since a day, with those still to come.",
+      "family": "people",
+      "inputs": [
+        {"key": "since", "label": "Since", "type": "date", "required": true},
+        {
+          "key": "until",
+          "label": "Until",
+          "help": "Leave empty to include the people who are due to start or leave later.",
+          "type": "date"
+        }
+      ],
+      "steps": [
+        {
+          "key": "joined",
+          "title": "Find who joined",
+          "action": "starters_and_leavers",
+          "input": {"start": "input.since", "end": "input.until.trim() == '' ? '9999-12-31' : input.until"},
+          "show": {
+            "label": "Joined",
+            "rows": "out.starters",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Job title", "value": "row.job_title"},
+              {"label": "Department", "value": "row.department"},
+              {"label": "Date", "value": "row.date"}
+            ]
+          }
+        },
+        {
+          "key": "left",
+          "title": "Find who left",
+          "action": "starters_and_leavers",
+          "input": {"start": "input.since", "end": "input.until.trim() == '' ? '9999-12-31' : input.until"},
+          "show": {
+            "label": "Left",
+            "rows": "out.leavers",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Job title", "value": "row.job_title"},
+              {"label": "Department", "value": "row.department"},
+              {"label": "Date", "value": "row.date"}
+            ]
+          }
+        },
+        {
+          "key": "hidden",
+          "title": "Count the people whose dates are hidden",
+          "action": "starters_and_leavers",
+          "input": {"start": "input.since", "end": "input.until.trim() == '' ? '9999-12-31' : input.until"},
+          "when": "steps.joined.ok && (steps.joined.out.hidden > 0 || steps.joined.out.more)",
+          "show": {
+            "label": "The lists may be incomplete",
+            "rows": "[out]",
+            "columns": [
+              {"label": "People whose dates this key may not see", "value": "row.hidden"},
+              {"label": "Too many employees to read all", "value": "row.more ? 'yes' : 'no'"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -590,6 +675,37 @@
       "request": "In {system}, list everyone in the Sales department with their job title and who they report to.",
       "actions": [
         "list_employees"
+      ],
+      "description": "List everyone in a department with their job title and who they report to.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "department",
+          "label": "Department",
+          "help": "Its name in BambooHR, such as Sales. If there is none with this name, you see the ones there are.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the people",
+          "action": "list_employees",
+          "input": {},
+          "expect": "size(out.employees.filter(e, text(e.department).trim().lowerAscii() == input.department.trim().lowerAscii())) > 0",
+          "show": {
+            "label": "People",
+            "rows": "size(out.employees.filter(e, text(e.department).trim().lowerAscii() == input.department.trim().lowerAscii())) > 0 ? out.employees.filter(e, text(e.department).trim().lowerAscii() == input.department.trim().lowerAscii()).sortBy(e, text(e.display_name)) : uniqueBy(out.employees.filter(e, present(e.department)).map(e, {'display_name': '', 'job_title': '', 'department': e.department, 'supervisor': '', 'work_email': ''}), 'department').sortBy(e, text(e.department))",
+            "columns": [
+              {"label": "Name", "value": "row.display_name"},
+              {"label": "Job title", "value": "row.job_title"},
+              {"label": "Department", "value": "row.department"},
+              {"label": "Reports to", "value": "row.supervisor"},
+              {"label": "Email", "value": "row.work_email"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -599,6 +715,34 @@
       "actions": [
         "find_employee_by_email",
         "get_employee"
+      ],
+      "description": "Show the work details of a colleague: job title, department, office and manager.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "get",
+          "title": "Read their details",
+          "action": "get_employee",
+          "input": {"employee_id": "input.person.id"},
+          "show": {
+            "label": "Colleague",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([first([row.preferred_name, row.first_name]), row.last_name], ' ')"
+              },
+              {"label": "Job title", "value": "row.job_title"},
+              {"label": "Department", "value": "row.department"},
+              {"label": "Division", "value": "row.division"},
+              {"label": "Location", "value": "row.location"},
+              {"label": "Email", "value": "row.work_email"},
+              {"label": "Manager's email", "value": "row.supervisor_email"},
+              {"label": "Status", "value": "row.status"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -607,6 +751,53 @@
       "request": "In {system}, show who is out over the next two weeks and which holidays fall then.",
       "actions": [
         "whos_out"
+      ],
+      "description": "List who is out in the coming days, and the company holidays then.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "days",
+          "label": "How far ahead",
+          "type": "choice",
+          "options": [
+            {"value": "7", "label": "A week"},
+            {"value": "14", "label": "Two weeks"},
+            {"value": "31", "label": "A month"}
+          ],
+          "default": "7"
+        }
+      ],
+      "steps": [
+        {
+          "key": "people",
+          "title": "Find who is out",
+          "action": "whos_out",
+          "input": {"days": "int(input.days)"},
+          "show": {
+            "label": "Out",
+            "rows": "out.people",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "From", "value": "row.start"},
+              {"label": "Until", "value": "row.end"}
+            ]
+          }
+        },
+        {
+          "key": "holidays",
+          "title": "Find the company holidays",
+          "action": "whos_out",
+          "input": {"days": "int(input.days)"},
+          "show": {
+            "label": "Company holidays",
+            "rows": "out.holidays",
+            "columns": [
+              {"label": "Holiday", "value": "row.holiday"},
+              {"label": "From", "value": "row.start"},
+              {"label": "Until", "value": "row.end"}
+            ]
+          }
+        }
       ]
     }
   ],
@@ -638,7 +829,6 @@
       "Give only the first part of your BambooHR address, such as example, not the whole address.": "Scrie doar prima parte a adresei tale BambooHR, de exemplu example, nu adresa întreagă.",
       "This company domain does not answer as a BambooHR account.": "Acest domeniu de companie nu răspunde ca un cont BambooHR.",
       "Check the company domain: it is the part before .bamboohr.com in the address you sign in at.": "Verifică domeniul companiei: este partea dinaintea .bamboohr.com din adresa la care te conectezi.",
-      "See who joined or left this month": "Vezi cine s-a angajat sau a plecat luna asta",
       "In {system}, tell me who joined the company, changed jobs or left since the start of this month.": "În {system}, spune-mi cine s-a angajat în companie, și-a schimbat postul sau a plecat de la începutul lunii acesteia.",
       "List the people in a department": "Listează persoanele dintr-un departament",
       "In {system}, list everyone in the Sales department with their job title and who they report to.": "În {system}, listează pe toți cei din departamentul Sales, cu funcția lor și cu cine raportează.",
@@ -662,7 +852,45 @@
       "To": "Până la",
       "Amount": "Durată",
       "Status": "Stare",
-      "Employee": "Angajat"
+      "Employee": "Angajat",
+      "See who joined or left": "Vezi cine a venit sau a plecat",
+      "List the people whose first or last day falls since a day, with those still to come.": "Listează oamenii a căror primă sau ultimă zi este după o anumită dată, inclusiv cele care urmează.",
+      "Since": "Începând cu",
+      "Until": "Până la",
+      "Leave empty to include the people who are due to start or leave later.": "Lasă gol ca să incluzi și oamenii care urmează să vină sau să plece.",
+      "Find who joined": "Găsește cine a venit",
+      "Joined": "Au venit",
+      "Name": "Nume",
+      "Date": "Data",
+      "Find who left": "Găsește cine a plecat",
+      "Left": "Au plecat",
+      "Count the people whose dates are hidden": "Numără oamenii ale căror date sunt ascunse",
+      "The lists may be incomplete": "Listele pot fi incomplete",
+      "People whose dates this key may not see": "Oameni ale căror date nu sunt vizibile cu această cheie",
+      "Too many employees to read all": "Prea mulți angajați pentru a-i citi pe toți",
+      "List everyone in a department with their job title and who they report to.": "Listează toți oamenii dintr-un departament, cu funcția lor și cui raportează.",
+      "Its name in BambooHR, such as Sales. If there is none with this name, you see the ones there are.": "Numele lui din BambooHR, de exemplu Sales. Dacă nu există niciunul cu acest nume, le vezi pe cele existente.",
+      "Find the people": "Găsește oamenii",
+      "People": "Persoane",
+      "Reports to": "Raportează la",
+      "Email": "E-mail",
+      "Show the work details of a colleague: job title, department, office and manager.": "Arată detaliile de serviciu ale unui coleg: funcție, departament, birou și manager.",
+      "Who": "Cine",
+      "Read their details": "Citește detaliile",
+      "Colleague": "Coleg",
+      "Division": "Divizie",
+      "Location": "Locație",
+      "Manager's email": "Emailul managerului",
+      "List who is out in the coming days, and the company holidays then.": "Listează cine lipsește în zilele următoare și zilele libere ale companiei din acea perioadă.",
+      "How far ahead": "Cât de departe",
+      "A week": "O săptămână",
+      "Two weeks": "Două săptămâni",
+      "A month": "O lună",
+      "Find who is out": "Găsește cine lipsește",
+      "Out": "Lipsesc",
+      "Find the company holidays": "Găsește zilele libere ale companiei",
+      "Company holidays": "Zile libere ale companiei",
+      "Holiday": "Zi liberă"
     }
   },
   "index": {
@@ -729,7 +957,8 @@
         ],
         "if": "fact(item, 'Leaving on') != '' || item.state == 'Inactive'"
       },
-      "says": "People marked as leaving in {system}: {count}"
+      "says": "People marked as leaving in {system}: {count}",
+      "fix": "joiners_leavers"
     }
   ]
 }
