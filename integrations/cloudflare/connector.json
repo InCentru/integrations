@@ -4,7 +4,7 @@
   "language": 7,
   "key": "cloudflare",
   "name": "Cloudflare",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "website",
   "description": "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.",
@@ -1558,6 +1558,33 @@
       "request": "In {system}, list my domains with their status, plan and name servers, and point out any that are not active.",
       "actions": [
         "list_domains"
+      ],
+      "description": "List your domains with their status and plan.",
+      "steps": [
+        {
+          "key": "domains",
+          "title": "List the domains",
+          "action": "list_domains",
+          "input": {},
+          "show": {
+            "label": "Domains",
+            "rows": "out.domains",
+            "columns": [
+              {
+                "label": "Domain",
+                "value": "row.name"
+              },
+              {
+                "label": "Status",
+                "value": "row.paused ? row.status + ', paused' : row.status"
+              },
+              {
+                "label": "Plan",
+                "value": "row.plan"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1566,6 +1593,49 @@
       "request": "In {system}, list the DNS records of example.org. Don't change anything.",
       "actions": [
         "list_dns_records"
+      ],
+      "description": "List the DNS records of a domain.",
+      "inputs": [
+        {
+          "key": "domain",
+          "label": "Which domain",
+          "type": "domain",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "records",
+          "title": "List the records",
+          "action": "list_dns_records",
+          "when": "input.domain.found",
+          "input": {
+            "zone": "input.domain.id",
+            "max": "1000"
+          },
+          "show": {
+            "label": "DNS records",
+            "rows": "out.records",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Type",
+                "value": "row.type"
+              },
+              {
+                "label": "Content",
+                "value": "text(row.content)"
+              },
+              {
+                "label": "Proxied",
+                "value": "row.proxied ? 'yes' : 'no'"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1574,6 +1644,114 @@
       "request": "In {system}, add an A record that points www.example.org to 203.0.113.10, proxied through Cloudflare.",
       "actions": [
         "create_dns_record"
+      ],
+      "description": "Add a DNS record to a domain, after showing the records it already has with that name.",
+      "inputs": [
+        {
+          "key": "domain",
+          "label": "Which domain",
+          "type": "domain",
+          "required": true
+        },
+        {
+          "key": "type",
+          "label": "Record type",
+          "type": "choice",
+          "required": true,
+          "options": [
+            {
+              "value": "A",
+              "label": "A: an IPv4 address"
+            },
+            {
+              "value": "AAAA",
+              "label": "AAAA: an IPv6 address"
+            },
+            {
+              "value": "CNAME",
+              "label": "CNAME: another host name"
+            },
+            {
+              "value": "MX",
+              "label": "MX: a mail server"
+            },
+            {
+              "value": "TXT",
+              "label": "TXT: text"
+            }
+          ]
+        },
+        {
+          "key": "name",
+          "label": "Name",
+          "help": "Such as www or www.example.org.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "content",
+          "label": "Points to",
+          "help": "An address for A and AAAA, a host name for CNAME and MX, the text for TXT.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "proxied",
+          "label": "Send traffic through Cloudflare",
+          "help": "Only for A, AAAA and CNAME records.",
+          "type": "yes_no"
+        },
+        {
+          "key": "priority",
+          "label": "Priority",
+          "help": "For MX records: lower numbers are tried first.",
+          "type": "number",
+          "default": 10
+        }
+      ],
+      "steps": [
+        {
+          "key": "existing",
+          "title": "Look for records with that name",
+          "action": "list_dns_records",
+          "when": "input.domain.found",
+          "input": {
+            "zone": "input.domain.id",
+            "max": "1000"
+          },
+          "show": {
+            "label": "Records it already has",
+            "rows": "out.records.filter(r, r.name == input.name || r.name == input.name + '.' + input.domain.title)",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Type",
+                "value": "row.type"
+              },
+              {
+                "label": "Content",
+                "value": "text(row.content)"
+              }
+            ]
+          }
+        },
+        {
+          "key": "add",
+          "title": "Add the record",
+          "action": "create_dns_record",
+          "when": "input.domain.found",
+          "input": {
+            "zone": "input.domain.id",
+            "type": "input.type",
+            "name": "input.name",
+            "content": "input.content",
+            "proxied": "input.proxied && input.type in ['A', 'AAAA', 'CNAME']",
+            "priority": "input.type == 'MX' ? dyn(int(input.priority)) : null"
+          }
+        }
       ]
     },
     {
@@ -1582,6 +1760,39 @@
       "request": "In {system}, list the A and CNAME records of every domain that are not proxied through Cloudflare. Don't change anything.",
       "actions": [
         "list_dns_records"
+      ],
+      "description": "List the A, AAAA and CNAME records of every domain that don't go through Cloudflare.",
+      "steps": [
+        {
+          "key": "records",
+          "title": "Find the records that are not proxied",
+          "action": "list_dns_records",
+          "input": {
+            "max": "1000"
+          },
+          "show": {
+            "label": "Not proxied",
+            "rows": "out.records.filter(r, r.type in ['A', 'AAAA', 'CNAME'] && !r.proxied)",
+            "columns": [
+              {
+                "label": "Domain",
+                "value": "row.zone"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Type",
+                "value": "row.type"
+              },
+              {
+                "label": "Content",
+                "value": "text(row.content)"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1590,6 +1801,37 @@
       "request": "In {system}, list the certificates of every domain with their status and expiry date, and say which expire within 30 days.",
       "actions": [
         "list_certificates"
+      ],
+      "description": "List the certificates of every domain with their status and when they expire.",
+      "steps": [
+        {
+          "key": "certificates",
+          "title": "List the certificates",
+          "action": "list_certificates",
+          "input": {},
+          "show": {
+            "label": "Certificates",
+            "rows": "out.certificates.filter(c, !(c.status in ['deleted', 'pending_deletion', 'deactivating', 'inactive']))",
+            "columns": [
+              {
+                "label": "Domain",
+                "value": "row.zone"
+              },
+              {
+                "label": "Hosts",
+                "value": "row.hosts.join(', ')"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Expires",
+                "value": "row.expires"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1614,6 +1856,78 @@
       "request": "In {system}, set the security level of example.org to under_attack.",
       "actions": [
         "set_security_level"
+      ]
+    },
+    {
+      "key": "domains",
+      "title": "Domains",
+      "family": "website",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "count",
+          "title": "Count the domains",
+          "action": "list_domains",
+          "input": {},
+          "show": {
+            "label": "Domains",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Domains",
+                "value": "row.next_page != null ? string(row.count) + '+' : string(row.count)"
+              },
+              {
+                "label": "Not active",
+                "value": "size(row.domains.filter(d, d.status != 'active' || d.paused))"
+              }
+            ]
+          }
+        },
+        {
+          "key": "inactive",
+          "title": "Find the domains that are not active",
+          "action": "list_domains",
+          "input": {},
+          "show": {
+            "label": "Domains that are not active",
+            "rows": "out.domains.filter(d, d.status != 'active' || d.paused)",
+            "columns": [
+              {
+                "label": "Domain",
+                "value": "row.name"
+              },
+              {
+                "label": "Status",
+                "value": "row.paused ? row.status + ', paused' : row.status"
+              }
+            ]
+          }
+        },
+        {
+          "key": "certificates",
+          "title": "Find the certificates that expire soon",
+          "action": "list_certificates",
+          "input": {},
+          "show": {
+            "label": "Certificates that expire within 30 days",
+            "rows": "out.certificates.filter(c, !(c.status in ['deleted', 'pending_deletion', 'deactivating', 'inactive']) && c.expires != '' && c.expires < day(input.period.to, 30))",
+            "columns": [
+              {
+                "label": "Domain",
+                "value": "row.zone"
+              },
+              {
+                "label": "Hosts",
+                "value": "row.hosts.join(', ')"
+              },
+              {
+                "label": "Expires",
+                "value": "row.expires"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
@@ -1701,7 +2015,43 @@
       "DNS records changed": "Înregistrări DNS schimbate",
       "DNS records changed in {system}: {count}": "Înregistrări DNS schimbate în {system}: {count}",
       "Certificates running out": "Certificate pe cale să expire",
-      "Certificates in {system} that run out within 14 days: {count}": "Certificate din {system} care expiră în cel mult 14 zile: {count}"
+      "Certificates in {system} that run out within 14 days: {count}": "Certificate din {system} care expiră în cel mult 14 zile: {count}",
+      "A: an IPv4 address": "A: o adresă IPv4",
+      "AAAA: an IPv6 address": "AAAA: o adresă IPv6",
+      "Add a DNS record to a domain, after showing the records it already has with that name.": "Adaugă o înregistrare DNS unui domeniu, după ce arată înregistrările cu același nume pe care le are deja.",
+      "Add the record": "Adaugă înregistrarea",
+      "An address for A and AAAA, a host name for CNAME and MX, the text for TXT.": "O adresă pentru A și AAAA, un nume de gazdă pentru CNAME și MX, textul pentru TXT.",
+      "CNAME: another host name": "CNAME: alt nume de gazdă",
+      "Certificates": "Certificate",
+      "Certificates that expire within 30 days": "Certificate care expiră în 30 de zile",
+      "Count the domains": "Numără domeniile",
+      "Domains that are not active": "Domenii care nu sunt active",
+      "Expires": "Expiră",
+      "Find the certificates that expire soon": "Găsește certificatele care expiră curând",
+      "Find the domains that are not active": "Găsește domeniile care nu sunt active",
+      "Find the records that are not proxied": "Găsește înregistrările care nu trec prin proxy",
+      "Hosts": "Gazde",
+      "List the A, AAAA and CNAME records of every domain that don't go through Cloudflare.": "Listează înregistrările A, AAAA și CNAME ale fiecărui domeniu care nu trec prin Cloudflare.",
+      "List the DNS records of a domain.": "Listează înregistrările DNS ale unui domeniu.",
+      "List the certificates": "Listează certificatele",
+      "List the certificates of every domain with their status and when they expire.": "Listează certificatele fiecărui domeniu, cu starea lor și data la care expiră.",
+      "List the domains": "Listează domeniile",
+      "List the records": "Listează înregistrările",
+      "List your domains with their status and plan.": "Listează domeniile tale, cu starea și planul lor.",
+      "Look for records with that name": "Caută înregistrări cu acest nume",
+      "MX: a mail server": "MX: un server de email",
+      "Not active": "Inactive",
+      "Not proxied": "Fără proxy",
+      "Only for A, AAAA and CNAME records.": "Doar pentru înregistrările A, AAAA și CNAME.",
+      "Points to": "Indică spre",
+      "Priority": "Prioritate",
+      "For MX records: lower numbers are tried first.": "Pentru înregistrările MX: numerele mai mici sunt încercate primele.",
+      "Record type": "Tipul înregistrării",
+      "Records it already has": "Înregistrări pe care le are deja",
+      "Send traffic through Cloudflare": "Trimite traficul prin Cloudflare",
+      "Such as www or www.example.org.": "De exemplu www sau www.example.org.",
+      "TXT: text": "TXT: text",
+      "Which domain": "Ce domeniu"
     }
   },
   "watches": [
