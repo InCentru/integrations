@@ -12,7 +12,7 @@ What it can't do: WordPress's REST API has no way to install updates, make backu
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -66,7 +66,7 @@ Key `wordpress`, declarative module, version 1.8.0, published by incentru. Capab
 **Privacy defaults** on this connector's connections
 
 - personal: `author_email`, `author_ip`, `author_name`, `email`, `name`
-- identifier: `reassigned_to`, `user_id`, `username`
+- identifier: `added_by`, `reassigned_to`, `user_id`, `username`
 - text: `comment_text`, `content`, `excerpt`, `note`, `title`
 - organisational: `attached_to`, `changed`, `comment_id`, `comments`, `count`, `created`, `critical`, `date_gmt`, `date`, `deleted`, `file_url`, `found`, `good`, `label`, `link`, `made_by`, `media_id`, `mime_type`, `modified_gmt`, `modified`, `more`, `next_page`, `ok`, `permanently`, `plugin_title`, `plugin`, `post_id`, `posts`, `recommended`, `registered`, `removed`, `requires_php`, `requires_wp`, `roles`, `scheduled`, `size_mb`, `status`, `test`, `theme_title`, `theme`, `type`, `updated`, `version`
 - `author_email` hides behind a `email` placeholder
