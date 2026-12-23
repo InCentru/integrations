@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Mark an order as shipped as a task with steps: pick the order, give the carrier and tracking number, and choose whether Shopify emails the customer. An order that has already shipped or was cancelled is left alone.
+- The tasks that list the orders to ship and the products running low now run as steps and show their lists.
+- A Shop section for the report: how many orders wait to ship and since when, the oldest of them, and the products running low.
+
 ## 1.3.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.
