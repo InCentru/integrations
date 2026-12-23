@@ -4,7 +4,8 @@
 
 - Every task now runs without an AI tool: find accounts never activated, turn off someone who left, sign someone out after a lost laptop and check who can use an app.
 - Turning off someone who left suspends the account, which can be undone.
-- "Someone is leaving" no longer tries to remove people from "Everyone" or from groups that come from an app, which Okta refuses.
+- "Someone is leaving" no longer tries to remove people from "Everyone" or from groups that come from an app, which Okta refuses, and goes on with the other steps when one fails.
+- "List who has an app" shows whether each account is active, not the state of the app for that person.
 
 ## 1.11.0
 

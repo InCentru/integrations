@@ -924,7 +924,7 @@
           "query": {"limit": "'500'", "expand": "'user'", "after": "input.after"}
         }
       ],
-      "output": "cel.bind(us, objects(r.list.body), {'rows': us.map(u, {'user_id': get(u, 'id'), 'login': first([get(u, '_embedded.user.profile.login'), get(u, 'credentials.userName')]), 'name': joinPresent([get(u, '_embedded.user.profile.firstName'), get(u, '_embedded.user.profile.lastName')], ' '), 'status': get(u, 'status'), 'how': get(u, 'scope') == 'GROUP' ? 'through a group' : 'direct'}), 'count': size(us), 'next_after': linkNext(r.list, 'after')})"
+      "output": "cel.bind(us, objects(r.list.body), {'rows': us.map(u, {'user_id': get(u, 'id'), 'login': first([get(u, '_embedded.user.profile.login'), get(u, 'credentials.userName')]), 'name': joinPresent([get(u, '_embedded.user.profile.firstName'), get(u, '_embedded.user.profile.lastName')], ' '), 'status': first([get(u, '_embedded.user.status'), get(u, 'status')]), 'how': get(u, 'scope') == 'GROUP' ? 'through a group' : 'direct'}), 'count': size(us), 'next_after': linkNext(r.list, 'after')})"
     },
     "person_apps": {
       "title": "List a person's apps",
@@ -1257,7 +1257,8 @@
           "title": "Suspend the account",
           "action": "suspend_user",
           "when": "steps.account.ok && steps.account.ran && !(steps.account.out.user.status in ['SUSPENDED', 'DEPROVISIONED'])",
-          "input": {"user_id": "input.person.id"}
+          "input": {"user_id": "input.person.id"},
+          "after_failure": true
         },
         {
           "key": "sign_out",
@@ -1265,14 +1266,16 @@
           "action": "sign_out_everywhere",
           "optional": true,
           "when": "steps.account.ok && steps.account.ran",
-          "input": {"user_id": "input.person.id"}
+          "input": {"user_id": "input.person.id"},
+          "after_failure": true
         },
         {
           "key": "groups",
           "title": "Remove them from each group",
           "action": "group_remove_member",
           "optional": true,
-          "when": "steps.account.ok && steps.account.ran && steps.memberships.ran",
+          "when": "steps.account.ok && steps.account.ran && steps.memberships.ok && steps.memberships.ran",
+          "after_failure": true,
           "each": "input.person.groups.filter(g, !steps.memberships.out.rows.exists(x, x.id == g && x.type != 'OKTA_GROUP'))",
           "input": {"group_id": "item", "user_id": "input.person.id"}
         }
@@ -1493,7 +1496,8 @@
           "when": "input.person.found",
           "input": {
             "user_id": "input.person.id"
-          }
+          },
+          "after_failure": true
         },
         {
           "key": "sign_out",
@@ -1503,14 +1507,16 @@
           "when": "input.person.found",
           "input": {
             "user_id": "input.person.id"
-          }
+          },
+          "after_failure": true
         },
         {
           "key": "groups",
           "title": "Remove them from each group",
           "action": "group_remove_member",
           "optional": true,
-          "when": "input.person.found",
+          "when": "input.person.found && steps.memberships.ok",
+          "after_failure": true,
           "each": "input.person.groups.filter(g, !steps.memberships.out.rows.exists(x, x.id == g && x.type != 'OKTA_GROUP'))",
           "input": {
             "group_id": "item",
