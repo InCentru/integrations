@@ -4,7 +4,7 @@
   "language": 7,
   "key": "mailchimp",
   "name": "Mailchimp",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "mail",
   "description": "Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.",
@@ -1753,15 +1753,99 @@
       "actions": [
         "list_campaigns",
         "campaign_report"
+      ],
+      "description": "Show how the last campaign that was sent did: who opened, clicked and unsubscribed.",
+      "steps": [
+        {
+          "key": "last",
+          "title": "Find the last campaign sent",
+          "action": "list_campaigns",
+          "input": {"status": "'sent'", "count": "1"},
+          "show": {
+            "label": "Last campaign sent",
+            "rows": "out.rows",
+            "columns": [
+              {
+                "label": "Campaign",
+                "value": "'title' in row && present(row.title) ? text(row.title) : text(row.subject)"
+              },
+              {"label": "Audience", "value": "row.audience"},
+              {
+                "label": "Sent on",
+                "value": "present(row.send_time) ? text(row.send_time).substring(0, 10) : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "report",
+          "title": "Get its results",
+          "action": "campaign_report",
+          "when": "steps.last.ok && size(steps.last.out.rows) > 0",
+          "input": {"campaign_id": "steps.last.out.rows[0].campaign_id"},
+          "show": {
+            "label": "Results",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Emails sent", "value": "row.sent"},
+              {"label": "Opened by", "value": "row.unique_opens"},
+              {
+                "label": "Open rate",
+                "value": "present(row.open_rate) ? string(int(double(row.open_rate) * 100.0 + 0.5)) + '%' : ''"
+              },
+              {"label": "Clicked by", "value": "row.unique_clicks"},
+              {
+                "label": "Click rate",
+                "value": "present(row.click_rate) ? string(int(double(row.click_rate) * 100.0 + 0.5)) + '%' : ''"
+              },
+              {"label": "Unsubscribed", "value": "row.unsubscribed"},
+              {"label": "Bounced", "value": "int(row.hard_bounces) + int(row.soft_bounces)"},
+              {"label": "Marked as spam", "value": "row.abuse_reports"}
+            ]
+          }
+        }
       ]
     },
     {
       "key": "unsubscribed",
-      "title": "Who unsubscribed this month?",
+      "title": "Who unsubscribed?",
       "request": "In {system}, list the people who unsubscribed from Example Org News since the first of this month, with the reason they gave. Don't change anything.",
       "actions": [
         "list_audiences",
         "list_unsubscribes"
+      ],
+      "description": "List the people who unsubscribed from an audience since a date, with the reason they gave.",
+      "inputs": [
+        {"key": "audience", "label": "Audience", "type": "group", "required": true},
+        {
+          "key": "since",
+          "label": "Since",
+          "help": "Such as the first of this month.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List who unsubscribed",
+          "action": "list_unsubscribes",
+          "when": "input.audience.found",
+          "input": {"list_id": "input.audience.id", "since": "input.since", "count": "100"},
+          "show": {
+            "label": "Unsubscribed (at most 100, newest first)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Email", "value": "row.email"},
+              {"label": "Name", "value": "(text(row.first_name) + ' ' + text(row.last_name)).trim()"},
+              {
+                "label": "On",
+                "value": "present(row.unsubscribed_at) ? text(row.unsubscribed_at).substring(0, 10) : ''"
+              },
+              {"label": "Reason", "value": "present(row.reason) ? text(row.reason) : ''"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1826,15 +1910,82 @@
       "request": "In {system}, list my audiences with how many people are subscribed and unsubscribed, and when each one last got a campaign.",
       "actions": [
         "list_audiences"
+      ],
+      "description": "List the audiences with how many people are subscribed and unsubscribed, and when each last got a campaign.",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the audiences",
+          "action": "list_audiences",
+          "input": {"count": "100"},
+          "show": {
+            "label": "Audiences (at most 100)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Audience", "value": "row.name"},
+              {"label": "Subscribed", "value": "row.subscribers"},
+              {"label": "Unsubscribed", "value": "row.unsubscribed"},
+              {
+                "label": "Last campaign",
+                "value": "present(row.last_campaign_sent) ? text(row.last_campaign_sent).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
       "key": "test_draft",
-      "title": "Send myself a test of a draft",
+      "title": "Send a test of a draft",
       "request": "In {system}, send a test of the newest draft campaign to jane.doe@example.org only.",
       "actions": [
         "list_campaigns",
         "send_test_email"
+      ],
+      "description": "Send a test copy of a draft campaign to the addresses you type, and to nobody else. It cannot be undone.",
+      "inputs": [
+        {"key": "campaign", "label": "Draft campaign", "type": "message", "required": true},
+        {
+          "key": "addresses",
+          "label": "Send the test to",
+          "help": "Email addresses, at most 10, such as jane.doe@example.org.",
+          "type": "list",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "campaign",
+          "title": "Look at the campaign",
+          "action": "get_campaign",
+          "when": "input.campaign.found",
+          "input": {"campaign_id": "input.campaign.id"},
+          "expect": "out.status in ['save', 'paused', 'schedule']",
+          "show": {
+            "label": "The campaign",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Campaign",
+                "value": "'title' in row && present(row.title) ? text(row.title) : text(row.subject)"
+              },
+              {
+                "label": "Status",
+                "value": "row.status == 'save' ? 'draft' : row.status == 'schedule' ? 'scheduled' : text(row.status)"
+              },
+              {"label": "Subject", "value": "text(row.subject)"},
+              {"label": "Audience", "value": "text(row.audience)"}
+            ]
+          }
+        },
+        {
+          "key": "test",
+          "title": "Send the test",
+          "action": "send_test_email",
+          "when": "input.campaign.found && steps.campaign.ok && steps.campaign.ran",
+          "input": {"campaign_id": "input.campaign.id", "emails": "input.addresses"},
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -2057,13 +2208,11 @@
       "In {system}, make a draft campaign for the audience Example Org News with the subject 'December news', from Example Org, replies to news@example.org, and a short friendly text about the holiday opening hours. Don't send it.": "În {system}, creează o campanie ciornă pentru audiența Example Org News cu subiectul „Noutăți de decembrie”, de la Example Org, cu răspunsuri la news@example.org și un text scurt, prietenos, despre programul de sărbători. Nu o trimite.",
       "How did the last campaign do?": "Cum a mers ultima campanie?",
       "In {system}, find the last campaign that was sent and tell me how many people opened it, clicked and unsubscribed.": "În {system}, găsește ultima campanie trimisă și spune-mi câți oameni au deschis-o, au dat clic și s-au dezabonat.",
-      "Who unsubscribed this month?": "Cine s-a dezabonat luna aceasta?",
       "In {system}, list the people who unsubscribed from Example Org News since the first of this month, with the reason they gave. Don't change anything.": "În {system}, listează oamenii care s-au dezabonat de la Example Org News de la începutul lunii, cu motivul dat. Nu schimba nimic.",
       "Is this person subscribed?": "Este persoana aceasta abonată?",
       "In {system}, check whether jane.doe@example.org is in any audience and what her status is.": "În {system}, verifică dacă jane.doe@example.org este în vreo audiență și care îi este starea.",
       "How big are my audiences?": "Cât de mari sunt audiențele mele?",
       "In {system}, list my audiences with how many people are subscribed and unsubscribed, and when each one last got a campaign.": "În {system}, listează audiențele mele cu câți oameni sunt abonați și dezabonați și când a primit fiecare ultima campanie.",
-      "Send myself a test of a draft": "Trimite-mi un test al unei ciorne",
       "In {system}, send a test of the newest draft campaign to jane.doe@example.org only.": "În {system}, trimite un test al celei mai noi campanii ciornă doar la jane.doe@example.org.",
       "Unsubscribe someone who asked": "Dezabonează pe cineva care a cerut",
       "In {system}, unsubscribe jane.doe@example.org from Example Org News. Show me what will change first.": "În {system}, dezabonează-o pe jane.doe@example.org de la Example Org News. Arată-mi mai întâi ce se va schimba.",
@@ -2089,7 +2238,39 @@
       "Unsubscribe a person from every audience they are subscribed to. Mailchimp keeps them as unsubscribed.": "Dezabonează o persoană de la fiecare audiență la care este abonată. Mailchimp o păstrează ca dezabonată.",
       "Unsubscribe them": "Dezabonează persoana",
       "Where they are": "Unde se află",
-      "Who": "Cine"
+      "Who": "Cine",
+      "Show how the last campaign that was sent did: who opened, clicked and unsubscribed.": "Arată rezultatele ultimei campanii trimise: cine a deschis, a dat clic și s-a dezabonat.",
+      "Find the last campaign sent": "Găsește ultima campanie trimisă",
+      "Last campaign sent": "Ultima campanie trimisă",
+      "Sent on": "Trimisă la",
+      "Get its results": "Citește rezultatele",
+      "Results": "Rezultate",
+      "Emails sent": "E-mailuri trimise",
+      "Opened by": "Deschis de",
+      "Open rate": "Rata de deschidere",
+      "Clicked by": "Clic de la",
+      "Click rate": "Rata de clic",
+      "Bounced": "Respinse",
+      "Marked as spam": "Marcate ca spam",
+      "Who unsubscribed?": "Cine s-a dezabonat?",
+      "List the people who unsubscribed from an audience since a date, with the reason they gave.": "Listează persoanele care s-au dezabonat de la o audiență de la o dată, cu motivul dat.",
+      "Since": "Începând cu",
+      "Such as the first of this month.": "De exemplu: prima zi a lunii acesteia.",
+      "Unsubscribed (at most 100, newest first)": "Dezabonați (cel mult 100, cei mai noi primii)",
+      "Name": "Nume",
+      "On": "La",
+      "Reason": "Motiv",
+      "List the audiences with how many people are subscribed and unsubscribed, and when each last got a campaign.": "Listează audiențele, cu numărul de abonați și de dezabonați și când a primit fiecare ultima campanie.",
+      "Audiences (at most 100)": "Audiențe (cel mult 100)",
+      "Last campaign": "Ultima campanie",
+      "Send a test of a draft": "Trimite un test al unei ciorne",
+      "Send a test copy of a draft campaign to the addresses you type, and to nobody else. It cannot be undone.": "Trimite o copie de test a unei campanii în ciornă la adresele pe care le scrii și la nimeni altcineva. Nu se poate anula.",
+      "Draft campaign": "Campania în ciornă",
+      "Send the test to": "Trimite testul la",
+      "Email addresses, at most 10, such as jane.doe@example.org.": "Adrese de e-mail, cel mult 10, de exemplu jane.doe@example.org.",
+      "Look at the campaign": "Citește campania",
+      "The campaign": "Campania",
+      "Send the test": "Trimite testul"
     }
   },
   "watches": [
