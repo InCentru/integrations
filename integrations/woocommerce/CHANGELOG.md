@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- The tasks that needed an AI tool now run without one: find orders stuck in processing, sum up the orders since a day, refund part of an order, complete orders that have shipped, put a product on sale, and look up a customer's other orders.
+- New task: end a sale.
+- A new coupon can be undone: it used to fail because the coupon's ID was missing.
+
 ## 1.7.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.

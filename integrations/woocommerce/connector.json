@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 9,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -2127,7 +2127,7 @@
         "target": "text(input.code)",
         "rows": "[[{'field': 'Discount', 'before': '', 'after': text(input.discount_type) == 'percent' ? text(input.amount) + '%' : text(input.amount)}, {'field': 'Type', 'before': '', 'after': first([get({'percent': 'Percentage discount', 'fixed_cart': 'Fixed cart discount', 'fixed_product': 'Fixed product discount'}, text(input.discount_type)), text(input.discount_type)])}], text(input.expires) != '' ? [{'field': 'Expires', 'before': '', 'after': text(input.expires)}] : [], int(input.usage_limit) > 0 ? [{'field': 'Usage limit', 'before': '', 'after': string(int(input.usage_limit))}] : []].flatten()"
       },
-      "undo": "delete_coupon"
+      "undo": {"action": "delete_coupon", "input": {"coupon_id": "out.coupon_id"}}
     },
     "update_coupon": {
       "title": "Change a coupon",
@@ -3031,6 +3031,31 @@
       "actions": [
         "find_orders",
         "get_order"
+      ],
+      "description": "List the paid orders that have been in processing for some days, oldest first, with what is in each.",
+      "family": "shop",
+      "inputs": [{"key": "days", "label": "Waiting for at least this many days", "type": "number", "default": 3}],
+      "steps": [
+        {
+          "key": "orders",
+          "title": "Find the orders",
+          "action": "orders_to_ship",
+          "input": {"max": "200"},
+          "show": {
+            "label": "Orders waiting, among the oldest 200",
+            "rows": "out.orders.filter(o, present(o.waiting_days) && int(o.waiting_days) >= int(input.days))",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Days waiting", "value": "row.waiting_days"},
+              {"label": "Ship to", "value": "row.shipping_name"},
+              {
+                "label": "Items",
+                "value": "row.items.map(i, string(int(i.quantity)) + ' × ' + text(i.product)).join(', ')"
+              },
+              {"label": "Customer's note", "value": "row.customer_note"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -3075,10 +3100,57 @@
     },
     {
       "key": "todays_orders",
-      "title": "Sum up today's orders",
+      "title": "Sum up the orders since a day",
       "request": "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.",
       "actions": [
         "find_orders"
+      ],
+      "description": "Count the orders placed since a day, what they add up to, and which still need to be paid or shipped.",
+      "family": "shop",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "total",
+          "title": "Add up the orders",
+          "action": "find_orders",
+          "input": {"placed_after": "input.since", "max": "250"},
+          "show": {
+            "label": "Orders, without cancelled, failed and refunded ones",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Orders",
+                "value": "string(size(row.orders.filter(o, !(o.status in ['cancelled', 'failed', 'refunded', 'checkout-draft', 'trash'])))) + (row.more ? '+' : '')"
+              },
+              {
+                "label": "Total",
+                "value": "'%.2f'.format([cel.bind(f0, row.orders.filter(o, !(o.status in ['cancelled', 'failed', 'refunded', 'checkout-draft', 'trash'])).map(o, double(text(o.total))), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, f4[2 * i] + (2 * i + 1 < size(f4) ? f4[2 * i + 1] : 0.0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, f5[2 * i] + (2 * i + 1 < size(f5) ? f5[2 * i + 1] : 0.0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, f6[2 * i] + (2 * i + 1 < size(f6) ? f6[2 * i + 1] : 0.0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, f7[2 * i] + (2 * i + 1 < size(f7) ? f7[2 * i + 1] : 0.0)), (size(f8) > 0 ? f8[0] : 0.0))))))))))]) + (row.more ? '+' : '') + (size(row.orders) > 0 ? ' ' + text(row.orders[0].currency) : '')"
+              },
+              {
+                "label": "Not paid yet",
+                "value": "size(row.orders.filter(o, o.status in ['pending', 'on-hold']))"
+              },
+              {"label": "To ship", "value": "size(row.orders.filter(o, o.status == 'processing'))"}
+            ]
+          }
+        },
+        {
+          "key": "list",
+          "title": "List the orders",
+          "action": "find_orders",
+          "input": {"placed_after": "input.since", "max": "100"},
+          "show": {
+            "label": "Orders (at most 100, newest first)",
+            "rows": "out.orders",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Placed", "value": "text(row.placed) != '' ? text(row.placed).substring(0, 10) : ''"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Total", "value": "text(row.total) + ' ' + text(row.currency)"},
+              {"label": "Status", "value": "row.status"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -3088,6 +3160,58 @@
       "actions": [
         "get_order",
         "refund_order"
+      ],
+      "description": "Give part of the money of an order back. It cannot be undone.",
+      "family": "shop",
+      "inputs": [
+        {"key": "order", "label": "Which order", "type": "order", "required": true},
+        {
+          "key": "amount",
+          "label": "Amount",
+          "help": "In the order's currency, such as 12.50. It cannot be more than what is left to refund.",
+          "type": "number",
+          "required": true
+        },
+        {"key": "reason", "label": "Reason", "type": "text"},
+        {
+          "key": "return_money",
+          "label": "Send the money back",
+          "help": "Through the way the customer paid. Turn it off when you give the money back yourself: the refund is then only recorded.",
+          "type": "yes_no",
+          "default": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "order",
+          "title": "Look up the order",
+          "action": "get_order",
+          "input": {"order_id": "int(input.order.id)"},
+          "expect": "out.found && double(input.amount) > 0.0 && double(input.amount) <= double(text(out.left_to_refund))",
+          "show": {
+            "label": "The order",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Total", "value": "row.total + ' ' + row.currency"},
+              {"label": "Left to refund", "value": "row.left_to_refund + ' ' + row.currency"},
+              {"label": "Paid with", "value": "row.payment_method"}
+            ]
+          }
+        },
+        {
+          "key": "refund",
+          "title": "Refund the order",
+          "action": "refund_order",
+          "when": "steps.order.ok",
+          "input": {
+            "order_id": "int(input.order.id)",
+            "amount": "double(input.amount)",
+            "reason": "input.reason",
+            "return_money": "input.return_money"
+          }
+        }
       ]
     },
     {
@@ -3097,6 +3221,44 @@
       "actions": [
         "get_order",
         "change_order_status"
+      ],
+      "description": "Mark orders that have shipped as completed. The shop emails each customer, which cannot be undone.",
+      "family": "shop",
+      "inputs": [
+        {
+          "key": "orders",
+          "label": "Order numbers",
+          "help": "Such as 1001 and 1002, at most 100. Only orders in processing are completed. If a number is not an order, nothing is changed.",
+          "type": "list",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look up each order",
+          "action": "get_order",
+          "each": "input.orders.filter(i, present(i)).map(i, text(i).trim()).map(i, regexReplace(i, '^#', '')).distinct()",
+          "input": {"order_id": "item.matches('^[0-9]{1,15}$') ? int(item) : 0"},
+          "expect": "out.found",
+          "show": {
+            "label": "Orders",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Order", "value": "out.found ? text(row.number) : item + ' was not found'"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Ship to", "value": "row.shipping_name"}
+            ]
+          }
+        },
+        {
+          "key": "complete",
+          "title": "Complete the orders in processing",
+          "action": "mark_orders_shipped",
+          "when": "steps.find.ok && steps.find.out.exists(o, o.status == 'processing')",
+          "input": {"order_ids": "steps.find.out.filter(o, o.status == 'processing').map(o, int(o.order_id))"}
+        }
       ]
     },
     {
@@ -3149,6 +3311,119 @@
       "actions": [
         "find_products",
         "update_product"
+      ],
+      "description": "Sell a product below its regular price until you end the sale. It can be undone.",
+      "family": "shop",
+      "inputs": [
+        {"key": "product", "label": "Product", "type": "product", "required": true},
+        {
+          "key": "option",
+          "label": "Which option",
+          "help": "The size, colour or SKU, when the product has several, such as Large. Leave empty when it has only one.",
+          "type": "text"
+        },
+        {
+          "key": "price",
+          "label": "Sale price",
+          "help": "In the shop's currency, such as 6.50. It must be lower than the regular price.",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "product",
+          "title": "Look at the product",
+          "action": "get_product",
+          "input": {"product_id": "int(input.product.id)"},
+          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && double(input.price) > 0.0 && vs[0].regular != '' && double(input.price) < double(vs[0].regular))",
+          "show": {
+            "label": "Options of the product",
+            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
+            "columns": [
+              {"label": "Product", "value": "out.product"},
+              {"label": "Option", "value": "row.name"},
+              {"label": "SKU", "value": "row.sku"},
+              {"label": "Regular price", "value": "row.regular"},
+              {"label": "Sale price", "value": "row.sale"}
+            ]
+          }
+        },
+        {
+          "key": "price",
+          "title": "Set the sale price",
+          "action": "update_product",
+          "when": "steps.product.ok",
+          "input": {
+            "product_id": "int(input.product.id)",
+            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
+            "sale_price": "'%.2f'.format([double(input.price)])"
+          },
+          "undo": {
+            "action": "update_product",
+            "input": {
+              "product_id": "input.product_id",
+              "variation_id": "input.variation_id",
+              "sale_price": "text(before.sale_price)",
+              "end_sale": "text(before.sale_price) == ''"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "end_sale",
+      "title": "End a sale",
+      "description": "Sell a product at its regular price again. Undoing brings the sale price back, without the sale's dates.",
+      "family": "shop",
+      "inputs": [
+        {"key": "product", "label": "Product", "type": "product", "required": true},
+        {
+          "key": "option",
+          "label": "Which option",
+          "help": "The size, colour or SKU, when the product has several, such as Large. Leave empty when it has only one.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "product",
+          "title": "Look at the product",
+          "action": "get_product",
+          "input": {"product_id": "int(input.product.id)"},
+          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && vs[0].sale != '')",
+          "show": {
+            "label": "Options of the product",
+            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
+            "columns": [
+              {"label": "Product", "value": "out.product"},
+              {"label": "Option", "value": "row.name"},
+              {"label": "SKU", "value": "row.sku"},
+              {"label": "Regular price", "value": "row.regular"},
+              {"label": "Sale price", "value": "row.sale"}
+            ]
+          }
+        },
+        {
+          "key": "price",
+          "title": "End the sale",
+          "action": "update_product",
+          "when": "steps.product.ok",
+          "input": {
+            "product_id": "int(input.product.id)",
+            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
+            "end_sale": "true"
+          },
+          "undo": {
+            "action": "update_product",
+            "input": {
+              "product_id": "input.product_id",
+              "variation_id": "input.variation_id",
+              "sale_price": "text(before.sale_price)",
+              "end_sale": "text(before.sale_price) == ''"
+            }
+          }
+        }
       ]
     },
     {
@@ -3158,6 +3433,51 @@
       "actions": [
         "get_order",
         "find_orders"
+      ],
+      "description": "Look at an order and list the orders of the same customer, with their status and total.",
+      "family": "shop",
+      "inputs": [{"key": "order", "label": "Which order", "type": "order", "required": true}],
+      "steps": [
+        {
+          "key": "order",
+          "title": "Look up the order",
+          "action": "get_order",
+          "input": {"order_id": "int(input.order.id)"},
+          "expect": "out.found",
+          "show": {
+            "label": "The order",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Total", "value": "row.total + ' ' + row.currency"}
+            ]
+          }
+        },
+        {
+          "key": "others",
+          "title": "Find the customer's orders",
+          "action": "find_orders",
+          "when": "steps.order.ok && (int(steps.order.out.customer_id) > 0 || text(steps.order.out.email) != '')",
+          "input": {
+            "customer_id": "int(steps.order.out.customer_id)",
+            "search": "int(steps.order.out.customer_id) > 0 ? '' : text(steps.order.out.email)",
+            "max": "100"
+          },
+          "show": {
+            "label": "Orders of this customer (at most 100)",
+            "rows": "out.orders.filter(o, int(steps.order.out.customer_id) > 0 || text(o.email).lowerAscii() == text(steps.order.out.email).lowerAscii())",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Placed", "value": "text(row.placed) != '' ? text(row.placed).substring(0, 10) : ''"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Total", "value": "text(row.total) + ' ' + text(row.currency)"},
+              {"label": "Items", "value": "row.items_count"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -3414,7 +3734,6 @@
       "In {system}, find the orders that have been in processing for more than 3 days, oldest first, and tell me what is in each one and whether the customer left a note. Don't change anything yet.": "În {system}, găsește comenzile care sunt în procesare de mai mult de 3 zile, începând cu cele mai vechi, și spune-mi ce conține fiecare și dacă clientul a lăsat o notiță. Nu modifica nimic deocamdată.",
       "See what is running low": "Vezi ce se epuizează",
       "In {system}, list the products that are running low or sold out, with how many are left, so I know what to reorder.": "În {system}, listează produsele care se epuizează sau sunt epuizate, cu câte au mai rămas, ca să știu ce să comand din nou.",
-      "Sum up today's orders": "Rezumă comenzile de azi",
       "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.": "În {system}, rezumă comenzile de azi: câte sunt, la ce sumă ajung și care mai trebuie plătite sau expediate.",
       "Refund part of an order": "Rambursează o parte dintr-o comandă",
       "In {system}, refund 12.50 on order 1001 because an item arrived damaged, and send the money back through the payment method the customer used.": "În {system}, rambursează 12.50 din comanda 1001 pentru că un articol a ajuns deteriorat și trimite banii înapoi prin metoda de plată folosită de client.",
@@ -3551,7 +3870,49 @@
       "Products that are sold out or running low: {count}": "Produse epuizate sau pe terminate: {count}",
       "Sold": "Vândute",
       "Best-selling products": "Cele mai vândute produse",
-      "Find the best-selling products": "Găsește cele mai vândute produse"
+      "Find the best-selling products": "Găsește cele mai vândute produse",
+      "List the paid orders that have been in processing for some days, oldest first, with what is in each.": "Listează comenzile plătite care sunt de câteva zile în procesare, întâi cele mai vechi, cu ce conține fiecare.",
+      "Waiting for at least this many days": "În așteptare de cel puțin atâtea zile",
+      "Find the orders": "Găsește comenzile",
+      "Orders waiting, among the oldest 200": "Comenzi în așteptare, dintre cele mai vechi 200",
+      "Days waiting": "Zile de așteptare",
+      "Items": "Produse",
+      "Sum up the orders since a day": "Însumează comenzile de la o anumită dată",
+      "Count the orders placed since a day, what they add up to, and which still need to be paid or shipped.": "Numără comenzile plasate începând cu o zi, totalul lor și câte mai sunt de plătit sau de expediat.",
+      "Since": "Din",
+      "Add up the orders": "Adună comenzile",
+      "Orders, without cancelled, failed and refunded ones": "Comenzi, fără cele anulate, eșuate și rambursate",
+      "Not paid yet": "Încă neplătite",
+      "To ship": "De expediat",
+      "List the orders": "Listează comenzile",
+      "Orders (at most 100, newest first)": "Comenzi (cel mult 100, întâi cele noi)",
+      "Placed": "Plasată",
+      "Give part of the money of an order back. It cannot be undone.": "Returnează o parte din banii unei comenzi. Nu se poate anula.",
+      "Which order": "Ce comandă",
+      "Amount": "Sumă",
+      "In the order's currency, such as 12.50. It cannot be more than what is left to refund.": "În moneda comenzii, de exemplu 12.50. Nu poate depăși suma rămasă de rambursat.",
+      "Through the way the customer paid. Turn it off when you give the money back yourself: the refund is then only recorded.": "Pe calea prin care a plătit clientul. Dezactivează dacă returnezi tu banii: atunci rambursarea este doar înregistrată.",
+      "Paid with": "Plătită cu",
+      "Refund the order": "Rambursează comanda",
+      "Mark orders that have shipped as completed. The shop emails each customer, which cannot be undone.": "Marchează comenzile expediate ca finalizate. Magazinul trimite un email fiecărui client, ceea ce nu se poate anula.",
+      "Order numbers": "Numerele comenzilor",
+      "Such as 1001 and 1002, at most 100. Only orders in processing are completed. If a number is not an order, nothing is changed.": "De exemplu 1001 și 1002, cel mult 100. Se finalizează doar comenzile în procesare. Dacă un număr nu este o comandă, nu se schimbă nimic.",
+      "Look up each order": "Caută fiecare comandă",
+      "Complete the orders in processing": "Finalizează comenzile în procesare",
+      "Sell a product below its regular price until you end the sale. It can be undone.": "Vinde un produs sub prețul normal până închei reducerea. Se poate anula.",
+      "Which option": "Ce variantă",
+      "The size, colour or SKU, when the product has several, such as Large. Leave empty when it has only one.": "Mărimea, culoarea sau SKU-ul, când produsul are mai multe variante, de exemplu Large. Lasă gol când are una singură.",
+      "In the shop's currency, such as 6.50. It must be lower than the regular price.": "În moneda magazinului, de exemplu 6.50. Trebuie să fie mai mic decât prețul normal.",
+      "Look at the product": "Vezi produsul",
+      "Options of the product": "Variantele produsului",
+      "Set the sale price": "Setează prețul redus",
+      "End a sale": "Încheie o reducere",
+      "Sell a product at its regular price again. Undoing brings the sale price back, without the sale's dates.": "Vinde din nou un produs la prețul normal. Anularea readuce prețul redus, fără datele reducerii.",
+      "End the sale": "Încheie reducerea",
+      "Look at an order and list the orders of the same customer, with their status and total.": "Vezi o comandă și listează comenzile aceluiași client, cu starea și totalul lor.",
+      "Email": "E-mail",
+      "Find the customer's orders": "Găsește comenzile clientului",
+      "Orders of this customer (at most 100)": "Comenzile acestui client (cel mult 100)"
     }
   },
   "index": {
