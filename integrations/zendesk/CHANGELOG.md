@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person, the ticket or the article in a form from a list instead of typing its id.
+
 ## 1.13.0
 
 - "Log a request" and "Stop a spam sender" run without an AI tool.

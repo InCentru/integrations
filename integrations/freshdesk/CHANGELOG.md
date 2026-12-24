@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the contact, the ticket or the article in a form from a list instead of typing its id.
+
 ## 1.10.0
 
 - "Find tickets nobody has picked up" and "Check a customer's history" run without an AI tool.

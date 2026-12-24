@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person or the incident in a form from a list instead of typing its id.
+- Choose in a list which values Query a table shows: as people see them, as stored, or both.
+
 ## 1.11.0
 
 - "Summarise open incidents", "Summarise a day's incidents", "Report a problem" and "Deactivate someone who left" run without an AI tool.

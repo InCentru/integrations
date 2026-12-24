@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person in a form from a list instead of typing its id.
+
 ## 1.10.0
 
 - Watch summaries put the count last, so they read right for one as well as for many.

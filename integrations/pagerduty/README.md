@@ -10,7 +10,7 @@ Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who 
 
 Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.
 
-Key `pagerduty`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `pagerduty`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,15 +36,15 @@ Key `pagerduty`, declarative module, version 1.8.0, published by incentru. Capab
 | Action | | What it does |
 |---|---|---|
 | `acknowledge_alert` (Acknowledge an alert) | changes | Marks an open alert as being worked on. |
-| `end_maintenance_window` (End a maintenance window) | changes | Ends a maintenance window that is on, or deletes one that has not started. Its services create incidents again at once, so alerts that come in page people. A window that is already over cannot be ended. |
+| `end_maintenance_window` (End a maintenance window) | changes | Ends a running maintenance window or deletes a future one; its services page people again at once. A window already over cannot be ended. |
 | `get_maintenance_window` (Get a maintenance window) | reads | Reads one maintenance window: its services, when it starts and ends, and its description. |
-| `list_incidents` (List incidents) | reads | Lists incidents, newest first, 100 a page: by default those that are triggered or acknowledged, on every service, however old. since and until narrow it to when incidents were created (a day such as 2026-12-01, or a time with its time zone). |
-| `list_maintenance_windows` (List maintenance windows) | reads | Lists maintenance windows, 100 a page: open (ongoing or still to come) by default, or ongoing, future, past or all. While a window is on, its services create no incidents. |
-| `list_services` (List services) | reads | Lists services with their IDs and status (active, warning, critical, maintenance or disabled), 100 a page, optionally those whose name matches a search text. A service in maintenance shows maintenance. |
+| `list_incidents` (List incidents) | reads | Lists incidents, newest first, 100 a page; by default triggered or acknowledged, of any age. Filters by creation day (2026-12-01) or time with zone. |
+| `list_maintenance_windows` (List maintenance windows) | reads | Lists maintenance windows, open ones (ongoing or to come) by default, 100 a page. While one is on, its services create no incidents. |
+| `list_services` (List services) | reads | Lists services with ID and status (active, warning, critical, maintenance or disabled), 100 a page, optionally filtered by name. |
 | `resolve_alert` (Resolve an alert) | changes | Closes an alert. |
-| `start_maintenance_window` (Start a maintenance window) | changes | Puts services into maintenance until a time or for a number of hours: while it lasts, PagerDuty creates no incidents for them, so nobody is paged. It starts now, or at start when given; a start in the past becomes now. Needs the connection's email address of a PagerDuty user, whom PagerDuty records as its creator. |
-| `trigger_alert` (Trigger an alert) | changes | Opens an alert, or adds to the open one with the same dedup key, on the service of the integration. |
-| `who_is_on_call` (Show who is on call) | reads | Shows who is on call now on each escalation policy and level, with the schedule that puts them there (null when they are on the policy directly) and when their shift ends (null when it does not). Sorted by policy, then level, 100 a page. |
+| `start_maintenance_window` (Start a maintenance window) | changes | Stops incidents and paging for services, for some hours or until a time, from now or a set start. Needs a PagerDuty user's email set up. |
+| `trigger_alert` (Trigger an alert) | changes | Opens an alert, or adds to the open one with the same alert key, on the service of the integration. |
+| `who_is_on_call` (Show who is on call) | reads | Shows who is on call now per escalation policy and level, with schedule (empty if direct) and shift end (empty if none). 100 a page. |
 
 **Privacy defaults** on this connector's connections
 

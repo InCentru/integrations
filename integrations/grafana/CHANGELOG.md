@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person or the team in a form from a list instead of typing its id.
+
 ## 1.9.0
 
 - Every task now runs without an AI tool: see who has access, change someone's role, turn off someone who left, check what is firing, and silence an alert for a few hours.

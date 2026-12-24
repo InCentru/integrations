@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the services in a form from a list instead of typing their ids.
+
 ## 1.8.0
 
 - Every task now runs without an AI tool: open an alert, close an alert, see who is on call, and pause alerts for maintenance for a few hours.

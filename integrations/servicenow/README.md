@@ -10,7 +10,7 @@ Open and update ServiceNow incidents, update records in bulk, see breached SLAs 
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -35,18 +35,18 @@ Key `servicenow`, declarative module, version 1.11.0, published by incentru. Cap
 
 | Action | | What it does |
 |---|---|---|
-| `breached_slas` (List breached SLAs) | reads | Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to, the deadline in UTC and how much of the SLA's time has been used, over 100 percent once breached. |
+| `breached_slas` (List breached SLAs) | reads | Lists breached SLAs still running, oldest deadline first, with record, assignee, deadline (UTC) and percent of SLA time used (over 100). |
 | `create_incident` (Create an incident) | changes | Opens a new incident. |
 | `create_user` (Create a user) | changes | Creates an active user account. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. An account that is already deactivated is left as it is. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
-| `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
+| `get_record` (Get a record) | reads | Reads one record of any table by its record ID, with reference fields shown as readable values. |
 | `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored. |
-| `reactivate_user` (Reactivate a user) | changes | Turns a deactivated account back on and unlocks it, or leaves it locked out when locked_out is true. An account that is already active is left as it is. |
-| `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
+| `reactivate_user` (Reactivate a user) | changes | Turns a deactivated account back on and unlocks it, unless you choose to keep it locked out. An account already active is left as it is. |
+| `survey_results` (List survey answers) | reads | Lists survey answers, such as customer satisfaction, newest first: the question, the answer and the record the survey was about. |
 | `ticket_counts` (Count tickets) | reads | Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
-| `update_records` (Update several records) | changes | Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with. |
+| `update_records` (Update several records) | changes | Updates up to 100 records of one table, by display names. Priority may follow impact and urgency, resolving may need close notes; check the results. |
 
 **Privacy defaults** on this connector's connections
 
