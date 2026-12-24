@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0
+
+- The first release: find and read pages, add pages and rows, change the values of a row, write
+  notes and comments, and see what changed in Notion.
+- Jobs that run without an AI tool: find a page, see what changed, add a row, change a value, find
+  rows that are due, write a note, comment, look at a database, see someone's rows and hand them to
+  a colleague.
+- Joins the ready-made reports, and has watches for rows that are due and pages in the trash.
+- incentru can list your pages, databases and people on this computer, so you can find them and see
+  what changed.
