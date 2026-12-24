@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- Adding someone to a team and taking them out can be undone, and gives back the role they had: member, maintainer or none.
+- Before a team change, incentru shows the person's name, the team's name, whether they are in it and their role.
+- Set someone's role in a team, or see which one they have.
+
 ## 1.12.0
 
 - Joins "Someone is joining": invites the person by email to the organisation and to the teams of a colleague. Teams that give administrator rights are left out: by their name, by an organisation role such as all-repository admin, or through a team above them. GitHub Enterprise Server has no invitations by email, so leave it out of the task there. Undoing cancels the invitation while nobody has accepted it.
