@@ -12,14 +12,14 @@ Archiving channels and scheduling messages are not covered: Discord offers neith
 
 Post messages to a Discord channel, list the server's channels and members, and change channel topics.
 
-Key `discord`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.
-2. Click New Webhook, give it a name and choose the channel it should post to.
-3. Click Copy Webhook URL and paste the address here.
-4. To list channels and members or change topics, also make a bot: in the Discord Developer Portal create an application, open Bot, turn on Server Members Intent and click Reset Token. Add the bot to the server with the View Channels and Manage Channels permissions (OAuth2 → URL Generator, scope bot), and paste its token here.
+2. Click New Webhook, choose the channel it should post to and click Copy Webhook URL.
+3. Only to list channels and members or change topics, also make a bot with the link by the Bot token field: type incentru as the name and click Create. Open Bot, turn on Server Members Intent, click Reset Token and copy the token.
+4. Add the bot to your server: copy the Application ID from General Information and open https://discord.com/oauth2/authorize?scope=bot&permissions=1040&client_id= with that ID at its end. It asks for View Channels (to list them) and Manage Channels (to change topics).
 
 **Connection fields**
 

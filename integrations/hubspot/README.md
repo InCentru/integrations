@@ -33,14 +33,14 @@ incentru connector test --live --env-file <file> integrations/hubspot
 
 Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions.
 
-Key `hubspot`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `hubspot`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to HubSpot as a Super admin, or as a user allowed to use developer tools.
 2. Open Development, then Keys → Service keys in the left menu (in some accounts: Settings → Integrations → Service keys), and click Create service key.
 3. Type incentru as the name.
-4. Click Add new scope and tick: crm.objects.contacts.read, crm.objects.contacts.write, crm.objects.companies.read, crm.objects.deals.read, crm.objects.deals.write, crm.objects.owners.read and forms. Click Update.
+4. Click Add new scope, tick these and click Update. Contacts and notes: crm.objects.contacts.read, crm.objects.contacts.write. Companies: crm.objects.companies.read. Deals: crm.objects.deals.read, crm.objects.deals.write. Who a contact or deal belongs to: crm.objects.owners.read. Forms and their answers: forms.
 5. Click Create, then open the key, click Show and Copy, and paste it here. It starts with pat-.
 6. Already have a private app's access token from Settings → Integrations → Private apps? It works too, if it has the same scopes.
 7. To stop incentru, delete the key on the same page, or rotate it.

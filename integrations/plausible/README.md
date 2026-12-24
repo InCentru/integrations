@@ -31,15 +31,14 @@ Or run `scripts/test-live.sh plausible`, which does all three.
 
 See visitors, top pages, where visitors come from, countries and visits over time in Plausible Analytics. Read only.
 
-Key `plausible`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `plausible`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Plausible, click your account name at the top right and open Settings → API Keys.
-2. Click New API Key, choose Stats API, give it a name such as incentru and click Create API Key.
-3. Copy the key at once and paste it here. Plausible shows it only once.
-4. Type the website as Plausible shows it, such as example.org.
-5. If you run Plausible on your own server, open Advanced and give its address.
+1. Sign in to Plausible, choose the team your website belongs to and open the page with the link by the key field. A key sees only the websites of the team chosen when it is made.
+2. Click New API Key, choose Stats API, type incentru as the name and click Create API Key. Copy the key at once: Plausible shows it only once.
+3. Type the website as Plausible shows it, such as example.org.
+4. If you run Plausible on your own server, open Advanced and give its address.
 
 **Connection fields**
 

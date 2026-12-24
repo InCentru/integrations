@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- The connection check says when the account is not a server administrator, and what it can't do then.
+
 ## 1.11.0
 
 - Changing a user writes only what is different, and the answer says whether anything changed.

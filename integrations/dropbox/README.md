@@ -10,7 +10,7 @@ See and manage a Dropbox Business team: its members, their storage and shared li
 
 See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.
 
-Key `dropbox`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `dropbox`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 

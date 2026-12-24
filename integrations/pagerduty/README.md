@@ -10,7 +10,7 @@ Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who 
 
 Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.
 
-Key `pagerduty`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `pagerduty`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -18,7 +18,7 @@ Key `pagerduty`, declarative module, version 1.9.0, published by incentru. Capab
 2. Open the service that should receive the alerts, or create one.
 3. On its Integrations tab click Add another integration, choose Events API V2 and click Add.
 4. Click the new integration, copy its Integration Key and paste it here.
-5. To read incidents, on-call and services or to start and end maintenance windows, also create an API access key under Integrations → API Access Keys (read-only is enough for reading) and give the email address of a PagerDuty user.
+5. To read incidents, on-call and services or to start and end maintenance windows, also create an API access key under Integrations → Developer Tools → API Access Keys (read-only is enough for reading) and give the email address of a PagerDuty user.
 
 **Connection fields**
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- The connection check names the scope the key lacks for companies, deals, owners and forms.
+- The setup says what each scope is for.
+
 ## 1.4.0
 
 - Every form has short labels and plain help, in English and Romanian.

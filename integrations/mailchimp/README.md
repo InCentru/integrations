@@ -40,15 +40,13 @@ Each run leaves one draft named "Example news" followed by a run number. Delete 
 
 Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.
 
-Key `mailchimp`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `mailchimp`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Mailchimp and click your profile picture, then Profile.
-2. Open the Extras menu and choose API keys.
-3. Under Your API Keys click Create A Key, give it a name such as incentru, and copy the key.
-4. Paste the key here, with the code after its last dash (such as us21): incentru uses it to find your account.
-5. A key can do everything its owner can. Delete it on the same page whenever you want to stop incentru.
+1. Sign in to Mailchimp and open the page with the link by the API key field. Under Your API Keys click Create A Key and type incentru as the name.
+2. Copy the whole key, with the code after its last dash (such as us21): incentru uses it to find your account. A key made since 22 June 2026 ends after a year, so note the day and make a new one before it.
+3. A key can do everything its owner can. Delete it on the same page whenever you want to stop incentru.
 
 **Connection fields**
 

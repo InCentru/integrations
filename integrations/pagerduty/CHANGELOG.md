@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- The setup names the menu where PagerDuty keeps API access keys now.
+
 ## 1.9.0
 
 - Every form has short labels and plain help, in English and Romanian.

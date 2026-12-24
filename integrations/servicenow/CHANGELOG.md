@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+
+- The connection check says when the account may not read incidents or group members, and which role gives that.
+
 ## 1.13.0
 
 - Joins "Someone is joining": makes the account, without a password, and adds it to the groups of a colleague. Groups with a role that has admin in its name, or that contains an administrator role, their own or from a group above them, are a choice of their own, off unless you turn it on. Seeing them needs read access to the tables sys_group_has_role and sys_user_role_contains. Undoing turns the account off; its user name stays taken.

@@ -10,15 +10,13 @@ Find assets in Snipe-IT, check them out to people and back in, and manage people
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.
-2. Sign in as that user, click the name at the top right and choose Manage API Keys.
-3. Click Create New Token, type incentru as the name and click Create.
-4. Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.
-5. To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets.
+1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People, with permission to view assets and users, and to make API keys.
+2. Give it more permissions only for what incentru should do: check assets out and in, create assets, or create, edit and delete users. To find licences and consumables running out and to create assets, also let it view licences, consumables, models and status labels.
+3. Sign in as that user and open the page with the link by the token field. Click Create New Token, type incentru as the name, click Create and copy the token: Snipe-IT shows it only once.
 
 **Connection fields**
 

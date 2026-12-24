@@ -26,7 +26,7 @@ Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grade
 
 Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grades, messages and announcements.
 
-Key `moodle`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `moodle`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 

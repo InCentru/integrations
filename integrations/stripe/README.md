@@ -55,15 +55,15 @@ incentru connector test --live --env-file <file> integrations/stripe
 
 Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.
 
-Key `stripe`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `stripe`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to the Stripe Dashboard as an administrator. To try incentru without real money first, switch to a sandbox at the top left.
 2. Open Developers → API keys and click Create restricted key (on some accounts: Create secret key, then choose to set the permissions yourself).
 3. Give the key a name such as incentru.
-4. Set these to Write: PaymentIntents, Charges and Refunds, Disputes, Customers and Subscriptions.
-5. Set these to Read: Balance and Payouts. Leave everything else at None.
+4. Set these to Write: PaymentIntents, Charges and Refunds, Disputes and Subscriptions.
+5. Set these to Read: Balance, Customers and Payouts. Leave everything else at None.
 6. Click Create key, then click the key to copy it. It starts with rk_live_ (rk_test_ in a sandbox). Paste it here.
 7. Refunds, accepting a dispute and ending a subscription at once always wait for your approval in the incentru Client.
 8. To stop incentru, open Developers → API keys in Stripe and delete or roll the key.

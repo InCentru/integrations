@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- The setup says that a key belongs to the team chosen when it is made, and is shorter.
+
 ## 1.4.0
 
 - Every form has short labels and plain help, in English and Romanian.
