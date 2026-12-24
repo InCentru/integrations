@@ -12,7 +12,7 @@ What it can't do: Nextcloud's API has no way to install app updates, so incentru
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -65,7 +65,7 @@ Key `nextcloud`, declarative module, version 1.11.0, published by incentru. Capa
 - personal: `display_name`, `email`, `last_login`, `shared_with_name`
 - identifier: `group_id`, `groups`, `link`, `members`, `owner`, `share_id`, `shared_with`, `user_id`
 - text: `name`, `path`
-- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
+- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `changed`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

@@ -4,7 +4,7 @@
   "language": 11,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -429,14 +429,20 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "disabled": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was off"}
+      }},
+      "classes": {"user_id": "identifier", "disabled": "organisational", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)", "ok_status": [401, 403]},
         {
+          "name": "change",
+          "when": "r.now.status >= 400.0 || get(r.now.body, 'isDisabled') != true",
           "method": "POST",
           "path": "'/admin/users/' + seg(input.user_id) + '/disable'",
-          "name": "change",
           "ok_status": [401, 403],
           "after": [
             {
@@ -447,7 +453,7 @@
           ]
         }
       ],
-      "output": "{'user_id': input.user_id, 'disabled': true}",
+      "output": "{'user_id': input.user_id, 'disabled': true, 'changed': 'change' in r}",
       "preview": {
         "read": "list_users",
         "input": "{'per_page': 1000}",
@@ -473,14 +479,20 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "disabled": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was on"}
+      }},
+      "classes": {"user_id": "identifier", "disabled": "organisational", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)", "ok_status": [401, 403]},
         {
+          "name": "change",
+          "when": "r.now.status >= 400.0 || get(r.now.body, 'isDisabled') != false",
           "method": "POST",
           "path": "'/admin/users/' + seg(input.user_id) + '/enable'",
-          "name": "change",
           "ok_status": [401, 403],
           "after": [
             {
@@ -491,7 +503,7 @@
           ]
         }
       ],
-      "output": "{'user_id': input.user_id, 'disabled': false}",
+      "output": "{'user_id': input.user_id, 'disabled': false, 'changed': 'change' in r}",
       "preview": {
         "read": "list_users",
         "input": "{'per_page': 1000}",
@@ -566,7 +578,7 @@
     },
     "add_to_team": {
       "title": "Add a person to a team",
-      "description": "Adds a person to a team. Nothing changes if they are already in it.",
+      "description": "Adds a person to a team, as a member or a team administrator. Nothing changes if they are already in it.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -590,6 +602,14 @@
             "title": "Team name",
             "description": "the team name, such as Platform; or give team_id",
             "x-help": "The exact name of the team, such as Platform, if you did not pick it."
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "member or admin; member when empty",
+            "x-help": "A team administrator can change the team and who is in it.",
+            "enum": ["member", "admin"],
+            "x-options": {"member": "Member", "admin": "Team administrator"}
           }
         },
         "required": ["user_id"]
@@ -600,13 +620,26 @@
           "team_id": {"type": "string"},
           "team": {"type": "string"},
           "user_id": {"type": "string"},
-          "added": {"type": "boolean"}
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were in the team"}
         }
       },
-      "classes": {"team_id": "identifier", "team": "personal", "user_id": "identifier", "added": "organisational"},
+      "classes": {
+        "team_id": "identifier",
+        "team": "personal",
+        "user_id": "identifier",
+        "added": "organisational",
+        "changed": "organisational"
+      },
       "require": ["user_id"],
-      "defaults": {"team_id": null, "team": null},
-      "checks": [{"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"}],
+      "defaults": {"team_id": null, "team": null, "role": null},
+      "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
+        {
+          "if": "present(input.role) && !(input.role in ['member', 'admin'])",
+          "error": "\"'role' must be member or admin\""
+        }
+      ],
       "requests": [
         {
           "name": "team",
@@ -623,13 +656,36 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "present(input.role) && (r.now.status == 200.0 ? objects(r.now.body) : []).filter(m, int(get(m, 'userId', 0)) == int(input.user_id)).exists(m, (get(m, 'permission', 0) == 4 ? 'admin' : 'member') != input.role)",
+              "code": "conflict",
+              "error": "'This person already is in the team, as ' + (input.role == 'admin' ? 'a member' : 'a team administrator') + '. To change the role, take them out of the team first.'"
+            }
+          ]
+        },
+        {
+          "name": "add",
+          "when": "size((r.now.status == 200.0 ? objects(r.now.body) : []).filter(m, int(get(m, 'userId', 0)) == int(input.user_id))) == 0",
           "method": "POST",
           "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
           "json": "{'userId': int(input.user_id)}",
           "ok_if": "resp.status == 400.0 && text(get(resp.body, 'message')).contains('already')"
+        },
+        {
+          "name": "role",
+          "when": "'add' in r && r.add.status < 400.0 && input.role == 'admin'",
+          "method": "PUT",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
+          "json": "{'permission': 4}"
         }
       ],
-      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'added': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'added': true, 'changed': 'add' in r && r.add.status < 400.0}",
+      "undo": {"action": "remove_from_team", "input": {"team_id": "out.team_id", "user_id": "input.user_id"}}
     },
     "remove_from_team": {
       "title": "Remove a person from a team",
@@ -667,10 +723,19 @@
           "team_id": {"type": "string"},
           "team": {"type": "string"},
           "user_id": {"type": "string"},
-          "removed": {"type": "boolean"}
+          "removed": {"type": "boolean"},
+          "previous_role": {"type": "string", "description": "member or admin, as they were in the team"},
+          "changed": {"type": "boolean", "description": "false when they were not in the team"}
         }
       },
-      "classes": {"team_id": "identifier", "team": "personal", "user_id": "identifier", "removed": "organisational"},
+      "classes": {
+        "team_id": "identifier",
+        "team": "personal",
+        "user_id": "identifier",
+        "removed": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "require": ["user_id"],
       "defaults": {"team_id": null, "team": null},
       "checks": [{"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"}],
@@ -690,12 +755,23 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
+          "ok_status": [403]
+        },
+        {
+          "name": "remove",
           "method": "DELETE",
           "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
-          "ok_status": [404]
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii().contains('member not found')"
         }
       ],
-      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'removed': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'removed': true, 'previous_role': r.remove.status == 404.0 ? '' : ((r.now.status == 200.0 ? objects(r.now.body) : []).filter(m, int(get(m, 'userId', 0)) == int(input.user_id)).exists(m, get(m, 'permission', 0) == 4) ? 'admin' : 'member'), 'changed': r.remove.status != 404.0}",
+      "undo": {
+        "action": "add_to_team",
+        "input": {"team_id": "out.team_id", "user_id": "input.user_id", "role": "out.previous_role"}
+      }
     },
     "firing_alerts": {
       "title": "List firing alerts",
@@ -1699,7 +1775,6 @@
       "Disables a user so they cannot sign in.": "Dezactivează un utilizator, care nu se mai poate autentifica.",
       "Enables a disabled user.": "Activează un utilizator dezactivat.",
       "Lists the teams in the organisation, a page at a time.": "Listează echipele din organizație, câte o pagină.",
-      "Adds a person to a team. Nothing changes if they are already in it.": "Adaugă o persoană într-o echipă. Nu se schimbă nimic dacă e deja în ea.",
       "Removes a person from a team. Nothing changes if they are not in it.": "Scoate o persoană dintr-o echipă. Nu se schimbă nimic dacă nu e în ea.",
       "Lists dashboards with their folder and tags, 100 a page, optionally those whose title contains a text or that have a tag.": "Listează panourile cu dosarul și etichetele, câte 100, opțional după titlu sau etichetă.",
       "Lists the members of a team, with their login and email.": "Listează membrii unei echipe, cu numele de autentificare și e-mailul.",
@@ -1717,7 +1792,11 @@
       "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
       "Make the account": "Fă contul",
       "Add them to the same groups": "Adaugă-l în aceleași grupuri",
-      "Give them administrator rights": "Dă-i drepturi de administrator"
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Adds a person to a team, as a member or a team administrator. Nothing changes if they are already in it.": "Adaugă o persoană într-o echipă, ca membru sau administrator al echipei. Nu se schimbă nimic dacă e deja în ea.",
+      "A team administrator can change the team and who is in it.": "Un administrator al echipei poate schimba echipa și membrii ei.",
+      "Team administrator": "Administrator al echipei",
+      "Member": "Membru"
     }
   },
   "watches": [

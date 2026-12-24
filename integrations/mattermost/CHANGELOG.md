@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0
+
+- Deactivating an account that already is off changes nothing, and says so. Undoing "Someone is leaving" no longer turns on an account that was off before.
+- Deactivating and activating an account undo each other.
+
 ## 1.11.0
 
 - Joins "Someone is joining": makes the account with a first password and adds it to the teams and channels of a colleague. Undoing turns the account off; its user name and email address stay taken.
