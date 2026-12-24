@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Every form has plain help under each input, in English and Romanian.
+- Choices have names instead of codes.
+
 ## 1.0.0
 
 - The first release: find and read pages, add pages and rows, change the values of a row, write

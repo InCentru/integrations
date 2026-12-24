@@ -4,7 +4,7 @@
   "language": 9,
   "key": "odoo",
   "name": "Odoo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "crm",
   "description": "Work with contacts, quotations and orders, invoices and payments, opportunities, employees and users in Odoo.",
@@ -409,26 +409,48 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "title": "Search", "description": "part of a name, an email address or a phone number"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of a name, an email address or a phone number",
+            "x-help": "Part of a name, email address or phone number."
+          },
           "kind": {
             "type": "string",
-            "title": "What",
+            "title": "Which contacts",
             "description": "all, companies, people, customers or archived; all when empty",
-            "enum": ["all", "companies", "people", "customers", "archived"]
+            "x-help": "Which contacts to list; all of them if left empty.",
+            "enum": ["all", "companies", "people", "customers", "archived"],
+            "x-options": {
+              "all": "All contacts",
+              "companies": "Companies",
+              "people": "Individuals",
+              "customers": "Customers",
+              "archived": "Archived contacts"
+            }
           },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 50 when empty",
+            "x-help": "The most to list at once; 50 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -487,7 +509,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"contact": {"type": "string", "title": "Contact", "description": "the contact's name, email address or id"}},
+        "properties": {
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "the contact's name, email address or id",
+            "x-help": "The person or company to read.",
+            "x-kind": "other",
+            "x-list": "Contacts"
+          }
+        },
         "required": ["contact"]
       },
       "output_schema": {
@@ -555,42 +586,69 @@
         "properties": {
           "state": {
             "type": "string",
-            "title": "State",
+            "title": "Status",
             "description": "quotations (not confirmed yet), orders, canceled or all; all when empty",
-            "enum": ["quotations", "orders", "canceled", "all"]
+            "x-help": "Which to list; all of them if left empty.",
+            "enum": ["quotations", "orders", "canceled", "all"],
+            "x-options": {
+              "quotations": "Quotations not yet confirmed",
+              "orders": "Sales orders",
+              "canceled": "Canceled",
+              "all": "All"
+            }
           },
           "order_id": {
             "type": "string",
-            "title": "Number",
+            "title": "Order",
             "description": "one order: its number, such as S00012, or its id",
+            "x-help": "Only this one quotation or order.",
             "x-kind": "order"
           },
-          "contact": {"type": "string", "title": "Customer", "description": "the contact's name, email address or id"},
+          "contact": {
+            "type": "string",
+            "title": "Customer",
+            "description": "the contact's name, email address or id",
+            "x-help": "Only those of this customer.",
+            "x-kind": "other",
+            "x-list": "Contacts"
+          },
           "person": {
             "type": "string",
             "title": "Salesperson",
             "description": "only orders of this salesperson: their login or email address",
+            "x-help": "Only those of this salesperson.",
             "x-kind": "person",
             "x-field": "login"
           },
           "expires_by": {
             "type": "string",
             "title": "Expires by",
-            "description": "only what is valid until this day or an earlier one, such as 2026-12-31"
+            "description": "only what is valid until this day or an earlier one",
+            "x-help": "Only what stops being valid on this day or earlier.",
+            "format": "date"
           },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 50 when empty",
+            "x-help": "The most to list at once; 50 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -696,40 +754,83 @@
     },
     "list_invoices": {
       "title": "List invoices and bills",
-      "description": "Lists invoices to customers or bills from suppliers, the newest first: those still owed, overdue, draft or paid, of one contact, or dated in a period. A credit note is named as one, and what is still to be given back on it counts as minus.",
+      "description": "Lists customer invoices or supplier bills, newest first, by state, contact or dates. Credit notes are marked, and what is still to give back counts as minus.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "side": {
             "type": "string",
-            "title": "Side",
+            "title": "Which invoices",
             "description": "customers (invoices you sent), suppliers (bills you got) or all; customers when empty",
-            "enum": ["customers", "suppliers", "all"]
+            "x-help": "Invoices you sent, bills you got, or both; those you sent if left empty.",
+            "enum": ["customers", "suppliers", "all"],
+            "x-options": {"customers": "Invoices you sent", "suppliers": "Bills you got", "all": "Both"}
           },
           "state": {
             "type": "string",
-            "title": "State",
+            "title": "Status",
             "description": "open (still owed), overdue, draft, paid or all; open when empty",
-            "enum": ["open", "overdue", "draft", "paid", "all"]
+            "x-help": "Which to list; those still owed if left empty.",
+            "enum": ["open", "overdue", "draft", "paid", "all"],
+            "x-options": {
+              "open": "Still owed",
+              "overdue": "Overdue",
+              "draft": "Drafts",
+              "paid": "Paid",
+              "all": "All"
+            }
           },
-          "invoice": {"type": "string", "title": "Invoice", "description": "one invoice: its number, such as INV/2026/00012, or its id"},
-          "contact": {"type": "string", "title": "Contact", "description": "the contact's name, email address or id"},
-          "from": {"type": "string", "title": "From", "description": "only invoices dated on or after this day, such as 2026-12-01"},
-          "to": {"type": "string", "title": "To", "description": "only invoices dated on or before this day, such as 2026-12-31"},
+          "invoice": {
+            "type": "string",
+            "title": "Invoice",
+            "description": "one invoice: its number, such as INV/2026/00012, or its id",
+            "x-help": "Only one invoice: its number, such as INV/2026/00012, or its id."
+          },
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "the contact's name, email address or id",
+            "x-help": "Only those of this customer or supplier.",
+            "x-kind": "other",
+            "x-list": "Contacts"
+          },
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "only invoices dated on or after this day",
+            "x-help": "Only invoices dated on this day or later.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "only invoices dated on or before this day",
+            "x-help": "Only invoices dated on this day or earlier.",
+            "format": "date"
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 50 when empty",
+            "x-help": "The most to list at once; 50 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -825,13 +926,25 @@
     },
     "invoice_totals": {
       "title": "Add up invoices",
-      "description": "Adds up the posted invoices dated in a period, in the company's own currency: what was invoiced to customers and what of it is still owed, and the same for supplier bills. Credit notes count as minus.",
+      "description": "Adds up posted invoices and supplier bills dated in a period, in company currency: invoiced and still owed. Credit notes count as minus.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "from": {"type": "string", "title": "From", "description": "the first day, such as 2026-12-01"},
-          "to": {"type": "string", "title": "To", "description": "the last day, included, such as 2026-12-31"}
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, included.",
+            "format": "date"
+          }
         },
         "required": ["from", "to"]
       },
@@ -876,13 +989,25 @@
     },
     "sales_totals": {
       "title": "Add up sales",
-      "description": "Counts the quotations made and the orders confirmed in a period, and the opportunities won and lost in it. The value of the orders adds up those in the company's own currency only, and says how many orders in other currencies are left out of it.",
+      "description": "Counts quotations, confirmed orders and won and lost opportunities in a period. Order value covers company currency only; it says how many are left out.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "from": {"type": "string", "title": "From", "description": "the first day, such as 2026-12-01"},
-          "to": {"type": "string", "title": "To", "description": "the last day, included, such as 2026-12-31"}
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, included.",
+            "format": "date"
+          }
         },
         "required": ["from", "to"]
       },
@@ -943,57 +1068,92 @@
     },
     "list_opportunities": {
       "title": "List opportunities",
-      "description": "Lists the opportunities in the CRM, the one that closes first at the top: open, won or lost, by salesperson, stage or contact, those that close in a period, and those nobody changed for some days.",
+      "description": "Lists CRM opportunities, soonest closing first: open, won or lost, by salesperson, stage, contact, closing period or days without change.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "state": {
             "type": "string",
-            "title": "State",
+            "title": "Status",
             "description": "open, won, lost or all; open when empty",
-            "enum": ["open", "won", "lost", "all"]
+            "x-help": "Which to list; the open ones if left empty.",
+            "enum": ["open", "won", "lost", "all"],
+            "x-options": {"open": "Open", "won": "Won", "lost": "Lost", "all": "All"}
           },
-          "opportunity": {"type": "string", "title": "Opportunity", "description": "the opportunity's id or its exact name", "x-kind": "task"},
-          "stage": {"type": "string", "title": "Stage", "description": "the stage's name, from List stages"},
+          "opportunity": {
+            "type": "string",
+            "title": "Opportunity",
+            "description": "the opportunity's id or its exact name",
+            "x-help": "Only this one opportunity.",
+            "x-kind": "task"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage",
+            "description": "the stage's name, from List stages",
+            "x-help": "Only those in this stage, typed as its name."
+          },
           "person": {
             "type": "string",
             "title": "Salesperson",
             "description": "only opportunities of this salesperson: their login or email address",
+            "x-help": "Only those of this salesperson.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "contact": {"type": "string", "title": "Contact", "description": "the contact's name, email address or id"},
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "the contact's name, email address or id",
+            "x-help": "Only those of this person or company.",
+            "x-kind": "other",
+            "x-list": "Contacts"
+          },
           "closing_from": {
             "type": "string",
             "title": "Closes from",
-            "description": "only what is expected to close on or after this day, such as 2026-12-01"
+            "description": "only what is expected to close on or after this day",
+            "x-help": "Only those expected to close on this day or later.",
+            "format": "date"
           },
           "closing_by": {
             "type": "string",
             "title": "Closes by",
-            "description": "only what is expected to close on or before this day, such as 2026-12-31"
+            "description": "only what is expected to close on or before this day",
+            "x-help": "Only those expected to close on this day or earlier.",
+            "format": "date"
           },
           "untouched_days": {
             "type": "integer",
             "title": "Untouched for days",
             "description": "only what nobody changed for this many days",
+            "x-help": "Only those nobody changed for at least this many days.",
             "minimum": 1,
             "maximum": 3650
           },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 50 when empty",
+            "x-help": "The most to list at once; 50 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -1135,33 +1295,55 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "title": "Search", "description": "part of a name or a work email address"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of a name or a work email address",
+            "x-help": "Part of a name or work email address."
+          },
           "employee": {
             "type": "string",
             "title": "Employee",
             "description": "the employee's work email address, exact name or id",
-            "x-kind": "person",
-            "x-field": "email"
+            "x-help": "Only this employee.",
+            "x-kind": "other",
+            "x-list": "Employees"
           },
           "contract_ends_by": {
             "type": "string",
             "title": "Contract ends by",
-            "description": "only employees whose contract ends from today until this day, such as 2027-01-31; needs rights in Employees"
+            "description": "only employees whose contract ends from today until this day; needs rights in Employees",
+            "x-help": "Only contracts ending between today and this day; needs rights in Employees.",
+            "format": "date"
           },
-          "archived": {"type": "boolean", "title": "Archived", "description": "list the archived employees instead"},
+          "archived": {
+            "type": "boolean",
+            "title": "Archived employees",
+            "description": "list the archived employees instead",
+            "x-help": "List the archived employees instead."
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 100 when empty",
+            "x-help": "The most to list at once; 100 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -1238,33 +1420,55 @@
     },
     "list_users": {
       "title": "List users",
-      "description": "Lists the people who can sign in to Odoo, with their groups, last sign-in and whether they are administrators. Customers with portal access are left out.",
+      "description": "Lists who can sign in to Odoo, with groups, last sign-in and administrator status. Portal customers are left out.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "kind": {"type": "string", "title": "Who", "description": "all, on or off; all when empty", "enum": ["all", "on", "off"]},
+          "kind": {
+            "type": "string",
+            "title": "Who",
+            "description": "all, on or off; all when empty",
+            "x-help": "Which accounts to list; all of them if left empty.",
+            "enum": ["all", "on", "off"],
+            "x-options": {"all": "All accounts", "on": "Turned on", "off": "Turned off"}
+          },
           "person": {
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or id",
+            "x-help": "Only this person.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "query": {"type": "string", "title": "Search", "description": "part of a name or a login"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of a name or a login",
+            "x-help": "Part of a name or login."
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 100 when empty",
+            "x-help": "The most to list at once; 100 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -1321,9 +1525,19 @@
     },
     "list_groups": {
       "title": "List groups",
-      "description": "Lists the groups that give people their rights, with who is in each. When the groups have more than about 30,000 memberships in all, give a part of the name.",
+      "description": "Lists the groups that give rights, with their members. If there are over about 30,000 memberships in all, give part of a name.",
       "read_only": true,
-      "input_schema": {"type": "object", "properties": {"query": {"type": "string", "title": "Search", "description": "part of the name"}}},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the name",
+            "x-help": "Part of the group name."
+          }
+        }
+      },
       "output_schema": {
         "type": "object",
         "properties": {
@@ -1388,20 +1602,34 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "title": "Search", "description": "part of the name, or the internal reference"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the name, or the internal reference",
+            "x-help": "Part of the name, or the internal reference."
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 100 when empty",
+            "x-help": "The most to list at once; 100 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -1457,15 +1685,55 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "name": {"type": "string", "title": "Name", "description": "the person's or company's name"},
-          "is_company": {"type": "boolean", "title": "Is a company", "description": "true for a company, false for a person"},
-          "company": {"type": "string", "title": "Company", "description": "the company this person works for: its name in the contacts"},
-          "email": {"type": "string", "title": "Email", "description": "the email address"},
-          "phone": {"type": "string", "title": "Phone", "description": "the phone number"},
-          "job": {"type": "string", "title": "Job", "description": "the job title, such as Buyer"},
-          "street": {"type": "string", "title": "Street", "description": "the street and number"},
-          "zip": {"type": "string", "title": "Postcode", "description": "the postcode"},
-          "city": {"type": "string", "title": "City", "description": "the city"}
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "the person's or company's name",
+            "x-help": "The person's or company's name."
+          },
+          "is_company": {
+            "type": "boolean",
+            "title": "Is a company",
+            "description": "true for a company, false for a person",
+            "x-help": "Turn on for a company; leave off for a person."
+          },
+          "company": {
+            "type": "string",
+            "title": "Company",
+            "description": "the company this person works for: its name in the contacts",
+            "x-help": "The company the person works for, typed as its name in the contacts."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address",
+            "x-help": "The email address."
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone",
+            "description": "the phone number",
+            "x-help": "The phone number."
+          },
+          "job": {
+            "type": "string",
+            "title": "Job",
+            "description": "the job title, such as Buyer",
+            "x-help": "The job title, such as Buyer."
+          },
+          "street": {
+            "type": "string",
+            "title": "Street",
+            "description": "the street and number",
+            "x-help": "The street and number."
+          },
+          "zip": {
+            "type": "string",
+            "title": "Postcode",
+            "description": "the postcode",
+            "x-help": "The postcode."
+          },
+          "city": {"type": "string", "title": "City", "description": "the city", "x-help": "The city."}
         },
         "required": ["name"]
       },
@@ -1534,14 +1802,51 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "contact": {"type": "string", "title": "Contact", "description": "the contact's name, email address or id"},
-          "name": {"type": "string", "title": "New name", "description": "the new name"},
-          "email": {"type": "string", "title": "Email", "description": "the email address"},
-          "phone": {"type": "string", "title": "Phone", "description": "the phone number"},
-          "job": {"type": "string", "title": "Job", "description": "the job title, such as Buyer"},
-          "street": {"type": "string", "title": "Street", "description": "the street and number"},
-          "zip": {"type": "string", "title": "Postcode", "description": "the postcode"},
-          "city": {"type": "string", "title": "City", "description": "the city"}
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "the contact's name, email address or id",
+            "x-help": "The contact to change.",
+            "x-kind": "other",
+            "x-list": "Contacts"
+          },
+          "name": {
+            "type": "string",
+            "title": "New name",
+            "description": "the new name",
+            "x-help": "The new name. Left empty, it stays as it is."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address",
+            "x-help": "The email address."
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone",
+            "description": "the phone number",
+            "x-help": "The phone number."
+          },
+          "job": {
+            "type": "string",
+            "title": "Job",
+            "description": "the job title, such as Buyer",
+            "x-help": "The job title, such as Buyer."
+          },
+          "street": {
+            "type": "string",
+            "title": "Street",
+            "description": "the street and number",
+            "x-help": "The street and number."
+          },
+          "zip": {
+            "type": "string",
+            "title": "Postcode",
+            "description": "the postcode",
+            "x-help": "The postcode."
+          },
+          "city": {"type": "string", "title": "City", "description": "the city", "x-help": "The city."}
         },
         "required": ["contact"]
       },
@@ -1599,7 +1904,16 @@
       "description": "Hides a contact from the lists. Its orders and invoices stay.",
       "input_schema": {
         "type": "object",
-        "properties": {"contact": {"type": "string", "title": "Contact", "description": "the contact's name, email address or id"}},
+        "properties": {
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "the contact's name, email address or id",
+            "x-help": "The contact to archive.",
+            "x-kind": "other",
+            "x-list": "Contacts"
+          }
+        },
         "required": ["contact"]
       },
       "output_schema": {
@@ -1649,7 +1963,14 @@
       "description": "Brings an archived contact back to the lists.",
       "input_schema": {
         "type": "object",
-        "properties": {"contact": {"type": "string", "title": "Contact", "description": "the contact's name, email address or id"}},
+        "properties": {
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "the contact's name, email address or id",
+            "x-help": "The archived contact's name, email address or id."
+          }
+        },
         "required": ["contact"]
       },
       "output_schema": {
@@ -1700,7 +2021,13 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "order_id": {"type": "string", "title": "Order", "description": "the order's number, such as S00012, or its id", "x-kind": "order"}
+          "order_id": {
+            "type": "string",
+            "title": "Order",
+            "description": "the order's number, such as S00012, or its id",
+            "x-help": "The quotation to confirm.",
+            "x-kind": "order"
+          }
         },
         "required": ["order_id"]
       },
@@ -1763,7 +2090,13 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "order_id": {"type": "string", "title": "Order", "description": "the order's number, such as S00012, or its id", "x-kind": "order"}
+          "order_id": {
+            "type": "string",
+            "title": "Order",
+            "description": "the order's number, such as S00012, or its id",
+            "x-help": "The quotation or order to cancel.",
+            "x-kind": "order"
+          }
         },
         "required": ["order_id"]
       },
@@ -1825,8 +2158,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "order_id": {"type": "string", "title": "Order", "description": "the order's number, such as S00012, or its id", "x-kind": "order"},
-          "confirm_again": {"type": "boolean", "title": "Confirm it again", "description": "confirm the canceled order straight away"}
+          "order_id": {
+            "type": "string",
+            "title": "Order",
+            "description": "the order's number, such as S00012, or its id",
+            "x-help": "The order to reopen.",
+            "x-kind": "order"
+          },
+          "confirm_again": {
+            "type": "boolean",
+            "title": "Confirm it again",
+            "description": "confirm the canceled order straight away",
+            "x-help": "Confirm the canceled order straight away."
+          }
         },
         "required": ["order_id"]
       },
@@ -1900,7 +2244,12 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "invoice": {"type": "string", "title": "Invoice", "description": "the invoice's number, such as INV/2026/00012, or its id"}
+          "invoice": {
+            "type": "string",
+            "title": "Invoice",
+            "description": "the invoice's number, such as INV/2026/00012, or its id",
+            "x-help": "The draft invoice or bill: its number or id."
+          }
         },
         "required": ["invoice"]
       },
@@ -1965,7 +2314,12 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "invoice": {"type": "string", "title": "Invoice", "description": "the invoice's number, such as INV/2026/00012, or its id"}
+          "invoice": {
+            "type": "string",
+            "title": "Invoice",
+            "description": "the invoice's number, such as INV/2026/00012, or its id",
+            "x-help": "Its number, such as INV/2026/00012, or its id."
+          }
         },
         "required": ["invoice"]
       },
@@ -2025,14 +2379,26 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "invoice": {"type": "string", "title": "Invoice", "description": "the invoice's number, such as INV/2026/00012, or its id"},
+          "invoice": {
+            "type": "string",
+            "title": "Invoice",
+            "description": "the invoice's number, such as INV/2026/00012, or its id",
+            "x-help": "Its number, such as INV/2026/00012, or its id."
+          },
           "amount": {
             "type": "number",
             "title": "Amount",
             "description": "what was paid, in the currency of the invoice; all that is owed when empty",
+            "x-help": "What was paid, in the invoice's currency; all that is owed if left empty.",
             "minimum": 0.01
           },
-          "date": {"type": "string", "title": "Date", "description": "the day it was paid, such as 2026-12-23; today when empty"}
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "description": "the day it was paid; today when empty",
+            "x-help": "The day it was paid; today if left empty.",
+            "format": "date"
+          }
         },
         "required": ["invoice"]
       },
@@ -2128,7 +2494,14 @@
       "always_approve": true,
       "input_schema": {
         "type": "object",
-        "properties": {"payment_id": {"type": "string", "title": "Payment", "description": "the payment's id, as Record a payment gave it"}},
+        "properties": {
+          "payment_id": {
+            "type": "string",
+            "title": "Payment",
+            "description": "the payment's id, as Record a payment gave it",
+            "x-help": "The number of the payment, given when it was recorded."
+          }
+        },
         "required": ["payment_id"]
       },
       "output_schema": {"type": "object", "properties": {"payment_id": {"type": "string"}, "changed": {"type": "boolean"}}},
@@ -2171,9 +2544,27 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "invoice": {"type": "string", "title": "Invoice", "description": "the invoice's number, such as INV/2026/00012, or its id"},
-          "text": {"type": "string", "title": "Message", "description": "what to write"},
-          "subject": {"type": "string", "title": "Subject", "description": "the subject; one with the number of the invoice when empty"}
+          "invoice": {
+            "type": "string",
+            "title": "Invoice",
+            "description": "the invoice's number, such as INV/2026/00012, or its id",
+            "x-help": "The unpaid invoice.",
+            "x-kind": "other",
+            "x-list": "Invoices"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message",
+            "description": "what to write",
+            "x-help": "What to write to the customer.",
+            "x-long": true
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "the subject; one with the number of the invoice when empty",
+            "x-help": "The subject of the email; one with the invoice number if left empty."
+          }
         },
         "required": ["invoice", "text"]
       },
@@ -2252,8 +2643,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "opportunity": {"type": "string", "title": "Opportunity", "description": "the opportunity's id or its exact name", "x-kind": "task"},
-          "stage": {"type": "string", "title": "Stage", "description": "the stage's name or its id, from List stages"}
+          "opportunity": {
+            "type": "string",
+            "title": "Opportunity",
+            "description": "the opportunity's id or its exact name",
+            "x-help": "The opportunity to move.",
+            "x-kind": "task"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage",
+            "description": "the stage's name or its id, from List stages",
+            "x-help": "The stage to move it to, typed as its name."
+          }
         },
         "required": ["opportunity", "stage"]
       },
@@ -2338,11 +2740,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "opportunity": {"type": "string", "title": "Opportunity", "description": "the opportunity's id or its exact name", "x-kind": "task"},
+          "opportunity": {
+            "type": "string",
+            "title": "Opportunity",
+            "description": "the opportunity's id or its exact name",
+            "x-help": "The opportunity to hand to someone.",
+            "x-kind": "task"
+          },
           "person": {
             "type": "string",
             "title": "Salesperson",
             "description": "who takes it: their login or email address",
+            "x-help": "The new salesperson.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2428,7 +2837,13 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "opportunity": {"type": "string", "title": "Opportunity", "description": "the opportunity's id or its exact name", "x-kind": "task"}
+          "opportunity": {
+            "type": "string",
+            "title": "Opportunity",
+            "description": "the opportunity's id or its exact name",
+            "x-help": "The opportunity that was won.",
+            "x-kind": "task"
+          }
         },
         "required": ["opportunity"]
       },
@@ -2490,8 +2905,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "opportunity": {"type": "string", "title": "Opportunity", "description": "the opportunity's id or its exact name", "x-kind": "task"},
-          "reason": {"type": "string", "title": "Reason", "description": "one of the lost reasons in Odoo, such as Too expensive"}
+          "opportunity": {
+            "type": "string",
+            "title": "Opportunity",
+            "description": "the opportunity's id or its exact name",
+            "x-help": "The opportunity that was lost.",
+            "x-kind": "task"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "one of the lost reasons in Odoo, such as Too expensive",
+            "x-help": "One of the lost reasons set up in Odoo, such as Too expensive."
+          }
         },
         "required": ["opportunity"]
       },
@@ -2559,7 +2985,13 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "opportunity": {"type": "string", "title": "Opportunity", "description": "the opportunity's id or its exact name", "x-kind": "task"}
+          "opportunity": {
+            "type": "string",
+            "title": "Opportunity",
+            "description": "the opportunity's id or its exact name",
+            "x-help": "The lost opportunity to bring back.",
+            "x-kind": "task"
+          }
         },
         "required": ["opportunity"]
       },
@@ -2613,15 +3045,17 @@
         "properties": {
           "from_person": {
             "type": "string",
-            "title": "From",
+            "title": "Current salesperson",
             "description": "whose they are: login or email address",
+            "x-help": "The salesperson whose opportunities and quotations move.",
             "x-kind": "person",
             "x-field": "login"
           },
           "to_person": {
             "type": "string",
-            "title": "To",
+            "title": "Who takes them over",
             "description": "who takes them over: login or email address",
+            "x-help": "The salesperson who takes them over.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -2629,15 +3063,19 @@
             "type": "array",
             "title": "Opportunities",
             "description": "the ids to move; every open one when both lists are empty",
+            "x-help": "The ones to move. Leave both lists empty to move every open one.",
             "items": {"type": "string"},
-            "maxItems": 1000
+            "maxItems": 1000,
+            "x-kind": "task"
           },
           "order_ids": {
             "type": "array",
             "title": "Quotations",
             "description": "the ids to move; every open one when both lists are empty",
+            "x-help": "The ones to move. Leave both lists empty to move every open one.",
             "items": {"type": "string"},
-            "maxItems": 1000
+            "maxItems": 1000,
+            "x-kind": "order"
           }
         },
         "required": ["from_person", "to_person"]
@@ -2768,8 +3206,9 @@
             "type": "string",
             "title": "Employee",
             "description": "the employee's work email address, exact name or id",
-            "x-kind": "person",
-            "x-field": "email"
+            "x-help": "The person who left.",
+            "x-kind": "other",
+            "x-list": "Employees"
           }
         },
         "required": ["employee"]
@@ -2827,6 +3266,7 @@
             "type": "string",
             "title": "Employee",
             "description": "the employee's work email address, exact name or id",
+            "x-help": "The archived employee's work email, exact name or id.",
             "x-kind": "person",
             "x-field": "email"
           }
@@ -2885,6 +3325,7 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or id",
+            "x-help": "The person who can no longer sign in.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2964,6 +3405,7 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or id",
+            "x-help": "The person who may sign in again.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -3014,19 +3456,35 @@
     },
     "create_user": {
       "title": "Create a user",
-      "description": "Adds a person who can sign in to Odoo. Odoo emails them an invitation to choose a password, unless you say not to. On Odoo Online and Enterprise every user is paid for.",
+      "description": "Adds a person who can sign in, and emails them an invitation unless told not to. On Odoo Online and Enterprise every user is paid for.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "email": {"type": "string", "title": "Email", "description": "the email address, which is also the login"},
-          "name": {"type": "string", "title": "Name", "description": "the person's name"},
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, which is also the login",
+            "x-help": "The person's email address; it is also what they sign in with."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "the person's name",
+            "x-help": "The person's name."
+          },
           "group": {
             "type": "string",
             "title": "Group",
             "description": "the group's full name, such as Sales / Administrator, from List groups",
+            "x-help": "A group to give them, such as Sales / Administrator.",
             "x-kind": "group"
           },
-          "invite": {"type": "boolean", "title": "Send the invitation", "description": "email them an invitation"}
+          "invite": {
+            "type": "boolean",
+            "title": "Send the invitation",
+            "description": "email them an invitation",
+            "x-help": "Email the person an invitation to choose a password."
+          }
         },
         "required": ["email", "name"]
       },
@@ -3101,6 +3559,7 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or id",
+            "x-help": "The person to add.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -3108,6 +3567,7 @@
             "type": "string",
             "title": "Group",
             "description": "the group's full name, such as Sales / Administrator, from List groups",
+            "x-help": "The group whose rights they get.",
             "x-kind": "group"
           }
         },
@@ -3192,6 +3652,7 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or id",
+            "x-help": "The person to take out.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -3199,6 +3660,7 @@
             "type": "string",
             "title": "Group",
             "description": "the group's full name, such as Sales / Administrator, from List groups",
+            "x-help": "The group whose rights they lose.",
             "x-kind": "group"
           }
         },
@@ -3777,7 +4239,7 @@
       "Name": "Nume",
       "Email": "E-mail",
       "Phone": "Telefon",
-      "Company": "Companie",
+      "Company": "Firma",
       "Add the contact": "Adaugă contactul",
       "Look up a colleague": "Caută un coleg",
       "Department": "Departament",
@@ -3790,8 +4252,8 @@
       "Sales": "Vânzări",
       "Orders": "Comenzi",
       "Add a user to a group": "Adaugă un utilizator într-un grup",
-      "Group": "Grup",
-      "Person": "Persoană",
+      "Group": "Grupul",
+      "Person": "Persoana",
       "Groups": "Grupuri",
       "Archive a contact": "Arhivează un contact",
       "active": "activ",
@@ -3809,17 +4271,15 @@
       "Find contacts": "Caută contacte",
       "Changed since": "Schimbate din",
       "How many": "Câte",
-      "Page": "Pagină",
+      "Page": "Pagina",
       "Search": "Caută",
       "From": "De la",
       "To": "Până la",
       "Add up invoices": "Adună facturile",
       "List employees": "Listează angajații",
-      "Archived": "Arhivat",
       "List groups": "Listează grupurile",
-      "Untouched for days": "Neatinse de zile",
+      "Untouched for days": "Zile fără schimbări",
       "Expires by": "Expiră până la",
-      "Number": "Număr",
       "List users": "Listează utilizatorii",
       "Who": "Cine",
       "Reason": "Motiv",
@@ -3829,7 +4289,7 @@
       "Remove a user from a group": "Scoate un utilizator dintr-un grup",
       "An email can't be taken back.": "Un email nu poate fi luat înapoi.",
       "Subject": "Subiect",
-      "Message": "Mesaj",
+      "Message": "Mesajul",
       "the customer": "clientul",
       "Account": "Cont",
       "on": "activă",
@@ -3851,7 +4311,7 @@
       "The address you open Odoo at.": "Adresa la care deschizi Odoo.",
       "https://odoo.example.org": "https://odoo.example.org",
       "An API key of an Odoo user. incentru sees and changes only what that user may.": "O cheie API a unui utilizator Odoo. incentru vede și schimbă doar ce are voie acel utilizator.",
-      "Your name (top right) \u2192 My Preferences \u2192 Security \u2192 New API Key.": "Numele tău (dreapta sus) → My Preferences → Security → New API Key.",
+      "Your name (top right) → My Preferences → Security → New API Key.": "Numele tău (dreapta sus) → My Preferences → Security → New API Key.",
       "Open my preferences in Odoo": "Deschide preferințele mele în Odoo",
       "Database": "Baza de date",
       "Only when the server has more than one database: the name of yours.": "Doar când serverul are mai multe baze de date: numele bazei tale.",
@@ -3861,7 +4321,7 @@
       "Copy the key straight away, because Odoo shows it only once, and paste it here with the address of your Odoo.": "Copiază cheia imediat, pentru că Odoo o arată o singură dată, și lipește-o aici împreună cu adresa Odoo-ului tău.",
       "It works with Odoo 19 and later. On Odoo Online, outside programs may connect only on the Custom plan.": "Merge cu Odoo 19 și versiunile mai noi. Pe Odoo Online, programele din afară se pot conecta doar cu planul Custom.",
       "Odoo did not accept the key, or the user may not do this.": "Odoo nu a acceptat cheia sau utilizatorul nu are voie să facă asta.",
-      "Make a new key under My Preferences \u2192 Security, because the old one may have ended, and check the user's rights in the app. On Odoo Online, check that you have the Custom plan.": "Creează o cheie nouă în My Preferences → Security, pentru că cea veche poate a expirat, și verifică drepturile utilizatorului în aplicație. Pe Odoo Online, verifică dacă ai planul Custom.",
+      "Make a new key under My Preferences → Security, because the old one may have ended, and check the user's rights in the app. On Odoo Online, check that you have the Custom plan.": "Creează o cheie nouă în My Preferences → Security, pentru că cea veche poate a expirat, și verifică drepturile utilizatorului în aplicație. Pe Odoo Online, verifică dacă ai planul Custom.",
       "This address doesn't answer as Odoo 19 or later, or this Odoo doesn't have the app.": "La această adresă nu răspunde Odoo 19 sau o versiune mai nouă ori acest Odoo nu are aplicația.",
       "Use the address you open Odoo at, such as https://odoo.example.org, without /odoo or /web. If the server has more than one database, give its name too.": "Folosește adresa la care deschizi Odoo, cum ar fi https://odoo.example.org, fără /odoo sau /web. Dacă serverul are mai multe baze de date, dă și numele bazei tale.",
       "Find overdue invoices": "Găsește facturile restante",
@@ -3947,7 +4407,6 @@
       "Postcode": "Cod poștal",
       "Send the invitation": "Trimite invitația",
       "Invitation by email": "Invitație prin email",
-      "What": "Ce",
       "Read a contact": "Citește un contact",
       "Hand over opportunities and quotations": "Predă oportunitățile și ofertele",
       "To undo it, hand the same ones back: give their ids and the two people the other way round.": "Ca să anulezi, predă-le înapoi pe aceleași: dă id-urile lor și cele două persoane în ordine inversă.",
@@ -3956,7 +4415,6 @@
       "List installed apps": "Listează aplicațiile instalate",
       "Contract ends by": "Contractul se termină până la",
       "List invoices and bills": "Listează facturile emise și primite",
-      "Side": "Partea",
       "List opportunities": "Listează oportunitățile",
       "Closes from": "Se încheie de la",
       "List quotations and orders": "Listează ofertele și comenzile",
@@ -3996,7 +4454,157 @@
       "Orders in other currencies, not in that value": "Comenzi în alte monede, necuprinse în valoare",
       "Opportunities still with them": "Oportunități rămase la persoană",
       "Quotations still with them": "Oferte rămase la persoană",
-      "Type": "Tip"
+      "Type": "Tip",
+      "Part of a name, email address or phone number.": "O parte din nume, adresa de e-mail sau numărul de telefon.",
+      "All contacts": "Toate contactele",
+      "Companies": "Firme",
+      "Individuals": "Persoane fizice",
+      "Customers": "Clienți",
+      "Archived contacts": "Contacte arhivate",
+      "Which contacts to list; all of them if left empty.": "Ce contacte să fie listate; toate dacă lași gol.",
+      "Only what changed since this time, written like 2026-12-01T00:00:00Z.": "Doar ce s-a schimbat de la acest moment, scris ca 2026-12-01T00:00:00Z.",
+      "The most to list at once; 50 if left empty.": "Câte se afișează cel mult odată; 50 dacă lași gol.",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "The person or company to read.": "Persoana sau firma de citit.",
+      "Quotations not yet confirmed": "Oferte neconfirmate",
+      "Sales orders": "Comenzi de vânzare",
+      "Canceled": "Anulate",
+      "All": "Toate",
+      "Status": "Starea",
+      "Which to list; all of them if left empty.": "Ce să fie listat; toate dacă lași gol.",
+      "Only this one quotation or order.": "Doar această ofertă sau comandă.",
+      "Only those of this customer.": "Doar cele ale acestui client.",
+      "Only those of this salesperson.": "Doar cele ale acestui agent de vânzări.",
+      "Only what stops being valid on this day or earlier.": "Doar ce expiră în această zi sau mai devreme.",
+      "Invoices you sent": "Facturi emise",
+      "Bills you got": "Facturi primite",
+      "Both": "Ambele",
+      "Invoices you sent, bills you got, or both; those you sent if left empty.": "Facturi emise, primite sau ambele; cele emise dacă lași gol.",
+      "Still owed": "Neachitate",
+      "Overdue": "Restante",
+      "Drafts": "Ciorne",
+      "Paid": "Achitate",
+      "Which to list; those still owed if left empty.": "Ce să fie listat; cele neachitate dacă lași gol.",
+      "Only one invoice: its number, such as INV/2026/00012, or its id.": "Doar o factură: numărul ei, cum ar fi INV/2026/00012, sau ID-ul.",
+      "Only those of this customer or supplier.": "Doar cele ale acestui client sau furnizor.",
+      "Only invoices dated on this day or later.": "Doar facturile din această zi sau de mai târziu.",
+      "Only invoices dated on this day or earlier.": "Doar facturile din această zi sau de mai devreme.",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "The last day of the period, included.": "Ultima zi a perioadei, inclusiv.",
+      "Open": "Deschise",
+      "Won": "Câștigate",
+      "Lost": "Pierdute",
+      "Which to list; the open ones if left empty.": "Ce să fie listat; cele deschise dacă lași gol.",
+      "Only this one opportunity.": "Doar această oportunitate.",
+      "Only those in this stage, typed as its name.": "Doar cele din această etapă, scrisă după nume.",
+      "Only those of this person or company.": "Doar cele ale acestei persoane sau firme.",
+      "Only those expected to close on this day or later.": "Doar cele care ar trebui să se închidă din această zi.",
+      "Only those expected to close on this day or earlier.": "Doar cele care ar trebui să se închidă până în această zi.",
+      "Only those nobody changed for at least this many days.": "Doar cele pe care nu le-a schimbat nimeni de cel puțin atâtea zile.",
+      "Part of a name or work email address.": "O parte din nume sau din e-mailul de serviciu.",
+      "Only this employee.": "Doar acest angajat.",
+      "Only contracts ending between today and this day; needs rights in Employees.": "Doar contractele care se încheie între azi și această zi; cere drepturi în Angajați.",
+      "List the archived employees instead.": "Listează în schimb angajații arhivați.",
+      "The most to list at once; 100 if left empty.": "Câte se afișează cel mult odată; 100 dacă lași gol.",
+      "All accounts": "Toate conturile",
+      "Turned on": "Active",
+      "Turned off": "Oprite",
+      "Which accounts to list; all of them if left empty.": "Ce conturi să fie listate; toate dacă lași gol.",
+      "Only this person.": "Doar această persoană.",
+      "Part of a name or login.": "O parte din nume sau din numele de utilizator.",
+      "Part of the group name.": "O parte din numele grupului.",
+      "Part of the name, or the internal reference.": "O parte din nume sau referința internă.",
+      "The email address.": "Adresa de e-mail.",
+      "The phone number.": "Numărul de telefon.",
+      "The job title, such as Buyer.": "Funcția, cum ar fi Buyer.",
+      "The street and number.": "Strada și numărul.",
+      "The postcode.": "Codul poștal.",
+      "The city.": "Orașul.",
+      "The person's or company's name.": "Numele persoanei sau al firmei.",
+      "Turn on for a company; leave off for a person.": "Activează pentru o firmă; lasă dezactivat pentru o persoană.",
+      "The company the person works for, typed as its name in the contacts.": "Firma la care lucrează persoana, scrisă cu numele din contacte.",
+      "The contact to change.": "Contactul de modificat.",
+      "The contact to archive.": "Contactul de arhivat.",
+      "The archived contact's name, email address or id.": "Numele, e-mailul sau ID-ul contactului arhivat.",
+      "The quotation to confirm.": "Oferta de confirmat.",
+      "The quotation or order to cancel.": "Oferta sau comanda de anulat.",
+      "The order to reopen.": "Comanda de redeschis.",
+      "Confirm the canceled order straight away.": "Confirmă imediat comanda anulată.",
+      "The draft invoice or bill: its number or id.": "Factura în ciornă, emisă sau primită: numărul sau ID-ul.",
+      "Its number, such as INV/2026/00012, or its id.": "Numărul ei, cum ar fi INV/2026/00012, sau ID-ul.",
+      "What was paid, in the invoice's currency; all that is owed if left empty.": "Cât s-a plătit, în moneda facturii; tot restul de plată dacă lași gol.",
+      "The day it was paid; today if left empty.": "Ziua în care s-a plătit; azi dacă lași gol.",
+      "The number of the payment, given when it was recorded.": "Numărul plății, primit la înregistrare.",
+      "The unpaid invoice.": "Factura neplătită.",
+      "What to write to the customer.": "Ce să îi scrii clientului.",
+      "The subject of the email; one with the invoice number if left empty.": "Subiectul e-mailului; unul cu numărul facturii dacă lași gol.",
+      "The opportunity to move.": "Oportunitatea de mutat.",
+      "The stage to move it to, typed as its name.": "Etapa în care se mută, scrisă după nume.",
+      "The opportunity to hand to someone.": "Oportunitatea de dat cuiva.",
+      "The new salesperson.": "Noul agent de vânzări.",
+      "The opportunity that was won.": "Oportunitatea câștigată.",
+      "The opportunity that was lost.": "Oportunitatea pierdută.",
+      "One of the lost reasons set up in Odoo, such as Too expensive.": "Unul dintre motivele de pierdere din Odoo, cum ar fi Too expensive.",
+      "The lost opportunity to bring back.": "Oportunitatea pierdută de readus.",
+      "The salesperson whose opportunities and quotations move.": "Agentul de la care se mută oportunitățile și ofertele.",
+      "Who takes them over": "Cine le preia",
+      "The salesperson who takes them over.": "Agentul care le preia.",
+      "The person who left.": "Persoana care a plecat.",
+      "The archived employee's work email, exact name or id.": "E-mailul de serviciu, numele exact sau ID-ul angajatului arhivat.",
+      "The person who can no longer sign in.": "Persoana care nu se mai poate autentifica.",
+      "The person who may sign in again.": "Persoana care se poate autentifica din nou.",
+      "The person's email address; it is also what they sign in with.": "Adresa de e-mail a persoanei; cu ea se și autentifică.",
+      "The person's name.": "Numele persoanei.",
+      "A group to give them, such as Sales / Administrator.": "Un grup pe care să îl primească, cum ar fi Sales / Administrator.",
+      "Email the person an invitation to choose a password.": "Trimite persoanei pe e-mail o invitație să își aleagă parola.",
+      "The person to add.": "Persoana de adăugat.",
+      "The group whose rights they get.": "Grupul ale cărui drepturi le primește.",
+      "The person to take out.": "Persoana de scos.",
+      "The group whose rights they lose.": "Grupul ale cărui drepturi le pierde.",
+      "Lists companies and people in the contacts, or finds them by name, email address or phone number.": "Listează firmele și persoanele din contacte sau le găsește după nume, e-mail ori telefon.",
+      "Shows one contact with the address, the tax number, and what they owe and are owed when the account may see it.": "Arată un contact cu adresa, codul fiscal și ce are de plătit și de încasat, dacă contul are voie să le vadă.",
+      "Lists quotations and sales orders, the newest first: by state, customer or salesperson, or the quotations that expire by a day.": "Listează ofertele și comenzile de vânzare, cele mai noi primele: după stare, client sau agent, ori ofertele care expiră până la o zi.",
+      "Lists customer invoices or supplier bills, newest first, by state, contact or dates. Credit notes are marked, and what is still to give back counts as minus.": "Listează facturile către clienți sau de la furnizori, cele mai noi primele, după stare, contact sau date. Notele de credit sunt marcate, iar ce e de returnat apare cu minus.",
+      "Adds up posted invoices and supplier bills dated in a period, in company currency: invoiced and still owed. Credit notes count as minus.": "Adună facturile validate, emise și primite, dintr-o perioadă, în moneda firmei: cât s-a facturat și cât e neachitat. Notele de credit se scad.",
+      "Counts quotations, confirmed orders and won and lost opportunities in a period. Order value covers company currency only; it says how many are left out.": "Numără ofertele, comenzile confirmate și oportunitățile câștigate și pierdute dintr-o perioadă. Valoarea e doar în moneda firmei; spune câte comenzi nu sunt incluse.",
+      "Lists CRM opportunities, soonest closing first: open, won or lost, by salesperson, stage, contact, closing period or days without change.": "Listează oportunitățile din CRM, cele care se închid cel mai curând primele: deschise, câștigate sau pierdute, după agent, etapă, contact, perioadă sau inactivitate.",
+      "Lists the stages an opportunity goes through.": "Listează etapele prin care trece o oportunitate.",
+      "Lists employees with their job, department and manager, or those whose contract ends by a day.": "Listează angajații cu funcția, departamentul și managerul sau pe cei cu contractul care se încheie până la o zi.",
+      "Lists who can sign in to Odoo, with groups, last sign-in and administrator status. Portal customers are left out.": "Listează cine se poate autentifica în Odoo, cu grupurile, ultima autentificare și dacă e administrator. Clienții de portal nu apar.",
+      "Lists the groups that give rights, with their members. If there are over about 30,000 memberships in all, give part of a name.": "Listează grupurile care dau drepturi, cu membrii lor. Dacă sunt în total peste vreo 30.000 de apartenențe, dă o parte din nume.",
+      "Lists the apps this Odoo has, such as CRM, Sales or Invoicing.": "Listează aplicațiile pe care le are acest Odoo, cum ar fi CRM, Vânzări sau Facturare.",
+      "Lists products with their sales price, and their stock when the Inventory app is installed.": "Listează produsele cu prețul de vânzare și stocul, când e instalată aplicația Inventar.",
+      "Adds a person or a company to the contacts.": "Adaugă o persoană sau o firmă în contacte.",
+      "Changes a contact's name, email address, phone number, job or address. Leave out what stays; an empty text clears a field.": "Schimbă numele, e-mailul, telefonul, funcția sau adresa unui contact. Ce nu dai rămâne; un text gol șterge un câmp.",
+      "Hides a contact from the lists. Its orders and invoices stay.": "Ascunde un contact din liste. Comenzile și facturile lui rămân.",
+      "Brings an archived contact back to the lists.": "Readuce în liste un contact arhivat.",
+      "Turns a quotation into a sales order.": "Transformă o ofertă în comandă de vânzare.",
+      "Cancels a quotation or a sales order. The customer gets no email.": "Anulează o ofertă sau o comandă de vânzare. Clientul nu primește e-mail.",
+      "Makes a canceled or confirmed order a quotation again, or an order when asked.": "Face dintr-o comandă anulată sau confirmată din nou o ofertă sau, la cerere, o comandă.",
+      "Confirms a draft invoice or bill, which gives it its number and puts it in the books. The customer isn't emailed.": "Validează o factură în ciornă, emisă sau primită: îi dă număr și o trece în contabilitate. Clientul nu primește e-mail.",
+      "Takes a posted invoice or bill out of the books, so it can be changed. Odoo refuses it for a closed period.": "Scoate din contabilitate o factură validată, ca să poată fi modificată. Odoo refuză pentru o perioadă închisă.",
+      "Records in the books that an invoice or a bill was paid, in full or in part. It moves no money.": "Notează în contabilitate că o factură a fost plătită, integral sau parțial. Nu mută bani.",
+      "Takes a recorded payment out of the books, so the invoice is owed again. It moves no money.": "Scoate din contabilitate o plată notată, iar factura redevine de plată. Nu mută bani.",
+      "Writes to the customer about an unpaid invoice, through Odoo's own email. Odoo queues the email: it doesn't say whether it arrived.": "Scrie clientului despre o factură neplătită, prin e-mailul din Odoo. Odoo pune mesajul în coadă și nu spune dacă a ajuns.",
+      "Moves an opportunity to another stage of the pipeline.": "Mută o oportunitate în altă etapă a procesului de vânzare.",
+      "Makes a person the salesperson of an opportunity.": "Face o persoană agentul de vânzări al unei oportunități.",
+      "Moves an opportunity to the won stage.": "Mută o oportunitate în etapa câștigată.",
+      "Takes an opportunity out of the pipeline as lost, with a reason.": "Scoate din procesul de vânzare o oportunitate pierdută, cu un motiv.",
+      "Puts a lost opportunity back in the pipeline.": "Readuce în procesul de vânzare o oportunitate pierdută.",
+      "Makes one salesperson responsible for the open opportunities and quotations of another: the ones given, or up to 1000 of each.": "Trece oportunitățile deschise și ofertele unui agent de vânzări la altul: cele date sau cel mult 1000 din fiecare.",
+      "Takes a person who left off the list of employees. Their history stays. Their sign-in is a separate account: turn it off too.": "Scoate din lista angajaților pe cineva care a plecat. Istoricul rămâne. Contul de autentificare e separat: oprește-l și pe el.",
+      "Brings an archived employee back to the list.": "Readuce în listă un angajat arhivat.",
+      "Stops a person from signing in to Odoo. What they made stays.": "Oprește autentificarea unei persoane în Odoo. Ce a creat rămâne.",
+      "Lets a person sign in to Odoo again.": "Permite din nou unei persoane să se autentifice în Odoo.",
+      "Adds a person who can sign in, and emails them an invitation unless told not to. On Odoo Online and Enterprise every user is paid for.": "Adaugă o persoană care se poate autentifica și îi trimite o invitație pe e-mail, dacă nu spui altfel. În Odoo Online și Enterprise fiecare utilizator se plătește.",
+      "Gives a person the rights of a group.": "Dă unei persoane drepturile unui grup.",
+      "Takes the rights of a group away from a person.": "Ia unei persoane drepturile unui grup.",
+      "Which invoices": "Ce facturi",
+      "Which contacts": "Ce contacte",
+      "Archived employees": "Angajați arhivați",
+      "Current salesperson": "Agentul actual",
+      "The new name. Left empty, it stays as it is.": "Numele nou. Dacă lași gol, rămâne cel actual.",
+      "The ones to move. Leave both lists empty to move every open one.": "Cele de mutat. Dacă lași ambele liste goale, se mută toate cele deschise."
     }
   }
 }

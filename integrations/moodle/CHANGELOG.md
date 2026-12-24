@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Every form has plain help under each input, in English and Romanian.
+- Choices such as which people or courses to list show as names.
+- Days are picked from a calendar.
+- Pick courses in a form from a list instead of typing their short names, and pick several cohorts or
+  people at once instead of typing their numbers.
+
 ## 1.0.0
 
 - The first release: people, cohorts, courses, enrolments, deadlines, grades, messages and

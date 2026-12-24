@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Every form has plain help under each input, in English and Romanian.
+- Choices such as which customer conversations to list show as names.
+- Pick days from a calendar when listing or adding up orders and for the last day of a voucher.
+
 ## 1.0.0
 
 - The first release: orders, tracking numbers, stock, prices, sales, vouchers, customers, customer

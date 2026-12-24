@@ -4,7 +4,7 @@
   "language": 9,
   "key": "glpi",
   "name": "GLPI",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Look after your GLPI tickets, devices and licences, hand out and take back equipment, and manage people and groups.",
@@ -432,7 +432,7 @@
   "actions": {
     "list_devices": {
       "title": "List devices",
-      "description": "Lists computers, monitors, printers, phones, network devices and peripherals: all of them, one kind, or those a person has, nobody has or that match a text. The model is given only when one kind is asked for. Times are the server's local time.",
+      "description": "Lists computers, monitors, printers, phones and other devices, filtered as asked. Gives the model only when one kind is asked for. Times are server local.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -441,31 +441,65 @@
             "type": "string",
             "title": "Kind",
             "description": "the kind of device; every kind when empty",
-            "enum": ["Computer", "Monitor", "Printer", "Phone", "NetworkEquipment", "Peripheral"]
+            "x-help": "Which kind of device to list; every kind if left empty.",
+            "enum": ["Computer", "Monitor", "Printer", "Phone", "NetworkEquipment", "Peripheral"],
+            "x-options": {
+              "Computer": "Computer",
+              "Monitor": "Monitor",
+              "Printer": "Printer",
+              "Phone": "Phone",
+              "NetworkEquipment": "Network device",
+              "Peripheral": "Peripheral"
+            }
           },
-          "query": {"type": "string", "title": "Search", "description": "part of the name, serial number or inventory number"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the name, serial number or inventory number",
+            "x-help": "Part of the name, serial number or inventory number."
+          },
           "person": {
             "type": "string",
             "title": "Who has it",
             "description": "only what this person has: their login, email address or number",
+            "x-help": "Only the devices this person has.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "nobody": {"type": "boolean", "title": "Nobody has it", "description": "only devices no person has"},
-          "status": {"type": "string", "title": "Status", "description": "only devices in this status: its name, from List device statuses"},
+          "nobody": {
+            "type": "boolean",
+            "title": "Nobody has it",
+            "description": "only devices no person has",
+            "x-help": "Only devices that no person has."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "only devices in this status: its name, from List device statuses",
+            "x-help": "Only devices in this status, typed as its name, such as In stock."
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 100 when empty",
+            "x-help": "The most to list at once; 100 if left empty.",
             "minimum": 1,
             "maximum": 500
           },
-          "offset": {"type": "integer", "title": "Skip", "description": "how many to skip; next_offset of the page before", "minimum": 0}
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; next_offset of the page before",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part.",
+            "minimum": 0
+          }
         }
       },
       "output_schema": {
@@ -592,6 +626,7 @@
             "type": "string",
             "title": "Device",
             "description": "the device, as its kind and number, such as Computer:12, from List devices",
+            "x-help": "The computer, monitor, printer, phone or other device to look at.",
             "x-kind": "device"
           }
         },
@@ -684,13 +719,25 @@
     },
     "warranties_ending": {
       "title": "Find warranties that end soon",
-      "description": "Lists the devices whose warranty ends on or before a day, and on or after another when given, the soonest first, at most 500 of each kind. Without after it includes warranties that have already ended.",
+      "description": "Lists devices whose warranty ends by a day, soonest first, at most 500 of each kind. With no first day, ended ones are included too.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "before": {"type": "string", "title": "Ends by", "description": "the last day, such as 2026-12-31"},
-          "after": {"type": "string", "title": "Ends after", "description": "the first day, such as 2026-10-01; no lower limit when empty"}
+          "before": {
+            "type": "string",
+            "title": "Ends by",
+            "description": "the last day",
+            "x-help": "The warranty ends on this day or earlier.",
+            "format": "date"
+          },
+          "after": {
+            "type": "string",
+            "title": "Ends after",
+            "description": "the first day; no lower limit when empty",
+            "x-help": "The warranty ends on this day or later; leave empty to include ended ones.",
+            "format": "date"
+          }
         },
         "required": ["before"]
       },
@@ -771,25 +818,39 @@
     },
     "list_licences": {
       "title": "List licences",
-      "description": "Lists the software licences with their seats, how many are used and when each expires. seats and free are empty for an unlimited licence.",
+      "description": "Lists the software licences with their seats, how many are used and when each expires. For an unlimited one, seats and free seats are empty.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "title": "Search", "description": "part of the name"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the name",
+            "x-help": "Part of the licence name."
+          },
           "expires_before": {
             "type": "string",
             "title": "Expires by",
-            "description": "only licences that expire on or before this day, such as 2026-12-31"
+            "description": "only licences that expire on or before this day",
+            "x-help": "Only licences that expire on this day or earlier.",
+            "format": "date"
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 200 when empty",
+            "x-help": "The most to list at once; 200 if left empty.",
             "minimum": 1,
             "maximum": 500
           },
-          "offset": {"type": "integer", "title": "Skip", "description": "how many to skip; next_offset of the page before", "minimum": 0}
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; next_offset of the page before",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part.",
+            "minimum": 0
+          }
         }
       },
       "output_schema": {
@@ -851,7 +912,7 @@
     },
     "list_tickets": {
       "title": "List tickets",
-      "description": "Lists tickets, the last changed first: those in a status, nobody took, of a requester, of a technician or a group, untouched for some days, or with words in the subject. Times are the server's local time.",
+      "description": "Lists tickets, last changed first, filtered by status, people, group, idle days, dates or words. Times are server local.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -860,13 +921,30 @@
             "type": "string",
             "title": "Status",
             "description": "open (not solved or closed), one status, or all; open when empty",
-            "enum": ["open", "new", "assigned", "planned", "pending", "solved", "closed", "all"]
+            "x-help": "Which tickets to list; those not solved or closed if left empty.",
+            "enum": ["open", "new", "assigned", "planned", "pending", "solved", "closed", "all"],
+            "x-options": {
+              "open": "Not solved or closed",
+              "new": "New",
+              "assigned": "Assigned",
+              "planned": "Planned",
+              "pending": "Pending",
+              "solved": "Solved",
+              "closed": "Closed",
+              "all": "All"
+            }
           },
-          "unassigned": {"type": "boolean", "title": "Nobody took it", "description": "only tickets with no technician and no group"},
+          "unassigned": {
+            "type": "boolean",
+            "title": "Nobody took it",
+            "description": "only tickets with no technician and no group",
+            "x-help": "Only tickets with no technician and no group."
+          },
           "requester": {
             "type": "string",
             "title": "Who asked",
             "description": "only tickets this person asked for: their login, email address or number",
+            "x-help": "Only tickets this person asked for.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -874,6 +952,7 @@
             "type": "string",
             "title": "Technician",
             "description": "only tickets assigned to this person: their login, email address or number",
+            "x-help": "Only tickets assigned to this person.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -881,36 +960,66 @@
             "type": "string",
             "title": "Group",
             "description": "only tickets assigned to this group: its name or number",
+            "x-help": "Only tickets assigned to this group.",
             "x-kind": "group"
           },
-          "query": {"type": "string", "title": "Search", "description": "words in the subject or the description"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "words in the subject or the description",
+            "x-help": "Words in the subject or the description.",
+            "x-more": false
+          },
           "idle_days": {
             "type": "integer",
             "title": "Untouched for days",
             "description": "only tickets nobody changed for this many days",
+            "x-help": "Only tickets nobody changed for at least this many days.",
             "minimum": 1,
             "maximum": 3650
           },
           "opened_from": {
             "type": "string",
             "title": "Opened from",
-            "description": "only tickets opened on or after this day, such as 2026-12-01"
+            "description": "only tickets opened on or after this day",
+            "x-help": "Only tickets opened on this day or later.",
+            "format": "date"
           },
-          "opened_to": {"type": "string", "title": "Opened by", "description": "only tickets opened on or before this day, such as 2026-12-31"},
+          "opened_to": {
+            "type": "string",
+            "title": "Opened until",
+            "description": "only tickets opened on or before this day",
+            "x-help": "Only tickets opened on this day or earlier.",
+            "format": "date"
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
-          "oldest_first": {"type": "boolean", "title": "Oldest first", "description": "list the tickets opened first at the top"},
+          "oldest_first": {
+            "type": "boolean",
+            "title": "Oldest first",
+            "description": "list the tickets opened first at the top",
+            "x-help": "Show the tickets opened first at the top."
+          },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 50 when empty",
+            "x-help": "The most to list at once; 50 if left empty.",
             "minimum": 1,
             "maximum": 200
           },
-          "offset": {"type": "integer", "title": "Skip", "description": "how many to skip; next_offset of the page before", "minimum": 0}
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; next_offset of the page before",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part.",
+            "minimum": 0
+          }
         }
       },
       "output_schema": {
@@ -1090,7 +1199,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"}},
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to read.",
+            "x-kind": "ticket"
+          }
+        },
         "required": ["ticket_id"]
       },
       "output_schema": {
@@ -1197,8 +1314,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "from": {"type": "string", "title": "From", "description": "the first day, such as 2026-12-01"},
-          "to": {"type": "string", "title": "To", "description": "the last day, included, such as 2026-12-31"}
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, included.",
+            "format": "date"
+          }
         },
         "required": ["from", "to"]
       },
@@ -1267,26 +1396,41 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "title": "Search", "description": "part of the login, name or email address"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the login, name or email address",
+            "x-help": "Part of the login, name or email address."
+          },
           "group": {
             "type": "string",
             "title": "Group",
             "description": "only the members of this group: its name or number",
+            "x-help": "Only the members of this group.",
             "x-kind": "group"
           },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time, written like 2026-12-01T00:00:00Z.",
+            "x-more": true
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 100 when empty",
+            "x-help": "The most to list at once; 100 if left empty.",
             "minimum": 1,
             "maximum": 500
           },
-          "offset": {"type": "integer", "title": "Skip", "description": "how many to skip; next_offset of the page before", "minimum": 0}
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; next_offset of the page before",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part.",
+            "minimum": 0
+          }
         }
       },
       "output_schema": {
@@ -1375,7 +1519,7 @@
     },
     "find_person": {
       "title": "Find a person",
-      "description": "Finds a person by login, email address or number, with the groups they are in. found is false when nobody, or more than one person, matches.",
+      "description": "Finds a person by login, email address or number, with their groups. Says not found when nobody, or more than one person, matches.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -1384,6 +1528,7 @@
             "type": "string",
             "title": "Person",
             "description": "the login, email address or number, such as ada or ada@example.org",
+            "x-help": "The person to look up.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -1451,10 +1596,17 @@
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 200 when empty",
+            "x-help": "The most to list at once; 200 if left empty.",
             "minimum": 1,
             "maximum": 500
           },
-          "offset": {"type": "integer", "title": "Skip", "description": "how many to skip; next_offset of the page before", "minimum": 0}
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; next_offset of the page before",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part.",
+            "minimum": 0
+          }
         }
       },
       "output_schema": {
@@ -1500,7 +1652,7 @@
     },
     "give_device": {
       "title": "Give a device to a person",
-      "description": "Records that a person has a device, and can set its status. A device somebody else has must be taken back first. To change only the status of a device they already have, use Change a device's status.",
+      "description": "Records that a person has a device, and can set its status. A device someone else has must be taken back first. For status only, use \"Change a device's status\".",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1508,19 +1660,22 @@
             "type": "string",
             "title": "Device",
             "description": "the device, as its kind and number, such as Computer:12, from List devices",
+            "x-help": "The device to hand out.",
             "x-kind": "device"
           },
           "person": {
             "type": "string",
             "title": "Who gets it",
             "description": "the person's login, email address or number",
+            "x-help": "The person who gets the device.",
             "x-kind": "person",
             "x-field": "login"
           },
           "status": {
             "type": "string",
             "title": "New status",
-            "description": "the status to give it: its name or number, from List device statuses, or none for no status; unchanged when empty"
+            "description": "the status to give it: its name or number, from List device statuses, or none for no status; unchanged when empty",
+            "x-help": "Type the name of a device status, such as In stock, or none to clear it. Empty keeps the current one."
           }
         },
         "required": ["device_id", "person"]
@@ -1632,7 +1787,7 @@
     },
     "take_back_device": {
       "title": "Take back a device",
-      "description": "Records that nobody has a device any more, and can set its status. To change only the status of a device nobody has, use Change a device's status.",
+      "description": "Records that nobody has a device any more, and can set its status. For the status of a device nobody has, use \"Change a device's status\".",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1640,12 +1795,14 @@
             "type": "string",
             "title": "Device",
             "description": "the device, as its kind and number, such as Computer:12, from List devices",
+            "x-help": "The device to take back.",
             "x-kind": "device"
           },
           "status": {
             "type": "string",
             "title": "New status",
-            "description": "the status to give it: its name or number, from List device statuses, or none for no status; unchanged when empty"
+            "description": "the status to give it: its name or number, from List device statuses, or none for no status; unchanged when empty",
+            "x-help": "Type the name of a device status, such as In stock, or none to clear it. Empty keeps the current one."
           }
         },
         "required": ["device_id"]
@@ -1741,12 +1898,14 @@
             "type": "string",
             "title": "Device",
             "description": "the device, as its kind and number, such as Computer:12, from List devices",
+            "x-help": "The device whose status changes.",
             "x-kind": "device"
           },
           "status": {
             "type": "string",
             "title": "New status",
-            "description": "the status to give it: its name or number, from List device statuses, or none for no status"
+            "description": "the status to give it: its name or number, from List device statuses, or none for no status",
+            "x-help": "Type the name of a device status, such as In stock, or none to clear it."
           }
         },
         "required": ["device_id", "status"]
@@ -1824,12 +1983,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "subject": {"type": "string", "title": "Subject", "description": "the title of the ticket"},
-          "description": {"type": "string", "title": "What is needed", "description": "the text of the ticket"},
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "the title of the ticket",
+            "x-help": "A short title for the ticket."
+          },
+          "description": {
+            "type": "string",
+            "title": "What is needed",
+            "description": "the text of the ticket",
+            "x-help": "What is wrong or what is needed, in your own words.",
+            "x-long": true
+          },
           "requester": {
             "type": "string",
             "title": "Who asks",
             "description": "the person who asks: their login, email address or number; the connection's own account when empty",
+            "x-help": "The person who asks; the connection's own account if left empty.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -1837,22 +2008,39 @@
             "type": "string",
             "title": "Type",
             "description": "incident (something is broken) or request (something is needed)",
-            "enum": ["incident", "request"]
+            "x-help": "Whether something is broken or something is needed.",
+            "enum": ["incident", "request"],
+            "x-options": {"incident": "Something is broken", "request": "Something is needed"}
           },
           "urgency": {
             "type": "string",
             "title": "Urgency",
             "description": "how urgent it is",
-            "enum": ["very low", "low", "medium", "high", "very high"]
+            "x-help": "How urgent it is.",
+            "enum": ["very low", "low", "medium", "high", "very high"],
+            "x-options": {
+              "very low": "Very low",
+              "low": "Low",
+              "medium": "Medium",
+              "high": "High",
+              "very high": "Very high"
+            }
           },
           "assignee": {
             "type": "string",
             "title": "Technician",
             "description": "who works on it: their login, email address or number",
+            "x-help": "The person who works on it.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group that works on it: its name or number", "x-kind": "group"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group that works on it: its name or number",
+            "x-help": "The group that works on it.",
+            "x-kind": "group"
+          }
         },
         "required": ["subject", "description"]
       },
@@ -1963,7 +2151,15 @@
       "description": "Moves a ticket to the trash of GLPI, where it can be restored.",
       "input_schema": {
         "type": "object",
-        "properties": {"ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"}},
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to move to the trash.",
+            "x-kind": "ticket"
+          }
+        },
         "required": ["ticket_id"]
       },
       "output_schema": {"type": "object", "properties": {"ticket_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -2001,9 +2197,26 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"},
-          "text": {"type": "string", "title": "Text", "description": "what to write"},
-          "private": {"type": "boolean", "title": "Private", "description": "only technicians see it"}
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to write on.",
+            "x-kind": "ticket"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message",
+            "description": "what to write",
+            "x-help": "What to write on the ticket.",
+            "x-long": true
+          },
+          "private": {
+            "type": "boolean",
+            "title": "Private",
+            "description": "only technicians see it",
+            "x-help": "Only technicians can see it."
+          }
         },
         "required": ["ticket_id", "text"]
       },
@@ -2054,7 +2267,14 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"followup_id": {"type": "string", "title": "Follow-up", "description": "the follow-up's number, from Read a ticket"}},
+        "properties": {
+          "followup_id": {
+            "type": "string",
+            "title": "Follow-up",
+            "description": "the follow-up's number, from Read a ticket",
+            "x-help": "The number of the follow-up, shown when you read its ticket."
+          }
+        },
         "required": ["followup_id"]
       },
       "output_schema": {
@@ -2091,7 +2311,14 @@
       "description": "Deletes a follow-up from its ticket for good.",
       "input_schema": {
         "type": "object",
-        "properties": {"followup_id": {"type": "string", "title": "Follow-up", "description": "the follow-up's number, from Read a ticket"}},
+        "properties": {
+          "followup_id": {
+            "type": "string",
+            "title": "Follow-up",
+            "description": "the follow-up's number, from Read a ticket",
+            "x-help": "The number of the follow-up, shown when you read its ticket."
+          }
+        },
         "required": ["followup_id"]
       },
       "output_schema": {"type": "object", "properties": {"followup_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -2134,11 +2361,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"},
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to assign.",
+            "x-kind": "ticket"
+          },
           "person": {
             "type": "string",
             "title": "Technician",
             "description": "who works on it: their login, email address or number",
+            "x-help": "The person who will work on it.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2223,11 +2457,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"},
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to take the person off.",
+            "x-kind": "ticket"
+          },
           "person": {
             "type": "string",
             "title": "Technician",
             "description": "who to take off: their login, email address or number",
+            "x-help": "The technician to take off the ticket.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2303,21 +2544,23 @@
     },
     "hand_over_tickets": {
       "title": "Hand over tickets",
-      "description": "Moves tickets from one technician to another: the ones given, or up to 200 open tickets of the first one. Other people on a ticket stay on it.",
+      "description": "Moves tickets from one technician to another: those given, or up to 200 open ones. Other people on them stay.",
       "input_schema": {
         "type": "object",
         "properties": {
           "from_person": {
             "type": "string",
-            "title": "From",
+            "title": "Whose tickets",
             "description": "whose tickets: their login, email address or number",
+            "x-help": "The technician whose tickets move.",
             "x-kind": "person",
             "x-field": "login"
           },
           "to_person": {
             "type": "string",
-            "title": "To",
+            "title": "Who takes them over",
             "description": "who takes them over: their login, email address or number",
+            "x-help": "The person who takes the tickets over.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -2325,8 +2568,10 @@
             "type": "array",
             "title": "Tickets",
             "description": "the ticket numbers; every open ticket of the first person when not given, and none for an empty list",
+            "x-help": "The tickets to move. Left empty, every open ticket of the first person moves, up to 200.",
             "items": {"type": "string"},
-            "maxItems": 200
+            "maxItems": 200,
+            "x-kind": "ticket"
           }
         },
         "required": ["from_person", "to_person"]
@@ -2446,8 +2691,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"},
-          "solution": {"type": "string", "title": "Solution", "description": "what solved it"}
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to solve.",
+            "x-kind": "ticket"
+          },
+          "solution": {
+            "type": "string",
+            "title": "Solution",
+            "description": "what solved it",
+            "x-help": "What solved the problem; the requester sees it.",
+            "x-long": true
+          }
         },
         "required": ["ticket_id", "solution"]
       },
@@ -2502,7 +2759,15 @@
       "description": "Closes a ticket. Closed tickets are kept, and can be reopened.",
       "input_schema": {
         "type": "object",
-        "properties": {"ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"}},
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to close.",
+            "x-kind": "ticket"
+          }
+        },
         "required": ["ticket_id"]
       },
       "output_schema": {
@@ -2549,12 +2814,26 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "title": "Ticket", "description": "the ticket number, such as 42", "x-kind": "ticket"},
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number, such as 42",
+            "x-help": "The ticket to open again.",
+            "x-kind": "ticket"
+          },
           "status": {
             "type": "string",
             "title": "Status",
             "description": "the status to give it; worked out when empty",
-            "enum": ["new", "assigned", "planned", "pending", "solved"]
+            "x-help": "The status to give it; if left empty, it depends on whether someone works on it.",
+            "enum": ["new", "assigned", "planned", "pending", "solved"],
+            "x-options": {
+              "new": "New",
+              "assigned": "Assigned",
+              "planned": "Planned",
+              "pending": "Pending",
+              "solved": "Marked solved"
+            }
           }
         },
         "required": ["ticket_id"]
@@ -2617,17 +2896,49 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "login": {"type": "string", "title": "Login", "description": "the login, such as ada.example"},
-          "first_name": {"type": "string", "title": "First name", "description": "the first name, such as Ada"},
-          "last_name": {"type": "string", "title": "Last name", "description": "the last name, such as Example"},
-          "email": {"type": "string", "title": "Email", "description": "the email address, such as ada@example.org"},
-          "password": {"type": "string", "title": "Password", "description": "a first password, for a GLPI that keeps its own passwords"},
+          "login": {
+            "type": "string",
+            "title": "Login",
+            "description": "the login, such as ada.example",
+            "x-help": "What the person signs in with, such as ada.example."
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First name",
+            "description": "the first name, such as Ada",
+            "x-help": "The person's first name, such as Ada."
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last name",
+            "description": "the last name, such as Example",
+            "x-help": "The person's last name, such as Example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The person's email address, such as ada@example.org."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "a first password, for a GLPI that keeps its own passwords",
+            "x-help": "A first password, only if your GLPI keeps its own passwords."
+          },
           "profile_id": {
             "type": "string",
             "title": "Profile",
-            "description": "the profile's number, under Administration → Profiles; GLPI's default profile when empty"
+            "description": "the profile's number, under Administration → Profiles; GLPI's default profile when empty",
+            "x-help": "The number of a profile, shown under Administration → Profiles; GLPI's default if left empty."
           },
-          "group": {"type": "string", "title": "Group", "description": "a group to put them in: its name or number", "x-kind": "group"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "a group to put them in: its name or number",
+            "x-help": "A group to put the person in.",
+            "x-kind": "group"
+          }
         },
         "required": ["login"]
       },
@@ -2721,6 +3032,7 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or number",
+            "x-help": "The person whose account goes to the trash.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2797,6 +3109,7 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or number",
+            "x-help": "The person who can no longer sign in.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2892,6 +3205,7 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or number",
+            "x-help": "The person who may sign in again.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2975,10 +3289,17 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or number",
+            "x-help": "The person to add.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name or number, from List groups", "x-kind": "group"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name or number, from List groups",
+            "x-help": "The group to put the person in.",
+            "x-kind": "group"
+          }
         },
         "required": ["person", "group"]
       },
@@ -3077,10 +3398,17 @@
             "type": "string",
             "title": "Person",
             "description": "the person's login, email address or number",
+            "x-help": "The person to take out.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name or number, from List groups", "x-kind": "group"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name or number, from List groups",
+            "x-help": "The group to take the person out of.",
+            "x-kind": "group"
+          }
         },
         "required": ["person", "group"]
       },
@@ -3762,7 +4090,7 @@
       "Device": "Dispozitiv",
       "Kind": "Tip",
       "Serial": "Serie",
-      "Status": "Stare",
+      "Status": "Starea",
       "Which device": "Ce dispozitiv",
       "Who gets it": "Cine îl primește",
       "Take each one back": "Primește înapoi fiecare echipament",
@@ -3788,23 +4116,22 @@
       "Low": "Scăzută",
       "Create the ticket": "Creează tichetul",
       "Hand someone's tickets to a colleague": "Predă tichetele cuiva unui coleg",
-      "Whose tickets": "Tichetele cui",
+      "Whose tickets": "Ale cui tichete",
       "Who takes them over": "Cine le preia",
       "Find the tickets assigned to them": "Găsește tichetele atribuite lor",
       "Their groups": "Grupurile persoanei",
-      "Group": "Grup",
+      "Group": "Grupul",
       "Remove them from each group": "Scoate-i din fiecare grup",
       "Turn off their account": "Oprește-le contul",
       "Tickets": "Tichete",
       "Count the tickets": "Numără tichetele",
-      "Solved": "Rezolvate",
+      "Solved": "Rezolvat",
       "Open now": "Deschise acum",
       "Find the oldest open tickets": "Găsește cele mai vechi tichete deschise",
       "Oldest open tickets": "Cele mai vechi tichete deschise",
       "Private": "Privat",
-      "Text": "Text",
       "Add a person to a group": "Adaugă o persoană într-un grup",
-      "Person": "Persoană",
+      "Person": "Persoana",
       "Groups": "Grupuri",
       "closed": "închisă",
       "Create a person": "Creează o persoană",
@@ -3812,7 +4139,7 @@
       "First name": "Prenume",
       "Last name": "Nume de familie",
       "Login": "Nume de utilizator",
-      "Password": "Parolă",
+      "Password": "Parola",
       "Name": "Nume",
       "Create a ticket": "Creează un tichet",
       "Type": "Tip",
@@ -3828,8 +4155,7 @@
       "List licences": "Listează licențele",
       "List people": "Listează persoanele",
       "List tickets": "Listează tichetele",
-      "Opened by": "Deschis de",
-      "Remove a person from a group": "Elimină o persoană dintr-un grup",
+      "Remove a person from a group": "Scoate o persoană dintr-un grup",
       "solved": "rezolvat",
       "Take back a device": "Primește înapoi un dispozitiv",
       "nobody": "nimeni",
@@ -3853,11 +4179,11 @@
       "The address you open GLPI at.": "Adresa la care deschizi GLPI.",
       "https://glpi.example.org": "https://glpi.example.org",
       "The API token of a GLPI account. incentru does only what the profile of that account allows.": "Tokenul API al unui cont GLPI. incentru face doar ce permite profilul acelui cont.",
-      "Your name (top right) \u2192 My settings \u2192 Passwords and access keys \u2192 API token: tick Regenerate and save.": "Numele tău (dreapta sus) → My settings → Passwords and access keys → API token: bifează Regenerate și salvează.",
+      "Your name (top right) → My settings → Passwords and access keys → API token: tick Regenerate and save.": "Numele tău (dreapta sus) → My settings → Passwords and access keys → API token: bifează Regenerate și salvează.",
       "Open your settings in GLPI": "Deschide setările tale în GLPI",
       "App token": "Token de aplicație",
       "Needed only when the API client in GLPI has an application token. Leave it empty otherwise.": "E nevoie de el doar când clientul API din GLPI are un token de aplicație. Altfel, lasă câmpul gol.",
-      "Setup \u2192 General \u2192 API: open the API client and copy its application token (app_token).": "Setup → General → API: deschide clientul API și copiază tokenul lui de aplicație (app_token).",
+      "Setup → General → API: open the API client and copy its application token (app_token).": "Setup → General → API: deschide clientul API și copiază tokenul lui de aplicație (app_token).",
       "Choose the account incentru works as. The Technician profile is enough for devices, tickets, licences and people; warranties also need a profile that reads financial information, such as Admin.": "Alege contul cu care lucrează incentru. Profilul Technician ajunge pentru dispozitive, tichete, licențe și persoane; garanțiile au nevoie și de un profil care citește informațiile financiare, cum este Admin.",
       "Copy the API token and paste it here with the address of your GLPI.": "Copiază tokenul API și lipește-l aici împreună cu adresa GLPI-ului tău.",
       "GLPI did not accept the sign-in.": "GLPI nu a acceptat autentificarea.",
@@ -3925,9 +4251,9 @@
       "What is needed": "Ce este nevoie",
       "Delete a follow-up": "Șterge un mesaj de urmărire",
       "Move a person to the trash": "Mută o persoană la coș",
-      "Restore it in GLPI: under Administration \u2192 Users, show the trash and restore the account.": "Restaureaz-o în GLPI: în Administration → Users, afișează coșul și restaurează contul.",
+      "Restore it in GLPI: under Administration → Users, show the trash and restore the account.": "Restaureaz-o în GLPI: în Administration → Users, afișează coșul și restaurează contul.",
       "Move a ticket to the trash": "Mută un tichet la coș",
-      "Restore it in GLPI: under Assistance \u2192 Tickets, show the trash and restore the ticket.": "Restaurează-l în GLPI: în Assistance → Tickets, afișează coșul și restaurează tichetul.",
+      "Restore it in GLPI: under Assistance → Tickets, show the trash and restore the ticket.": "Restaurează-l în GLPI: în Assistance → Tickets, afișează coșul și restaurează tichetul.",
       "Look at a device": "Vezi un dispozitiv",
       "Read a ticket": "Citește un tichet",
       "Give a device to a person": "Dă un dispozitiv unei persoane",
@@ -3935,10 +4261,9 @@
       "List device statuses": "Listează stările dispozitivelor",
       "List devices": "Listează dispozitivele",
       "Nobody has it": "Nu îl are nimeni",
-      "Skip": "Sari peste",
       "Search": "Caută",
       "Expires by": "Expiră până la",
-      "Untouched for days": "Neatinse de zile",
+      "Untouched for days": "Zile fără schimbări",
       "Oldest first": "Cele mai vechi primele",
       "Opened from": "Deschise de la",
       "Who asked": "Cine a cerut",
@@ -3966,10 +4291,10 @@
       "Open tickets in {system} that nobody has touched for two weeks: {count}": "Tichete deschise din {system} de care nu s-a atins nimeni de două săptămâni: {count}",
       "Devices in {system} with a warranty that ends within 30 days: {count}": "Dispozitive din {system} cu o garanție care se termină în 30 de zile: {count}",
       "Technician accounts in {system} that haven't been used for 90 days: {count}": "Conturi de tehnicieni din {system} nefolosite de 90 de zile: {count}",
-      "As an administrator, open Setup \u2192 General \u2192 API, turn on Enable Legacy REST API, leave Enable login with external token on, and save.": "Ca administrator, deschide Setup → General → API, pornește Enable Legacy REST API, lasă pornit Enable login with external token și salvează.",
+      "As an administrator, open Setup → General → API, turn on Enable Legacy REST API, leave Enable login with external token on, and save.": "Ca administrator, deschide Setup → General → API, pornește Enable Legacy REST API, lasă pornit Enable login with external token și salvează.",
       "On the same page, add an API client: type incentru as the name, make it active, enter the address of the computer incentru runs on as the start and the end of the IPv4 range, and save.": "Pe aceeași pagină, adaugă un client API: scrie incentru ca nume, fă-l activ, scrie adresa calculatorului pe care rulează incentru la începutul și la sfârșitul intervalului IPv4 și salvează.",
       "Sign in as that account, click its name at the top right, choose My settings, tick Regenerate under API token and save.": "Autentifică-te cu acel cont, apasă numele lui din dreapta sus, alege My settings, bifează Regenerate la API token și salvează.",
-      "Under Setup \u2192 General \u2192 API, check that Enable Legacy REST API is on, that an active API client covers the address of this computer, and whether that client needs an app token. Then make a new API token under My settings and paste it here.": "În Setup → General → API, verifică dacă Enable Legacy REST API este pornit, dacă un client API activ acoperă adresa acestui calculator și dacă acel client cere un token de aplicație. Apoi creează un token API nou în My settings și lipește-l aici.",
+      "Under Setup → General → API, check that Enable Legacy REST API is on, that an active API client covers the address of this computer, and whether that client needs an app token. Then make a new API token under My settings and paste it here.": "În Setup → General → API, verifică dacă Enable Legacy REST API este pornit, dacă un client API activ acoperă adresa acestui calculator și dacă acel client cere un token de aplicație. Apoi creează un token API nou în My settings și lipește-l aici.",
       "Run \"Delete a follow-up\" to undo it. People may already have been emailed.": "Rulează „Șterge un mesaj de urmărire” ca să anulezi. Este posibil ca oamenii să fi primit deja un email.",
       "Run \"Reopen a ticket\" to undo it. The solution stays written on the ticket.": "Rulează „Redeschide un tichet” ca să anulezi. Soluția rămâne scrisă pe tichet.",
       "default": "implicit",
@@ -3978,7 +4303,7 @@
       "deleted": "ștearsă",
       "To undo it, run Change a device's status again with the status in previous_status_id.": "Ca să anulezi, rulează din nou Change a device's status cu starea din previous_status_id.",
       "Change a device's status": "Schimbă starea unui dispozitiv",
-      "Read a follow-up": "Citește o intervenție",
+      "Read a follow-up": "Citește un mesaj de urmărire",
       "To undo it, hand the tickets in ticket_ids back the other way round. The tickets in already_theirs had both people on them: put the first person back on each with Assign a ticket.": "Ca să anulezi, predă înapoi în sens invers tichetele din ticket_ids. La tichetele din already_theirs erau amândoi: pune prima persoană înapoi pe fiecare cu Assign a ticket.",
       "Ends on or after": "Se termină cel mai devreme pe",
       "List the devices whose warranty ends between two days, and who has each one.": "Listează dispozitivele a căror garanție se termină între două zile și cine are fiecare dispozitiv.",
@@ -3986,7 +4311,134 @@
       "More devices match than are listed. Choose closer days. Devices listed": "Se potrivesc mai multe dispozitive decât sunt listate. Alege zile mai apropiate. Dispozitive listate",
       "Find the tickets that do not fit": "Găsește tichetele care nu încap",
       "Tickets that stay with them: 200 move at once, so run this again": "Tichete care rămân la el: se mută 200 odată, deci rulează din nou",
-      "Tickets that stay on their account: only 200 move at once": "Tichete care rămân pe contul lor: se mută doar 200 odată"
+      "Tickets that stay on their account: only 200 move at once": "Tichete care rămân pe contul lor: se mută doar 200 odată",
+      "Computer": "Calculator",
+      "Monitor": "Monitor",
+      "Printer": "Imprimantă",
+      "Phone": "Telefon",
+      "Network device": "Dispozitiv de rețea",
+      "Peripheral": "Periferic",
+      "Which kind of device to list; every kind if left empty.": "Ce tip de dispozitiv să fie listat; toate dacă lași gol.",
+      "Part of the name, serial number or inventory number.": "O parte din nume, din numărul de serie sau din numărul de inventar.",
+      "Only the devices this person has.": "Doar dispozitivele pe care le are această persoană.",
+      "Only devices that no person has.": "Doar dispozitivele pe care nu le are nimeni.",
+      "Only devices in this status, typed as its name, such as In stock.": "Doar dispozitivele cu această stare, scrisă după nume, cum ar fi In stock.",
+      "Only what changed since this time, written like 2026-12-01T00:00:00Z.": "Doar ce s-a schimbat de la acest moment, scris ca 2026-12-01T00:00:00Z.",
+      "The most to list at once; 100 if left empty.": "Câte se afișează cel mult odată; 100 dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "The computer, monitor, printer, phone or other device to look at.": "Calculatorul, monitorul, imprimanta, telefonul sau alt dispozitiv de văzut.",
+      "The warranty ends on this day or earlier.": "Garanția se termină în această zi sau mai devreme.",
+      "The warranty ends on this day or later; leave empty to include ended ones.": "Garanția se termină în această zi sau mai târziu; lasă gol ca să le incluzi și pe cele expirate.",
+      "Part of the licence name.": "O parte din numele licenței.",
+      "Only licences that expire on this day or earlier.": "Doar licențele care expiră în această zi sau mai devreme.",
+      "The most to list at once; 200 if left empty.": "Câte se afișează cel mult odată; 200 dacă lași gol.",
+      "Not solved or closed": "Nerezolvat și neînchis",
+      "New": "Nou",
+      "Assigned": "Atribuit",
+      "Planned": "Planificat",
+      "Pending": "În așteptare",
+      "Closed": "Închis",
+      "All": "Toate",
+      "Which tickets to list; those not solved or closed if left empty.": "Ce tichete să fie listate; cele nerezolvate și neînchise dacă lași gol.",
+      "Only tickets with no technician and no group.": "Doar tichetele fără tehnician și fără grup.",
+      "Only tickets this person asked for.": "Doar tichetele cerute de această persoană.",
+      "Only tickets assigned to this person.": "Doar tichetele atribuite acestei persoane.",
+      "Only tickets assigned to this group.": "Doar tichetele atribuite acestui grup.",
+      "Words in the subject or the description.": "Cuvinte din subiect sau din descriere.",
+      "Only tickets nobody changed for at least this many days.": "Doar tichetele pe care nu le-a schimbat nimeni de cel puțin atâtea zile.",
+      "Only tickets opened on this day or later.": "Doar tichetele deschise în această zi sau mai târziu.",
+      "Opened until": "Deschise până la",
+      "Only tickets opened on this day or earlier.": "Doar tichetele deschise în această zi sau mai devreme.",
+      "Show the tickets opened first at the top.": "Arată întâi tichetele deschise primele.",
+      "The most to list at once; 50 if left empty.": "Câte se afișează cel mult odată; 50 dacă lași gol.",
+      "The ticket to read.": "Tichetul de citit.",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "The last day of the period, included.": "Ultima zi a perioadei, inclusiv.",
+      "Part of the login, name or email address.": "O parte din numele de utilizator, din nume sau din adresa de e-mail.",
+      "Only the members of this group.": "Doar membrii acestui grup.",
+      "The person to look up.": "Persoana căutată.",
+      "The device to hand out.": "Dispozitivul de predat.",
+      "The person who gets the device.": "Persoana care primește dispozitivul.",
+      "Type the name of a device status, such as In stock, or none to clear it. Empty keeps the current one.": "Scrie numele unei stări de dispozitiv, cum ar fi In stock, sau none ca să o ștergi. Dacă lași gol, rămâne cea actuală.",
+      "The device to take back.": "Dispozitivul primit înapoi.",
+      "The device whose status changes.": "Dispozitivul căruia i se schimbă starea.",
+      "Type the name of a device status, such as In stock, or none to clear it.": "Scrie numele unei stări de dispozitiv, cum ar fi In stock, sau none ca să o ștergi.",
+      "A short title for the ticket.": "Un titlu scurt pentru tichet.",
+      "What is wrong or what is needed, in your own words.": "Ce nu merge sau de ce este nevoie, cu cuvintele tale.",
+      "The person who asks; the connection's own account if left empty.": "Persoana care cere; contul conexiunii dacă lași gol.",
+      "Something is broken": "S-a stricat ceva",
+      "Something is needed": "E nevoie de ceva",
+      "Whether something is broken or something is needed.": "Dacă s-a stricat ceva sau e nevoie de ceva.",
+      "Very low": "Foarte scăzută",
+      "Very high": "Foarte ridicată",
+      "How urgent it is.": "Cât de urgent este.",
+      "The person who works on it.": "Persoana care se ocupă de el.",
+      "The group that works on it.": "Grupul care se ocupă de el.",
+      "The ticket to move to the trash.": "Tichetul de mutat în coș.",
+      "The ticket to write on.": "Tichetul pe care scrii.",
+      "Message": "Mesajul",
+      "What to write on the ticket.": "Ce scrii pe tichet.",
+      "Only technicians can see it.": "Îl văd doar tehnicienii.",
+      "The number of the follow-up, shown when you read its ticket.": "Numărul mesajului de urmărire, afișat când citești tichetul.",
+      "The ticket to assign.": "Tichetul de atribuit.",
+      "The person who will work on it.": "Persoana care se va ocupa de el.",
+      "The ticket to take the person off.": "Tichetul de pe care scoți persoana.",
+      "The technician to take off the ticket.": "Tehnicianul de scos de pe tichet.",
+      "The technician whose tickets move.": "Tehnicianul de la care se mută tichetele.",
+      "The person who takes the tickets over.": "Persoana care preia tichetele.",
+      "The ticket to solve.": "Tichetul de rezolvat.",
+      "What solved the problem; the requester sees it.": "Ce a rezolvat problema; o vede cine a cerut.",
+      "The ticket to close.": "Tichetul de închis.",
+      "The ticket to open again.": "Tichetul de redeschis.",
+      "Marked solved": "Rezolvat",
+      "The status to give it; if left empty, it depends on whether someone works on it.": "Starea pe care o primește; dacă lași gol, depinde dacă lucrează cineva la el.",
+      "What the person signs in with, such as ada.example.": "Cu ce se autentifică persoana, cum ar fi ada.example.",
+      "The person's first name, such as Ada.": "Prenumele persoanei, cum ar fi Ada.",
+      "The person's last name, such as Example.": "Numele de familie al persoanei, cum ar fi Example.",
+      "The person's email address, such as ada@example.org.": "Adresa de e-mail a persoanei, cum ar fi ada@example.org.",
+      "A first password, only if your GLPI keeps its own passwords.": "O primă parolă, doar dacă GLPI-ul tău păstrează propriile parole.",
+      "The number of a profile, shown under Administration → Profiles; GLPI's default if left empty.": "Numărul unui profil, de la Administrare → Profiluri; cel implicit din GLPI dacă lași gol.",
+      "A group to put the person in.": "Un grup în care să fie pusă persoana.",
+      "The person whose account goes to the trash.": "Persoana al cărei cont merge în coș.",
+      "The person who can no longer sign in.": "Persoana care nu se mai poate autentifica.",
+      "The person who may sign in again.": "Persoana care se poate autentifica din nou.",
+      "The person to add.": "Persoana de adăugat.",
+      "The group to put the person in.": "Grupul în care intră persoana.",
+      "The person to take out.": "Persoana de scos.",
+      "The group to take the person out of.": "Grupul din care iese persoana.",
+      "Lists computers, monitors, printers, phones and other devices, filtered as asked. Gives the model only when one kind is asked for. Times are server local.": "Listează calculatoare, monitoare, imprimante, telefoane și alte dispozitive, filtrate cum ceri. Modelul apare doar când ceri un singur tip. Orele sunt cele ale serverului.",
+      "Shows one device: who has it, its status and place, and when it was bought and its warranty began, when the account may read that.": "Arată un dispozitiv: cine îl are, starea și locul, plus data cumpărării și începutul garanției, dacă contul are voie să le vadă.",
+      "Lists the statuses a device can have, such as In use or In stock.": "Listează stările pe care le poate avea un dispozitiv, cum ar fi In use sau In stock.",
+      "Lists tickets, last changed first, filtered by status, people, group, idle days, dates or words. Times are server local.": "Listează tichetele, ultimele schimbate primele, filtrate după stare, persoane, grup, zile fără schimbări, date sau cuvinte. Orele sunt cele ale serverului.",
+      "Shows one ticket: its text, who asked, who works on it, its follow-ups in order and its solutions. Times are the server's local time.": "Arată un tichet: textul, cine l-a cerut, cine lucrează la el, mesajele de urmărire în ordine și soluțiile. Orele sunt cele ale serverului.",
+      "Counts the tickets opened and the tickets solved in a period, and the tickets open and taken by nobody now.": "Numără tichetele deschise și rezolvate într-o perioadă, plus cele deschise acum pe care nu le-a luat nimeni.",
+      "Lists the people in GLPI with their groups, profiles and last sign-in. Times are the server's local time.": "Listează persoanele din GLPI cu grupurile, profilurile și ultima autentificare. Orele sunt cele ale serverului.",
+      "Lists the groups of people.": "Listează grupurile de persoane.",
+      "Gives a device another status, or none. Who has the device stays as it is.": "Dă unui dispozitiv altă stare sau niciuna. Cine are dispozitivul rămâne neschimbat.",
+      "Creates a ticket for a person, and can assign it. GLPI may email the people on it, when notifications are on.": "Creează un tichet pentru o persoană și îl poate atribui. GLPI poate trimite e-mail celor de pe tichet, dacă notificările sunt pornite.",
+      "Moves a ticket to the trash of GLPI, where it can be restored.": "Mută un tichet în coșul de gunoi din GLPI, de unde poate fi restaurat.",
+      "Writes a follow-up on a ticket. The people on the ticket see it, and GLPI may email it to them, unless it is private.": "Scrie un mesaj de urmărire pe un tichet. Cei de pe tichet îl văd, iar GLPI îl poate trimite pe e-mail, dacă nu e privat.",
+      "Shows one follow-up of a ticket: the ticket it is on and its text.": "Arată un mesaj de urmărire al unui tichet: tichetul pe care e și textul.",
+      "Deletes a follow-up from its ticket for good.": "Șterge definitiv un mesaj de urmărire de pe tichetul lui.",
+      "Assigns a ticket to a person, beside anyone who already works on it. GLPI then shows it as assigned.": "Atribuie un tichet unei persoane, pe lângă cine lucrează deja la el. GLPI îl arată apoi ca atribuit.",
+      "Takes a person off the technicians of a ticket. The ticket is new again when nobody is left on it.": "Scoate o persoană dintre tehnicienii unui tichet. Dacă nu mai rămâne nimeni, tichetul devine iar nou.",
+      "Moves tickets from one technician to another: those given, or up to 200 open ones. Other people on them stay.": "Mută tichete de la un tehnician la altul: cele date sau cel mult 200 deschise. Ceilalți de pe ele rămân.",
+      "Writes a solution on a ticket and marks it solved. The requester sees it, and GLPI may email them.": "Scrie soluția pe un tichet și îl marchează rezolvat. Cine l-a cerut o vede, iar GLPI îi poate trimite e-mail.",
+      "Closes a ticket. Closed tickets are kept, and can be reopened.": "Închide un tichet. Tichetele închise se păstrează și pot fi redeschise.",
+      "Opens a solved or closed ticket again: as assigned when somebody works on it, or else as new.": "Deschide din nou un tichet rezolvat sau închis: ca atribuit, dacă lucrează cineva la el, altfel ca nou.",
+      "Creates an account in GLPI. Without a password the person signs in only through the directory or single sign-on your GLPI uses.": "Creează un cont în GLPI. Fără parolă, persoana se autentifică doar prin directorul sau autentificarea unică folosită de GLPI-ul tău.",
+      "Moves an account to the trash of GLPI, where it can be restored. To keep the account and stop them from signing in, turn it off instead.": "Mută un cont în coșul de gunoi din GLPI, de unde poate fi restaurat. Ca să păstrezi contul și să blochezi autentificarea, oprește-l.",
+      "Stops a person from signing in to GLPI. Their tickets and devices stay as they are.": "Oprește autentificarea unei persoane în GLPI. Tichetele și dispozitivele rămân cum sunt.",
+      "Lets a person sign in to GLPI again.": "Permite din nou unei persoane să se autentifice în GLPI.",
+      "Puts a person in a group.": "Pune o persoană într-un grup.",
+      "Takes a person out of a group.": "Scoate o persoană dintr-un grup.",
+      "Lists devices whose warranty ends by a day, soonest first, at most 500 of each kind. With no first day, ended ones are included too.": "Listează dispozitivele cu garanția care expiră până la o zi, cele mai apropiate primele, cel mult 500 de fiecare tip. Fără o primă zi, apar și cele expirate.",
+      "Lists the software licences with their seats, how many are used and when each expires. For an unlimited one, seats and free seats are empty.": "Listează licențele software cu locurile, câte sunt folosite și când expiră fiecare. La o licență nelimitată, locurile și locurile libere sunt goale.",
+      "Finds a person by login, email address or number, with their groups. Says not found when nobody, or more than one person, matches.": "Găsește o persoană după numele de utilizator, e-mail sau număr, cu grupurile ei. Spune că n-a găsit când nimeni sau mai multe persoane se potrivesc.",
+      "Records that a person has a device, and can set its status. A device someone else has must be taken back first. For status only, use \"Change a device's status\".": "Notează că o persoană are un dispozitiv și poate seta starea. Dacă îl are altcineva, trebuie întâi primit înapoi. Doar pentru stare: „Schimbă starea unui dispozitiv”.",
+      "Records that nobody has a device any more, and can set its status. For the status of a device nobody has, use \"Change a device's status\".": "Notează că nimeni nu mai are un dispozitiv și poate seta starea. Pentru starea unui dispozitiv pe care nu îl are nimeni, folosește „Schimbă starea unui dispozitiv”.",
+      "The tickets to move. Left empty, every open ticket of the first person moves, up to 200.": "Tichetele de mutat. Dacă lași gol, se mută toate tichetele deschise ale primei persoane, cel mult 200."
     }
   }
 }

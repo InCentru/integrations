@@ -46,7 +46,7 @@ incentru connector test --live --env-file <file> integrations/airtable
 
 Import rows from a spreadsheet, find, add and change records, comment on them, and see who can open your Airtable bases.
 
-Key `airtable`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `airtable`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -75,14 +75,14 @@ Key `airtable`, declarative module, version 1.0.0, published by incentru. Capabi
 | `count_records` (Count new records) | reads | Counts the records added in a period to each of the tables to show in Find. |
 | `delete_comment` (Delete a comment) | changes | Deletes a comment the owner of the token wrote, for good. |
 | `delete_records` (Delete records) | changes | Deletes records of one table. Airtable keeps them in the base's trash for seven days; they can be restored only there. |
-| `find_records` (Find records) | reads | Finds records of a table by words, by the value of a column, by a view, or by when they changed. Each 100 records are one call; Airtable's Free plan has 1,000 calls a month. |
+| `find_records` (Find records) | reads | Finds records of a table by words, a column's value, a view or change time. Each 100 records are one call; the Free plan has 1,000 calls a month. |
 | `get_base` (Read a base) | reads | Reads the tables of a base, with the columns of each, what they hold and their choices. |
 | `get_record` (Read a record) | reads | Reads every filled column of a record. |
 | `get_table` (Read the columns of a table) | reads | Reads the columns of a table, what each holds and its choices. |
-| `import_rows` (Import rows) | changes | Adds up to 500 rows pasted from a spreadsheet to a table. It checks every cell first and adds nothing when one is wrong. Rows whose value in the unique column is in the table already, or further up in the pasted rows, are left out. |
+| `import_rows` (Import rows) | changes | Adds up to 500 pasted spreadsheet rows to a table, or none if a cell is wrong. Skips rows whose unique value is already in the table or higher in the paste. |
 | `list_bases` (List bases) | reads | Lists the bases the token may use, with what it may do in each. |
 | `list_comments` (List comments) | reads | Lists the comments on a record, the last first. |
-| `list_people` (List people) | reads | Lists who can open a base, with what each may do. Without a base, those of the tables to show in Find. People in groups are not listed one by one. |
+| `list_people` (List people) | reads | Lists who can open a base and what each may do; without one, the bases of the tables to show in Find. Group members are not listed one by one. |
 | `named_records` (Read the tables named in the connection) | reads | Reads the records of the tables to show in Find, 100 at a time, with their first column only. |
 | `put_back_values` (Put values back) | changes | Gives a record the values it had before a change. |
 | `update_record` (Change a record) | changes | Changes some columns of a record; the others stay. Each value is checked against its column first. |

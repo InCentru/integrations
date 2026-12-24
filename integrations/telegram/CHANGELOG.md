@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Every form has plain help under each input, in English and Romanian.
+
 ## 1.0.0
 
 - The first release: messages, files, polls, pinned messages, invite links and group details in

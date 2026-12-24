@@ -10,7 +10,7 @@ Look after your GLPI tickets, devices and licences, hand out and take back equip
 
 Look after your GLPI tickets, devices and licences, hand out and take back equipment, and manage people and groups.
 
-Key `glpi`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `glpi`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -44,28 +44,28 @@ Key `glpi`, declarative module, version 1.0.0, published by incentru. Capabiliti
 | `delete_followup` (Delete a follow-up) | changes | Deletes a follow-up from its ticket for good. |
 | `delete_person` (Move a person to the trash) | changes | Moves an account to the trash of GLPI, where it can be restored. To keep the account and stop them from signing in, turn it off instead. |
 | `delete_ticket` (Move a ticket to the trash) | changes | Moves a ticket to the trash of GLPI, where it can be restored. |
-| `find_person` (Find a person) | reads | Finds a person by login, email address or number, with the groups they are in. found is false when nobody, or more than one person, matches. |
+| `find_person` (Find a person) | reads | Finds a person by login, email address or number, with their groups. Says not found when nobody, or more than one person, matches. |
 | `get_device` (Look at a device) | reads | Shows one device: who has it, its status and place, and when it was bought and its warranty began, when the account may read that. |
 | `get_followup` (Read a follow-up) | reads | Shows one follow-up of a ticket: the ticket it is on and its text. |
 | `get_ticket` (Read a ticket) | reads | Shows one ticket: its text, who asked, who works on it, its follow-ups in order and its solutions. Times are the server's local time. |
-| `give_device` (Give a device to a person) | changes | Records that a person has a device, and can set its status. A device somebody else has must be taken back first. To change only the status of a device they already have, use Change a device's status. |
-| `hand_over_tickets` (Hand over tickets) | changes | Moves tickets from one technician to another: the ones given, or up to 200 open tickets of the first one. Other people on a ticket stay on it. |
+| `give_device` (Give a device to a person) | changes | Records that a person has a device, and can set its status. A device someone else has must be taken back first. For status only, use "Change a device's status". |
+| `hand_over_tickets` (Hand over tickets) | changes | Moves tickets from one technician to another: those given, or up to 200 open ones. Other people on them stay. |
 | `list_device_states` (List device statuses) | reads | Lists the statuses a device can have, such as In use or In stock. |
-| `list_devices` (List devices) | reads | Lists computers, monitors, printers, phones, network devices and peripherals: all of them, one kind, or those a person has, nobody has or that match a text. The model is given only when one kind is asked for. Times are the server's local time. |
+| `list_devices` (List devices) | reads | Lists computers, monitors, printers, phones and other devices, filtered as asked. Gives the model only when one kind is asked for. Times are server local. |
 | `list_groups` (List groups) | reads | Lists the groups of people. |
-| `list_licences` (List licences) | reads | Lists the software licences with their seats, how many are used and when each expires. seats and free are empty for an unlimited licence. |
+| `list_licences` (List licences) | reads | Lists the software licences with their seats, how many are used and when each expires. For an unlimited one, seats and free seats are empty. |
 | `list_people` (List people) | reads | Lists the people in GLPI with their groups, profiles and last sign-in. Times are the server's local time. |
-| `list_tickets` (List tickets) | reads | Lists tickets, the last changed first: those in a status, nobody took, of a requester, of a technician or a group, untouched for some days, or with words in the subject. Times are the server's local time. |
+| `list_tickets` (List tickets) | reads | Lists tickets, last changed first, filtered by status, people, group, idle days, dates or words. Times are server local. |
 | `remove_from_group` (Remove a person from a group) | changes | Takes a person out of a group. |
 | `reopen_ticket` (Reopen a ticket) | changes | Opens a solved or closed ticket again: as assigned when somebody works on it, or else as new. |
 | `set_device_status` (Change a device's status) | changes | Gives a device another status, or none. Who has the device stays as it is. |
 | `solve_ticket` (Solve a ticket) | changes | Writes a solution on a ticket and marks it solved. The requester sees it, and GLPI may email them. |
-| `take_back_device` (Take back a device) | changes | Records that nobody has a device any more, and can set its status. To change only the status of a device nobody has, use Change a device's status. |
+| `take_back_device` (Take back a device) | changes | Records that nobody has a device any more, and can set its status. For the status of a device nobody has, use "Change a device's status". |
 | `ticket_counts` (Count tickets) | reads | Counts the tickets opened and the tickets solved in a period, and the tickets open and taken by nobody now. |
 | `turn_off_person` (Turn an account off) | changes | Stops a person from signing in to GLPI. Their tickets and devices stay as they are. |
 | `turn_on_person` (Turn an account on) | changes | Lets a person sign in to GLPI again. |
 | `unassign_ticket` (Take a person off a ticket) | changes | Takes a person off the technicians of a ticket. The ticket is new again when nobody is left on it. |
-| `warranties_ending` (Find warranties that end soon) | reads | Lists the devices whose warranty ends on or before a day, and on or after another when given, the soonest first, at most 500 of each kind. Without after it includes warranties that have already ended. |
+| `warranties_ending` (Find warranties that end soon) | reads | Lists devices whose warranty ends by a day, soonest first, at most 500 of each kind. With no first day, ended ones are included too. |
 
 **Privacy defaults** on this connector's connections
 

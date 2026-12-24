@@ -76,6 +76,7 @@ Then:
 ```sh
 incentru connector test --require-coverage integrations/<key>   # fixtures and coverage
 integrations readme -check integrations/<key>                    # the README is up to date
+scripts/check-forms.sh <key>                                     # every input has a short label
 integrations lint -base origin/main                              # versions and changelogs
 scripts/test-live.sh <key> [<version>]                           # live scenarios, needs docker
 ```

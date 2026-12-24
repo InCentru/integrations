@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Every form has plain help under each input, in English and Romanian.
+- Choices have names instead of codes, and days are picked from a calendar.
+- Pick the cards to hand over or archive from a list instead of typing their ids.
+
 ## 1.0.0
 
 - The first release: find cards that are overdue, forgotten or without people, add, change, move,

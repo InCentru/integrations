@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Every form has plain help under each input, in English and Romanian.
+- Choices such as the kind of device, a ticket's status and its urgency show as names.
+- Days are picked from a calendar.
+- Pick the tickets to hand over from a list instead of typing their numbers.
+
 ## 1.0.0
 
 - The first release: tickets, devices, warranties, licences, people and groups in GLPI 11 and 12.

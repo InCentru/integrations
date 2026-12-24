@@ -42,7 +42,7 @@ incentru connector test --live --env-file <file> integrations/telegram
 
 Send messages, files and polls from a bot of your own to your phone, a group or a channel, and read what people write to it.
 
-Key `telegram`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `telegram`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -73,13 +73,13 @@ Key `telegram`, declarative module, version 1.0.0, published by incentru. Capabi
 | `edit_message` (Change a sent message) | changes | Replaces the text of a message the bot sent. The title and the button go too, unless you give them again. |
 | `get_chat` (Look at a chat) | reads | Shows a group, a channel or a private chat: its description, how many people are in it, who runs it and what the bot may do there. |
 | `let_person_back` (Let a person join again) | changes | Lets a person who was taken out of a group or channel join again. It does not add them. |
-| `list_chats` (List chats) | reads | Lists the chats the bot knows: those in the connection, and those somebody wrote in, or added the bot to, in the last 24 hours. Telegram gives a bot no full list. |
+| `list_chats` (List chats) | reads | Lists the chats the bot knows: the connection's, and those where somebody wrote to it or added it in the last 24 hours. Telegram has no full list. |
 | `pin_message` (Pin a message) | changes | Puts a message at the top of a chat. In a group the bot must be an administrator who may pin messages. |
-| `recent_messages` (Read recent messages) | reads | Reads what people wrote to the bot, or in its groups, in the last 24 hours, the newest first. In a group the bot sees only commands and answers to it, unless it is an administrator. Telegram gives at most the 100 oldest messages of that time, and nothing older. |
+| `recent_messages` (Read recent messages) | reads | Reads messages to the bot from the last 24 hours, newest first, at most the 100 oldest. In a group a non-admin bot sees only commands and replies to it. |
 | `remove_person` (Take a person out) | changes | Takes a person out of a group or channel and keeps them from joining again. The bot must be an administrator who may remove people. |
 | `revoke_invite_link` (Turn off an invite link) | changes | Turns off an invite link the bot made, so nobody can join with it. It can't be turned on again. |
 | `send_file` (Send a file) | changes | Sends a PDF, a ZIP or a picture that is on the web, by its address. Telegram fetches it: up to 5 MB for a picture and 20 MB for a file. |
-| `send_message` (Send a message) | changes | Sends a message from the bot to a person who started it, a group or a channel, with an optional title and a button that opens a link. The text is sent as it is written, without formatting. |
+| `send_message` (Send a message) | changes | Sends a message from the bot to a person who started it, a group or a channel, as plain text, with an optional title and link button. |
 | `send_poll` (Ask with a poll) | changes | Asks a question in a chat with 2 to 12 answers people tap. |
 | `set_chat_description` (Change a group's description) | changes | Changes the description of a group or channel. The bot must be an administrator who may change its details. |
 | `set_chat_title` (Rename a group) | changes | Changes the name of a group or channel. The bot must be an administrator who may change its details. |
