@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Joins "Someone is joining": makes the account with a first password, the roles of a colleague and the same access to the same groups. Roles that give administrator rights are given only when ticked. Without a colleague the new person is a customer.
+- List the roles, and give a person a role or take it back.
+- Create a person with a first password and with any roles.
+- Looking up a person shows their access in each group.
+- incentru recognises a Zammad helpdesk from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.

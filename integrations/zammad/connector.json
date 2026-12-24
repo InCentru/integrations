@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 13,
   "key": "zammad",
   "name": "Zammad",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.",
@@ -75,6 +75,12 @@
         "fix": "Use the address you open Zammad at, such as https://help.example.org, without /api or anything after #."
       }
     }
+  },
+  "recognise": {
+    "is": "a Zammad helpdesk",
+    "home": "text.contains('Turn on JavaScript to use Zammad')",
+    "path": "/api/v1/signshow",
+    "if": "present(get(body, 'config.product_name')) && 'ticket_define_email_from' in obj(get(body, 'config'))"
   },
   "capabilities": ["test"],
   "privacy": {
@@ -154,7 +160,11 @@
       "text": "text",
       "excerpt": "text",
       "access_before": "organisational",
-      "left": "organisational"
+      "left": "organisational",
+      "group_access": "organisational",
+      "role_id": "identifier",
+      "role": "organisational",
+      "agent": "organisational"
     }
   },
   "base_url": "trimRight(text(conn.base_url), '/') + '/api/v1'",
@@ -894,7 +904,11 @@
           "last_sign_in": {"type": ["string", "null"]},
           "created": {"type": ["string", "null"]},
           "updated": {"type": ["string", "null"]},
-          "link": {"type": "string"}
+          "link": {"type": "string"},
+          "group_access": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"group": {"type": "string"}, "access": {"type": "string"}}}
+          }
         }
       },
       "require": ["person"],
@@ -909,7 +923,7 @@
           "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}"
         }
       ],
-      "output": "size(objects(r.list.body)) == 0 ? {'found': false} : merge({'person_id': text(get(objects(r.list.body)[0], 'id')), 'login': text(get(objects(r.list.body)[0], 'login')), 'name': cel.bind(n, (text(get(objects(r.list.body)[0], 'firstname')) + ' ' + text(get(objects(r.list.body)[0], 'lastname'))).trim(), n == '' ? text(get(objects(r.list.body)[0], 'login')) : n), 'email': get(objects(r.list.body)[0], 'email'), 'active': truthy(get(objects(r.list.body)[0], 'active')), 'roles': asList(get(objects(r.list.body)[0], 'roles')).map(x, text(x)), 'groups': obj(get(objects(r.list.body)[0], 'groups')).map(g, text(g)).sort(), 'admin': 'Admin' in asList(get(objects(r.list.body)[0], 'roles')), 'organisation': get(objects(r.list.body)[0], 'organization'), 'last_sign_in': get(objects(r.list.body)[0], 'last_login'), 'created': get(objects(r.list.body)[0], 'created_at'), 'updated': get(objects(r.list.body)[0], 'updated_at'), 'link': v.web + 'user/profile/' + text(get(objects(r.list.body)[0], 'id'))}, {'found': true})"
+      "output": "size(objects(r.list.body)) == 0 ? {'found': false} : merge({'person_id': text(get(objects(r.list.body)[0], 'id')), 'login': text(get(objects(r.list.body)[0], 'login')), 'name': cel.bind(n, (text(get(objects(r.list.body)[0], 'firstname')) + ' ' + text(get(objects(r.list.body)[0], 'lastname'))).trim(), n == '' ? text(get(objects(r.list.body)[0], 'login')) : n), 'email': get(objects(r.list.body)[0], 'email'), 'active': truthy(get(objects(r.list.body)[0], 'active')), 'roles': asList(get(objects(r.list.body)[0], 'roles')).map(x, text(x)), 'groups': obj(get(objects(r.list.body)[0], 'groups')).map(g, text(g)).sort(), 'admin': 'Admin' in asList(get(objects(r.list.body)[0], 'roles')), 'organisation': get(objects(r.list.body)[0], 'organization'), 'last_sign_in': get(objects(r.list.body)[0], 'last_login'), 'created': get(objects(r.list.body)[0], 'created_at'), 'updated': get(objects(r.list.body)[0], 'updated_at'), 'link': v.web + 'user/profile/' + text(get(objects(r.list.body)[0], 'id')), 'group_access': obj(get(objects(r.list.body)[0], 'groups')).map(g, {'group': text(g), 'access': asList(obj(get(objects(r.list.body)[0], 'groups'))[g]).map(x, text(x)).sort().join(', ')})}, {'found': true})"
     },
     "list_groups": {
       "title": "List groups",
@@ -937,6 +951,47 @@
       },
       "requests": [{"name": "list", "method": "GET", "path": "'/groups'", "query": {"expand": "'true'"}}],
       "output": "{'groups': objects(r.list.body).map(g, {'group_id': text(get(g, 'id')), 'group': text(get(g, 'name')), 'active': get(g, 'active') != false, 'members': asList(get(g, 'users')).map(u, text(u)), 'updated': get(g, 'updated_at')}), 'count': size(objects(r.list.body))}"
+    },
+    "list_roles": {
+      "title": "List roles",
+      "description": "Lists the roles a person can have, and which of them give administrator rights or let someone work on tickets. Needs a token with the admin.user or admin.role permission.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role_id": {"type": "string"},
+                "role": {"type": "string"},
+                "active": {"type": "boolean"},
+                "admin": {"type": "boolean"},
+                "agent": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/roles'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "objects(r.list.body).exists(x, !('permissions' in x))",
+              "error": "'To see what each role allows, the access token needs the admin.user permission.'",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'roles': objects(r.list.body).map(x, {'role_id': text(get(x, 'id')), 'role': text(get(x, 'name')), 'active': get(x, 'active') != false, 'admin': asList(get(x, 'permissions')).exists(p, text(p) == 'admin' || text(p).startsWith('admin.')), 'agent': asList(get(x, 'permissions')).exists(p, text(p) in ['ticket', 'ticket.agent'])}), 'count': size(objects(r.list.body))}"
     },
     "list_organisations": {
       "title": "List organisations",
@@ -2525,6 +2580,21 @@
             "description": "for an agent: a group whose tickets they work on",
             "x-help": "For an agent: a group whose tickets they work on.",
             "x-kind": "group"
+          },
+          "roles": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Roles",
+            "description": "the names of the roles, as list_roles gives them, instead of kind",
+            "x-help": "Only when customer or agent is not enough: the names of the roles, exactly as in Zammad.",
+            "x-more": true
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "a first password; without it the person asks for one on the sign-in page",
+            "x-help": "A first password. Left empty, they ask for one on the sign-in page.",
+            "x-more": true
           }
         },
         "required": ["email"]
@@ -2533,7 +2603,15 @@
         "type": "object",
         "properties": {"person_id": {"type": "string"}, "login": {"type": "string"}, "created": {"type": "boolean"}}
       },
-      "defaults": {"first_name": null, "last_name": null, "kind": "customer", "organisation": null, "group": null},
+      "defaults": {
+        "first_name": null,
+        "last_name": null,
+        "kind": "customer",
+        "organisation": null,
+        "group": null,
+        "roles": null,
+        "password": null
+      },
       "require": ["email"],
       "checks": [
         {
@@ -2541,20 +2619,28 @@
           "error": "'Give an email address such as ada@example.org.'"
         },
         {"if": "!(text(input.kind) in ['customer', 'agent'])", "error": "'Give kind as customer or agent.'"},
-        {"if": "present(input.group) && text(input.kind) != 'agent'", "error": "'Only an agent can be in a group.'"}
+        {
+          "if": "present(input.group) && !(present(input.roles) ? asList(input.roles).exists(x, text(x) != 'Customer') : text(input.kind) == 'agent')",
+          "error": "'Only an agent can be in a group.'"
+        }
       ],
       "requests": [
-        {"name": "me", "method": "GET", "path": "'/users/me'", "when": "text(input.kind) == 'agent'"},
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/users/me'",
+          "when": "(present(input.roles) ? asList(input.roles).exists(x, text(x) != 'Customer') : text(input.kind) == 'agent')"
+        },
         {
           "name": "may",
           "method": "GET",
           "path": "'/users/' + text(r.me.body.id) + '/admin_two_factor/enabled_authentication_methods'",
-          "when": "text(input.kind) == 'agent'",
+          "when": "(present(input.roles) ? asList(input.roles).exists(x, text(x) != 'Customer') : text(input.kind) == 'agent')",
           "ok_status": [403],
           "after": [
             {
               "if": "r.may.status == 403.0",
-              "error": "'To add an agent, the access token needs the admin.user permission.'",
+              "error": "'To add anybody but a customer, the access token needs the admin.user permission.'",
               "code": "permission_denied"
             }
           ]
@@ -2574,12 +2660,26 @@
           "when": "present(input.group)"
         },
         {
+          "name": "roles",
+          "method": "GET",
+          "path": "'/roles'",
+          "query": {"expand": "'true'"},
+          "when": "present(input.roles)",
+          "after": [
+            {
+              "if": "asList(input.roles).exists(x, !objects(r.roles.body).exists(o, text(get(o, 'name')) == text(x).trim() && get(o, 'active') != false))",
+              "error": "'There is no active role in Zammad called ' + text(asList(input.roles).filter(x, !objects(r.roles.body).exists(o, text(get(o, 'name')) == text(x).trim() && get(o, 'active') != false))[0]) + '; List roles shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
           "name": "create",
           "method": "POST",
           "path": "'/users'",
           "query": {"expand": "'true'"},
           "ok_status": [422],
-          "json": "compact({'firstname': input.first_name, 'lastname': input.last_name, 'email': text(input.email).trim().lowerAscii(), 'roles': [text(input.kind) == 'agent' ? 'Agent' : 'Customer'], 'organization': present(input.organisation) ? dyn(text(input.organisation).trim()) : null, 'groups': present(input.group) ? dyn({text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name): ['full']}) : null})",
+          "json": "compact({'firstname': input.first_name, 'lastname': input.last_name, 'email': text(input.email).trim().lowerAscii(), 'roles': present(input.roles) ? asList(input.roles).map(x, text(x).trim()) : [text(input.kind) == 'agent' ? 'Agent' : 'Customer'], 'password': input.password, 'organization': present(input.organisation) ? dyn(text(input.organisation).trim()) : null, 'groups': present(input.group) ? dyn({text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name): ['full']}) : null})",
           "after": [
             {
               "if": "r.create.status == 422.0 && text(get(r.create.body, 'error')).contains('already used')",
@@ -2596,7 +2696,7 @@
       "output": "{'person_id': text(get(r.create.body, 'id')), 'login': text(get(r.create.body, 'login')), 'created': true}",
       "preview": {
         "target": "text(input.email)",
-        "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Role', 'before': '', 'after': text(input.kind)}] + (present(input.organisation) ? [{'field': 'Organisation', 'before': '', 'after': text(input.organisation)}] : []) + (present(input.group) ? [{'field': 'Groups', 'before': '', 'after': text(input.group)}] : [])"
+        "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Role', 'before': '', 'after': present(input.roles) ? asList(input.roles).map(x, text(x)).join(', ') : text(input.kind)}] + (present(input.organisation) ? [{'field': 'Organisation', 'before': '', 'after': text(input.organisation)}] : []) + (present(input.group) ? [{'field': 'Groups', 'before': '', 'after': text(input.group)}] : []) + (present(input.password) ? [{'field': 'Password', 'before': '', 'after': 'set'}] : [])"
       },
       "undo": {"action": "turn_off_person", "input": {"person": "out.login"}},
       "undo_note": "Undoing it turns the account off; Zammad keeps it."
@@ -2785,9 +2885,18 @@
               "if": "size(objects(r.who.body)) == 0",
               "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
               "code": "not_found"
-            },
+            }
+          ]
+        },
+        {
+          "name": "roles",
+          "method": "GET",
+          "path": "'/roles'",
+          "query": {"expand": "'true'"},
+          "when": "!('Agent' in get(objects(r.who.body)[0], 'roles', [])) && size(obj(get(objects(r.who.body)[0], 'group_ids'))) == 0",
+          "after": [
             {
-              "if": "!('Agent' in get(objects(r.who.body)[0], 'roles', [])) && size(obj(get(objects(r.who.body)[0], 'group_ids'))) == 0",
+              "if": "!objects(r.roles.body).exists(o, text(get(o, 'name')) in get(objects(r.who.body)[0], 'roles', []) && asList(get(o, 'permissions')).exists(p, text(p) in ['ticket', 'ticket.agent']))",
               "error": "text(input.person).trim() + ' is not an agent in Zammad.'",
               "code": "conflict"
             }
@@ -2916,6 +3025,225 @@
       },
       "undo": {"action": "add_to_group", "input": {"person": "input.person", "group": "input.group", "access": "out.access"}},
       "defaults": {"keep": null}
+    },
+    "add_role": {
+      "title": "Give a person a role",
+      "description": "Gives a person a role besides the ones they have. Nothing changes when they have it already. Needs a token with the admin.user permission.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-help": "Pick the person, or type their login, email address or number.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "the name of the role, as list_roles gives it",
+            "x-help": "The name of the role, exactly as in Zammad, such as Agent."
+          }
+        },
+        "required": ["person", "role"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "person_id": {"type": "string"},
+          "role": {"type": "string"},
+          "roles": {"type": "array", "items": {"type": "string"}},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "require": ["person", "role"],
+      "checks": [
+        {"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"},
+        {"if": "text(input.role).trim() == ''", "error": "'Give a role.'"}
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.who.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "roles",
+          "method": "GET",
+          "path": "'/roles'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "!objects(r.roles.body).exists(o, text(get(o, 'name')) == text(input.role).trim())",
+              "error": "'There is no role in Zammad called ' + text(input.role).trim() + '; List roles shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "me", "method": "GET", "path": "'/users/me'"},
+        {
+          "name": "may",
+          "method": "GET",
+          "path": "'/users/' + text(r.me.body.id) + '/admin_two_factor/enabled_authentication_methods'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.may.status == 403.0",
+              "error": "'To change roles, the access token needs the admin.user permission.'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/users/' + text(objects(r.who.body)[0].id)",
+          "query": {"expand": "'true'"},
+          "when": "!(text(input.role).trim() in get(objects(r.who.body)[0], 'roles', []))",
+          "json": "{'roles': asList(get(objects(r.who.body)[0], 'roles')).map(x, text(x)) + [text(input.role).trim()]}",
+          "after": [
+            {
+              "if": "!(text(input.role).trim() in get(r.set.body, 'roles', []))",
+              "error": "'Zammad did not change the role.'",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'role': text(input.role).trim(), 'roles': 'set' in r ? asList(get(r.set.body, 'roles')).map(x, text(x)) : asList(get(objects(r.who.body)[0], 'roles')).map(x, text(x)), 'changed': 'set' in r}",
+      "preview": {
+        "read": "find_person",
+        "input": "{'person': input.person}",
+        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Roles', 'before': before == null || !before.found ? '' : before.roles.join(', '), 'after': before == null || !before.found ? text(input.role) : (before.roles.exists(x, x == text(input.role).trim()) ? before.roles : before.roles + [text(input.role).trim()]).join(', ')}]"
+      },
+      "undo": "remove_role"
+    },
+    "remove_role": {
+      "title": "Take a role from a person",
+      "description": "Takes one role from a person and leaves the others. Nothing changes when they do not have it. Needs a token with the admin.user permission.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-help": "Pick the person, or type their login, email address or number.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "the name of the role, as list_roles gives it",
+            "x-help": "The name of the role, exactly as in Zammad, such as Agent."
+          }
+        },
+        "required": ["person", "role"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "person_id": {"type": "string"},
+          "role": {"type": "string"},
+          "roles": {"type": "array", "items": {"type": "string"}},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "require": ["person", "role"],
+      "checks": [
+        {"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"},
+        {"if": "text(input.role).trim() == ''", "error": "'Give a role.'"}
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.who.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "roles",
+          "method": "GET",
+          "path": "'/roles'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "!objects(r.roles.body).exists(o, text(get(o, 'name')) == text(input.role).trim())",
+              "error": "'There is no role in Zammad called ' + text(input.role).trim() + '; List roles shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/users/me'",
+          "after": [
+            {
+              "if": "text(get(r.me.body, 'id')) == text(objects(r.who.body)[0].id)",
+              "error": "'This is the account incentru signs in with, so its roles stay.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "may",
+          "method": "GET",
+          "path": "'/users/' + text(r.me.body.id) + '/admin_two_factor/enabled_authentication_methods'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.may.status == 403.0",
+              "error": "'To change roles, the access token needs the admin.user permission.'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/users/' + text(objects(r.who.body)[0].id)",
+          "query": {"expand": "'true'"},
+          "when": "(text(input.role).trim() in get(objects(r.who.body)[0], 'roles', []))",
+          "json": "{'roles': asList(get(objects(r.who.body)[0], 'roles')).map(x, text(x)).filter(x, x != text(input.role).trim())}",
+          "after": [
+            {
+              "if": "(text(input.role).trim() in get(r.set.body, 'roles', []))",
+              "error": "'Zammad did not change the role.'",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'role': text(input.role).trim(), 'roles': 'set' in r ? asList(get(r.set.body, 'roles')).map(x, text(x)) : asList(get(objects(r.who.body)[0], 'roles')).map(x, text(x)), 'changed': 'set' in r}",
+      "preview": {
+        "read": "find_person",
+        "input": "{'person': input.person}",
+        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Roles', 'before': before == null || !before.found ? '' : before.roles.join(', '), 'after': before == null || !before.found ? '' : (before.roles.filter(x, x != text(input.role).trim())).join(', ')}]"
+      },
+      "undo": "add_role"
     }
   },
   "tasks": [
@@ -3296,6 +3624,91 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Zammad account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_person",
+          "input": {"person": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the access of the colleague",
+          "action": "find_person",
+          "input": {"person": "input.colleague.found ? input.colleague.login : input.email"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "input.colleague.found && out.found ? out.group_access : []",
+            "columns": [{"label": "Group", "value": "row.group"}, {"label": "Access", "value": "row.access"}]
+          }
+        },
+        {
+          "key": "roles",
+          "title": "See which roles give administrator rights",
+          "action": "list_roles",
+          "input": {},
+          "when": "input.colleague.found"
+        },
+        {
+          "key": "names",
+          "title": "See which groups are for administrators",
+          "action": "list_groups",
+          "input": {},
+          "when": "input.colleague.found"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_person",
+          "input": {
+            "email": "input.email",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : null",
+            "password": "input.password",
+            "roles": "(!input.colleague.found || !steps.access.out.found ? ['Customer'] : size(steps.access.out.roles.filter(x, x in steps.roles.out.roles.filter(o, o.active).map(o, o.role) && !(x in steps.roles.out.roles.filter(o, o.admin).map(o, o.role)))) == 0 ? ['Agent'] : steps.access.out.roles.filter(x, x in steps.roles.out.roles.filter(o, o.active).map(o, o.role) && !(x in steps.roles.out.roles.filter(o, o.admin).map(o, o.role))))"
+          },
+          "when": "!input.colleague.found || (steps.access.ok && steps.roles.ok)",
+          "undo": {"action": "turn_off_person", "input": {"person": "out.login"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_group",
+          "input": {"person": "steps.create.out.login", "group": "item.group", "access": "item.access"},
+          "when": "input.colleague.found && steps.access.ok && steps.roles.ok && steps.names.ok",
+          "each": "get(steps.access.out, 'group_access', []).filter(g, !(g.group in steps.names.out.groups.filter(n, n.group_id in input.colleague.admin_groups).map(n, n.group))).map(g, {'name': g.group + ' (' + g.access + ')', 'group': g.group, 'access': g.access})",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "add_role",
+          "input": {"person": "steps.create.out.login", "role": "item"},
+          "when": "input.colleague.found && steps.access.ok && steps.roles.ok",
+          "each": "get(steps.access.out, 'roles', []).filter(x, x in steps.roles.out.roles.filter(o, o.admin).map(o, o.role))",
+          "optional": true,
+          "off": true,
+          "admin": true
+        },
+        {
+          "key": "admin_groups",
+          "title": "Add them to the administrator groups",
+          "action": "add_to_group",
+          "input": {"person": "steps.create.out.login", "group": "item.group", "access": "item.access"},
+          "when": "input.colleague.found && steps.access.ok && steps.roles.ok && steps.names.ok",
+          "each": "get(steps.access.out, 'group_access', []).filter(g, g.group in steps.names.out.groups.filter(n, n.group_id in input.colleague.admin_groups).map(n, n.group)).map(g, {'name': g.group + ' (' + g.access + ')', 'group': g.group, 'access': g.access})",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
     }
   ],
   "watches": [
@@ -3656,7 +4069,27 @@
       "The note's id, as \"Read a ticket\" shows it.": "Id-ul notiței, așa cum apare la „Citește un tichet”.",
       "The entry's id, as \"Log time on a ticket\" gave it.": "Id-ul înregistrării, dat de „Înregistrează timp pe un tichet”.",
       "The owner it had before. Left empty, the owner stays as it is.": "Proprietarul de dinainte. Dacă lași gol, proprietarul rămâne cum este.",
-      "Gives a ticket the owner, group, state and priority it had before a change.": "Îi dă unui tichet proprietarul, grupul, starea și prioritatea de dinaintea unei schimbări."
+      "Gives a ticket the owner, group, state and priority it had before a change.": "Îi dă unui tichet proprietarul, grupul, starea și prioritatea de dinaintea unei schimbări.",
+      "a Zammad helpdesk": "un helpdesk Zammad",
+      "List roles": "Listează rolurile",
+      "Give a person a role": "Dă-i unei persoane un rol",
+      "Take a role from a person": "Ia-i unei persoane un rol",
+      "set": "setată",
+      "Roles": "Roluri",
+      "Only when customer or agent is not enough: the names of the roles, exactly as in Zammad.": "Doar când client sau agent nu ajunge: numele rolurilor, exact ca în Zammad.",
+      "Password": "Parola",
+      "A first password. Left empty, they ask for one on the sign-in page.": "O primă parolă. Dacă rămâne goală, persoana cere una pe pagina de autentificare.",
+      "The name of the role, exactly as in Zammad, such as Agent.": "Numele rolului, exact ca în Zammad, de exemplu Agent.",
+      "Make their Zammad account": "Fă-i contul Zammad",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Groups of the colleague": "Grupurile colegului",
+      "Look up the access of the colleague": "Caută accesul colegului",
+      "See which roles give administrator rights": "Vezi ce roluri dau drepturi de administrator",
+      "Add them to the administrator groups": "Adaugă-l în grupurile de administratori",
+      "See which groups are for administrators": "Vezi ce grupuri sunt pentru administratori"
     }
   }
 }
