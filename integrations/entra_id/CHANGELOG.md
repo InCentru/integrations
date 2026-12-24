@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+- A script does most of the setup: it makes the app registration and its client secret, and shows the page where the permissions are accepted. The way without the script is still there.
+- The connection check tells looking from changing for groups and licences, also checks that people, the groups of a person and apps can be listed, and links to the page of the app where a permission is added.
+- The setup says which permissions are enough to only look.
+
 ## 1.17.0
 
 - The connection check names the missing permission in its title.

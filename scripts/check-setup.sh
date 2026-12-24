@@ -18,6 +18,10 @@ Directory.ReadWrite.All                       only accepted in place of a smalle
 LicenseAssignment.ReadWrite.All               only accepted in place of a smaller one
 Sites.ReadWrite.All                           only accepted in place of a smaller one
 DeviceManagementManagedDevices.ReadWrite.All  only accepted in place of a smaller one
+Application.ReadWrite.All                     only accepted in place of another one
+ChannelSettings.Read.All                      only accepted in place of another one
+Organization.Read.All                         only accepted in place of another one
+Organization.ReadWrite.All                    only accepted in place of another one
 RoleManagement.ReadWrite.Directory            can make administrators; setup/README.md says who needs it
 "
 
