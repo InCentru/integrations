@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Joins "Someone is joining": makes a back office account with a first password and the profile of a colleague. A colleague who is a super admin passes that on only when ticked.
+- incentru recognises a PrestaShop shop from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.
