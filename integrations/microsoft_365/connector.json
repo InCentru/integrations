@@ -4,7 +4,7 @@
   "language": 7,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -99,12 +99,17 @@
   "actions": {
     "list_forwarding_rules": {
       "title": "List a person's mail forwarding rules",
-      "description": "Lists the inbox rules of one mailbox that forward or redirect mail, with the addresses they send it to. Rules that only move or flag mail are left out. Mailbox-level forwarding set by an administrator in Exchange is not visible here.",
+      "description": "Lists one mailbox's inbox rules that forward or redirect mail, with the target addresses. Admin-set forwarding in Exchange is not visible.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose mailbox to check. Their sign-in address, such as ada@example.org."
+          }
         },
         "required": ["user"]
       },
@@ -163,18 +168,30 @@
     },
     "find_forwarding": {
       "title": "Find mail forwarded outside the organisation",
-      "description": "Goes through people's mailboxes and lists every inbox rule that forwards or redirects mail, marking addresses outside the organisation. An address is inside when its domain is the person's own domain or one of internal_domains. Reads one mailbox per person, up to max_people (200 by default, at most 1000); people without a mailbox are counted and skipped. Mailbox-level forwarding set by an administrator in Exchange is not visible here.",
+      "description": "Finds inbox rules in everyone's mailboxes that forward mail, marking outside addresses; people without a mailbox are skipped. Admin-set forwarding isn't shown.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "internal_domains": {
             "type": "array",
-            "items": {"type": "string"},
-            "description": "more domains that count as inside, such as [\"example.org\", \"example.net\"]"
+            "title": "Internal domains",
+            "description": "more domains that count as inside",
+            "x-help": "Other domains that count as inside the organisation, such as example.org or example.net.",
+            "items": {"type": "string"}
           },
-          "max_people": {"type": "integer", "description": "how many people to check at most; 200 by default, at most 1000"},
-          "only_outside": {"type": "boolean", "description": "true (the default) to list only rules that send mail outside"}
+          "max_people": {
+            "type": "integer",
+            "title": "How many people",
+            "description": "how many people to check at most; 200 by default, at most 1000",
+            "x-help": "The most people to check; 200 when empty, at most 1000."
+          },
+          "only_outside": {
+            "type": "boolean",
+            "title": "Only outside",
+            "description": "true (the default) to list only rules that send mail outside",
+            "x-help": "Show only rules that send mail outside; on when left alone."
+          }
         }
       },
       "output_schema": {
@@ -266,12 +283,22 @@
     },
     "remove_forwarding_rule": {
       "title": "Delete a mail forwarding rule",
-      "description": "Deletes one inbox rule from a person's mailbox, such as a rule that forwards mail outside. Take the rule_id from list_forwarding_rules or find_forwarding.",
+      "description": "Deletes one of a person's inbox rules, such as one forwarding mail outside. \"Find mail forwarded outside the organisation\" gives its id.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"},
-          "rule_id": {"type": "string", "description": "the rule's rule_id"}
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose rule it is. Their sign-in address, such as ada@example.org."
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule",
+            "description": "the rule's rule_id",
+            "x-help": "The rule's code, as shown in the list of forwarding rules."
+          }
         },
         "required": ["user", "rule_id"]
       },
@@ -318,7 +345,12 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose replies to show. Their sign-in address, such as ada@example.org."
+          }
         },
         "required": ["user"]
       },
@@ -365,21 +397,63 @@
     },
     "set_out_of_office": {
       "title": "Set a person's out-of-office reply",
-      "description": "Turns a person's automatic replies off, on, or on between two times (scheduled), with a message for people inside the organisation and one for people outside.",
+      "description": "Turns a person's automatic replies off, on, or scheduled between two times, with messages for people inside and outside the organisation.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"},
-          "mode": {"type": "string", "description": "off, on, or scheduled"},
-          "internal_message": {"type": "string", "description": "the reply to people inside the organisation"},
-          "external_message": {"type": "string", "description": "the reply to people outside; the internal message when empty"},
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose replies to set. Their sign-in address, such as ada@example.org."
+          },
+          "mode": {
+            "type": "string",
+            "title": "Automatic replies",
+            "x-help": "Scheduled means on only between the start and end times.",
+            "x-options": {"off": "Off", "on": "On", "scheduled": "Scheduled"},
+            "enum": ["off", "on", "scheduled"]
+          },
+          "internal_message": {
+            "type": "string",
+            "title": "Message inside",
+            "description": "the reply to people inside the organisation",
+            "x-help": "The reply to people inside the organisation; needed unless you turn replies off.",
+            "x-long": true
+          },
+          "external_message": {
+            "type": "string",
+            "title": "Message outside",
+            "description": "the reply to people outside; the internal message when empty",
+            "x-help": "The reply to people outside; the inside message when empty.",
+            "x-long": true
+          },
           "external_audience": {
             "type": "string",
-            "description": "who outside gets a reply: all (the default), contactsOnly or none"
+            "title": "Outside recipients",
+            "description": "all by default",
+            "x-help": "Which people outside get a reply; all of them when empty.",
+            "x-options": {"all": "Everyone", "contactsOnly": "Contacts only", "none": "Nobody"},
+            "enum": ["all", "contactsOnly", "none"]
           },
-          "start": {"type": "string", "description": "for scheduled: when replies start, such as 2026-12-22T09:00:00"},
-          "end": {"type": "string", "description": "for scheduled: when replies stop, such as 2027-01-05T09:00:00"},
-          "time_zone": {"type": "string", "description": "the time zone of start and end, such as Europe/Bucharest; UTC by default"}
+          "start": {
+            "type": "string",
+            "title": "From",
+            "description": "for scheduled: when replies start, such as 2026-12-22T09:00:00",
+            "x-help": "Only for scheduled: when replies start, such as 2026-12-22T09:00:00."
+          },
+          "end": {
+            "type": "string",
+            "title": "To",
+            "description": "for scheduled: when replies stop, such as 2027-01-05T09:00:00",
+            "x-help": "Only for scheduled: when replies stop, such as 2027-01-05T09:00:00."
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time zone",
+            "description": "the time zone of start and end, such as Europe/Bucharest; UTC by default",
+            "x-help": "The time zone of the two times, such as Europe/Bucharest; UTC when empty."
+          }
         },
         "required": ["user", "mode"]
       },
@@ -436,14 +510,31 @@
     },
     "mailbox_sizes": {
       "title": "Show how full each mailbox is",
-      "description": "Lists every mailbox with the space it uses, its item count, its quota and when it was last used, from the Microsoft 365 usage report of the last period (uses the Microsoft Graph beta reports endpoint). Microsoft fills the report a day or two late. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports).",
+      "description": "Lists mailboxes with space, items, quota and last use, from the usage report (Graph beta, 1-2 days late). Names show as codes unless the admin center reveals them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"},
-          "min_percent": {"type": "integer", "description": "only mailboxes at least this full, in percent of their quota"},
-          "limit": {"type": "integer", "description": "how many mailboxes to return at most; 1000 by default, at most 10000"}
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "description": "D7 by default",
+            "x-help": "How far back the usage report looks; 7 days when empty.",
+            "x-options": {"D7": "7 days", "D30": "30 days", "D90": "90 days", "D180": "180 days"},
+            "enum": ["D7", "D30", "D90", "D180"]
+          },
+          "min_percent": {
+            "type": "integer",
+            "title": "Minimum percent full",
+            "description": "only mailboxes at least this full, in percent of their quota",
+            "x-help": "Only mailboxes using at least this share of their quota."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many mailboxes to return at most; 1000 by default, at most 10000",
+            "x-help": "The most to show; 1000 when empty, at most 10000."
+          }
         }
       },
       "output_schema": {
@@ -516,14 +607,32 @@
     },
     "list_shared_mailboxes": {
       "title": "List shared mailboxes",
-      "description": "Lists the shared mailboxes, with the space each uses and when it was last used, from the Microsoft 365 usage report (uses the Microsoft Graph beta reports endpoint). Who has access to a shared mailbox is not available through Microsoft Graph. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports).",
+      "description": "Lists shared mailboxes, space and last use (Graph beta usage report); not who has access. Names show as codes unless the admin center reveals them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"},
-          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next mailboxes; leave empty for the first"},
-          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"}
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "description": "D7 by default",
+            "x-help": "How far back the usage report looks; 7 days when empty.",
+            "x-options": {"D7": "7 days", "D30": "30 days", "D90": "90 days", "D180": "180 days"},
+            "enum": ["D7", "D30", "D90", "D180"]
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_link a previous call returned, to get the next mailboxes; leave empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "one_page": {
+            "type": "boolean",
+            "title": "One page only",
+            "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit",
+            "x-help": "Stop after one page and give the next part, instead of reading on up to the limit.",
+            "x-more": true
+          }
         }
       },
       "output_schema": {
@@ -590,13 +699,25 @@
     },
     "onedrive_usage": {
       "title": "Show how much OneDrive space each person uses",
-      "description": "Lists every OneDrive with its owner, the space used and allotted, its file counts and when it was last used, from the Microsoft 365 usage report (uses the Microsoft Graph beta reports endpoint). Microsoft fills the report a day or two late. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports).",
+      "description": "Lists each OneDrive's owner, space used and allotted, files and last use (Graph beta report, 1-2 days late). Names show as codes unless an admin reveals them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "period": {"type": "string", "description": "D7 (the default), D30, D90 or D180"},
-          "limit": {"type": "integer", "description": "how many to return at most; 1000 by default, at most 10000"}
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "description": "D7 by default",
+            "x-help": "How far back the usage report looks; 7 days when empty.",
+            "x-options": {"D7": "7 days", "D30": "30 days", "D90": "90 days", "D180": "180 days"},
+            "enum": ["D7", "D30", "D90", "D180"]
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return at most; 1000 by default, at most 10000",
+            "x-help": "The most to show; 1000 when empty, at most 10000."
+          }
         }
       },
       "output_schema": {
@@ -665,18 +786,56 @@
     },
     "list_sharing_links": {
       "title": "Find files shared by link",
-      "description": "Lists the sharing links on the files and folders of a person's OneDrive or a SharePoint site's document library that anyone, or anyone in the organisation, can open. It looks one folder level deep: the top of the library, or the folder given; give a folder to look further down. Or give drive_id and item_id to see the links of one file. Checks up to max_items files (200 by default, at most 1000), one request each.",
+      "description": "Lists links anyone or the organisation can open in a OneDrive or SharePoint library, one folder level (the top or folder), or for one file.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "user": {"type": "string", "description": "the OneDrive owner's user principal name, such as ada@example.org, or object ID"},
-          "site_id": {"type": "string", "description": "a SharePoint site's site_id from list_sites, instead of user"},
-          "folder": {"type": "string", "description": "a folder path inside the library, such as Projects/2026; the top when empty"},
-          "drive_id": {"type": "string", "description": "with item_id: the drive of one file"},
-          "item_id": {"type": "string", "description": "with drive_id: one file or folder"},
-          "all_links": {"type": "boolean", "description": "true to list links for specific people too, not only links anyone or anyone in the organisation can open"},
-          "max_items": {"type": "integer", "description": "how many files and folders to check at most; 200 by default, at most 1000"}
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the OneDrive owner's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose OneDrive to check: their sign-in address, such as ada@example.org. Leave empty when you pick a site."
+          },
+          "site_id": {
+            "type": "string",
+            "title": "SharePoint site",
+            "description": "a SharePoint site's site_id from list_sites, instead of user",
+            "x-help": "Check this site's document library instead of a person's OneDrive.",
+            "x-kind": "site"
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder",
+            "description": "a folder path inside the library, such as Projects/2026; the top when empty",
+            "x-help": "A folder path to look in, such as Projects/2026; the top when empty."
+          },
+          "drive_id": {
+            "type": "string",
+            "title": "Drive of one file",
+            "description": "with item_id: the drive of one file",
+            "x-help": "For one file only: its drive's code, together with the file's code.",
+            "x-more": true
+          },
+          "item_id": {
+            "type": "string",
+            "title": "One file",
+            "description": "with drive_id: one file or folder",
+            "x-help": "For one file or folder only: its code, together with its drive's code.",
+            "x-more": true
+          },
+          "all_links": {
+            "type": "boolean",
+            "title": "All links",
+            "description": "true to list links for specific people too, not only links anyone or anyone in the organisation can open",
+            "x-help": "Also show links made for specific people."
+          },
+          "max_items": {
+            "type": "integer",
+            "title": "How many files",
+            "description": "how many files and folders to check at most; 200 by default, at most 1000",
+            "x-help": "The most files and folders to check; 200 when empty, at most 1000."
+          }
         }
       },
       "output_schema": {
@@ -782,13 +941,28 @@
     },
     "remove_sharing_link": {
       "title": "Stop a file being shared by link",
-      "description": "Deletes one sharing link from a file or folder, so the link stops working. People given access by name keep it. Take drive_id, item_id and permission_id from list_sharing_links.",
+      "description": "Deletes one sharing link from a file or folder, so it stops working. People given access by name keep it. Take its ids from \"Find files shared by link\".",
       "input_schema": {
         "type": "object",
         "properties": {
-          "drive_id": {"type": "string", "description": "the file's drive_id"},
-          "item_id": {"type": "string", "description": "the file's item_id"},
-          "permission_id": {"type": "string", "description": "the link's permission_id"}
+          "drive_id": {
+            "type": "string",
+            "title": "Drive",
+            "description": "the file's drive_id",
+            "x-help": "The drive's code, as \"Find files shared by link\" shows it."
+          },
+          "item_id": {
+            "type": "string",
+            "title": "File",
+            "description": "the file's item_id",
+            "x-help": "The file's code, from the same list."
+          },
+          "permission_id": {
+            "type": "string",
+            "title": "Link",
+            "description": "the link's permission_id",
+            "x-help": "The link's code, from the same list."
+          }
         },
         "required": ["drive_id", "item_id", "permission_id"]
       },
@@ -845,10 +1019,31 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "search": {"type": "string", "description": "a word in the site's name; every site when empty"},
-          "limit": {"type": "integer", "description": "how many to return at most; 500 by default, at most 5000"},
-          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next sites; leave empty for the first"},
-          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"}
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "a word in the site's name; every site when empty",
+            "x-help": "A word in the site's name; every site when empty."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return at most; 500 by default, at most 5000",
+            "x-help": "The most to show; 500 when empty, at most 5000."
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_link a previous call returned, to get the next sites; leave empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "one_page": {
+            "type": "boolean",
+            "title": "One page only",
+            "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit",
+            "x-help": "Stop after one page and give the next part, instead of reading on up to the limit.",
+            "x-more": true
+          }
         }
       },
       "output_schema": {
@@ -917,15 +1112,36 @@
     },
     "list_teams": {
       "title": "List teams and how many owners each has",
-      "description": "Lists the teams in Microsoft Teams with their privacy and number of owners, and marks teams that have no owner. Counting owners takes one request per team, so it checks up to max_items teams (200 by default, at most 1000).",
+      "description": "Lists teams with privacy and number of owners, marking those without one. Checks 200 teams by default, at most 1000, one request each.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "max_items": {"type": "integer", "description": "how many teams to return at most; 200 by default, at most 1000"},
-          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next teams; leave empty for the first"},
-          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"},
-          "only_without_owner": {"type": "boolean", "description": "true to list only teams that have no owner"}
+          "only_without_owner": {
+            "type": "boolean",
+            "title": "Only without owner",
+            "description": "true to list only teams that have no owner",
+            "x-help": "Show only teams that have no owner."
+          },
+          "max_items": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many teams to return at most; 200 by default, at most 1000",
+            "x-help": "The most teams to check; 200 when empty, at most 1000."
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_link a previous call returned, to get the next teams; leave empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "one_page": {
+            "type": "boolean",
+            "title": "One page only",
+            "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit",
+            "x-help": "Stop after one page and give the next part, instead of reading on up to the limit.",
+            "x-more": true
+          }
         }
       },
       "output_schema": {
@@ -1018,9 +1234,26 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
-          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next members; leave empty for the first"},
-          "one_page": {"type": "boolean", "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit"}
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team whose members to list.",
+            "x-kind": "group"
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_link a previous call returned, to get the next members; leave empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "one_page": {
+            "type": "boolean",
+            "title": "One page only",
+            "description": "true to fetch only one page and return a next_link for the rest; false by default, which reads on up to the limit",
+            "x-help": "Stop after one page and give the next part, instead of reading on up to the limit.",
+            "x-more": true
+          }
         },
         "required": ["team_id"]
       },
@@ -1103,8 +1336,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
-          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team that gets the owner.",
+            "x-kind": "group"
+          },
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "The new owner. Their sign-in address, such as ada@example.org."
+          }
         },
         "required": ["team_id", "user"]
       },
@@ -1175,8 +1419,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
-          "user": {"type": "string", "description": "the person's user principal name, such as ada@example.org, or object ID"}
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team where they stop being an owner.",
+            "x-kind": "group"
+          },
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "The owner to make a member. Their sign-in address, such as ada@example.org."
+          }
         },
         "required": ["team_id", "user"]
       },
@@ -1229,12 +1484,23 @@
     },
     "archive_team": {
       "title": "Archive a team",
-      "description": "Archives a team: its channels become read-only and it moves to the archived teams list. Nothing is deleted, and it can be brought back with unarchive_team.",
+      "description": "Archives a team: channels become read-only and it moves to the archived teams list. Nothing is deleted; \"Bring back an archived team\" undoes it.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
-          "site_read_only": {"type": "boolean", "description": "true to make the team's SharePoint site read-only for members too"}
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team to archive.",
+            "x-kind": "group"
+          },
+          "site_read_only": {
+            "type": "boolean",
+            "title": "Make site read-only",
+            "description": "true to make the team's SharePoint site read-only for members too",
+            "x-help": "Also stop members changing the team's SharePoint site."
+          }
         },
         "required": ["team_id"]
       },
@@ -1272,7 +1538,15 @@
       "description": "Restores an archived team so its members can post again.",
       "input_schema": {
         "type": "object",
-        "properties": {"team_id": {"type": "string", "description": "the team's team_id, from list_teams"}},
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The archived team to bring back.",
+            "x-kind": "group"
+          }
+        },
         "required": ["team_id"]
       },
       "output_schema": {"type": "object", "properties": {"team_id": {"type": "string"}, "archived": {"type": "boolean"}}},
@@ -1308,7 +1582,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"team_id": {"type": "string", "description": "the team's team_id, from list_teams"}},
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team whose channels to list.",
+            "x-kind": "group"
+          }
+        },
         "required": ["team_id"]
       },
       "output_schema": {
@@ -1376,9 +1658,26 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_id": {"type": "string", "description": "the team's team_id, from list_teams"},
-          "channel_id": {"type": "string", "description": "the channel's channel_id, from list_channels"},
-          "description": {"type": "string", "description": "the new description; empty clears it"}
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team the channel is in.",
+            "x-kind": "group"
+          },
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel's channel_id, from list_channels",
+            "x-help": "The channel's code, as \"List a team's channels\" shows it."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "the new description; empty clears it",
+            "x-help": "The new description; leave empty to clear it.",
+            "x-long": true
+          }
         },
         "required": ["team_id", "channel_id", "description"]
       },
@@ -1415,17 +1714,37 @@
     },
     "list_devices": {
       "title": "List managed devices",
-      "description": "Lists the phones, tablets and computers managed by Intune with their owner, operating system, compliance and when they last checked in. Can be limited to one person's devices or to devices that are not compliant.",
+      "description": "Lists devices managed by Intune: owner, system, compliance and last check-in. Can be limited to one person or to one compliance state.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "user": {"type": "string", "description": "only this person's devices: their user principal name, such as ada@example.org"},
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "only this person's devices: their user principal name, such as ada@example.org",
+            "x-help": "Only this person's devices: their sign-in address, such as ada@example.org."
+          },
           "compliance": {
             "type": "string",
-            "description": "only devices in this state: compliant, noncompliant, inGracePeriod, conflict, error or unknown"
+            "title": "Compliance",
+            "x-help": "Only devices in this state; all when empty.",
+            "x-options": {
+              "compliant": "Compliant",
+              "noncompliant": "Not compliant",
+              "inGracePeriod": "In grace period",
+              "conflict": "Conflict",
+              "error": "Error",
+              "unknown": "Unknown"
+            },
+            "enum": ["", "compliant", "noncompliant", "inGracePeriod", "conflict", "error", "unknown"]
           },
-          "limit": {"type": "integer", "description": "how many to return at most; 500 by default, at most 5000"}
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return at most; 500 by default, at most 5000",
+            "x-help": "The most to show; 500 when empty, at most 5000."
+          }
         }
       },
       "output_schema": {
@@ -1826,11 +2145,11 @@
       "Stop someone being an owner of a team": "Nu mai fă pe cineva proprietar al unei echipe",
       "Change a channel's description": "Schimbă descrierea unui canal",
       "Set the description again as it was to undo it.": "Setează din nou descrierea cum era ca să anulezi.",
-      "Description": "Descriere",
+      "Description": "Descrierea",
       "Set a person's out-of-office reply": "Setează răspunsul automat în afara biroului al unei persoane",
       "Run \"Stop someone being an owner of a team\" to undo it. A person who was not in the team stays in it as a member; remove them in Teams if they should not be there.": "Rulează \"Nu mai fă pe cineva proprietar al unei echipe\" ca să anulezi. O persoană care nu era în echipă rămâne în ea ca membru; scoate-o din Teams dacă nu trebuie să fie acolo.",
       "Set the replies again as they were, or turn them off, to undo it.": "Setează răspunsurile din nou cum erau, sau oprește-le, ca să anulezi.",
-      "Automatic replies": "Răspunsuri automate",
+      "Automatic replies": "Răspuns automat",
       "on": "pornite",
       "scheduled": "programate",
       "off": "oprite",
@@ -1855,30 +2174,30 @@
       "Whose OneDrive": "OneDrive-ul cui",
       "Their email address, such as ada@example.org. Leave it empty to look in a site instead.": "Adresa lor de email, de exemplu ada@example.org. Lasă gol ca să cauți într-un site.",
       "Or which SharePoint site": "Sau ce site SharePoint",
-      "Folder": "Dosar",
+      "Folder": "Dosarul",
       "A folder inside, such as Projects/2026. Leave it empty to look at the top.": "Un dosar din interior, de exemplu Projects/2026. Lasă gol ca să cauți la nivelul de sus.",
       "Find the sharing links": "Găsește linkurile de partajare",
       "Sharing links": "Linkuri de partajare",
-      "File": "Fișier",
+      "File": "Fișierul",
       "Who can open it": "Cine îl poate deschide",
       "Access": "Acces",
       "Ends": "Expiră",
-      "Link": "Link",
+      "Link": "Linkul",
       "List the inbox rules that forward or redirect mail to addresses outside your organisation.": "Listează regulile din Inbox care redirecționează e-mailuri către adrese din afara organizației.",
       "Your other email domains": "Celelalte domenii de e-mail ale voastre",
       "Optional, such as example.net. Mail to the person's own domain already counts as inside.": "Opțional, de exemplu example.net. Domeniul propriu al persoanei este deja considerat intern.",
       "Look through the inbox rules": "Caută în regulile din Inbox",
       "Rules that send mail outside (at most 1000 people are checked)": "Reguli care trimit e-mailuri în afară (sunt verificate cel mult 1000 de persoane)",
-      "Person": "Persoană",
+      "Person": "Persoana",
       "Email address": "Adresa de e-mail",
-      "Rule": "Regulă",
+      "Rule": "Regula",
       "What it does": "Ce face",
-      "To": "Către",
+      "To": "Până la",
       "Turned on": "Activat",
       "List the teams that have no owner, with their members, so you can pick one for each.": "Listează echipele fără proprietar, cu membrii lor, ca să alegi unul pentru fiecare.",
       "Find the teams without an owner": "Găsește echipele fără proprietar",
       "Teams without an owner (of at most 1000 teams)": "Echipe fără proprietar (din cel mult 1000 de echipe)",
-      "Team": "Echipă",
+      "Team": "Echipa",
       "Created": "Creat",
       "See who is in them": "Vezi cine face parte din ele",
       "Members (of at most 200 of these teams)": "Membri (din cel mult 200 dintre aceste echipe)",
@@ -1890,7 +2209,114 @@
       "Their sign-in address, such as ann@example.org.": "Adresa de autentificare a persoanei, de exemplu ann@example.org.",
       "See who is in the team": "Vezi cine face parte din echipă",
       "In the team now": "Acum în echipă",
-      "Make them an owner": "Fă persoana proprietar"
+      "Make them an owner": "Fă persoana proprietar",
+      "Whose mailbox to check. Their sign-in address, such as ada@example.org.": "A cui căsuță să fie verificată. Adresa cu care se autentifică, de exemplu ada@example.org.",
+      "Lists one mailbox's inbox rules that forward or redirect mail, with the target addresses. Admin-set forwarding in Exchange is not visible.": "Listează regulile din Inbox ale unei căsuțe care redirecționează e-mailuri și unde le trimit. Redirecționarea setată de administrator nu apare.",
+      "Internal domains": "Domenii interne",
+      "Other domains that count as inside the organisation, such as example.org or example.net.": "Alte domenii considerate din organizație, de exemplu example.org sau example.net.",
+      "How many people": "Câte persoane",
+      "The most people to check; 200 when empty, at most 1000.": "Cel mult câte persoane să verifice; 200 dacă lași gol, maximum 1000.",
+      "Only outside": "Doar în afară",
+      "Show only rules that send mail outside; on when left alone.": "Arată doar regulile care trimit în afară; e pornit dacă nu schimbi nimic.",
+      "Whose rule it is. Their sign-in address, such as ada@example.org.": "A cui e regula. Adresa cu care se autentifică, de exemplu ada@example.org.",
+      "The rule's code, as shown in the list of forwarding rules.": "Codul regulii, așa cum apare în lista regulilor de redirecționare.",
+      "Whose replies to show. Their sign-in address, such as ada@example.org.": "Ale cui răspunsuri să fie afișate. Adresa cu care se autentifică, de exemplu ada@example.org.",
+      "Reads a person's automatic replies: off, on, or on between two times, with the messages for people inside and outside the organisation.": "Arată răspunsurile automate ale unei persoane: oprite, pornite sau programate, cu mesajele pentru cei din organizație și din afara ei.",
+      "Whose replies to set. Their sign-in address, such as ada@example.org.": "Al cui răspuns să fie setat. Adresa cu care se autentifică, de exemplu ada@example.org.",
+      "Scheduled means on only between the start and end times.": "Programat înseamnă pornit doar între momentul de început și cel de sfârșit.",
+      "Off": "Oprit",
+      "On": "Pornit",
+      "Scheduled": "Programat",
+      "Message inside": "Mesajul intern",
+      "The reply to people inside the organisation; needed unless you turn replies off.": "Răspunsul pentru cei din organizație; necesar, dacă nu oprești răspunsul.",
+      "Message outside": "Mesajul extern",
+      "The reply to people outside; the inside message when empty.": "Răspunsul pentru cei din afară; dacă lași gol, se folosește mesajul intern.",
+      "Outside recipients": "Cine din afară",
+      "Which people outside get a reply; all of them when empty.": "Ce persoane din afară primesc răspuns; toate dacă lași gol.",
+      "Everyone": "Toată lumea",
+      "Contacts only": "Doar contactele",
+      "Nobody": "Nimeni",
+      "Only for scheduled: when replies start, such as 2026-12-22T09:00:00.": "Doar la programare: când încep răspunsurile, de exemplu 2026-12-22T09:00:00.",
+      "Only for scheduled: when replies stop, such as 2027-01-05T09:00:00.": "Doar la programare: când se opresc răspunsurile, de exemplu 2027-01-05T09:00:00.",
+      "Time zone": "Fusul orar",
+      "The time zone of the two times, such as Europe/Bucharest; UTC when empty.": "Fusul orar al celor două momente, de exemplu Europe/Bucharest; UTC dacă lași gol.",
+      "Turns a person's automatic replies off, on, or scheduled between two times, with messages for people inside and outside the organisation.": "Oprește, pornește sau programează răspunsul automat al unei persoane, cu mesaje pentru cei din organizație și din afară.",
+      "Period": "Perioada",
+      "How far back the usage report looks; 7 days when empty.": "Cât în urmă se uită raportul de utilizare; 7 zile dacă lași gol.",
+      "7 days": "7 zile",
+      "30 days": "30 de zile",
+      "90 days": "90 de zile",
+      "180 days": "180 de zile",
+      "Only mailboxes using at least this share of their quota.": "Doar căsuțele care folosesc cel puțin atât din limită.",
+      "How many": "Câte",
+      "The most to show; 1000 when empty, at most 10000.": "Cel mult câte să fie afișate; 1000 dacă lași gol, maximum 10000.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "One page only": "Doar o pagină",
+      "Stop after one page and give the next part, instead of reading on up to the limit.": "Se oprește după o pagină și dă partea următoare, în loc să citească până la limită.",
+      "Whose OneDrive to check: their sign-in address, such as ada@example.org. Leave empty when you pick a site.": "Al cui OneDrive: adresa de autentificare, de exemplu ada@example.org. Lasă gol dacă alegi un site.",
+      "SharePoint site": "Site-ul SharePoint",
+      "Check this site's document library instead of a person's OneDrive.": "Verifică biblioteca de documente a acestui site în loc de OneDrive-ul unei persoane.",
+      "A folder path to look in, such as Projects/2026; the top when empty.": "Calea dosarului în care să caute, de exemplu Projects/2026; nivelul de sus dacă lași gol.",
+      "Drive of one file": "Unitatea unui fișier",
+      "For one file only: its drive's code, together with the file's code.": "Doar pentru un singur fișier: codul unității lui, împreună cu codul fișierului.",
+      "One file": "Un singur fișier",
+      "For one file or folder only: its code, together with its drive's code.": "Doar pentru un fișier sau dosar: codul lui, împreună cu codul unității.",
+      "All links": "Toate linkurile",
+      "Also show links made for specific people.": "Arată și linkurile făcute pentru anumite persoane.",
+      "How many files": "Câte fișiere",
+      "The most files and folders to check; 200 when empty, at most 1000.": "Cel mult câte fișiere și dosare să verifice; 200 dacă lași gol, maximum 1000.",
+      "Drive": "Unitatea",
+      "The file's code, from the same list.": "Codul fișierului, din aceeași listă.",
+      "The link's code, from the same list.": "Codul linkului, din aceeași listă.",
+      "Search": "Caută",
+      "A word in the site's name; every site when empty.": "Un cuvânt din numele site-ului; toate site-urile dacă lași gol.",
+      "The most to show; 500 when empty, at most 5000.": "Cel mult câte să fie afișate; 500 dacă lași gol, maximum 5000.",
+      "Lists SharePoint sites, optionally those whose name matches a search text, with their address.": "Listează site-urile SharePoint, eventual doar cele cu textul căutat în nume, cu adresa lor.",
+      "Only without owner": "Doar fără proprietar",
+      "Show only teams that have no owner.": "Arată doar echipele fără proprietar.",
+      "The most teams to check; 200 when empty, at most 1000.": "Cel mult câte echipe să verifice; 200 dacă lași gol, maximum 1000.",
+      "The team whose members to list.": "Echipa ai cărei membri să fie listați.",
+      "Lists the members of a team with their role: owner, member or guest.": "Listează membrii unei echipe și rolul lor: proprietar, membru sau invitat.",
+      "The team that gets the owner.": "Echipa care primește proprietarul.",
+      "The new owner. Their sign-in address, such as ada@example.org.": "Noul proprietar. Adresa cu care se autentifică, de exemplu ada@example.org.",
+      "Makes a person an owner of a team. A member becomes an owner; a person not in the team is added as an owner.": "Face pe cineva proprietar al unei echipe. Dacă nu e deja în echipă, e adăugat direct ca proprietar.",
+      "The owner to make a member. Their sign-in address, such as ada@example.org.": "Proprietarul care devine membru. Adresa cu care se autentifică, de exemplu ada@example.org.",
+      "Takes away a person's owner role in a team. They stay in the team as a member. Microsoft refuses to remove a team's last owner.": "Ia cuiva rolul de proprietar al echipei; rămâne membru. Microsoft nu permite scoaterea ultimului proprietar.",
+      "The team to archive.": "Echipa pe care o arhivezi.",
+      "Make site read-only": "Site doar pentru citire",
+      "Also stop members changing the team's SharePoint site.": "Membrii nu mai pot modifica nici site-ul SharePoint al echipei.",
+      "The archived team to bring back.": "Echipa arhivată pe care o readuci.",
+      "Restores an archived team so its members can post again.": "Readuce o echipă arhivată, ca membrii să poată scrie din nou.",
+      "The team whose channels to list.": "Echipa ale cărei canale să fie listate.",
+      "Lists the channels of a team with their description and kind (standard, private or shared), and says whether the team is archived.": "Listează canalele unei echipe cu descrierea și tipul lor (standard, privat sau partajat) și spune dacă echipa e arhivată.",
+      "The team the channel is in.": "Echipa din care face parte canalul.",
+      "Channel": "Canalul",
+      "The new description; leave empty to clear it.": "Noua descriere; lasă gol ca s-o ștergi.",
+      "Sets the description of a channel in a team.": "Stabilește descrierea unui canal dintr-o echipă.",
+      "Only this person's devices: their sign-in address, such as ada@example.org.": "Doar dispozitivele acestei persoane: adresa de autentificare, de exemplu ada@example.org.",
+      "Compliance": "Conformitatea",
+      "Only devices in this state; all when empty.": "Doar dispozitivele aflate în această stare; toate dacă lași gol.",
+      "Compliant": "Conforme",
+      "Not compliant": "Neconforme",
+      "In grace period": "În perioada de grație",
+      "Conflict": "Conflict",
+      "Error": "Eroare",
+      "Unknown": "Necunoscută",
+      "Lists devices managed by Intune: owner, system, compliance and last check-in. Can be limited to one person or to one compliance state.": "Listează dispozitivele gestionate de Intune: proprietarul, sistemul, conformitatea și ultima sincronizare. Poți filtra după persoană sau stare.",
+      "Finds inbox rules in everyone's mailboxes that forward mail, marking outside addresses; people without a mailbox are skipped. Admin-set forwarding isn't shown.": "Caută în căsuțele tuturor regulile care redirecționează e-mailuri și marchează adresele din afară; cine nu are căsuță e sărit. Cele setate de administrator nu apar.",
+      "Deletes one of a person's inbox rules, such as one forwarding mail outside. \"Find mail forwarded outside the organisation\" gives its id.": "Șterge o regulă din Inboxul unei persoane, de exemplu una care trimite e-mailuri în afară. Codul ei îl dă „Găsește e-mailurile redirecționate în afara organizației”.",
+      "Lists links anyone or the organisation can open in a OneDrive or SharePoint library, one folder level (the top or folder), or for one file.": "Listează linkurile deschise oricui sau organizației dintr-un OneDrive sau SharePoint, un singur nivel de dosare, ori ale unui fișier.",
+      "Deletes one sharing link from a file or folder, so it stops working. People given access by name keep it. Take its ids from \"Find files shared by link\".": "Șterge un link de partajare al unui fișier sau dosar, care nu mai merge. Persoanele adăugate pe nume își păstrează accesul. Codurile vin din „Găsește fișierele partajate prin link”.",
+      "Lists teams with privacy and number of owners, marking those without one. Checks 200 teams by default, at most 1000, one request each.": "Listează echipele cu vizibilitatea și numărul de proprietari și le marchează pe cele fără proprietar. Verifică implicit 200 de echipe, cel mult 1000.",
+      "Archives a team: channels become read-only and it moves to the archived teams list. Nothing is deleted; \"Bring back an archived team\" undoes it.": "Arhivează o echipă: canalele devin doar pentru citire și echipa trece la cele arhivate. Nu se șterge nimic și o poți readuce.",
+      "Lists mailboxes with space, items, quota and last use, from the usage report (Graph beta, 1-2 days late). Names show as codes unless the admin center reveals them.": "Listează căsuțele cu spațiul folosit, limita și ultima utilizare, din raportul de utilizare, cu 1–2 zile întârziere. Numele apar codificate dacă centrul de administrare le ascunde.",
+      "Lists shared mailboxes, space and last use (Graph beta usage report); not who has access. Names show as codes unless the admin center reveals them.": "Listează căsuțele partajate, spațiul folosit și ultima utilizare; nu și cine are acces. Numele apar codificate dacă centrul de administrare le ascunde.",
+      "Lists each OneDrive's owner, space used and allotted, files and last use (Graph beta report, 1-2 days late). Names show as codes unless an admin reveals them.": "Listează fiecare OneDrive cu proprietarul, spațiul folosit și alocat, fișierele și ultima utilizare. Raportul are 1–2 zile întârziere, iar numele pot apărea codificate.",
+      "The channel's code, as \"List a team's channels\" shows it.": "Codul canalului, așa cum îl arată „Listează canalele unei echipe”.",
+      "The drive's code, as \"Find files shared by link\" shows it.": "Codul unității, așa cum îl arată „Găsește fișierele partajate prin link”.",
+      "The team where they stop being an owner.": "Echipa în care nu mai e proprietar.",
+      "Minimum percent full": "Ocupare minimă (%)"
     }
   },
   "index": {

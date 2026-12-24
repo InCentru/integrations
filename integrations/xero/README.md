@@ -57,7 +57,7 @@ Xero gives a new refresh token each time one is used, so get a new one this way 
 
 Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts.
 
-Key `xero`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `xero`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -87,17 +87,17 @@ Key `xero`, declarative module, version 1.3.0, published by incentru. Capabiliti
 |---|---|---|
 | `add_invoice_note` (Add a note to an invoice) | changes | Adds a note to an invoice's or bill's history and notes, such as what the customer said about paying. At most 250 characters. |
 | `archive_contact` (Archive a contact) | changes | Archives a contact, so it is hidden from lists and can't be used on new invoices. Xero refuses while the contact has unpaid invoices or bills. |
-| `bills_to_pay` (List bills to pay) | reads | Lists bills from suppliers waiting for payment that are due within the next days (7 by default), overdue ones included, soonest first, with the amount due. Days are counted in UTC. |
+| `bills_to_pay` (List bills to pay) | reads | Lists unpaid supplier bills due within the next days (7 by default), overdue included, soonest first, with the amount due. Days are counted in UTC. |
 | `create_contact` (Add a contact) | changes | Adds a customer or supplier contact. The name must be new in Xero. Archive the contact undoes it. |
-| `email_invoice` (Email an invoice to the customer) | changes | Emails a sales invoice to its contact's email address, with Xero's invoice email template, such as a payment reminder. Only for approved, sent or paid sales invoices whose contact has an email address. Xero also emails the contact's people who are marked to be included in emails. |
+| `email_invoice` (Email an invoice to the customer) | changes | Emails an approved, sent or paid sales invoice to its contact (and the contact's people marked to receive emails), with Xero's template, such as a reminder. |
 | `find_contacts` (Find contacts) | reads | Finds customers and suppliers by words in their name or email address, or by exact email address, or by when they last changed. |
-| `find_invoices` (Find invoices) | reads | Finds sales invoices or bills by words in their number or reference, by contact, by status, or by when they last changed, newest first. with_emails adds each contact's email address. |
+| `find_invoices` (Find invoices) | reads | Finds sales invoices or bills by words in number or reference, contact, status or last change, newest first. Can add contact emails. |
 | `get_contact` (Look at a contact) | reads | Shows one contact, by id or email address, with what they owe you and what you owe them: outstanding and overdue, in the organisation's currency. |
 | `get_invoice` (Look at an invoice) | reads | Shows one invoice or bill, by id or number: contact and email address, dates, lines, payments, total and amount due. |
-| `invoice_totals` (Add up invoices) | reads | Adds up the approved and paid sales invoices dated between two days, per currency: how many there are, what they come to, and how much of them is paid. Also what is overdue now, whatever its date. It looks at the first 1000 invoices of each; an amount with a + is at least that much. |
-| `invoices_due` (List invoices coming due) | reads | Lists sales invoices waiting for payment that are due within the next days (7 by default), overdue ones included, soonest first, with the amount due. Days are counted in UTC. |
+| `invoice_totals` (Add up invoices) | reads | Adds up approved and paid sales invoices dated between two days, per currency: count, total, paid; also what is overdue now. Reads first 1000; + means at least. |
+| `invoices_due` (List invoices coming due) | reads | Lists unpaid sales invoices due within the next days (7 by default), overdue included, soonest first, with the amount due. Days are counted in UTC. |
 | `overdue_invoices` (List overdue invoices) | reads | Lists sales invoices waiting for payment whose due date has passed, oldest first, with the amount due. Days are counted in UTC. |
-| `update_contact` (Change a contact) | changes | Changes a contact's email address or phone number. Give only what changes; clear empties a detail. |
+| `update_contact` (Change a contact) | changes | Changes a contact's email address or phone number. Give only what changes; details can also be emptied. |
 
 **Privacy defaults** on this connector's connections
 

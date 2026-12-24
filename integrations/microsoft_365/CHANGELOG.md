@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the team or the SharePoint site in a form from a list instead of typing its id.
+- The kind of automatic reply, who outside gets it, the report period and the device state are fixed choices.
+
 ## 1.6.0
 
 - More tasks run without an AI tool: find mail forwarded outside the organisation and find teams without an owner.

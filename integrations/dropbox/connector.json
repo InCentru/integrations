@@ -4,7 +4,7 @@
   "language": 7,
   "key": "dropbox",
   "name": "Dropbox",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
@@ -153,33 +153,38 @@
   "actions": {
     "list_members": {
       "title": "List team members",
-      "description": "Lists the members of the Dropbox team: email, name, status (active, invited or suspended), role and whether they are an admin. with_storage adds the space each active member uses, for up to 100 members at a time. Pages of up to 1000; pass next_cursor as cursor to continue.",
+      "description": "Lists the team's members: email, name, status, role, admin, and space used if asked. Long lists come in pages of up to 1000 (100 with space used).",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "active",
-              "invited",
-              "suspended"
-            ],
-            "description": "only members with this status"
+            "title": "Status",
+            "description": "only members with this status",
+            "x-help": "Only members with this status; everyone when empty.",
+            "enum": ["active", "invited", "suspended"],
+            "x-options": {"active": "Active", "invited": "Invited", "suspended": "Suspended"}
           },
           "limit": {
             "type": "integer",
+            "title": "How many",
+            "description": "members per page; 100 by default",
+            "x-help": "How many members per page; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "members per page; 100 by default"
+            "maximum": 1000
           },
           "with_storage": {
             "type": "boolean",
-            "description": "also read the space each active member uses; at most 100 members a page"
+            "title": "Show storage used",
+            "description": "also read the space each active member uses; at most 100 members a page",
+            "x-help": "Also show the space each active member uses; at most 100 members a page."
           },
           "cursor": {
             "type": "string",
-            "description": "the next_cursor of the previous page"
+            "title": "Next part",
+            "description": "the next_cursor of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -301,12 +306,13 @@
         "properties": {
           "member": {
             "type": "string",
-            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+            "title": "Person",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:",
+            "x-help": "The team member to look at.",
+            "x-kind": "person"
           }
         },
-        "required": [
-          "member"
-        ]
+        "required": ["member"]
       },
       "output_schema": {
         "type": "object",
@@ -456,12 +462,13 @@
         "properties": {
           "member": {
             "type": "string",
-            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+            "title": "Person",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:",
+            "x-help": "The team member to check.",
+            "x-kind": "person"
           }
         },
-        "required": [
-          "member"
-        ]
+        "required": ["member"]
       },
       "require": [
         "member"
@@ -525,33 +532,43 @@
     },
     "list_shared_links": {
       "title": "List shared links",
-      "description": "Lists the shared links of one member, or of every active member (only the first max_members members of the team are read, 50 by default and at most 1000), with who made each, whether anyone with the link can open it (public) or only the team, and when it expires. incomplete lists members who have more links than one page shows; give such a member to see the rest with the cursor.",
+      "description": "Lists shared links of one member, or all active ones (first 50 by default): creator, public or team, expiry. Names members with more, to ask one by one.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "member": {
             "type": "string",
-            "description": "the person's work email address, or their team member ID that starts with dbmid:; every active member when empty"
+            "title": "Person",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:; every active member when empty",
+            "x-help": "Whose links to list; every active member when empty.",
+            "x-kind": "person"
           },
           "visibility": {
             "type": "string",
-            "enum": [
-              "public",
-              "team",
-              "invited people only"
-            ],
-            "description": "only links with this visibility"
+            "title": "Who can open",
+            "description": "only links with this visibility",
+            "x-help": "Only links that these people can open.",
+            "enum": ["public", "team", "invited people only"],
+            "x-options": {
+              "public": "Anyone with the link",
+              "team": "Only the team",
+              "invited people only": "Invited people only"
+            }
           },
           "max_members": {
             "type": "integer",
+            "title": "How many members",
+            "description": "how many members to read when no member is given; 50 by default. Members beyond this number are left out, so raise it for a bigger team",
+            "x-help": "How many members to read when no person is chosen; 50 when empty. The others are left out, so raise it for a bigger team.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "how many members to read when no member is given; 50 by default. Members beyond this number are left out, so raise it for a bigger team"
+            "maximum": 1000
           },
           "cursor": {
             "type": "string",
-            "description": "the next_cursor of the previous page; for one member"
+            "title": "Next part",
+            "description": "the next_cursor of the previous page; for one member",
+            "x-help": "Only for a long list of one person: paste what the answer before gave as the next part."
           }
         }
       },
@@ -684,7 +701,7 @@
     },
     "remove_shared_link": {
       "title": "Remove a shared link",
-      "description": "Removes a member's shared link, so the address stops working for everyone who has it. The file or folder itself stays where it is. list_shared_links gives the address. Always waits for the owner's approval.",
+      "description": "Removes a member's shared link, so it stops working for everyone; the file stays. \"List shared links\" gives the address. Always waits for the owner's approval.",
       "undo": false,
       "undo_note": "A removed link stays dead. Make a new link in Dropbox and share that.",
       "input_schema": {
@@ -692,17 +709,20 @@
         "properties": {
           "member": {
             "type": "string",
-            "description": "the owner of the link: the person's work email address, or their team member ID that starts with dbmid:"
+            "title": "Person",
+            "description": "the owner of the link: the person's work email address, or their team member ID that starts with dbmid:",
+            "x-help": "The person who made the link.",
+            "x-kind": "person"
           },
           "url": {
             "type": "string",
-            "description": "the link's address, such as https://www.dropbox.com/s/abc123/plan.pdf?dl=0"
+            "title": "Shared link",
+            "description": "the link's address, such as https://www.dropbox.com/s/abc123/plan.pdf?dl=0",
+            "x-help": "The link to remove.",
+            "x-kind": "file"
           }
         },
-        "required": [
-          "member",
-          "url"
-        ]
+        "required": ["member", "url"]
       },
       "require": [
         "member",
@@ -777,34 +797,40 @@
     },
     "find_files": {
       "title": "Find files by name",
-      "description": "Searches a member's Dropbox for files and folders whose name contains the query, most relevant first. Gives name, path, size and when it was last changed. Recent changes can take a moment to show.",
+      "description": "Searches a member's Dropbox for files and folders by part of the name, best matches first: name, path, size, last change. Recent changes can take a moment.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "member": {
             "type": "string",
-            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+            "title": "Person",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:",
+            "x-help": "Whose Dropbox to search.",
+            "x-kind": "person"
           },
           "query": {
             "type": "string",
-            "description": "part of the file name"
+            "title": "Search",
+            "description": "part of the file name",
+            "x-help": "Part of the file name."
           },
           "folder": {
             "type": "string",
-            "description": "only inside this folder, such as /Finance; the whole Dropbox when empty"
+            "title": "Folder",
+            "description": "only inside this folder, such as /Finance; the whole Dropbox when empty",
+            "x-help": "Search only inside this folder, such as /Finance; everywhere when empty."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "most matches; 25 by default",
+            "x-help": "The most matches to show; 25 when empty.",
             "minimum": 1,
-            "maximum": 100,
-            "description": "most matches; 25 by default"
+            "maximum": 100
           }
         },
-        "required": [
-          "member",
-          "query"
-        ]
+        "required": ["member", "query"]
       },
       "require": [
         "member",
@@ -914,22 +940,25 @@
     },
     "suspend_member": {
       "title": "Suspend a team member",
-      "description": "Suspends a member: they can no longer sign in to Dropbox and their files stay in their account. Pass wipe_devices true to also delete the Dropbox files from their linked computers and phones the next time those connect.",
+      "description": "Suspends a member: they can no longer sign in and their files stay. Can also delete Dropbox files from linked devices when they next connect.",
       "input_schema": {
         "type": "object",
         "properties": {
           "member": {
             "type": "string",
-            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+            "title": "Person",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:",
+            "x-help": "The team member to suspend.",
+            "x-kind": "person"
           },
           "wipe_devices": {
             "type": "boolean",
-            "description": "also delete the synced files from their devices; false by default"
+            "title": "Wipe devices",
+            "description": "also delete the synced files from their devices; false by default",
+            "x-help": "Also delete the synced files from their computers and phones."
           }
         },
-        "required": [
-          "member"
-        ]
+        "required": ["member"]
       },
       "require": [
         "member"
@@ -987,12 +1016,13 @@
         "properties": {
           "member": {
             "type": "string",
-            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+            "title": "Person",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:",
+            "x-help": "The suspended member to let back in.",
+            "x-kind": "person"
           }
         },
-        "required": [
-          "member"
-        ]
+        "required": ["member"]
       },
       "require": [
         "member"
@@ -1041,31 +1071,39 @@
     },
     "remove_member": {
       "title": "Remove a team member",
-      "description": "Removes a member from the Dropbox team and frees their licence. Either give transfer_to, a colleague who receives the member's files, or keep_account true, which turns them into a free Basic account that keeps their files (Dropbox does not allow both). With neither, the files stay in the removed account, which an admin can still transfer or recover for a limited time. Always waits for the owner's approval.",
+      "description": "Removes a member and frees the licence. Files go to a colleague or a free Basic account, not both; else recoverable a while. Needs owner approval.",
       "always_approve": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "member": {
             "type": "string",
-            "description": "the person's work email address, or their team member ID that starts with dbmid:"
+            "title": "Person",
+            "description": "the person's work email address, or their team member ID that starts with dbmid:",
+            "x-help": "The team member to remove.",
+            "x-kind": "person"
           },
           "transfer_to": {
             "type": "string",
-            "description": "a colleague who receives the files: their email address or team member ID"
+            "title": "Give files to",
+            "description": "a colleague who receives the files: their email address or team member ID",
+            "x-help": "A colleague who receives their files. Not together with keeping the account.",
+            "x-kind": "person"
           },
           "keep_account": {
             "type": "boolean",
-            "description": "turn the member into a free Basic account that keeps their own files; false by default"
+            "title": "Keep their account",
+            "description": "turn the member into a free Basic account that keeps their own files; false by default",
+            "x-help": "Turn it into a free Basic account that keeps their own files."
           },
           "wipe_devices": {
             "type": "boolean",
-            "description": "delete the synced files from their devices; false by default, and not possible with keep_account"
+            "title": "Wipe devices",
+            "description": "delete the synced files from their devices; false by default, and not possible with keep_account",
+            "x-help": "Delete the synced files from their devices; not possible when keeping the account."
           }
         },
-        "required": [
-          "member"
-        ]
+        "required": ["member"]
       },
       "require": [
         "member"
@@ -1665,7 +1703,7 @@
       "Paste the App key of your Dropbox app, then click Sign in with Dropbox.": "Lipește App key din aplicația ta Dropbox, apoi apasă Sign in with Dropbox.",
       "Sign in with Dropbox": "Conectează-te cu Dropbox",
       "Team members": "Membrii echipei",
-      "Status": "Stare",
+      "Status": "Starea",
       "Shared links": "Linkuri partajate",
       "Visibility": "Vizibilitate",
       "Expires": "Expiră",
@@ -1733,7 +1771,58 @@
       "Where": "Unde",
       "Kind": "Tip",
       "Size": "Dimensiune",
-      "Changed": "Schimbat"
+      "Changed": "Schimbat",
+      "Only members with this status; everyone when empty.": "Doar membrii cu această stare; toți dacă lași gol.",
+      "Active": "Activi",
+      "Invited": "Invitați",
+      "Suspended": "Suspendați",
+      "How many": "Câte",
+      "How many members per page; 100 when empty.": "Câți membri pe pagină; 100 dacă lași gol.",
+      "Show storage used": "Arată spațiul folosit",
+      "Also show the space each active member uses; at most 100 members a page.": "Arată și spațiul folosit de fiecare membru activ; cel mult 100 de membri pe pagină.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "Person": "Persoana",
+      "The team member to look at.": "Membrul echipei pe care vrei să-l vezi.",
+      "Shows one member of the Dropbox team: status, roles, admin, when they joined and the number of groups they are in.": "Arată un membru al echipei: starea, rolurile, dacă e administrator, când a intrat și în câte grupuri este.",
+      "Shows how much of the team's Dropbox space is used and how much the plan allows, and how many licences are used.": "Arată cât din spațiul Dropbox al echipei e folosit, cât permite planul și câte licențe sunt ocupate.",
+      "The team member to check.": "Membrul echipei pe care îl verifici.",
+      "Shows how much space one member uses, the limit the team set for them (0 means none) and the team's total use.": "Arată cât spațiu folosește un membru, limita pusă de echipă (0 înseamnă fără) și totalul folosit de echipă.",
+      "Whose links to list; every active member when empty.": "Ale cui linkuri să fie listate; ale tuturor membrilor activi dacă lași gol.",
+      "Who can open": "Cine poate deschide",
+      "Only links that these people can open.": "Doar linkurile pe care le pot deschide aceștia.",
+      "Anyone with the link": "Oricine are linkul",
+      "Only the team": "Doar echipa",
+      "Invited people only": "Doar persoanele invitate",
+      "How many members": "Câți membri",
+      "How many members to read when no person is chosen; 50 when empty. The others are left out, so raise it for a bigger team.": "Câți membri să fie citiți când nu alegi pe nimeni; 50 dacă lași gol. Restul sunt lăsați afară, așa că mărește numărul la o echipă mare.",
+      "Only for a long list of one person: paste what the answer before gave as the next part.": "Doar pentru o listă lungă a unei persoane: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "The person who made the link.": "Persoana care a făcut linkul.",
+      "Shared link": "Linkul partajat",
+      "The link to remove.": "Linkul pe care îl elimini.",
+      "Whose Dropbox to search.": "În Dropboxul cui să caute.",
+      "Search": "Caută",
+      "Part of the file name.": "O parte din numele fișierului.",
+      "Folder": "Dosarul",
+      "Search only inside this folder, such as /Finance; everywhere when empty.": "Caută doar în acest dosar, de exemplu /Finance; peste tot dacă lași gol.",
+      "The most matches to show; 25 when empty.": "Cel mult câte rezultate să fie afișate; 25 dacă lași gol.",
+      "Searches a member's Dropbox for files and folders by part of the name, best matches first: name, path, size, last change. Recent changes can take a moment.": "Caută în Dropboxul unui membru fișiere și dosare după o parte din nume, cele mai potrivite primele: nume, cale, mărime și ultima modificare.",
+      "The team member to suspend.": "Membrul echipei pe care îl suspenzi.",
+      "Wipe devices": "Șterge de pe dispozitive",
+      "Also delete the synced files from their computers and phones.": "Șterge și fișierele sincronizate de pe calculatoarele și telefoanele lui.",
+      "The suspended member to let back in.": "Membrul suspendat pe care îl reactivezi.",
+      "Lets a suspended member sign in to Dropbox again. Files that were deleted from their devices when they were suspended are synced back.": "Lasă un membru suspendat să se autentifice din nou. Fișierele șterse de pe dispozitivele lui la suspendare se sincronizează la loc.",
+      "The team member to remove.": "Membrul pe care îl scoți din echipă.",
+      "Give files to": "Cui trec fișierele",
+      "A colleague who receives their files. Not together with keeping the account.": "Un coleg care primește fișierele. Nu împreună cu păstrarea contului.",
+      "Keep their account": "Păstrează contul",
+      "Turn it into a free Basic account that keeps their own files.": "Îl transformă într-un cont Basic gratuit care își păstrează fișierele.",
+      "Delete the synced files from their devices; not possible when keeping the account.": "Șterge fișierele sincronizate de pe dispozitive; nu se poate dacă păstrezi contul.",
+      "Lists the team's members: email, name, status, role, admin, and space used if asked. Long lists come in pages of up to 1000 (100 with space used).": "Listează membrii echipei: email, nume, stare, rol și dacă sunt administratori, cu spațiul folosit dacă vrei. Cel mult 1000 pe pagină (100 cu spațiul folosit).",
+      "Lists shared links of one member, or all active ones (first 50 by default): creator, public or team, expiry. Names members with more, to ask one by one.": "Listează linkurile partajate ale unui membru sau ale celor activi (primii 50 implicit): cine le-a făcut, cine le poate deschide, când expiră și cine mai are și altele.",
+      "Removes a member's shared link, so it stops working for everyone; the file stays. \"List shared links\" gives the address. Always waits for the owner's approval.": "Elimină un link partajat: nu mai merge pentru nimeni, iar fișierul rămâne. „Listează linkurile partajate” dă adresa. Așteaptă mereu aprobarea proprietarului.",
+      "Suspends a member: they can no longer sign in and their files stay. Can also delete Dropbox files from linked devices when they next connect.": "Suspendă un membru: nu se mai poate autentifica, iar fișierele rămân. Poți șterge și fișierele de pe dispozitivele lui, la următoarea conectare.",
+      "Removes a member and frees the licence. Files go to a colleague or a free Basic account, not both; else recoverable a while. Needs owner approval.": "Scoate un membru și eliberează licența. Fișierele trec la un coleg sau rămân într-un cont Basic; altfel, pot fi recuperate un timp. Cere aprobare."
     }
   },
   "watches": [

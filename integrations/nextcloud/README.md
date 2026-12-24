@@ -12,7 +12,7 @@ What it can't do: Nextcloud's API has no way to install app updates, so incentru
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -48,16 +48,16 @@ Key `nextcloud`, declarative module, version 1.9.0, published by incentru. Capab
 | `find_users` (Find people) | reads | Lists the accounts matching a search text, a page at a time. |
 | `get_share` (Read a share) | reads | Gives one share of the connection's account. |
 | `get_user` (Get a person) | reads | Reads one person's account: name, email, state, groups and last login. |
-| `list_apps` (List apps) | reads | Lists the installed apps and whether each is turned on. Updating apps is not in Nextcloud's API: Check the server says which have updates, and an administrator installs them under Apps. |
+| `list_apps` (List apps) | reads | Lists installed apps and whether each is on. Nextcloud's API cannot update apps: "Check the server" shows which have updates; an administrator installs them. |
 | `list_folder` (List a folder) | reads | Lists the files and folders in a folder of the connection's account, with their sizes (a folder's size includes everything in it). |
 | `list_group_members` (List the members of a group) | reads | Lists the account ids in a group. |
 | `list_groups` (List groups) | reads | Lists the groups matching a search text, a page at a time. |
-| `list_shares` (List my shares) | reads | Lists what the connection's account shares, or what is shared with it: with people, groups, by email or as public links. Nextcloud shows nobody else's shares, even to an administrator; Check the server counts everyone's shares and public links. |
-| `quota_usage` (Check storage per person) | reads | Gives how much storage each person uses and their quota (null when they have none), largest first. It looks at the first max accounts in Nextcloud's order; more is true when there are others it did not look at. |
+| `list_shares` (List my shares) | reads | Lists what the connection's account shares, or what is shared with it. Nextcloud shows nobody else's shares, even to an admin; "Check the server" counts them. |
+| `quota_usage` (Check storage per person) | reads | Gives each person's storage use and quota, if any, largest first. Looks at the first accounts in Nextcloud's order (200 by default) and says if there are more. |
 | `remove_from_group` (Remove a person from a group) | changes | Removes an account from a group. |
 | `remove_share` (Stop sharing) | changes | Removes a share: the people or the link lose access. The file or folder itself stays. |
-| `server_status` (Check the server) | reads | Gives the Nextcloud version and whether an update is out, free disk space, how many people have accounts and were active, how many files and shares there are (public links included, for everyone), and which apps have updates. Needs the Monitoring app (serverinfo), which Nextcloud turns on by default. |
-| `set_share_expiry` (Change when a share ends) | changes | Sets the last day a share works, or removes it when never is true. Nextcloud's sharing settings may require a last day for public links. |
+| `server_status` (Check the server) | reads | Gives version and available update, free disk space, accounts and activity, files and shares (public links included), and app updates. Needs the Monitoring app. |
+| `set_share_expiry` (Change when a share ends) | changes | Sets or removes the last day a share works. Nextcloud's sharing settings may require a last day for public links. |
 | `update_user` (Change a person) | changes | Changes an account's display name, email address or storage quota. |
 
 **Privacy defaults** on this connector's connections

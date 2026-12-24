@@ -10,7 +10,7 @@ See and manage a Dropbox Business team: its members, their storage and shared li
 
 See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.
 
-Key `dropbox`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `dropbox`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -35,14 +35,14 @@ Key `dropbox`, declarative module, version 1.4.0, published by incentru. Capabil
 
 | Action | | What it does |
 |---|---|---|
-| `find_files` (Find files by name) | reads | Searches a member's Dropbox for files and folders whose name contains the query, most relevant first. Gives name, path, size and when it was last changed. Recent changes can take a moment to show. |
+| `find_files` (Find files by name) | reads | Searches a member's Dropbox for files and folders by part of the name, best matches first: name, path, size, last change. Recent changes can take a moment. |
 | `get_member` (Get a team member) | reads | Shows one member of the Dropbox team: status, roles, admin, when they joined and the number of groups they are in. |
-| `list_members` (List team members) | reads | Lists the members of the Dropbox team: email, name, status (active, invited or suspended), role and whether they are an admin. with_storage adds the space each active member uses, for up to 100 members at a time. Pages of up to 1000; pass next_cursor as cursor to continue. |
-| `list_shared_links` (List shared links) | reads | Lists the shared links of one member, or of every active member (only the first max_members members of the team are read, 50 by default and at most 1000), with who made each, whether anyone with the link can open it (public) or only the team, and when it expires. incomplete lists members who have more links than one page shows; give such a member to see the rest with the cursor. |
+| `list_members` (List team members) | reads | Lists the team's members: email, name, status, role, admin, and space used if asked. Long lists come in pages of up to 1000 (100 with space used). |
+| `list_shared_links` (List shared links) | reads | Lists shared links of one member, or all active ones (first 50 by default): creator, public or team, expiry. Names members with more, to ask one by one. |
 | `member_storage` (Show a member's storage) | reads | Shows how much space one member uses, the limit the team set for them (0 means none) and the team's total use. |
-| `remove_member` (Remove a team member) | changes | Removes a member from the Dropbox team and frees their licence. Either give transfer_to, a colleague who receives the member's files, or keep_account true, which turns them into a free Basic account that keeps their files (Dropbox does not allow both). With neither, the files stay in the removed account, which an admin can still transfer or recover for a limited time. Always waits for the owner's approval. |
-| `remove_shared_link` (Remove a shared link) | changes | Removes a member's shared link, so the address stops working for everyone who has it. The file or folder itself stays where it is. list_shared_links gives the address. Always waits for the owner's approval. |
-| `suspend_member` (Suspend a team member) | changes | Suspends a member: they can no longer sign in to Dropbox and their files stay in their account. Pass wipe_devices true to also delete the Dropbox files from their linked computers and phones the next time those connect. |
+| `remove_member` (Remove a team member) | changes | Removes a member and frees the licence. Files go to a colleague or a free Basic account, not both; else recoverable a while. Needs owner approval. |
+| `remove_shared_link` (Remove a shared link) | changes | Removes a member's shared link, so it stops working for everyone; the file stays. "List shared links" gives the address. Always waits for the owner's approval. |
+| `suspend_member` (Suspend a team member) | changes | Suspends a member: they can no longer sign in and their files stay. Can also delete Dropbox files from linked devices when they next connect. |
 | `team_storage` (Show the team's storage) | reads | Shows how much of the team's Dropbox space is used and how much the plan allows, and how many licences are used. |
 | `unsuspend_member` (Unsuspend a team member) | changes | Lets a suspended member sign in to Dropbox again. Files that were deleted from their devices when they were suspended are synced back. |
 

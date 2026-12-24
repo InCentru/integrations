@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the customer, the payment, the dispute or the subscription in a form from a list instead of typing its id.
+
 ## 1.4.0
 
 - Seven tasks now run without an AI tool: failed payments, disputes that need an answer, subscriptions past due, payouts and the balance, a customer's payments, refund a payment, and cancel a subscription at the end of its period. Refunds and cancellations are shown first and wait for your OK; a cancellation can be undone.

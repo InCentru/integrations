@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the contact, the company or the deal in a form from a list instead of typing its id.
+
 ## 1.3.0
 
 - All eight tasks now run without an AI tool: find a contact, deals closing this month, deals nobody has touched, move a deal to the next stage, log a call as a note, new form submissions, update a contact and a company's deals. Each change is shown first and can be undone.

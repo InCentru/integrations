@@ -4,7 +4,7 @@
   "language": 9,
   "key": "xero",
   "name": "Xero",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "accounting",
   "description": "Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts.",
@@ -179,22 +179,26 @@
   "actions": {
     "invoices_due": {
       "title": "List invoices coming due",
-      "description": "Lists sales invoices waiting for payment that are due within the next days (7 by default), overdue ones included, soonest first, with the amount due. Days are counted in UTC.",
+      "description": "Lists unpaid sales invoices due within the next days (7 by default), overdue included, soonest first, with the amount due. Days are counted in UTC.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "days": {
             "type": "integer",
+            "title": "Days ahead",
+            "description": "how many days ahead to look; 7 when empty",
+            "x-help": "How many days ahead to look; 7 when empty.",
             "minimum": 0,
-            "maximum": 365,
-            "description": "how many days ahead to look; 7 when empty"
+            "maximum": 365
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 when empty",
+            "x-help": "The most to show; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to return; 100 when empty"
+            "maximum": 1000
           }
         }
       },
@@ -341,9 +345,11 @@
         "properties": {
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 when empty",
+            "x-help": "The most to show; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to return; 100 when empty"
+            "maximum": 1000
           }
         }
       },
@@ -482,24 +488,27 @@
     },
     "invoice_totals": {
       "title": "Add up invoices",
-      "description": "Adds up the approved and paid sales invoices dated between two days, per currency: how many there are, what they come to, and how much of them is paid. Also what is overdue now, whatever its date. It looks at the first 1000 invoices of each; an amount with a + is at least that much.",
+      "description": "Adds up approved and paid sales invoices dated between two days, per currency: count, total, paid; also what is overdue now. Reads first 1000; + means at least.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, such as 2026-11-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of invoice dates to count.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, such as 2026-11-30"
+            "title": "To",
+            "description": "the last day",
+            "x-help": "The last day of invoice dates to count.",
+            "format": "date"
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -597,22 +606,26 @@
     },
     "bills_to_pay": {
       "title": "List bills to pay",
-      "description": "Lists bills from suppliers waiting for payment that are due within the next days (7 by default), overdue ones included, soonest first, with the amount due. Days are counted in UTC.",
+      "description": "Lists unpaid supplier bills due within the next days (7 by default), overdue included, soonest first, with the amount due. Days are counted in UTC.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "days": {
             "type": "integer",
+            "title": "Days ahead",
+            "description": "how many days ahead to look; 7 when empty",
+            "x-help": "How many days ahead to look; 7 when empty.",
             "minimum": 0,
-            "maximum": 365,
-            "description": "how many days ahead to look; 7 when empty"
+            "maximum": 365
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 when empty",
+            "x-help": "The most to show; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to return; 100 when empty"
+            "maximum": 1000
           }
         }
       },
@@ -752,58 +765,74 @@
     },
     "find_invoices": {
       "title": "Find invoices",
-      "description": "Finds sales invoices or bills by words in their number or reference, by contact, by status, or by when they last changed, newest first. with_emails adds each contact's email address.",
+      "description": "Finds sales invoices or bills by words in number or reference, contact, status or last change, newest first. Can add contact emails.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "type": {
             "type": "string",
-            "enum": [
-              "sales",
-              "bills",
-              "all"
-            ],
-            "description": "sales invoices, bills from suppliers, or all; sales when empty"
+            "title": "Which invoices",
+            "description": "sales invoices, bills from suppliers, or all; sales when empty",
+            "x-help": "Sales invoices when empty.",
+            "enum": ["sales", "bills", "all"],
+            "x-options": {"sales": "Sales invoices", "bills": "Bills from suppliers", "all": "All"}
           },
           "query": {
             "type": "string",
-            "description": "words in the invoice number or reference"
+            "title": "Search",
+            "description": "words in the invoice number or reference",
+            "x-help": "Words in the invoice number or reference."
           },
           "contact_id": {
             "type": "string",
-            "description": "only invoices of this contact, by id"
+            "title": "Contact",
+            "description": "only invoices of this contact, by id",
+            "x-help": "Only the invoices of this contact.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "status": {
             "type": "string",
-            "enum": [
-              "DRAFT",
-              "SUBMITTED",
-              "AUTHORISED",
-              "PAID",
-              "VOIDED",
-              "DELETED"
-            ],
-            "description": "only invoices in this status; AUTHORISED means approved and waiting for payment"
+            "title": "Status",
+            "description": "only invoices in this status; AUTHORISED means approved and waiting for payment",
+            "x-help": "Only invoices with this status.",
+            "enum": ["DRAFT", "SUBMITTED", "AUTHORISED", "PAID", "VOIDED", "DELETED"],
+            "x-options": {
+              "DRAFT": "Draft",
+              "SUBMITTED": "Waiting for approval",
+              "AUTHORISED": "Waiting for payment",
+              "PAID": "Paid",
+              "VOIDED": "Voided",
+              "DELETED": "Deleted"
+            }
           },
           "since": {
             "type": "string",
-            "description": "only those changed on or after this day or time, such as 2026-12-01 or 2026-12-01T08:00:00Z"
+            "title": "Since",
+            "description": "only those changed on or after this day or time, such as 2026-12-01 or 2026-12-01T08:00:00Z",
+            "x-help": "Only those changed on or after this day, such as 2026-12-01; a time can follow, as in 2026-12-01T08:00:00Z."
           },
           "with_emails": {
             "type": "boolean",
-            "description": "also give each contact's email address"
+            "title": "Show emails",
+            "description": "also give each contact's email address",
+            "x-help": "Also give each contact's email address."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 when empty",
+            "x-help": "The most to show; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to return; 100 when empty"
+            "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 1,
-            "description": "the first page to read, from next_page of the previous call; 1 when empty"
+            "title": "Page",
+            "description": "the first page to read, from next_page of the previous call; 1 when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
           }
         }
       },
@@ -961,14 +990,14 @@
         "properties": {
           "invoice": {
             "type": "string",
+            "title": "Invoice",
             "description": "the invoice's id, or its number such as INV-0042",
+            "x-help": "The invoice or bill to look at.",
             "x-kind": "other",
             "x-field": "id"
           }
         },
-        "required": [
-          "invoice"
-        ]
+        "required": ["invoice"]
       },
       "output_schema": {
         "type": "object",
@@ -1111,20 +1140,21 @@
     "email_invoice": {
       "title": "Email an invoice to the customer",
       "always_approve": true,
-      "description": "Emails a sales invoice to its contact's email address, with Xero's invoice email template, such as a payment reminder. Only for approved, sent or paid sales invoices whose contact has an email address. Xero also emails the contact's people who are marked to be included in emails.",
+      "description": "Emails an approved, sent or paid sales invoice to its contact (and the contact's people marked to receive emails), with Xero's template, such as a reminder.",
       "input_schema": {
         "type": "object",
         "properties": {
           "invoice": {
             "type": "string",
+            "title": "Invoice",
             "description": "the invoice's id, or its number such as INV-0042",
+            "x-help": "The sales invoice to send.",
             "x-kind": "other",
-            "x-field": "id"
+            "x-field": "id",
+            "x-list": "Invoices"
           }
         },
-        "required": [
-          "invoice"
-        ]
+        "required": ["invoice"]
       },
       "output_schema": {
         "type": "object",
@@ -1227,20 +1257,22 @@
         "properties": {
           "invoice": {
             "type": "string",
+            "title": "Invoice",
             "description": "the invoice's id, or its number such as INV-0042",
+            "x-help": "The invoice or bill the note goes on.",
             "x-kind": "other",
             "x-field": "id"
           },
           "note": {
             "type": "string",
+            "title": "Note",
             "description": "the note, at most 250 characters",
-            "maxLength": 250
+            "x-help": "At most 250 characters.",
+            "maxLength": 250,
+            "x-long": true
           }
         },
-        "required": [
-          "invoice",
-          "note"
-        ]
+        "required": ["invoice", "note"]
       },
       "output_schema": {
         "type": "object",
@@ -1338,30 +1370,42 @@
         "properties": {
           "query": {
             "type": "string",
-            "description": "words in the name or email address"
+            "title": "Search",
+            "description": "words in the name or email address",
+            "x-help": "Words in the name or email address."
           },
           "email": {
             "type": "string",
-            "description": "the exact email address"
+            "title": "Email",
+            "description": "the exact email address",
+            "x-help": "The exact email address."
           },
           "since": {
             "type": "string",
-            "description": "only those changed on or after this day or time, such as 2026-12-01 or 2026-12-01T08:00:00Z"
+            "title": "Since",
+            "description": "only those changed on or after this day or time, such as 2026-12-01 or 2026-12-01T08:00:00Z",
+            "x-help": "Only those changed on or after this day, such as 2026-12-01; a time can follow, as in 2026-12-01T08:00:00Z."
           },
           "include_archived": {
             "type": "boolean",
-            "description": "also archived contacts"
+            "title": "Include archived",
+            "description": "also archived contacts",
+            "x-help": "Also show archived contacts."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 when empty",
+            "x-help": "The most to show; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to return; 100 when empty"
+            "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 1,
-            "description": "the first page to read, from next_page of the previous call; 1 when empty"
+            "title": "Page",
+            "description": "the first page to read, from next_page of the previous call; 1 when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
           }
         }
       },
@@ -1484,14 +1528,14 @@
         "properties": {
           "contact": {
             "type": "string",
+            "title": "Contact",
             "description": "the contact's id, or their email address",
+            "x-help": "The contact to look at.",
             "x-kind": "person",
             "x-field": "email"
           }
         },
-        "required": [
-          "contact"
-        ]
+        "required": ["contact"]
       },
       "output_schema": {
         "type": "object",
@@ -1623,28 +1667,36 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "the contact's name, a person's or a business's, as it shows on invoices"
+            "title": "Name",
+            "description": "the contact's name, a person's or a business's, as it shows on invoices",
+            "x-help": "A person's or a business's name, as it shows on invoices."
           },
           "first_name": {
             "type": "string",
-            "description": "the contact person's first name"
+            "title": "First name",
+            "description": "the contact person's first name",
+            "x-help": "The contact person's first name."
           },
           "last_name": {
             "type": "string",
-            "description": "the contact person's last name"
+            "title": "Last name",
+            "description": "the contact person's last name",
+            "x-help": "The contact person's last name."
           },
           "email": {
             "type": "string",
-            "description": "the email address invoices go to"
+            "title": "Email",
+            "description": "the email address invoices go to",
+            "x-help": "The email address invoices go to."
           },
           "phone": {
             "type": "string",
-            "description": "the phone number"
+            "title": "Phone",
+            "description": "the phone number",
+            "x-help": "The phone number."
           }
         },
-        "required": [
-          "name"
-        ]
+        "required": ["name"]
       },
       "output_schema": {
         "type": "object",
@@ -1751,14 +1803,14 @@
         "properties": {
           "contact": {
             "type": "string",
+            "title": "Contact",
             "description": "the contact's id, or their email address",
+            "x-help": "The contact to archive.",
             "x-kind": "person",
             "x-field": "email"
           }
         },
-        "required": [
-          "contact"
-        ]
+        "required": ["contact"]
       },
       "output_schema": {
         "type": "object",
@@ -1870,39 +1922,39 @@
     },
     "update_contact": {
       "title": "Change a contact",
-      "description": "Changes a contact's email address or phone number. Give only what changes; clear empties a detail.",
+      "description": "Changes a contact's email address or phone number. Give only what changes; details can also be emptied.",
       "input_schema": {
         "type": "object",
         "properties": {
           "contact": {
             "type": "string",
+            "title": "Contact",
             "description": "the contact's id, or their email address",
+            "x-help": "The contact to change.",
             "x-kind": "person",
             "x-field": "email"
           },
           "email": {
             "type": "string",
-            "description": "the new email address"
+            "title": "Email",
+            "description": "the new email address",
+            "x-help": "The new email address."
           },
           "phone": {
             "type": "string",
-            "description": "the new phone number"
+            "title": "Phone",
+            "description": "the new phone number",
+            "x-help": "The new phone number."
           },
           "clear": {
             "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "email",
-                "phone"
-              ]
-            },
-            "description": "details to empty: email or phone"
+            "title": "Details to empty",
+            "description": "details to empty: email or phone",
+            "x-help": "To remove a detail from the contact, write email or phone.",
+            "items": {"type": "string", "enum": ["email", "phone"]}
           }
         },
-        "required": [
-          "contact"
-        ]
+        "required": ["contact"]
       },
       "output_schema": {
         "type": "object",
@@ -2886,16 +2938,16 @@
       "Add a contact": "Adaugă un contact",
       "In {system}, add the customer Example Org, with Jane Doe as the contact person and jane.doe@example.org for invoices.": "În {system}, adaugă clientul Example Org, cu Jane Doe ca persoană de contact și jane.doe@example.org pentru facturi.",
       "Xero keeps notes in the invoice's history, and they can't be removed.": "Xero păstrează notele în istoricul facturii și ele nu pot fi șterse.",
-      "Note": "Notă",
+      "Note": "Nota",
       "Archive a contact": "Arhivează un contact",
       "Restore the contact in Xero: open Contacts, choose Archived, tick the contact and click Restore.": "Restaurează contactul în Xero: deschide Contacts, alege Archived, bifează contactul și apasă Restore.",
-      "Contact": "Contact",
+      "Contact": "Contactul",
       "active": "activ",
       "archived": "arhivat",
       "List bills to pay": "Listează facturile de plătit",
       "email": "e-mail",
       "phone": "telefon",
-      "Email an invoice to the customer": "Trimite o factură clientului prin e-mail",
+      "Email an invoice to the customer": "Trimite o factură clientului prin email",
       "An email can't be taken back once it is sent.": "Un e-mail nu mai poate fi retras după ce a fost trimis.",
       "Email to": "E-mail către",
       "Amount due": "Sumă de plată",
@@ -2908,10 +2960,10 @@
       "Change a contact": "Modifică un contact",
       "Change the details back with Change a contact; the preview showed what they were.": "Pune datele la loc cu Modifică un contact; previzualizarea a arătat care erau.",
       "Contacts": "Contacte",
-      "Email": "E-mail",
+      "Email": "Email",
       "Invoices": "Facturi",
       "Due date": "Data scadenței",
-      "Status": "Stare",
+      "Status": "Starea",
       "Customer": "Client",
       "Bills": "Facturi de plătit",
       "Supplier": "Furnizor",
@@ -2921,7 +2973,7 @@
       "Bills in {system} that are due within 7 days or overdue: {count}": "Facturi de plătit din {system} scadente în 7 zile sau restante: {count}",
       "List the sales invoices past their due date, the oldest first.": "Listează facturile de vânzare care au trecut de scadență, cele mai vechi primele.",
       "Find the overdue invoices": "Găsește facturile restante",
-      "Invoice": "Factură",
+      "Invoice": "Factura",
       "Days late": "Zile de întârziere",
       "List the sales invoices due in the next 7 days.": "Listează facturile de vânzare scadente în următoarele 7 zile.",
       "Find the invoices": "Găsește facturile",
@@ -2964,7 +3016,70 @@
       "Paid of those": "Plătit din acestea",
       "Overdue now": "Restante acum",
       "Amount overdue": "Suma restantă",
-      "Add up invoices": "Adună facturile"
+      "Add up invoices": "Adună facturile",
+      "Days ahead": "Zile în avans",
+      "How many days ahead to look; 7 when empty.": "Cu câte zile în avans să caute; 7 dacă lași gol.",
+      "How many": "Câte",
+      "The most to show; 100 when empty.": "Cel mult câte să fie afișate; 100 dacă lași gol.",
+      "Lists unpaid sales invoices due within the next days (7 by default), overdue included, soonest first, with the amount due. Days are counted in UTC.": "Listează facturile emise neîncasate care ajung la scadență în zilele următoare (implicit 7), inclusiv cele restante, cu suma de plată. Zilele sunt în UTC.",
+      "Lists sales invoices waiting for payment whose due date has passed, oldest first, with the amount due. Days are counted in UTC.": "Listează facturile emise neîncasate cu scadența depășită, cele mai vechi primele, cu suma de plată. Zilele sunt socotite în UTC.",
+      "From": "De la",
+      "The first day of invoice dates to count.": "Prima zi din datele facturilor luate în calcul.",
+      "To": "Până la",
+      "The last day of invoice dates to count.": "Ultima zi din datele facturilor luate în calcul.",
+      "Lists unpaid supplier bills due within the next days (7 by default), overdue included, soonest first, with the amount due. Days are counted in UTC.": "Listează facturile de la furnizori neplătite, scadente în zilele următoare (implicit 7), inclusiv cele restante, cu suma de plată. Zilele sunt în UTC.",
+      "Which invoices": "Ce facturi",
+      "Sales invoices when empty.": "Facturile emise, dacă lași gol.",
+      "Sales invoices": "Facturi emise",
+      "Bills from suppliers": "Facturi de la furnizori",
+      "All": "Toate",
+      "Search": "Caută",
+      "Words in the invoice number or reference.": "Cuvinte din numărul sau referința facturii.",
+      "Only the invoices of this contact.": "Doar facturile acestui contact.",
+      "Only invoices with this status.": "Doar facturile cu această stare.",
+      "Draft": "Ciornă",
+      "Waiting for approval": "Așteaptă aprobarea",
+      "Waiting for payment": "Așteaptă plata",
+      "Paid": "Plătite",
+      "Voided": "Anulate",
+      "Deleted": "Șterse",
+      "Since": "Începând cu",
+      "Only those changed on or after this day, such as 2026-12-01; a time can follow, as in 2026-12-01T08:00:00Z.": "Doar cele modificate din această zi încolo, de exemplu 2026-12-01; poți adăuga ora: 2026-12-01T08:00:00Z.",
+      "Show emails": "Arată emailurile",
+      "Also give each contact's email address.": "Arată și adresa de email a fiecărui contact.",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "The invoice or bill to look at.": "Factura pe care vrei s-o vezi.",
+      "Shows one invoice or bill, by id or number: contact and email address, dates, lines, payments, total and amount due.": "Arată o factură emisă sau de la furnizor: contactul cu emailul, datele, liniile, plățile, totalul și suma rămasă de plată.",
+      "The sales invoice to send.": "Factura emisă pe care o trimiți.",
+      "Emails an approved, sent or paid sales invoice to its contact (and the contact's people marked to receive emails), with Xero's template, such as a reminder.": "Trimite pe email o factură emisă aprobată, trimisă sau plătită: contactului și persoanelor lui bifate pentru emailuri, cu șablonul din Xero.",
+      "The invoice or bill the note goes on.": "Factura la care adaugi nota.",
+      "Adds a note to an invoice's or bill's history and notes, such as what the customer said about paying. At most 250 characters.": "Adaugă o notă în istoricul unei facturi, de exemplu ce a spus clientul despre plată. Cel mult 250 de caractere.",
+      "Words in the name or email address.": "Cuvinte din nume sau din adresa de email.",
+      "The exact email address.": "Adresa de email exactă.",
+      "Include archived": "Și cele arhivate",
+      "Also show archived contacts.": "Arată și contactele arhivate.",
+      "Finds customers and suppliers by words in their name or email address, or by exact email address, or by when they last changed.": "Caută clienți și furnizori după cuvinte din nume sau email, după adresa de email exactă sau după data ultimei modificări.",
+      "The contact to look at.": "Contactul pe care vrei să-l vezi.",
+      "Shows one contact, by id or email address, with what they owe you and what you owe them: outstanding and overdue, in the organisation's currency.": "Arată un contact, cu ce îți datorează și ce îi datorezi: sume neachitate și restante, în moneda organizației.",
+      "A person's or a business's name, as it shows on invoices.": "Numele persoanei sau al firmei, așa cum apare pe facturi.",
+      "First name": "Prenume",
+      "The contact person's first name.": "Prenumele persoanei de contact.",
+      "Last name": "Nume de familie",
+      "The contact person's last name.": "Numele de familie al persoanei de contact.",
+      "The email address invoices go to.": "Adresa de email la care ajung facturile.",
+      "The phone number.": "Numărul de telefon.",
+      "Adds a customer or supplier contact. The name must be new in Xero. Archive the contact undoes it.": "Adaugă un client sau un furnizor. Numele nu trebuie să existe deja în Xero. Poți reveni arhivând contactul.",
+      "The contact to archive.": "Contactul pe care îl arhivezi.",
+      "Archives a contact, so it is hidden from lists and can't be used on new invoices. Xero refuses while the contact has unpaid invoices or bills.": "Arhivează un contact: dispare din liste și nu mai poate fi pus pe facturi noi. Xero refuză cât timp are facturi neplătite.",
+      "The contact to change.": "Contactul pe care îl modifici.",
+      "The new email address.": "Noua adresă de email.",
+      "The new phone number.": "Noul număr de telefon.",
+      "Details to empty": "Ce să se golească",
+      "To remove a detail from the contact, write email or phone.": "Ca să ștergi un detaliu din contact, scrie email sau phone.",
+      "Finds sales invoices or bills by words in number or reference, contact, status or last change, newest first. Can add contact emails.": "Caută facturi emise sau de la furnizori după cuvinte din număr sau referință, contact, stare sau ultima modificare, cele mai noi primele. Poate adăuga emailurile contactelor.",
+      "Adds up approved and paid sales invoices dated between two days, per currency: count, total, paid; also what is overdue now. Reads first 1000; + means at least.": "Adună facturile emise aprobate și plătite dintre două zile, pe monede: număr, total, încasat și restanțele de acum. Citește primele 1000; + înseamnă cel puțin atât.",
+      "Changes a contact's email address or phone number. Give only what changes; details can also be emptied.": "Modifică adresa de email sau telefonul unui contact. Completează doar ce se schimbă; poți și goli un câmp."
     }
   },
   "watches": [
