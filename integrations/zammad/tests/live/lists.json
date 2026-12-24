@@ -1,0 +1,82 @@
+{
+  "description": "Find tickets that wait, that nobody took and whose reminder is due, people, groups, organisations and answers",
+  "connection": {"base_url": "${ZAMMAD_URL}"},
+  "secrets": {"token": "${ZAMMAD_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "login": "ada.admin@example.org"}}},
+    {
+      "action": "list_tickets",
+      "input": {"unassigned": true, "oldest_first": true},
+      "expect": {
+        "output": {
+          "/tickets/0/ticket_id": "${ZAMMAD_OLD_TICKET}",
+          "/tickets/0/owner": "",
+          "/tickets/0/waiting": true,
+          "/tickets/0/organisation": "Example Org"
+        }
+      }
+    },
+    {
+      "action": "list_tickets",
+      "input": {"waiting_hours": 48},
+      "expect": {"output": {"count": 1, "/tickets/0/number": "${ZAMMAD_OLD_NUMBER}"}}
+    },
+    {
+      "action": "list_tickets",
+      "input": {"reminder_due": true},
+      "expect": {"output": {"count": 1, "/tickets/0/ticket_id": "${ZAMMAD_DUE_TICKET}", "/tickets/0/state": "pending reminder"}}
+    },
+    {
+      "action": "list_tickets",
+      "input": {"state": "closed", "customer": "dan.example@example.org"},
+      "expect": {"output": {"/tickets/0/ticket_id": "${ZAMMAD_CLOSED_TICKET}", "/tickets/0/open": false}}
+    },
+    {
+      "action": "list_tickets",
+      "input": {"number": "${ZAMMAD_BENS_NUMBER}", "state": "all"},
+      "expect": {"output": {"count": 1, "/tickets/0/ticket_id": "${ZAMMAD_BENS_TICKET}"}}
+    },
+    {
+      "action": "list_tickets",
+      "input": {"query": "flickers", "group": "users"},
+      "expect": {"output": {"count": 1, "/tickets/0/ticket_id": "${ZAMMAD_OLD_TICKET}"}}
+    },
+    {"action": "list_tickets", "input": {"customer": "nobody@example.org"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "get_ticket",
+      "input": {"ticket_id": "${ZAMMAD_OLD_TICKET}"},
+      "expect": {
+        "output": {"subject": "Screen flickers", "/messages/0/text": "The screen flickers since Monday.", "/messages/0/from_customer": true}
+      }
+    },
+    {"action": "get_ticket", "input": {"ticket_id": "99999"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "ticket_counts",
+      "input": {"from": "2020-01-01", "to": "2099-12-31"},
+      "expect": {"output": {"/by_group/0/group": "Users"}}
+    },
+    {
+      "action": "list_people",
+      "input": {"kind": "admins"},
+      "expect": {"output": {"count": 1, "/people/0/admin": true, "/people/0/login": "ada.admin@example.org"}}
+    },
+    {"action": "list_people", "input": {"kind": "agents", "limit": 2}, "expect": {"output": {"count": 2, "next_page": 2}}},
+    {
+      "action": "find_person",
+      "input": {"person": "Ben.Sample@example.org"},
+      "expect": {"output": {"found": true, "person_id": "${ZAMMAD_BEN_ID}", "roles": ["Agent"]}}
+    },
+    {"action": "find_person", "input": {"person": "nobody"}, "expect": {"output": {"found": false}}},
+    {"action": "list_groups", "input": {}, "expect": {"output": {"count": 2, "/groups/1/group": "Example Billing"}}},
+    {
+      "action": "list_organisations",
+      "input": {"query": "Example"},
+      "expect": {"output": {"count": 1, "/organisations/0/members/0": "ann.example@example.org"}}
+    },
+    {
+      "action": "search_answers",
+      "input": {"query": "VPN"},
+      "expect": {"output": {"count": 1, "/answers/0/answer": "Reset the VPN"}}
+    }
+  ]
+}

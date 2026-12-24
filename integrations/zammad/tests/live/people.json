@@ -1,0 +1,80 @@
+{
+  "description": "Add a customer and an agent, turn an account off and on, and change its groups",
+  "connection": {"base_url": "${ZAMMAD_URL}"},
+  "secrets": {"token": "${ZAMMAD_TOKEN}"},
+  "steps": [
+    {
+      "action": "create_person",
+      "input": {"email": "agent.${run}@example.org", "first_name": "Test", "last_name": "${run}", "kind": "agent", "group": "Users"},
+      "expect": {"output": {"created": true, "login": "agent.${run}@example.org"}}
+    },
+    {
+      "action": "find_person",
+      "input": {"person": "agent.${run}@example.org"},
+      "expect": {"output": {"found": true, "roles": ["Agent"], "groups": ["Users"], "active": true}}
+    },
+    {"action": "create_person", "input": {"email": "agent.${run}@example.org"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "add_to_group",
+      "input": {"person": "agent.${run}@example.org", "group": "Example Billing", "access": "read"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "add_to_group",
+      "input": {"person": "agent.${run}@example.org", "group": "Example Billing", "access": "read"},
+      "expect": {"output": {"changed": false, "access": "read"}}
+    },
+    {
+      "action": "add_to_group",
+      "input": {"person": "agent.${run}@example.org", "group": "Example Billing"},
+      "expect": {"output": {"changed": true, "access": "full", "access_before": "read"}}
+    },
+    {
+      "action": "remove_from_group",
+      "input": {"person": "agent.${run}@example.org", "group": "Example Billing", "keep": "read"},
+      "expect": {"output": {"changed": true, "access": "full"}}
+    },
+    {
+      "action": "remove_from_group",
+      "input": {"person": "agent.${run}@example.org", "group": "Users"},
+      "expect": {"output": {"changed": true, "access": "full"}}
+    },
+    {
+      "action": "remove_from_group",
+      "input": {"person": "agent.${run}@example.org", "group": "Users"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "find_person",
+      "input": {"person": "agent.${run}@example.org"},
+      "expect": {"output": {"groups": ["Example Billing"]}}
+    },
+    {
+      "action": "turn_off_person",
+      "input": {"person": "agent.${run}@example.org"},
+      "expect": {"output": {"active": false, "changed": true}}
+    },
+    {"action": "turn_off_person", "input": {"person": "agent.${run}@example.org"}, "expect": {"output": {"changed": false}}},
+    {"action": "find_person", "input": {"person": "agent.${run}@example.org"}, "expect": {"output": {"active": false}}},
+    {
+      "action": "turn_on_person",
+      "input": {"person": "agent.${run}@example.org"},
+      "expect": {"output": {"active": true, "changed": true}}
+    },
+    {"action": "turn_off_person", "input": {"person": "ada.admin@example.org"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "create_person",
+      "input": {"email": "customer.${run}@example.org", "last_name": "${run}", "organisation": "Example Org"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "find_person",
+      "input": {"person": "customer.${run}@example.org"},
+      "expect": {"output": {"organisation": "Example Org", "roles": ["Customer"]}}
+    }
+  ],
+  "cleanup": [
+    {"action": "turn_off_person", "input": {"person": "agent.${run}@example.org"}},
+    {"action": "turn_off_person", "input": {"person": "customer.${run}@example.org"}}
+  ]
+}

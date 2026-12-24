@@ -45,6 +45,7 @@ work with; this implies no endorsement or affiliation.
 | woocommerce | monogram | drawn for this repository | Apache-2.0 | https://woocommerce.com/trademark-guidelines/ |
 | wordpress | brand | Simple Icons 16.40.0, slug `wordpress` | CC0-1.0 | https://wordpressfoundation.org/trademark-policy/ |
 | xero | brand | Simple Icons 16.40.0, slug `xero` | CC0-1.0 | https://www.xero.com/brand/ |
+| zammad | monogram | drawn for this repository | Apache-2.0 | |
 | zendesk | brand | Simple Icons 16.40.0, slug `zendesk` | CC0-1.0 | https://brandland.zendesk.com |
 
 Simple Icons: https://simpleicons.org, path data used unchanged.

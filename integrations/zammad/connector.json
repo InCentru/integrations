@@ -1,0 +1,3266 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 9,
+  "key": "zammad",
+  "name": "Zammad",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "helpdesk",
+  "description": "Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "pattern": "^https?://",
+        "help": "The address you open Zammad at.",
+        "placeholder": "https://help.example.org"
+      },
+      {
+        "key": "token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A personal access token of a Zammad agent. incentru sees and changes only what that agent may.",
+        "placeholder": "Paste the token here",
+        "where": "Your avatar (bottom left) → Profile → Token Access → Add a Personal Access Token: tick ticket.agent, and admin.time_accounting to delete logged time.",
+        "link": {"label": "Make one in Zammad", "url": "{base_url}/#profile/token_access"}
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "min": 1,
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities."
+      }
+    ],
+    "setup": [
+      "Sign in to Zammad as the agent incentru works as. It sees the tickets of the groups that agent may see.",
+      "Click your avatar at the bottom left, choose Profile and then Token Access, and click Add a Personal Access Token.",
+      "Type incentru as the name and tick ticket.agent. To add agents, turn agent accounts off or change their groups, sign in as an administrator and tick admin.user too. To delete logged time, tick admin.time_accounting.",
+      "Copy the token straight away, because Zammad shows it only once. Paste it here with the address of your Zammad."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Zammad did not accept the token, or the token may not do this.",
+        "fix": "Make a new token under Profile → Token Access with the ticket.agent permission, and paste it here. If Token Access is missing, an administrator turns it on under System → API."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a Zammad server.",
+        "fix": "Use the address you open Zammad at, such as https://help.example.org, without /api or anything after #."
+      }
+    }
+  },
+  "capabilities": ["test"],
+  "privacy": {
+    "outside_content": true,
+    "preset": "hide-people",
+    "controls": [
+      {
+        "key": "ticket_text",
+        "title": "Ticket text",
+        "help": "How your AI reads what people write in tickets. Anyone can write one and they often name other people, so your AI gets a short summary written by a model you run, not the text, unless you choose otherwise.",
+        "fields": ["subject", "text"],
+        "rules": ["standin", "summary", "record", "real"],
+        "default": "summary"
+      }
+    ],
+    "classes": {
+      "tag": "organisational",
+      "number": "identifier",
+      "state": "organisational",
+      "open": "organisational",
+      "priority": "organisational",
+      "group": "organisational",
+      "waiting": "organisational",
+      "pending_until": "organisational",
+      "created": "organisational",
+      "updated": "organisational",
+      "closed": "organisational",
+      "organisation": "organisational",
+      "organisations": "organisational",
+      "last_from_customer": "organisational",
+      "last_from_agent": "organisational",
+      "count": "organisational",
+      "next_page": "organisational",
+      "open_now": "organisational",
+      "unassigned_now": "organisational",
+      "first_answer_hours": "organisational",
+      "by_group": "organisational",
+      "active": "organisational",
+      "roles": "organisational",
+      "groups": "organisational",
+      "admin": "organisational",
+      "tags": "organisational",
+      "from_customer": "organisational",
+      "how": "organisational",
+      "internal": "organisational",
+      "date": "organisational",
+      "attachments": "organisational",
+      "deleted": "organisational",
+      "sent": "organisational",
+      "merged": "organisational",
+      "changed": "organisational",
+      "more": "organisational",
+      "found": "organisational",
+      "access": "organisational",
+      "time": "organisational",
+      "answer": "organisational",
+      "ticket_id": "identifier",
+      "into_ticket_id": "identifier",
+      "ticket_ids": "identifier",
+      "refused_ids": "identifier",
+      "message_id": "identifier",
+      "person_id": "identifier",
+      "group_id": "identifier",
+      "organisation_id": "identifier",
+      "entry_id": "identifier",
+      "link": "identifier",
+      "login": "identifier",
+      "owner": "personal",
+      "customer": "personal",
+      "name": "personal",
+      "email": "personal",
+      "author": "personal",
+      "members": "personal",
+      "last_sign_in": "personal",
+      "to": "personal",
+      "subject": "text",
+      "text": "text",
+      "excerpt": "text",
+      "access_before": "organisational",
+      "left": "organisational"
+    }
+  },
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "retry": {"status": [429, 503], "max_retries": 3, "max_wait_s": 60},
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Zammad connection needs the address of the server, such as https://help.example.org.'"
+    },
+    {"if": "!present(conn.token)", "error": "'A Zammad connection needs an access token.'"}
+  ],
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Token token=' + text(conn.token).trim()"}],
+  "error_message": "type(body) == map ? text(first([get(body, 'error_human'), get(body, 'error'), ''])) : ''",
+  "test": {
+    "requests": [
+      {"name": "me", "method": "GET", "path": "'/users/me'", "query": {"expand": "'true'"}},
+      {
+        "name": "tickets",
+        "method": "GET",
+        "path": "'/tickets/search'",
+        "query": {"only_total_count": "'true'", "query": "''"},
+        "ok_status": [403]
+      },
+      {
+        "name": "people",
+        "method": "GET",
+        "path": "'/users/' + text(r.me.body.id) + '/admin_two_factor/enabled_authentication_methods'",
+        "ok_status": [403, 404]
+      },
+      {"name": "version", "method": "GET", "path": "'/version'", "optional": true}
+    ],
+    "output": "cel.bind(l, text(get(r.me.body, 'login')), {'ok': true, 'login': l, 'system_version': has(r.version) ? text(get(r.version.body, 'version')) : '', 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Zammad', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + l}, probe('allow.tickets', r.tickets.status == 200.0 && 'Agent' in asList(get(r.me.body, 'roles')), 'Can work on tickets', \"Can't work on tickets\", 'Use the token of an agent, and tick ticket.agent when you make it.', ['list_tickets', 'create_ticket', 'reply_to_customer', 'assign_ticket', 'close_ticket']), probe('allow.people', r.people.status == 200.0, 'Can manage agents', \"Can't manage agents\", 'Make the token as an administrator and tick admin.user.', ['turn_off_person', 'turn_on_person', 'add_to_group', 'remove_from_group'])]})"
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "ticket",
+        "label": "Tickets",
+        "action": "list_tickets",
+        "input": {"state": "'all'", "oldest_first": "true", "limit": "200"},
+        "rows": "out.tickets",
+        "next": {"input": "page", "value": "out.next_page"},
+        "since": {"input": "changed_since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.ticket_id",
+          "title": "row.number + ' ' + row.subject",
+          "state": "row.state",
+          "open": "row.open",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.link"
+        },
+        "facts": [
+          {"label": "Priority", "value": "row.priority"},
+          {"label": "Group", "value": "row.group"},
+          {"label": "Waits until", "value": "row.pending_until"}
+        ],
+        "links": [
+          {"label": "Customer", "kind": "person", "value": "row.customer"},
+          {"label": "Owner", "kind": "person", "value": "row.owner"}
+        ]
+      },
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_people",
+        "input": {"limit": "200"},
+        "rows": "out.people",
+        "next": {"input": "page", "value": "out.next_page"},
+        "since": {"input": "changed_since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.person_id",
+          "title": "row.name",
+          "email": "row.email",
+          "login": "row.login",
+          "off": "!row.active",
+          "admin": "row.admin",
+          "groups": "row.groups",
+          "roles": "row.roles",
+          "last_sign_in": "row.last_sign_in",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.link"
+        },
+        "facts": [{"label": "Organisation", "value": "row.organisation"}]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "rows": "out.groups",
+        "fields": {"id": "row.group_id", "title": "row.group", "updated": "row.updated", "members": "row.members"}
+      },
+      {
+        "kind": "other",
+        "label": "Organisations",
+        "action": "list_organisations",
+        "input": {"limit": "200"},
+        "rows": "out.organisations",
+        "next": {"input": "page", "value": "out.next_page"},
+        "since": {"input": "changed_since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.organisation_id",
+          "title": "row.organisation",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.link"
+        },
+        "links": [{"label": "Members", "kind": "person", "value": "row.members"}]
+      }
+    ]
+  },
+  "actions": {
+    "list_tickets": {
+      "title": "List tickets",
+      "description": "Lists tickets, the last changed first: open ones or those in another state, those nobody took, that wait for an answer, of a customer, an agent or a group, or with a text in them. With waiting hours, those who wrote longest ago come first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "open (everything not closed), new, pending, closed or all; open when empty",
+            "enum": ["open", "new", "pending", "closed", "all"]
+          },
+          "unassigned": {"type": "boolean", "title": "Nobody took it", "description": "only tickets without an owner"},
+          "waiting_hours": {
+            "type": "integer",
+            "title": "Waiting for hours",
+            "description": "only tickets whose customer wrote last, at least this many hours ago",
+            "minimum": 0,
+            "maximum": 8760
+          },
+          "reminder_due": {"type": "boolean", "title": "Reminder is due", "description": "only pending tickets whose time has come"},
+          "customer": {
+            "type": "string",
+            "title": "Customer",
+            "description": "only tickets of this customer: their login or email address",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "agent": {
+            "type": "string",
+            "title": "Agent",
+            "description": "only tickets this agent owns: their login or email address",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "group": {"type": "string", "title": "Group", "description": "only tickets of this group: its name", "x-kind": "group"},
+          "number": {"type": "string", "title": "Ticket number", "description": "the number people see, such as 86002"},
+          "query": {"type": "string", "title": "Search", "description": "words in the ticket"},
+          "created_from": {
+            "type": "string",
+            "title": "Created from",
+            "description": "only tickets created on or after this day, such as 2026-12-01"
+          },
+          "created_to": {
+            "type": "string",
+            "title": "Created until",
+            "description": "only tickets created on or before this day, such as 2026-12-31"
+          },
+          "changed_since": {
+            "type": "string",
+            "title": "Changed since",
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+          },
+          "oldest_first": {"type": "boolean", "title": "Oldest first", "description": "list the tickets created first at the top"},
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticket_id": {"type": "string"},
+                "number": {"type": "string"},
+                "subject": {"type": "string"},
+                "state": {"type": "string"},
+                "open": {"type": "boolean"},
+                "priority": {"type": "string"},
+                "group": {"type": "string"},
+                "owner": {"type": "string"},
+                "customer": {"type": "string"},
+                "organisation": {"type": ["string", "null"]},
+                "waiting": {"type": "boolean"},
+                "pending_until": {"type": ["string", "null"]},
+                "created": {"type": ["string", "null"]},
+                "updated": {"type": ["string", "null"]},
+                "closed": {"type": ["string", "null"]},
+                "last_from_customer": {"type": ["string", "null"]},
+                "last_from_agent": {"type": ["string", "null"]},
+                "link": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_page": {"type": ["integer", "null"]},
+          "more": {"type": "boolean"}
+        }
+      },
+      "defaults": {
+        "state": "open",
+        "unassigned": false,
+        "waiting_hours": null,
+        "reminder_due": false,
+        "customer": null,
+        "agent": null,
+        "group": null,
+        "number": null,
+        "query": null,
+        "created_from": null,
+        "created_to": null,
+        "changed_since": null,
+        "oldest_first": false,
+        "limit": 50,
+        "page": 1
+      },
+      "checks": [
+        {
+          "if": "present(input.created_from) && !text(input.created_from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give created_from as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "present(input.created_to) && !text(input.created_to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give created_to as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "present(input.changed_since) && !text(input.changed_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{5,8}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?$')",
+          "error": "'Give changed_since as a time, such as 2026-12-01T09:00:00Z.'"
+        },
+        {
+          "if": "!(text(input.state) in ['open', 'new', 'pending', 'closed', 'all'])",
+          "error": "'Give state as open, new, pending, closed or all.'"
+        }
+      ],
+      "vars": [{"name": "web", "expr": "trimRight(text(conn.base_url), '/') + '/#'"}],
+      "requests": [
+        {"name": "states", "method": "GET", "path": "'/ticket_states'", "query": {"expand": "'true'"}},
+        {
+          "name": "customer",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.customer).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.customer).trim().lowerAscii()})] + (text(input.customer).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.customer).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.customer.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.customer).trim() + '.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "present(input.customer)"
+        },
+        {
+          "name": "agent",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'4'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.agent).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.agent).trim().lowerAscii()})] + (text(input.agent).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.agent).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.agent.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.agent).trim() + '.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "present(input.agent)"
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "size(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())) == 0",
+              "error": "'There is no group in Zammad called ' + text(input.group).trim() + '; List groups shows them.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "present(input.group)"
+        },
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {
+            "expand": "'true'",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)",
+            "sort_by": "truthy(input.oldest_first) ? 'created_at' : 'updated_at'",
+            "order_by": "truthy(input.oldest_first) ? 'asc' : 'desc'"
+          },
+          "json": "merge({'condition': {'operator': 'AND', 'conditions': (text(input.state) == 'open' ? [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}] : []) + (text(input.state) in ['new', 'closed'] ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in [text(input.state)])).map(s, s.id)}] : []) + (text(input.state) == 'pending' || truthy(input.reminder_due) ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['pending reminder', 'pending action'])).map(s, s.id)}] : []) + (truthy(input.reminder_due) ? [{'name': 'ticket.pending_time', 'operator': 'before (relative)', 'value': '1', 'range': 'minute'}] : []) + (truthy(input.unassigned) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [], 'pre_condition': 'not_set'}] : []) + (present(input.waiting_hours) && int(input.waiting_hours) > 0 ? [{'name': 'ticket.last_contact_customer_at', 'operator': 'before (relative)', 'value': string(int(input.waiting_hours)), 'range': 'hour'}] : []) + (present(input.customer) ? [{'name': 'ticket.customer_id', 'operator': 'is', 'value': [objects(r.customer.body)[0].id]}] : []) + (present(input.agent) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.agent.body)[0].id]}] : []) + (present(input.group) ? [{'name': 'ticket.group_id', 'operator': 'is', 'value': [objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id]}] : []) + (present(input.number) ? [{'name': 'ticket.number', 'operator': 'is', 'value': text(input.number).trim()}] : []) + (present(input.created_from) ? [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': string(timestamp(text(input.created_from) + 'T00:00:00Z'))}] : []) + (present(input.created_to) ? [{'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': string(timestamp(text(input.created_to) + 'T00:00:00Z') + duration('24h'))}] : []) + (present(input.changed_since) ? [{'name': 'ticket.updated_at', 'operator': 'after (absolute)', 'value': text(input.changed_since)}] : [])}}, present(input.query) ? {'query': text(input.query)} : {})",
+          "when": "!(present(input.waiting_hours) || int(input.limit) > 200)"
+        },
+        {
+          "name": "all",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {
+            "expand": "'true'",
+            "per_page": "page.size",
+            "page": "page.number",
+            "sort_by": "present(input.waiting_hours) ? 'last_contact_customer_at' : (truthy(input.oldest_first) ? 'created_at' : 'updated_at')",
+            "order_by": "present(input.waiting_hours) || truthy(input.oldest_first) ? 'asc' : 'desc'"
+          },
+          "json": "merge({'condition': {'operator': 'AND', 'conditions': (text(input.state) == 'open' ? [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}] : []) + (text(input.state) in ['new', 'closed'] ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in [text(input.state)])).map(s, s.id)}] : []) + (text(input.state) == 'pending' || truthy(input.reminder_due) ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['pending reminder', 'pending action'])).map(s, s.id)}] : []) + (truthy(input.reminder_due) ? [{'name': 'ticket.pending_time', 'operator': 'before (relative)', 'value': '1', 'range': 'minute'}] : []) + (truthy(input.unassigned) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [], 'pre_condition': 'not_set'}] : []) + (present(input.waiting_hours) && int(input.waiting_hours) > 0 ? [{'name': 'ticket.last_contact_customer_at', 'operator': 'before (relative)', 'value': string(int(input.waiting_hours)), 'range': 'hour'}] : []) + (present(input.customer) ? [{'name': 'ticket.customer_id', 'operator': 'is', 'value': [objects(r.customer.body)[0].id]}] : []) + (present(input.agent) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.agent.body)[0].id]}] : []) + (present(input.group) ? [{'name': 'ticket.group_id', 'operator': 'is', 'value': [objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id]}] : []) + (present(input.number) ? [{'name': 'ticket.number', 'operator': 'is', 'value': text(input.number).trim()}] : []) + (present(input.created_from) ? [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': string(timestamp(text(input.created_from) + 'T00:00:00Z'))}] : []) + (present(input.created_to) ? [{'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': string(timestamp(text(input.created_to) + 'T00:00:00Z') + duration('24h'))}] : []) + (present(input.changed_since) ? [{'name': 'ticket.updated_at', 'operator': 'after (absolute)', 'value': text(input.changed_since)}] : [])}}, present(input.query) ? {'query': text(input.query)} : {})",
+          "when": "present(input.waiting_hours) || int(input.limit) > 200",
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "200", "limit": "1000"}
+        }
+      ],
+      "output": "cel.bind(done, objects(r.states.body).filter(s, text(get(s, 'state_type')) in ['closed', 'merged', 'removed']).map(s, text(get(s, 'name'))), cel.bind(wt, present(input.waiting_hours), cel.bind(wide, wt || int(input.limit) > 200, cel.bind(all, (wide ? r.all.items : objects(r.list.body)).filter(t, !wt || (!(text(get(t, 'state')) in done) && get(t, 'last_contact_customer_at') != null && (get(t, 'last_contact_agent_at') == null || text(get(t, 'last_contact_agent_at')) < text(get(t, 'last_contact_customer_at'))))), cel.bind(from, (int(input.page) - 1) * int(input.limit), cel.bind(xs, wide ? all.slice(math.least(from, size(all)), math.least(from + int(input.limit), size(all))) : all, cel.bind(next, (wide ? size(all) > from + int(input.limit) : size(objects(r.list.body)) >= int(input.limit)), {'tickets': xs.map(t, {'ticket_id': text(get(t, 'id')), 'number': text(get(t, 'number')), 'subject': text(get(t, 'title')), 'state': text(get(t, 'state')), 'open': !(text(get(t, 'state')) in done), 'priority': text(get(t, 'priority')), 'group': text(get(t, 'group')), 'owner': text(get(t, 'owner')) == '-' ? '' : text(get(t, 'owner')), 'customer': text(get(t, 'customer')), 'organisation': get(t, 'organization'), 'waiting': !(text(get(t, 'state')) in done) && get(t, 'last_contact_customer_at') != null && (get(t, 'last_contact_agent_at') == null || text(get(t, 'last_contact_agent_at')) < text(get(t, 'last_contact_customer_at'))), 'pending_until': get(t, 'pending_time'), 'created': get(t, 'created_at'), 'updated': get(t, 'updated_at'), 'closed': get(t, 'close_at'), 'last_from_customer': get(t, 'last_contact_customer_at'), 'last_from_agent': get(t, 'last_contact_agent_at'), 'link': v.web + 'ticket/zoom/' + text(get(t, 'id'))}), 'count': size(xs), 'next_page': next ? dyn(int(input.page) + 1) : null, 'more': next || (wide && size(r.all.items) >= 1000)})))))))"
+    },
+    "get_ticket": {
+      "title": "Read a ticket",
+      "description": "Shows one ticket with everything written on it, in order, and its tags.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          }
+        },
+        "required": ["ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "number": {"type": "string"},
+          "subject": {"type": "string"},
+          "state": {"type": "string"},
+          "open": {"type": "boolean"},
+          "priority": {"type": "string"},
+          "group": {"type": "string"},
+          "owner": {"type": "string"},
+          "customer": {"type": "string"},
+          "organisation": {"type": ["string", "null"]},
+          "waiting": {"type": "boolean"},
+          "pending_until": {"type": ["string", "null"]},
+          "created": {"type": ["string", "null"]},
+          "updated": {"type": ["string", "null"]},
+          "closed": {"type": ["string", "null"]},
+          "last_from_customer": {"type": ["string", "null"]},
+          "last_from_agent": {"type": ["string", "null"]},
+          "link": {"type": "string"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "message_id": {"type": "string"},
+                "author": {"type": "string"},
+                "from_customer": {"type": "boolean"},
+                "how": {"type": "string"},
+                "internal": {"type": "boolean"},
+                "text": {"type": "string"},
+                "date": {"type": ["string", "null"]},
+                "attachments": {"type": "integer"}
+              }
+            }
+          }
+        }
+      },
+      "require": ["ticket_id"],
+      "checks": [{"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"}],
+      "vars": [{"name": "web", "expr": "trimRight(text(conn.base_url), '/') + '/#'"}],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "states", "method": "GET", "path": "'/ticket_states'", "query": {"expand": "'true'"}},
+        {
+          "name": "articles",
+          "method": "GET",
+          "path": "'/ticket_articles/by_ticket/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"}
+        },
+        {"name": "tags", "method": "GET", "path": "'/tags'", "query": {"object": "'Ticket'", "o_id": "text(input.ticket_id)"}}
+      ],
+      "output": "cel.bind(done, objects(r.states.body).filter(s, text(get(s, 'state_type')) in ['closed', 'merged', 'removed']).map(s, text(get(s, 'name'))), merge({'ticket_id': text(get(r.ticket.body, 'id')), 'number': text(get(r.ticket.body, 'number')), 'subject': text(get(r.ticket.body, 'title')), 'state': text(get(r.ticket.body, 'state')), 'open': !(text(get(r.ticket.body, 'state')) in done), 'priority': text(get(r.ticket.body, 'priority')), 'group': text(get(r.ticket.body, 'group')), 'owner': text(get(r.ticket.body, 'owner')) == '-' ? '' : text(get(r.ticket.body, 'owner')), 'customer': text(get(r.ticket.body, 'customer')), 'organisation': get(r.ticket.body, 'organization'), 'waiting': !(text(get(r.ticket.body, 'state')) in done) && get(r.ticket.body, 'last_contact_customer_at') != null && (get(r.ticket.body, 'last_contact_agent_at') == null || text(get(r.ticket.body, 'last_contact_agent_at')) < text(get(r.ticket.body, 'last_contact_customer_at'))), 'pending_until': get(r.ticket.body, 'pending_time'), 'created': get(r.ticket.body, 'created_at'), 'updated': get(r.ticket.body, 'updated_at'), 'closed': get(r.ticket.body, 'close_at'), 'last_from_customer': get(r.ticket.body, 'last_contact_customer_at'), 'last_from_agent': get(r.ticket.body, 'last_contact_agent_at'), 'link': v.web + 'ticket/zoom/' + text(get(r.ticket.body, 'id'))}, {'tags': asList(get(r.tags.body, 'tags')).map(t, text(t)), 'messages': objects(r.articles.body).map(a, {'message_id': text(get(a, 'id')), 'author': text(first([get(a, 'from'), get(a, 'created_by')])), 'from_customer': text(get(a, 'sender')) == 'Customer', 'how': text(get(a, 'type')), 'internal': truthy(get(a, 'internal')), 'text': text(get(a, 'content_type')).startsWith('text/html') ? htmlText(text(get(a, 'body'))) : text(get(a, 'body')), 'date': get(a, 'created_at'), 'attachments': size(asList(get(a, 'attachments')))})}))"
+    },
+    "ticket_counts": {
+      "title": "Count tickets",
+      "description": "Counts the tickets created and closed in a period, in all and by group, those open and without an owner now, and how long customers waited for the first answer: the middle value over at most 500 tickets created in the period.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {"type": "string", "title": "From", "description": "the first day, such as 2026-12-01"},
+          "to": {"type": "string", "title": "To", "description": "the last day, included, such as 2026-12-31"}
+        },
+        "required": ["from", "to"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created": {"type": "integer"},
+          "closed": {"type": "integer"},
+          "open_now": {"type": "integer"},
+          "unassigned_now": {"type": "integer"},
+          "first_answer_hours": {"type": ["number", "null"]},
+          "by_group": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": {"type": "string"},
+                "created": {"type": "integer"},
+                "closed": {"type": "integer"},
+                "open_now": {"type": "integer"}
+              }
+            }
+          }
+        }
+      },
+      "require": ["from", "to"],
+      "checks": [
+        {
+          "if": "!text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give from as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "!text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give to as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "vars": [
+        {"name": "from", "expr": "string(timestamp(text(input.from) + 'T00:00:00Z'))"},
+        {"name": "to", "expr": "string(timestamp(text(input.to) + 'T00:00:00Z') + duration('24h'))"}
+      ],
+      "requests": [
+        {"name": "states", "method": "GET", "path": "'/ticket_states'", "query": {"expand": "'true'"}},
+        {"name": "groups", "method": "GET", "path": "'/groups'", "query": {"expand": "'true'"}},
+        {
+          "name": "created",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'1'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': v.from}, {'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': v.to}]}}"
+        },
+        {
+          "name": "closed",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'2'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.close_at', 'operator': 'after (absolute)', 'value': v.from}, {'name': 'ticket.close_at', 'operator': 'before (absolute)', 'value': v.to}]}}"
+        },
+        {
+          "name": "open",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'3'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}]}}"
+        },
+        {
+          "name": "nobody",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'4'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}, {'name': 'ticket.owner_id', 'operator': 'is', 'value': [], 'pre_condition': 'not_set'}]}}"
+        },
+        {
+          "name": "answers",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"expand": "'true'", "per_page": "page.size", "page": "page.number", "sort_by": "'created_at'", "order_by": "'asc'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': v.from}, {'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': v.to}]}}",
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "200", "limit": "500"}
+        },
+        {
+          "name": "g_created",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'5'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': v.from}, {'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': v.to}, {'name': 'ticket.group_id', 'operator': 'is', 'value': [item.id]}]}}",
+          "for_each": "objects(r.groups.body).filter(g, get(g, 'active') != false)",
+          "max_items": 100
+        },
+        {
+          "name": "g_closed",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'6'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.close_at', 'operator': 'after (absolute)', 'value': v.from}, {'name': 'ticket.close_at', 'operator': 'before (absolute)', 'value': v.to}, {'name': 'ticket.group_id', 'operator': 'is', 'value': [item.id]}]}}",
+          "for_each": "objects(r.groups.body).filter(g, get(g, 'active') != false)",
+          "max_items": 100
+        },
+        {
+          "name": "g_open",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'7'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}, {'name': 'ticket.group_id', 'operator': 'is', 'value': [item.id]}]}}",
+          "for_each": "objects(r.groups.body).filter(g, get(g, 'active') != false)",
+          "max_items": 100
+        }
+      ],
+      "output": "cel.bind(m, r.answers.items.filter(t, get(t, 'first_response_at') != null).map(t, (timestamp(text(t.first_response_at)) - timestamp(text(t.created_at))).getMinutes()).sort(), {'created': int(get(r.created.body, 'total_count', 0)), 'closed': int(get(r.closed.body, 'total_count', 0)), 'open_now': int(get(r.open.body, 'total_count', 0)), 'unassigned_now': int(get(r.nobody.body, 'total_count', 0)), 'first_answer_hours': size(m) == 0 ? null : dyn(math.round(double(m[size(m) / 2]) / 6.0) / 10.0), 'by_group': objects(r.groups.body).filter(g, get(g, 'active') != false).map(g, {'group': text(get(g, 'name')), 'created': int(get(r.g_created.filter(x, x.item.id == g.id)[0].body, 'total_count', 0)), 'closed': int(get(r.g_closed.filter(x, x.item.id == g.id)[0].body, 'total_count', 0)), 'open_now': int(get(r.g_open.filter(x, x.item.id == g.id)[0].body, 'total_count', 0))})})"
+    },
+    "list_people": {
+      "title": "List people",
+      "description": "Lists people in Zammad: everyone, or only customers, agents or administrators, with their roles, groups and last sign-in.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Who",
+            "description": "all, customers, agents or admins; all when empty",
+            "enum": ["all", "customers", "agents", "admins"]
+          },
+          "query": {"type": "string", "title": "Search", "description": "part of the name or email address"},
+          "changed_since": {
+            "type": "string",
+            "title": "Changed since",
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 100 when empty",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person_id": {"type": "string"},
+                "login": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": ["string", "null"]},
+                "active": {"type": "boolean"},
+                "roles": {"type": "array", "items": {"type": "string"}},
+                "groups": {"type": "array", "items": {"type": "string"}},
+                "admin": {"type": "boolean"},
+                "organisation": {"type": ["string", "null"]},
+                "last_sign_in": {"type": ["string", "null"]},
+                "created": {"type": ["string", "null"]},
+                "updated": {"type": ["string", "null"]},
+                "link": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_page": {"type": ["integer", "null"]}
+        }
+      },
+      "defaults": {"kind": "all", "query": null, "changed_since": null, "limit": 100, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.changed_since) && !text(input.changed_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{5,8}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?$')",
+          "error": "'Give changed_since as a time, such as 2026-12-01T09:00:00Z.'"
+        },
+        {
+          "if": "!(text(input.kind) in ['all', 'customers', 'agents', 'admins'])",
+          "error": "'Give kind as all, customers, agents or admins.'"
+        }
+      ],
+      "vars": [{"name": "web", "expr": "trimRight(text(conn.base_url), '/') + '/#'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {
+            "expand": "'true'",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)",
+            "sort_by": "'created_at'",
+            "order_by": "'asc'"
+          },
+          "json": "merge(merge({'query': text(input.query)}, {'all': {}, 'customers': {'permissions': ['ticket.customer']}, 'agents': {'permissions': ['ticket.agent']}, 'admins': {'permissions': ['admin']}}[text(input.kind)]), present(input.changed_since) ? {'condition': {'operator': 'AND', 'conditions': [{'name': 'user.updated_at', 'operator': 'after (absolute)', 'value': text(input.changed_since)}]}} : {})"
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body).filter(u, text(get(u, 'login')) != '-'), {'people': xs.map(u, {'person_id': text(get(u, 'id')), 'login': text(get(u, 'login')), 'name': cel.bind(n, (text(get(u, 'firstname')) + ' ' + text(get(u, 'lastname'))).trim(), n == '' ? text(get(u, 'login')) : n), 'email': get(u, 'email'), 'active': truthy(get(u, 'active')), 'roles': asList(get(u, 'roles')).map(x, text(x)), 'groups': obj(get(u, 'groups')).map(g, text(g)).sort(), 'admin': 'Admin' in asList(get(u, 'roles')), 'organisation': get(u, 'organization'), 'last_sign_in': get(u, 'last_login'), 'created': get(u, 'created_at'), 'updated': get(u, 'updated_at'), 'link': v.web + 'user/profile/' + text(get(u, 'id'))}), 'count': size(xs), 'next_page': size(objects(r.list.body)) >= int(input.limit) ? dyn(int(input.page) + 1) : null})"
+    },
+    "find_person": {
+      "title": "Find a person",
+      "description": "Finds a person by login, email address or number.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
+        "required": ["person"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "person_id": {"type": "string"},
+          "login": {"type": "string"},
+          "name": {"type": "string"},
+          "email": {"type": ["string", "null"]},
+          "active": {"type": "boolean"},
+          "roles": {"type": "array", "items": {"type": "string"}},
+          "groups": {"type": "array", "items": {"type": "string"}},
+          "admin": {"type": "boolean"},
+          "organisation": {"type": ["string", "null"]},
+          "last_sign_in": {"type": ["string", "null"]},
+          "created": {"type": ["string", "null"]},
+          "updated": {"type": ["string", "null"]},
+          "link": {"type": "string"}
+        }
+      },
+      "require": ["person"],
+      "checks": [{"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"}],
+      "vars": [{"name": "web", "expr": "trimRight(text(conn.base_url), '/') + '/#'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}"
+        }
+      ],
+      "output": "size(objects(r.list.body)) == 0 ? {'found': false} : merge({'person_id': text(get(objects(r.list.body)[0], 'id')), 'login': text(get(objects(r.list.body)[0], 'login')), 'name': cel.bind(n, (text(get(objects(r.list.body)[0], 'firstname')) + ' ' + text(get(objects(r.list.body)[0], 'lastname'))).trim(), n == '' ? text(get(objects(r.list.body)[0], 'login')) : n), 'email': get(objects(r.list.body)[0], 'email'), 'active': truthy(get(objects(r.list.body)[0], 'active')), 'roles': asList(get(objects(r.list.body)[0], 'roles')).map(x, text(x)), 'groups': obj(get(objects(r.list.body)[0], 'groups')).map(g, text(g)).sort(), 'admin': 'Admin' in asList(get(objects(r.list.body)[0], 'roles')), 'organisation': get(objects(r.list.body)[0], 'organization'), 'last_sign_in': get(objects(r.list.body)[0], 'last_login'), 'created': get(objects(r.list.body)[0], 'created_at'), 'updated': get(objects(r.list.body)[0], 'updated_at'), 'link': v.web + 'user/profile/' + text(get(objects(r.list.body)[0], 'id'))}, {'found': true})"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the groups tickets belong to, with the agents in each.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {"type": "string"},
+                "group": {"type": "string"},
+                "active": {"type": "boolean"},
+                "members": {"type": "array", "items": {"type": "string"}},
+                "updated": {"type": ["string", "null"]}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "requests": [{"name": "list", "method": "GET", "path": "'/groups'", "query": {"expand": "'true'"}}],
+      "output": "{'groups': objects(r.list.body).map(g, {'group_id': text(get(g, 'id')), 'group': text(get(g, 'name')), 'active': get(g, 'active') != false, 'members': asList(get(g, 'users')).map(u, text(u)), 'updated': get(g, 'updated_at')}), 'count': size(objects(r.list.body))}"
+    },
+    "list_organisations": {
+      "title": "List organisations",
+      "description": "Lists the organisations customers belong to.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "title": "Search", "description": "part of the name"},
+          "changed_since": {
+            "type": "string",
+            "title": "Changed since",
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 100 when empty",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "organisations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "organisation_id": {"type": "string"},
+                "organisation": {"type": "string"},
+                "active": {"type": "boolean"},
+                "members": {"type": "array", "items": {"type": "string"}},
+                "created": {"type": ["string", "null"]},
+                "updated": {"type": ["string", "null"]},
+                "link": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_page": {"type": ["integer", "null"]}
+        }
+      },
+      "defaults": {"query": null, "changed_since": null, "limit": 100, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.changed_since) && !text(input.changed_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{5,8}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?$')",
+          "error": "'Give changed_since as a time, such as 2026-12-01T09:00:00Z.'"
+        }
+      ],
+      "vars": [{"name": "web", "expr": "trimRight(text(conn.base_url), '/') + '/#'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/organizations/search'",
+          "query": {
+            "expand": "'true'",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)",
+            "sort_by": "'created_at'",
+            "order_by": "'asc'"
+          },
+          "json": "merge({'query': text(input.query)}, present(input.changed_since) ? {'condition': {'operator': 'AND', 'conditions': [{'name': 'organization.updated_at', 'operator': 'after (absolute)', 'value': text(input.changed_since)}]}} : {})"
+        }
+      ],
+      "output": "{'organisations': objects(r.list.body).map(o, {'organisation_id': text(get(o, 'id')), 'organisation': text(get(o, 'name')), 'active': get(o, 'active') != false, 'members': asList(get(o, 'members')).map(u, text(u)), 'created': get(o, 'created_at'), 'updated': get(o, 'updated_at'), 'link': v.web + 'organization/profile/' + text(get(o, 'id'))}), 'count': size(objects(r.list.body)), 'next_page': size(objects(r.list.body)) >= int(input.limit) ? dyn(int(input.page) + 1) : null}"
+    },
+    "list_ticket_tags": {
+      "title": "List ticket tags",
+      "description": "Lists the tags tickets can have, or those that contain a text.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {"query": {"type": "string", "title": "Search", "description": "part of the tag"}}},
+      "output_schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "count": {"type": "integer"}}},
+      "defaults": {"query": null},
+      "requests": [{"name": "list", "method": "GET", "path": "'/tag_search'", "query": {"term": "text(input.query)", "limit": "'1000'"}}],
+      "output": "{'tags': objects(r.list.body).map(t, text(get(t, 'value'))), 'count': size(objects(r.list.body))}"
+    },
+    "search_answers": {
+      "title": "Search the knowledge base",
+      "description": "Finds answers in the knowledge base of Zammad by words in them.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"query": {"type": "string", "title": "Search", "description": "words in the answer"}},
+        "required": ["query"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "answer": {"type": "string"},
+                "excerpt": {"type": "string"},
+                "updated": {"type": ["string", "null"]},
+                "link": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "require": ["query"],
+      "checks": [{"if": "text(input.query).trim() == ''", "error": "'Give words to look for.'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/knowledge_bases/search'",
+          "json": "{'query': text(input.query), 'flavor': 'agent'}"
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'details', [])).filter(d, text(get(d, 'type')).startsWith('KnowledgeBase::Answer')), {'answers': xs.map(d, {'answer': htmlText(text(get(d, 'title'))), 'excerpt': htmlText(text(get(d, 'body'))), 'updated': get(d, 'date'), 'link': text(get(d, 'url')).startsWith('/') ? trimRight(text(conn.base_url), '/') + text(d.url) : text(get(d, 'url'))}), 'count': size(xs)})"
+    },
+    "create_ticket": {
+      "title": "Create a ticket",
+      "description": "Creates a ticket for a customer with a first note only agents see, so the customer gets no automatic email. An email address Zammad does not know becomes a new customer.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "subject": {"type": "string", "title": "Subject", "description": "the title of the ticket"},
+          "text": {"type": "string", "title": "What is needed", "description": "the first note on the ticket"},
+          "customer": {
+            "type": "string",
+            "title": "Customer",
+            "description": "who asks: their email address or login",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
+          "agent": {
+            "type": "string",
+            "title": "Owner",
+            "description": "the agent who takes it: their login or email address",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "priority": {"type": "string", "title": "Priority", "description": "such as 1 low, 2 normal or 3 high; normal when empty"}
+        },
+        "required": ["subject", "text", "customer", "group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "number": {"type": "string"},
+          "owner": {"type": "string"},
+          "link": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "defaults": {"agent": null, "priority": null},
+      "require": ["subject", "text", "customer", "group"],
+      "checks": [
+        {"if": "text(input.subject).trim() == ''", "error": "'Give a subject.'"},
+        {"if": "text(input.text).trim() == ''", "error": "'Say what is needed.'"}
+      ],
+      "vars": [{"name": "web", "expr": "trimRight(text(conn.base_url), '/') + '/#'"}],
+      "requests": [
+        {
+          "name": "customer",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.customer).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.customer).trim().lowerAscii()})] + (text(input.customer).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.customer).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.customer.body)) == 0 && !text(input.customer).trim().matches('^[^ @]+@[^ @]+[.][^ @]+$')",
+              "error": "'There is nobody in Zammad with the login ' + text(input.customer).trim() + '. Give an email address to add a new customer.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "agent",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'4'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.agent).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.agent).trim().lowerAscii()})] + (text(input.agent).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.agent).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.agent.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.agent).trim() + '.'",
+              "code": "not_found"
+            },
+            {
+              "if": "!('Agent' in get(objects(r.agent.body)[0], 'roles', [])) && size(obj(get(objects(r.agent.body)[0], 'group_ids'))) == 0",
+              "error": "text(input.agent).trim() + ' is not an agent in Zammad.'",
+              "code": "conflict"
+            }
+          ],
+          "when": "present(input.agent)"
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "size(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())) == 0",
+              "error": "'There is no group in Zammad called ' + text(input.group).trim() + '; List groups shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/tickets'",
+          "query": {"expand": "'true'"},
+          "json": "compact({'title': input.subject, 'group_id': objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id, 'customer_id': size(objects(r.customer.body)) > 0 ? dyn(objects(r.customer.body)[0].id) : dyn('guess:' + text(input.customer).trim().lowerAscii()), 'owner_id': present(input.agent) ? dyn(objects(r.agent.body)[0].id) : null, 'priority': input.priority, 'article': {'subject': input.subject, 'body': input.text, 'type': 'note', 'content_type': 'text/plain', 'internal': true}})"
+        }
+      ],
+      "output": "{'ticket_id': text(get(r.create.body, 'id')), 'number': text(get(r.create.body, 'number')), 'owner': text(get(r.create.body, 'owner')) == '-' ? '' : text(get(r.create.body, 'owner')), 'link': v.web + 'ticket/zoom/' + text(get(r.create.body, 'id')), 'created': true}",
+      "preview": {
+        "target": "text(input.subject)",
+        "rows": "[{'field': 'Customer', 'before': '', 'after': text(input.customer)}, {'field': 'Group', 'before': '', 'after': text(input.group)}, {'field': 'What is needed', 'before': '', 'after': text(input.text)}] + (present(input.agent) ? [{'field': 'Owner', 'before': '', 'after': text(input.agent)}] : [])"
+      },
+      "undo": {"action": "close_ticket", "input": {"ticket_id": "out.ticket_id"}},
+      "undo_note": "Undoing it closes the ticket: Zammad lets only administrators delete one."
+    },
+    "reply_to_customer": {
+      "title": "Reply to the customer",
+      "description": "Emails an answer to the customer of a ticket, from the group's address. It can't be taken back.",
+      "always_approve": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "text": {"type": "string", "title": "Answer", "description": "what to write"}
+        },
+        "required": ["ticket_id", "text"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"message_id": {"type": "string"}, "ticket_id": {"type": "string"}, "to": {"type": "string"}, "sent": {"type": "boolean"}}
+      },
+      "require": ["ticket_id", "text"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "text(input.text).trim() == ''", "error": "'Say what to answer.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "customer",
+          "method": "GET",
+          "path": "'/users/' + text(r.ticket.body.customer_id)",
+          "after": [
+            {
+              "if": "text(get(r.customer.body, 'email')) == ''",
+              "error": "'The customer of this ticket has no email address.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "reply",
+          "method": "POST",
+          "path": "'/ticket_articles'",
+          "json": "{'ticket_id': int(input.ticket_id), 'type': 'email', 'sender': 'Agent', 'to': r.customer.body.email, 'subject': text(get(r.ticket.body, 'title')), 'body': input.text, 'content_type': 'text/plain', 'internal': false}"
+        }
+      ],
+      "output": "{'message_id': text(get(r.reply.body, 'id')), 'ticket_id': text(input.ticket_id), 'to': text(get(r.customer.body, 'email')), 'sent': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'To', 'before': '', 'after': before == null ? 'the customer' : before.customer}, {'field': 'Answer', 'before': '', 'after': text(input.text)}]"
+      },
+      "undo": false,
+      "undo_note": "An email can't be taken back."
+    },
+    "add_note": {
+      "title": "Add a note",
+      "description": "Writes a note on a ticket that only agents see, or that the customer may see too. A note is not emailed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "text": {"type": "string", "title": "Note", "description": "what to write"},
+          "customer_sees_it": {"type": "boolean", "title": "Customer sees it", "description": "the customer may read it too"}
+        },
+        "required": ["ticket_id", "text"]
+      },
+      "output_schema": {"type": "object", "properties": {"message_id": {"type": "string"}, "ticket_id": {"type": "string"}}},
+      "defaults": {"customer_sees_it": false},
+      "require": ["ticket_id", "text"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "text(input.text).trim() == ''", "error": "'Say what to write.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "note",
+          "method": "POST",
+          "path": "'/ticket_articles'",
+          "json": "{'ticket_id': int(input.ticket_id), 'type': 'note', 'body': input.text, 'content_type': 'text/plain', 'internal': !truthy(input.customer_sees_it)}"
+        }
+      ],
+      "output": "{'message_id': text(get(r.note.body, 'id')), 'ticket_id': text(input.ticket_id)}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'Note', 'before': '', 'after': text(input.text)}, {'field': 'Who sees it', 'before': '', 'after': truthy(input.customer_sees_it) ? 'agents and the customer' : 'only agents'}]"
+      },
+      "undo": {"action": "delete_note", "input": {"message_id": "out.message_id"}},
+      "undo_note": "Run \"Delete a note\" to undo it, within ten minutes: Zammad keeps notes after that."
+    },
+    "delete_note": {
+      "title": "Delete a note",
+      "description": "Deletes a note this account wrote in the last ten minutes. Zammad keeps older notes, and emails.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"message_id": {"type": "string", "title": "Note", "description": "the note's message_id, from Read a ticket"}},
+        "required": ["message_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"message_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "require": ["message_id"],
+      "checks": [{"if": "!text(input.message_id).matches('^[0-9]+$')", "error": "'Give the note by its id, from Read a ticket.'"}],
+      "requests": [
+        {
+          "name": "note",
+          "method": "GET",
+          "path": "'/ticket_articles/' + text(input.message_id)",
+          "ok_status": [404],
+          "after": [{"if": "r.note.status == 404.0", "error": "'There is no note ' + text(input.message_id) + '.'", "code": "not_found"}]
+        },
+        {"name": "delete", "method": "DELETE", "path": "'/ticket_articles/' + text(input.message_id)"}
+      ],
+      "output": "{'message_id': text(input.message_id), 'deleted': true}",
+      "preview": {"target": "'Note ' + text(input.message_id)"},
+      "undo": false,
+      "undo_note": "A deleted note can't be brought back."
+    },
+    "assign_ticket": {
+      "title": "Give a ticket to an agent",
+      "description": "Makes an agent the owner of a ticket, in place of the one it has.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "agent": {
+            "type": "string",
+            "title": "Agent",
+            "description": "who takes it: their login or email address",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
+        "required": ["ticket_id", "agent"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "owner": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "require": ["ticket_id", "agent"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "text(input.agent).trim() == ''", "error": "'Give a person by login or email address.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "agent",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'4'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.agent).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.agent).trim().lowerAscii()})] + (text(input.agent).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.agent).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.agent.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.agent).trim() + '.'",
+              "code": "not_found"
+            },
+            {
+              "if": "!('Agent' in get(objects(r.agent.body)[0], 'roles', [])) && size(obj(get(objects(r.agent.body)[0], 'group_ids'))) == 0",
+              "error": "text(input.agent).trim() + ' is not an agent in Zammad.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "json": "{'owner_id': objects(r.agent.body)[0].id}",
+          "when": "text(get(r.ticket.body, 'owner_id')) != text(objects(r.agent.body)[0].id)"
+        },
+        {
+          "name": "back",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "json": "{'owner_id': r.ticket.body.owner_id}",
+          "when": "has(r.set) && r.set.status == 200.0 && text(get(r.set.body, 'owner_id')) != text(objects(r.agent.body)[0].id)",
+          "after": [
+            {
+              "if": "true",
+              "error": "text(input.agent) + ' may not own tickets of the group ' + text(get(r.ticket.body, 'group')) + '. Give them that group first.'",
+              "code": "conflict"
+            }
+          ]
+        }
+      ],
+      "output": "{'ticket_id': text(input.ticket_id), 'owner': text(get(objects(r.agent.body)[0], 'login')), 'changed': text(get(r.ticket.body, 'owner_id')) != text(objects(r.agent.body)[0].id)}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'Owner', 'before': before == null ? '' : text(before.owner), 'after': text(input.agent)}]"
+      },
+      "undo": {"action": "restore_ticket", "input": {"ticket_id": "input.ticket_id", "owner": "before == null ? null : before.owner"}}
+    },
+    "hand_over_tickets": {
+      "title": "Hand over tickets",
+      "description": "Makes one agent the owner of the tickets of another: the ones given, or up to 500 open ones. Tickets of a group the new owner has no access to stay as they are, and are listed. It also says how many open tickets the first agent still has.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from_agent": {
+            "type": "string",
+            "title": "From",
+            "description": "whose tickets: their login or email address",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "to_agent": {
+            "type": "string",
+            "title": "To",
+            "description": "who takes them over: their login or email address",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "ticket_ids": {
+            "type": "array",
+            "title": "Tickets",
+            "description": "the ticket ids; every open ticket of the first agent when empty",
+            "items": {"type": "string"},
+            "maxItems": 500
+          }
+        },
+        "required": ["from_agent", "to_agent"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_ids": {"type": "array", "items": {"type": "string"}},
+          "refused_ids": {"type": "array", "items": {"type": "string"}},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "changed": {"type": "boolean"},
+          "left": {"type": "integer"}
+        }
+      },
+      "defaults": {"ticket_ids": null},
+      "require": ["from_agent", "to_agent"],
+      "checks": [
+        {"if": "text(input.from_agent).trim() == ''", "error": "'Give a person by login or email address.'"},
+        {"if": "text(input.to_agent).trim() == ''", "error": "'Give a person by login or email address.'"},
+        {
+          "if": "text(input.from_agent).trim().lowerAscii() == text(input.to_agent).trim().lowerAscii()",
+          "error": "'Give two different people.'"
+        },
+        {
+          "if": "size(asList(input.ticket_ids)) > 500 || asList(input.ticket_ids).exists(t, !text(t).matches('^[0-9]+$'))",
+          "error": "'Give at most 500 ticket ids.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "from",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.from_agent).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.from_agent).trim().lowerAscii()})] + (text(input.from_agent).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.from_agent).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.from.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.from_agent).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "to",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'4'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.to_agent).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.to_agent).trim().lowerAscii()})] + (text(input.to_agent).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.to_agent).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.to.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.to_agent).trim() + '.'",
+              "code": "not_found"
+            },
+            {
+              "if": "!('Agent' in get(objects(r.to.body)[0], 'roles', [])) && size(obj(get(objects(r.to.body)[0], 'group_ids'))) == 0",
+              "error": "text(input.to_agent).trim() + ' is not an agent in Zammad.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {"name": "states", "method": "GET", "path": "'/ticket_states'", "query": {"expand": "'true'"}},
+        {
+          "name": "find",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"expand": "'true'", "per_page": "page.size", "page": "page.number", "sort_by": "'created_at'", "order_by": "'asc'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': (size(asList(input.ticket_ids)) > 0 ? [{'name': 'ticket.id', 'operator': 'is', 'value': asList(input.ticket_ids).map(t, text(t))}] : [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}]) + [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.from.body)[0].id]}]}}",
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "200", "limit": "500"}
+        },
+        {
+          "name": "move",
+          "method": "POST",
+          "path": "'/tickets/mass_update'",
+          "json": "{'ticket_ids': r.find.items.slice(int(item) * 100, math.least((int(item) + 1) * 100, size(r.find.items))).map(t, t.id), 'attributes': {'owner_id': objects(r.to.body)[0].id}}",
+          "for_each": "[0, 1, 2, 3, 4].filter(i, i * 100 < size(r.find.items))",
+          "concurrency": 2
+        },
+        {
+          "name": "back",
+          "method": "POST",
+          "path": "'/tickets/mass_update'",
+          "json": "cel.bind(k, r.find.items.filter(t, !r.move.exists(x, text(get(x.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) == text(objects(r.to.body)[0].id))), {'ticket_ids': k.slice(int(item) * 100, math.least((int(item) + 1) * 100, size(k))).map(t, t.id), 'attributes': {'owner_id': objects(r.from.body)[0].id}})",
+          "for_each": "cel.bind(k, r.find.items.filter(t, !r.move.exists(x, text(get(x.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) == text(objects(r.to.body)[0].id))), [0, 1, 2, 3, 4].filter(i, i * 100 < size(k)))",
+          "concurrency": 1
+        },
+        {
+          "name": "left",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'8'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}, {'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.from.body)[0].id]}]}}"
+        }
+      ],
+      "output": "cel.bind(moved, r.find.items.filter(t, r.move.exists(x, text(get(x.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) == text(objects(r.to.body)[0].id))).map(t, text(t.id)), {'ticket_ids': moved, 'refused_ids': r.find.items.map(t, text(t.id)).filter(t, !(t in moved)), 'count': size(moved), 'left': int(get(r.left.body, 'total_count', 0)), 'more': size(asList(input.ticket_ids)) == 0 && size(r.find.items) >= 500, 'changed': size(moved) > 0})",
+      "preview": {
+        "read": "list_tickets",
+        "input": "{'agent': input.from_agent, 'limit': 500}",
+        "target": "size(asList(input.ticket_ids)) > 0 ? string(size(input.ticket_ids)) + (size(input.ticket_ids) == 1 ? ' ticket' : ' tickets') : (before == null ? 'Open tickets' : string(before.count) + (before.more ? ' or more open tickets' : (before.count == 1 ? ' open ticket' : ' open tickets')))",
+        "rows": "[{'field': 'Owner', 'before': text(input.from_agent), 'after': text(input.to_agent)}]"
+      },
+      "undo_note": "To undo it, hand the same tickets back: give their ids and the two people the other way round."
+    },
+    "move_ticket": {
+      "title": "Move a ticket to a group",
+      "description": "Moves a ticket to another group. When its owner has no access to that group, Zammad leaves it without an owner.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"}
+        },
+        "required": ["ticket_id", "group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "group": {"type": "string"},
+          "owner": {"type": "string"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "require": ["ticket_id", "group"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "text(input.group).trim() == ''", "error": "'Give a group.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "size(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())) == 0",
+              "error": "'There is no group in Zammad called ' + text(input.group).trim() + '; List groups shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "json": "{'group_id': objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id}",
+          "when": "text(get(r.ticket.body, 'group_id')) != text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)"
+        }
+      ],
+      "output": "cel.bind(t, has(r.set) ? r.set.body : r.ticket.body, {'ticket_id': text(input.ticket_id), 'group': text(get(t, 'group')), 'owner': text(get(t, 'owner')) == '-' ? '' : text(get(t, 'owner')), 'changed': has(r.set)})",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'Group', 'before': before == null ? '' : text(before.group), 'after': text(input.group)}]"
+      },
+      "undo": {
+        "action": "restore_ticket",
+        "input": {
+          "ticket_id": "input.ticket_id",
+          "group": "before == null ? null : before.group",
+          "owner": "before == null ? null : before.owner"
+        }
+      }
+    },
+    "set_ticket": {
+      "title": "Change a ticket",
+      "description": "Changes the state or priority of a ticket, or makes it wait until a time.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "the state, such as open, pending reminder, pending close or closed"
+          },
+          "priority": {"type": "string", "title": "Priority", "description": "such as 1 low, 2 normal or 3 high"},
+          "pending_until": {"type": "string", "title": "Waits until", "description": "for a pending state: the time, such as 2026-12-31T09:00:00Z"}
+        },
+        "required": ["ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "state": {"type": "string"},
+          "priority": {"type": "string"},
+          "pending_until": {"type": ["string", "null"]},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "defaults": {"state": null, "priority": null, "pending_until": null},
+      "require": ["ticket_id"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {
+          "if": "!present(input.state) && !present(input.priority) && !present(input.pending_until)",
+          "error": "'Say what to change: the state, the priority or until when it waits.'"
+        },
+        {
+          "if": "present(input.state) && text(input.state).startsWith('pending') && !present(input.pending_until)",
+          "error": "'Say until when the ticket waits: give pending_until.'"
+        },
+        {
+          "if": "present(input.pending_until) && !text(input.pending_until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{5,8}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?$')",
+          "error": "'Give pending_until as a time, such as 2026-12-01T09:00:00Z.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "states",
+          "method": "GET",
+          "path": "'/ticket_states'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "present(input.state) && !objects(r.states.body).exists(s, text(get(s, 'name')) == text(input.state).trim() && get(s, 'active') != false && !(text(get(s, 'state_type')) in ['merged', 'removed']))",
+              "error": "'Give state as one of ' + objects(r.states.body).filter(s, get(s, 'active') != false && !(text(get(s, 'state_type')) in ['merged', 'removed'])).map(s, text(get(s, 'name'))).join(', ') + '.'"
+            }
+          ]
+        },
+        {
+          "name": "priorities",
+          "method": "GET",
+          "path": "'/ticket_priorities'",
+          "when": "present(input.priority)",
+          "after": [
+            {
+              "if": "!objects(r.priorities.body).exists(p, text(get(p, 'name')) == text(input.priority).trim())",
+              "error": "'Give priority as one of ' + objects(r.priorities.body).map(p, text(get(p, 'name'))).join(', ') + '.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "json": "compact({'state': present(input.state) ? dyn(text(input.state).trim()) : null, 'priority': present(input.priority) ? dyn(text(input.priority).trim()) : null, 'pending_time': present(input.pending_until) ? dyn(text(input.pending_until)) : null})",
+          "when": "(present(input.state) && text(input.state).trim() != text(get(r.ticket.body, 'state'))) || (present(input.priority) && text(input.priority).trim() != text(get(r.ticket.body, 'priority'))) || present(input.pending_until)"
+        }
+      ],
+      "output": "cel.bind(t, has(r.set) ? r.set.body : r.ticket.body, {'ticket_id': text(input.ticket_id), 'state': text(get(t, 'state')), 'priority': text(get(t, 'priority')), 'pending_until': get(t, 'pending_time'), 'changed': has(r.set)})",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "(present(input.state) ? [{'field': 'State', 'before': before == null ? '' : text(before.state), 'after': text(input.state)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': before == null ? '' : text(before.priority), 'after': text(input.priority)}] : []) + (present(input.pending_until) ? [{'field': 'Waits until', 'before': before == null ? '' : text(before.pending_until), 'after': text(input.pending_until)}] : [])"
+      },
+      "undo": {
+        "action": "restore_ticket",
+        "input": {
+          "ticket_id": "input.ticket_id",
+          "state": "before == null ? null : before.state",
+          "priority": "before == null ? null : before.priority",
+          "pending_until": "before == null ? null : before.pending_until"
+        }
+      }
+    },
+    "close_ticket": {
+      "title": "Close a ticket",
+      "description": "Closes a ticket, with a note only agents see when one is given. A ticket that is already closed only gets the note.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "note": {"type": "string", "title": "Note", "description": "a note for agents, such as why it is closed"}
+        },
+        "required": ["ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "state": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "defaults": {"note": null},
+      "require": ["ticket_id"],
+      "checks": [{"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"}],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "states",
+          "method": "GET",
+          "path": "'/ticket_states'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "objects(r.states.body).exists(s, text(get(s, 'name')) == text(get(r.ticket.body, 'state')) && text(get(s, 'state_type')) in ['merged', 'removed'])",
+              "error": "'This ticket was merged into another one or removed, so it is not closed again. Close the other ticket instead.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "json": "compact({'state_id': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed'])).map(s, s.id)[0], 'article': present(input.note) ? dyn({'type': 'note', 'body': input.note, 'content_type': 'text/plain', 'internal': true}) : null})",
+          "when": "!objects(r.states.body).exists(s, text(get(s, 'name')) == text(get(r.ticket.body, 'state')) && text(get(s, 'state_type')) == 'closed')"
+        },
+        {
+          "name": "note",
+          "method": "POST",
+          "path": "'/ticket_articles'",
+          "when": "present(input.note) && objects(r.states.body).exists(s, text(get(s, 'name')) == text(get(r.ticket.body, 'state')) && text(get(s, 'state_type')) == 'closed')",
+          "json": "{'ticket_id': int(input.ticket_id), 'type': 'note', 'body': input.note, 'content_type': 'text/plain', 'internal': true}"
+        }
+      ],
+      "output": "{'ticket_id': text(input.ticket_id), 'state': text(get(has(r.set) ? r.set.body : r.ticket.body, 'state')), 'changed': has(r.set) || has(r.note)}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'State', 'before': before == null ? '' : text(before.state), 'after': 'closed'}] + (present(input.note) ? [{'field': 'Note', 'before': '', 'after': text(input.note)}] : [])"
+      },
+      "undo": {
+        "action": "restore_ticket",
+        "input": {
+          "ticket_id": "input.ticket_id",
+          "state": "before == null || !before.open ? null : before.state",
+          "pending_until": "before == null || !before.open ? null : before.pending_until"
+        }
+      },
+      "undo_note": "Undoing it gives the ticket the state it had. The note stays: \"Delete a note\" takes it away within ten minutes."
+    },
+    "reopen_ticket": {
+      "title": "Reopen a ticket",
+      "description": "Opens a closed ticket again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          }
+        },
+        "required": ["ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "state": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "require": ["ticket_id"],
+      "checks": [{"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"}],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "states", "method": "GET", "path": "'/ticket_states'", "query": {"expand": "'true'"}},
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "json": "{'state_id': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['open'])).map(s, s.id)[0]}",
+          "when": "objects(r.states.body).exists(s, text(get(s, 'name')) == text(get(r.ticket.body, 'state')) && text(get(s, 'state_type')) == 'closed')"
+        }
+      ],
+      "output": "{'ticket_id': text(input.ticket_id), 'state': text(get(has(r.set) ? r.set.body : r.ticket.body, 'state')), 'changed': has(r.set)}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'State', 'before': before == null ? '' : text(before.state), 'after': 'open'}]"
+      },
+      "undo": {"action": "restore_ticket", "input": {"ticket_id": "input.ticket_id", "state": "before == null ? null : before.state"}}
+    },
+    "restore_ticket": {
+      "title": "Put a ticket back",
+      "description": "Gives a ticket the owner, group, state and priority it had before a change. An empty owner means nobody.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner",
+            "description": "the login it had; empty for nobody, and left as it is when not given",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
+          "state": {"type": "string", "title": "State", "description": "the state it had"},
+          "priority": {"type": "string", "title": "Priority", "description": "the priority it had"},
+          "pending_until": {"type": "string", "title": "Waits until", "description": "the time it waited for"}
+        },
+        "required": ["ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "owner": {"type": "string"},
+          "group": {"type": "string"},
+          "state": {"type": "string"},
+          "priority": {"type": "string"}
+        }
+      },
+      "defaults": {"owner": null, "group": null, "state": null, "priority": null, "pending_until": null},
+      "require": ["ticket_id"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {
+          "if": "present(input.state) && text(input.state).startsWith('pending') && !present(input.pending_until)",
+          "error": "'Say until when the ticket waits: give pending_until.'"
+        },
+        {
+          "if": "present(input.pending_until) && !text(input.pending_until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{5,8}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?$')",
+          "error": "'Give pending_until as a time, such as 2026-12-01T09:00:00Z.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "owner",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'5'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.owner).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.owner).trim().lowerAscii()})] + (text(input.owner).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.owner).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.owner.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.owner).trim() + '.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "present(input.owner)"
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "json": "merge(compact({'owner_id': type(input.owner) == string && text(input.owner) == '' ? dyn(1) : (present(input.owner) ? dyn(objects(r.owner.body)[0].id) : null), 'group': present(input.group) ? dyn(text(input.group)) : null}), compact({'state': present(input.state) ? dyn(text(input.state).trim()) : null, 'priority': present(input.priority) ? dyn(text(input.priority).trim()) : null, 'pending_time': present(input.pending_until) ? dyn(text(input.pending_until)) : null}))"
+        },
+        {
+          "name": "back",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "json": "compact({'owner_id': r.ticket.body.owner_id, 'group_id': get(r.ticket.body, 'group_id'), 'state_id': get(r.ticket.body, 'state_id'), 'priority_id': get(r.ticket.body, 'priority_id'), 'pending_time': get(r.ticket.body, 'pending_time')})",
+          "when": "has(r.set) && r.set.status == 200.0 && present(input.owner) && text(get(r.set.body, 'owner_id')) != text(objects(r.owner.body)[0].id)",
+          "after": [
+            {
+              "if": "text(get(r.back.body, 'owner_id')) != text(r.ticket.body.owner_id)",
+              "error": "text(input.owner).trim() + ' may not own tickets of the group ' + text(get(r.set.body, 'group')) + ', so the ticket now has no owner.'",
+              "code": "conflict"
+            },
+            {
+              "if": "true",
+              "error": "text(input.owner).trim() + ' may not own tickets of the group ' + text(get(r.set.body, 'group')) + ', so the ticket was left as it was.'",
+              "code": "conflict"
+            }
+          ]
+        }
+      ],
+      "output": "{'ticket_id': text(input.ticket_id), 'owner': text(get(r.set.body, 'owner')) == '-' ? '' : text(get(r.set.body, 'owner')), 'group': text(get(r.set.body, 'group')), 'state': text(get(r.set.body, 'state')), 'priority': text(get(r.set.body, 'priority'))}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "(type(input.owner) == string ? [{'field': 'Owner', 'before': before == null ? '' : text(before.owner), 'after': text(input.owner)}] : []) + (present(input.group) ? [{'field': 'Group', 'before': before == null ? '' : text(before.group), 'after': text(input.group)}] : []) + (present(input.state) ? [{'field': 'State', 'before': before == null ? '' : text(before.state), 'after': text(input.state)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': before == null ? '' : text(before.priority), 'after': text(input.priority)}] : [])"
+      },
+      "undo": false,
+      "undo_note": "Change the ticket again to undo it."
+    },
+    "merge_tickets": {
+      "title": "Merge two tickets",
+      "description": "Moves everything on one ticket to another and closes the first as merged. It can't be undone.",
+      "always_approve": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket to close",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "into_ticket_id": {
+            "type": "string",
+            "title": "Ticket to keep",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          }
+        },
+        "required": ["ticket_id", "into_ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "into_ticket_id": {"type": "string"}, "merged": {"type": "boolean"}}
+      },
+      "require": ["ticket_id", "into_ticket_id"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "!text(input.into_ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "text(input.ticket_id) == text(input.into_ticket_id)", "error": "'Give two different tickets.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "into",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.into_ticket_id)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.into.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.into_ticket_id) + ' that this account may see.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "merge",
+          "method": "PUT",
+          "path": "'/ticket_merge/' + text(input.ticket_id) + '/' + text(r.into.body.number)",
+          "after": [
+            {
+              "if": "text(get(r.merge.body, 'result')) != 'success'",
+              "error": "'Zammad did not merge the tickets: ' + text(get(r.merge.body, 'message'))",
+              "code": "conflict"
+            }
+          ]
+        }
+      ],
+      "output": "{'ticket_id': text(input.ticket_id), 'into_ticket_id': text(input.into_ticket_id), 'merged': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'State', 'before': before == null ? '' : text(before.state), 'after': 'merged'}, {'field': 'Merged into', 'before': '', 'after': 'ticket ' + text(input.into_ticket_id)}]"
+      },
+      "undo": false
+    },
+    "tag_ticket": {
+      "title": "Tag a ticket",
+      "description": "Puts a tag on a ticket.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "tag": {"type": "string", "title": "Tag", "description": "the tag, such as hardware"}
+        },
+        "required": ["ticket_id", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "tag": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "require": ["ticket_id", "tag"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "text(input.tag).trim() == ''", "error": "'Give a tag.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "tags", "method": "GET", "path": "'/tags'", "query": {"object": "'Ticket'", "o_id": "text(input.ticket_id)"}},
+        {
+          "name": "add",
+          "method": "POST",
+          "path": "'/tags/add'",
+          "when": "!asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())",
+          "json": "{'object': 'Ticket', 'o_id': int(input.ticket_id), 'item': text(input.tag).trim()}"
+        }
+      ],
+      "output": "{'ticket_id': text(input.ticket_id), 'tag': cel.bind(hs, asList(get(r.tags.body, 'tags')).map(t, text(t)).filter(t, t.lowerAscii() == text(input.tag).trim().lowerAscii()), text(input.tag).trim() in hs ? text(input.tag).trim() : (size(hs) > 0 ? hs[0] : text(input.tag).trim())), 'changed': !asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'Tags', 'before': before == null ? '' : before.tags.join(', '), 'after': before == null ? text(input.tag) : (before.tags + [text(input.tag)]).join(', ')}]"
+      },
+      "undo": "untag_ticket"
+    },
+    "untag_ticket": {
+      "title": "Take a tag off a ticket",
+      "description": "Takes a tag off a ticket.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "tag": {"type": "string", "title": "Tag", "description": "the tag, such as hardware"}
+        },
+        "required": ["ticket_id", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "tag": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "require": ["ticket_id", "tag"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "text(input.tag).trim() == ''", "error": "'Give a tag.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "tags", "method": "GET", "path": "'/tags'", "query": {"object": "'Ticket'", "o_id": "text(input.ticket_id)"}},
+        {
+          "name": "remove",
+          "method": "DELETE",
+          "path": "'/tags/remove'",
+          "when": "asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())",
+          "query": {
+            "object": "'Ticket'",
+            "o_id": "text(input.ticket_id)",
+            "item": "cel.bind(hs, asList(get(r.tags.body, 'tags')).map(t, text(t)).filter(t, t.lowerAscii() == text(input.tag).trim().lowerAscii()), text(input.tag).trim() in hs ? text(input.tag).trim() : (size(hs) > 0 ? hs[0] : text(input.tag).trim()))"
+          }
+        }
+      ],
+      "output": "{'ticket_id': text(input.ticket_id), 'tag': cel.bind(hs, asList(get(r.tags.body, 'tags')).map(t, text(t)).filter(t, t.lowerAscii() == text(input.tag).trim().lowerAscii()), text(input.tag).trim() in hs ? text(input.tag).trim() : (size(hs) > 0 ? hs[0] : text(input.tag).trim())), 'changed': asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'Tags', 'before': before == null ? '' : before.tags.join(', '), 'after': before == null ? '' : before.tags.filter(t, t.lowerAscii() != text(input.tag).trim().lowerAscii()).join(', ')}]"
+      },
+      "undo": {"action": "tag_ticket", "input": {"ticket_id": "input.ticket_id", "tag": "out.tag"}}
+    },
+    "log_time": {
+      "title": "Log time on a ticket",
+      "description": "Adds the time spent on a ticket, in the unit your Zammad counts in, usually minutes. Time accounting must be on in Zammad.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "time": {"type": "number", "title": "Time spent", "description": "how much, such as 15", "minimum": 0.1}
+        },
+        "required": ["ticket_id", "time"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"entry_id": {"type": "string"}, "ticket_id": {"type": "string"}, "time": {"type": "number"}}
+      },
+      "require": ["ticket_id", "time"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "double(input.time) <= 0.0", "error": "'Give a time above zero.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "log",
+          "method": "POST",
+          "path": "'/time_accountings'",
+          "json": "{'ticket_id': int(input.ticket_id), 'time_unit': double(input.time)}"
+        }
+      ],
+      "output": "{'entry_id': text(get(r.log.body, 'id')), 'ticket_id': text(input.ticket_id), 'time': double(input.time)}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'Time spent', 'before': '', 'after': string(input.time)}]"
+      },
+      "undo": {"action": "delete_time", "input": {"ticket_id": "input.ticket_id", "entry_id": "out.entry_id"}},
+      "undo_note": "Run \"Delete logged time\" to undo it. It needs the admin.time_accounting permission."
+    },
+    "delete_time": {
+      "title": "Delete logged time",
+      "description": "Deletes one entry of time logged on a ticket. It needs the admin.time_accounting permission.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-kind": "ticket"
+          },
+          "entry_id": {"type": "string", "title": "Entry", "description": "the entry's id, as Log time on a ticket gave it"}
+        },
+        "required": ["ticket_id", "entry_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"entry_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "require": ["ticket_id", "entry_id"],
+      "checks": [
+        {"if": "!text(input.ticket_id).matches('^[0-9]+$')", "error": "'Give the ticket by its id, from List tickets.'"},
+        {"if": "!text(input.entry_id).matches('^[0-9]+$')", "error": "'Give the entry by its id.'"}
+      ],
+      "requests": [
+        {
+          "name": "ticket",
+          "method": "GET",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "query": {"expand": "'true'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.ticket.status == 404.0",
+              "error": "'There is no ticket with the id ' + text(input.ticket_id) + ' that this account may see. The number people see is not the id: List tickets finds a ticket by its number.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "entry",
+          "method": "GET",
+          "path": "'/time_accountings/' + text(input.entry_id)",
+          "query": {"ticket_id": "text(input.ticket_id)"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.entry.status == 404.0 || text(get(r.entry.body, 'ticket_id')) != text(input.ticket_id)",
+              "error": "'There is no time entry ' + text(input.entry_id) + ' on this ticket.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "delete", "method": "DELETE", "path": "'/time_accountings/' + text(input.entry_id)"}
+      ],
+      "output": "{'entry_id': text(input.entry_id), 'deleted': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
+        "rows": "[{'field': 'Time spent', 'before': '', 'after': 'removed'}]"
+      },
+      "undo": false,
+      "undo_note": "A deleted time entry can't be brought back."
+    },
+    "create_person": {
+      "title": "Create a person",
+      "description": "Adds a customer or an agent to Zammad. An agent needs a token with the admin.user permission. Nobody is emailed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {"type": "string", "title": "Email", "description": "the email address, such as ada@example.org"},
+          "first_name": {"type": "string", "title": "First name", "description": "the first name, such as Ada"},
+          "last_name": {"type": "string", "title": "Last name", "description": "the last name, such as Example"},
+          "kind": {
+            "type": "string",
+            "title": "Role",
+            "description": "customer or agent; customer when empty",
+            "enum": ["customer", "agent"]
+          },
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "for a customer: the name of their organisation, as in Zammad"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "for an agent: a group whose tickets they work on",
+            "x-kind": "group"
+          }
+        },
+        "required": ["email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"person_id": {"type": "string"}, "login": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "defaults": {"first_name": null, "last_name": null, "kind": "customer", "organisation": null, "group": null},
+      "require": ["email"],
+      "checks": [
+        {
+          "if": "!text(input.email).trim().matches('^[^ @]+@[^ @]+$')",
+          "error": "'Give an email address such as ada@example.org.'"
+        },
+        {"if": "!(text(input.kind) in ['customer', 'agent'])", "error": "'Give kind as customer or agent.'"},
+        {"if": "present(input.group) && text(input.kind) != 'agent'", "error": "'Only an agent can be in a group.'"}
+      ],
+      "requests": [
+        {"name": "me", "method": "GET", "path": "'/users/me'", "when": "text(input.kind) == 'agent'"},
+        {
+          "name": "may",
+          "method": "GET",
+          "path": "'/users/' + text(r.me.body.id) + '/admin_two_factor/enabled_authentication_methods'",
+          "when": "text(input.kind) == 'agent'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.may.status == 403.0",
+              "error": "'To add an agent, the access token needs the admin.user permission.'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "size(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())) == 0",
+              "error": "'There is no group in Zammad called ' + text(input.group).trim() + '; List groups shows them.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "present(input.group)"
+        },
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/users'",
+          "query": {"expand": "'true'"},
+          "ok_status": [422],
+          "json": "compact({'firstname': input.first_name, 'lastname': input.last_name, 'email': text(input.email).trim().lowerAscii(), 'roles': [text(input.kind) == 'agent' ? 'Agent' : 'Customer'], 'organization': present(input.organisation) ? dyn(text(input.organisation).trim()) : null, 'groups': present(input.group) ? dyn({text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name): ['full']}) : null})",
+          "after": [
+            {
+              "if": "r.create.status == 422.0 && text(get(r.create.body, 'error')).contains('already used')",
+              "error": "'Somebody in Zammad already has the email address ' + text(input.email).trim() + '.'",
+              "code": "conflict"
+            },
+            {
+              "if": "r.create.status == 422.0",
+              "error": "'Zammad did not add the person: ' + text(first([get(r.create.body, 'error_human'), get(r.create.body, 'error')]))"
+            }
+          ]
+        }
+      ],
+      "output": "{'person_id': text(get(r.create.body, 'id')), 'login': text(get(r.create.body, 'login')), 'created': true}",
+      "preview": {
+        "target": "text(input.email)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Role', 'before': '', 'after': text(input.kind)}] + (present(input.organisation) ? [{'field': 'Organisation', 'before': '', 'after': text(input.organisation)}] : []) + (present(input.group) ? [{'field': 'Groups', 'before': '', 'after': text(input.group)}] : [])"
+      },
+      "undo": {"action": "turn_off_person", "input": {"person": "out.login"}},
+      "undo_note": "Undoing it turns the account off; Zammad keeps it."
+    },
+    "turn_off_person": {
+      "title": "Turn an account off",
+      "description": "Stops a person from signing in to Zammad. Their tickets stay as they are. For an agent, the token needs the admin.user permission.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
+        "required": ["person"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"person_id": {"type": "string"}, "active": {"type": "boolean"}, "changed": {"type": "boolean"}}
+      },
+      "require": ["person"],
+      "checks": [{"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"}],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.who.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/users/me'",
+          "after": [
+            {
+              "if": "text(get(r.me.body, 'id')) == text(objects(r.who.body)[0].id)",
+              "error": "'This is the account incentru signs in with, so it stays on.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/users/' + text(objects(r.who.body)[0].id)",
+          "when": "truthy(get(objects(r.who.body)[0], 'active'))",
+          "json": "{'active': false}"
+        }
+      ],
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'active': false, 'changed': truthy(get(objects(r.who.body)[0], 'active'))}",
+      "preview": {
+        "read": "find_person",
+        "input": "{'person': input.person}",
+        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Account', 'before': before == null || !before.found ? '' : (before.active ? 'on' : 'off'), 'after': 'off'}]"
+      },
+      "undo": "turn_on_person"
+    },
+    "turn_on_person": {
+      "title": "Turn an account on",
+      "description": "Lets a person sign in to Zammad again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
+        "required": ["person"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"person_id": {"type": "string"}, "active": {"type": "boolean"}, "changed": {"type": "boolean"}}
+      },
+      "require": ["person"],
+      "checks": [{"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"}],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.who.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/users/' + text(objects(r.who.body)[0].id)",
+          "when": "!truthy(get(objects(r.who.body)[0], 'active'))",
+          "json": "{'active': true}"
+        }
+      ],
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'active': true, 'changed': !truthy(get(objects(r.who.body)[0], 'active'))}",
+      "preview": {
+        "read": "find_person",
+        "input": "{'person': input.person}",
+        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Account', 'before': before == null || !before.found ? '' : (before.active ? 'on' : 'off'), 'after': 'on'}]"
+      },
+      "undo": "turn_off_person"
+    },
+    "add_to_group": {
+      "title": "Add an agent to a group",
+      "description": "Sets what an agent may do with the tickets of a group: everything, unless an access is given. The token needs the admin.user permission.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
+          "access": {"type": "string", "title": "Access", "description": "full, or a list such as read, change; full when empty"}
+        },
+        "required": ["person", "group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "person_id": {"type": "string"},
+          "group": {"type": "string"},
+          "access": {"type": "string"},
+          "changed": {"type": "boolean"},
+          "access_before": {"type": "string"}
+        }
+      },
+      "defaults": {"access": "full"},
+      "require": ["person", "group"],
+      "checks": [
+        {"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"},
+        {"if": "text(input.group).trim() == ''", "error": "'Give a group.'"},
+        {
+          "if": "!text(input.access).split(',').all(a, a.trim() in ['full', 'read', 'create', 'change', 'overview'])",
+          "error": "'Give access as full, or a list of read, create, change and overview.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.who.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            },
+            {
+              "if": "!('Agent' in get(objects(r.who.body)[0], 'roles', [])) && size(obj(get(objects(r.who.body)[0], 'group_ids'))) == 0",
+              "error": "text(input.person).trim() + ' is not an agent in Zammad.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "size(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())) == 0",
+              "error": "'There is no group in Zammad called ' + text(input.group).trim() + '; List groups shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/users/' + text(objects(r.who.body)[0].id)",
+          "when": "(text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', ')",
+          "json": "{'group_ids': merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort()})}"
+        }
+      ],
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', '), 'access_before': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', ')}",
+      "preview": {
+        "read": "find_person",
+        "input": "{'person': input.person}",
+        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (before.groups.exists(g, g.lowerAscii() == text(input.group).trim().lowerAscii()) ? before.groups : before.groups + [text(input.group)]).join(', ')}, {'field': 'Access', 'before': '', 'after': text(input.access)}]"
+      },
+      "undo": {"action": "remove_from_group", "input": {"person": "input.person", "group": "input.group", "keep": "out.access_before"}}
+    },
+    "remove_from_group": {
+      "title": "Remove an agent from a group",
+      "description": "Takes away the access an agent has to the tickets of a group, or all but the access to keep. The token needs the admin.user permission.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
+          "keep": {"type": "string", "title": "Access to keep", "description": "what stays, such as read; nothing when empty"}
+        },
+        "required": ["person", "group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "person_id": {"type": "string"},
+          "group": {"type": "string"},
+          "access": {"type": "string"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "require": ["person", "group"],
+      "checks": [
+        {"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"},
+        {"if": "text(input.group).trim() == ''", "error": "'Give a group.'"},
+        {
+          "if": "present(input.keep) && !text(input.keep).split(',').all(x, x.trim() in ['', 'full', 'read', 'create', 'change', 'overview'])",
+          "error": "'Give the access to keep as full, or a list of read, create, change and overview.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.who.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "size(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())) == 0",
+              "error": "'There is no group in Zammad called ' + text(input.group).trim() + '; List groups shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/users/' + text(objects(r.who.body)[0].id)",
+          "when": "(text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != (present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : []).join(', ')",
+          "json": "{'group_ids': size((present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : [])) > 0 ? dyn(merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): (present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : [])})) : dyn(compact(merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): null})))}"
+        }
+      ],
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != (present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : []).join(', ')}",
+      "preview": {
+        "read": "find_person",
+        "input": "{'person': input.person}",
+        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (present(input.keep) && text(input.keep) != '' ? before.groups : before.groups.filter(g, g.lowerAscii() != text(input.group).trim().lowerAscii())).join(', ')}] + (present(input.keep) && text(input.keep) != '' ? [{'field': 'Access', 'before': '', 'after': text(input.keep)}] : [])"
+      },
+      "undo": {"action": "add_to_group", "input": {"person": "input.person", "group": "input.group", "access": "out.access"}},
+      "defaults": {"keep": null}
+    }
+  },
+  "tasks": [
+    {
+      "key": "waiting",
+      "title": "Find customers who wait for an answer",
+      "request": "In {system}, list the tickets whose customers have waited over a day for an answer, and say what each one needs.",
+      "actions": ["list_tickets", "get_ticket"],
+      "description": "List the open tickets whose customer wrote last, some hours ago.",
+      "family": "helpdesk",
+      "inputs": [{"key": "hours", "label": "Waiting for at least how many hours", "type": "number", "default": 24}],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets",
+          "action": "list_tickets",
+          "input": {"waiting_hours": "int(input.hours)", "limit": "1000"},
+          "show": {
+            "label": "Waiting for an answer",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Customer", "value": "row.customer"},
+              {"label": "Owner", "value": "row.owner"},
+              {"label": "Waiting since", "value": "row.last_from_customer"}
+            ]
+          }
+        },
+        {
+          "key": "rest",
+          "title": "Say when not all are listed",
+          "action": "list_tickets",
+          "input": {"waiting_hours": "int(input.hours)", "limit": "1000"},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {
+            "label": "Not all who wait are listed",
+            "rows": "[out]",
+            "columns": [{"label": "Listed", "value": "row.count"}, {"label": "There may be more", "value": "row.more ? 'yes' : 'no'"}]
+          }
+        }
+      ]
+    },
+    {
+      "key": "nobody_took",
+      "title": "Deal with tickets nobody took",
+      "description": "List the open tickets without an owner, and give them to an agent if you like.",
+      "family": "helpdesk",
+      "inputs": [{"key": "to", "label": "Give them to", "type": "person", "help": "Leave it empty to only see the list."}],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets nobody took",
+          "action": "list_tickets",
+          "input": {"unassigned": "true", "oldest_first": "true", "limit": "100"},
+          "show": {
+            "label": "Nobody took these",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Customer", "value": "row.customer"},
+              {"label": "Group", "value": "row.group"},
+              {"label": "Opened", "value": "row.created"}
+            ]
+          }
+        },
+        {
+          "key": "assign",
+          "title": "Give each ticket to them",
+          "action": "assign_ticket",
+          "input": {"ticket_id": "item.ticket_id", "agent": "input.to.login"},
+          "when": "input.to.found && steps.find.ok",
+          "each": "steps.find.out.tickets",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "key": "reminders",
+      "title": "Find reminders that are due",
+      "description": "List the tickets that waited for a time that has come.",
+      "family": "helpdesk",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets",
+          "action": "list_tickets",
+          "input": {"reminder_due": "true", "oldest_first": "true", "limit": "200"},
+          "show": {
+            "label": "Reminders that are due",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Customer", "value": "row.customer"},
+              {"label": "Owner", "value": "row.owner"},
+              {"label": "Waited until", "value": "row.pending_until"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "customer_tickets",
+      "title": "See a customer's tickets",
+      "request": "In {system}, list every ticket of jordan@example.org, and sum up what they wrote about.",
+      "actions": ["list_tickets", "get_ticket"],
+      "description": "List the tickets of one customer, open and closed.",
+      "family": "helpdesk",
+      "inputs": [{"key": "person", "label": "Which customer", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find their tickets",
+          "action": "list_tickets",
+          "input": {"customer": "input.person.login", "state": "'all'", "limit": "100"},
+          "when": "input.person.found",
+          "show": {
+            "label": "Their tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "State", "value": "row.state"},
+              {"label": "Owner", "value": "row.owner"},
+              {"label": "Opened", "value": "row.created"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "new_ticket",
+      "title": "Log a request",
+      "request": "In {system}, create a ticket for jordan@example.org in the group Users, saying their screen flickers.",
+      "actions": ["list_groups", "create_ticket"],
+      "description": "Open a ticket for a customer who asked for help. They get no email about it.",
+      "family": "helpdesk",
+      "inputs": [
+        {"key": "email", "label": "The customer's email address", "type": "text", "required": true},
+        {"key": "group", "label": "Group", "type": "group", "required": true},
+        {"key": "subject", "label": "Subject", "type": "text", "required": true},
+        {"key": "text", "label": "What they need", "type": "long_text", "required": true},
+        {"key": "to", "label": "Give it to", "type": "person"}
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the ticket",
+          "action": "create_ticket",
+          "input": {
+            "subject": "input.subject",
+            "text": "input.text",
+            "customer": "input.email",
+            "group": "input.group.title",
+            "agent": "input.to.found ? dyn(input.to.login) : null"
+          },
+          "when": "input.group.found"
+        }
+      ]
+    },
+    {
+      "key": "close",
+      "title": "Close a ticket with a note",
+      "description": "Close a ticket and write down why, for the other agents.",
+      "family": "helpdesk",
+      "inputs": [
+        {"key": "ticket", "label": "Which ticket", "type": "ticket", "required": true},
+        {"key": "note", "label": "Why it is closed", "type": "long_text"}
+      ],
+      "steps": [
+        {
+          "key": "close",
+          "title": "Close the ticket",
+          "action": "close_ticket",
+          "input": {"ticket_id": "input.ticket.id", "note": "input.note"},
+          "when": "input.ticket.found"
+        }
+      ]
+    },
+    {
+      "key": "hand_over",
+      "title": "Hand someone's tickets to a colleague",
+      "request": "In {system}, hand every open ticket of sam@example.org to jordan@example.org.",
+      "actions": ["list_tickets", "hand_over_tickets"],
+      "description": "Move the open tickets of one agent to another, for a holiday or a new role.",
+      "family": "helpdesk",
+      "inputs": [
+        {"key": "from", "label": "Whose tickets", "type": "person", "required": true},
+        {"key": "to", "label": "Who takes them over", "type": "person", "required": true}
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets they own",
+          "action": "list_tickets",
+          "input": {"agent": "input.from.login", "limit": "1000"},
+          "when": "input.from.found",
+          "show": {
+            "label": "Their open tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "State", "value": "row.state"},
+              {"label": "Last changed", "value": "row.updated"}
+            ]
+          }
+        },
+        {
+          "key": "move",
+          "title": "Move the tickets to who takes over",
+          "action": "hand_over_tickets",
+          "input": {"from_agent": "input.from.login", "to_agent": "input.to.login"},
+          "when": "input.from.found && input.to.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "undo": {
+            "action": "hand_over_tickets",
+            "input": {"from_agent": "input.to_agent", "to_agent": "input.from_agent", "ticket_ids": "out.ticket_ids"}
+          }
+        },
+        {
+          "key": "left",
+          "title": "See what is still with them",
+          "action": "list_tickets",
+          "input": {"agent": "input.from.login", "limit": "1000"},
+          "when": "input.from.found && input.to.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "show": {
+            "label": "Open tickets still with them",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Group", "value": "row.group"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "turn_off",
+      "title": "Turn off an account",
+      "description": "Stop a person from signing in to Zammad. Their tickets stay.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "off",
+          "title": "Turn off their account",
+          "action": "turn_off_person",
+          "input": {"person": "input.person.login"},
+          "when": "input.person.found"
+        }
+      ]
+    },
+    {
+      "key": "draft_answer",
+      "title": "Draft an answer to a ticket",
+      "request": "In {system}, read the ticket 86002, look in the knowledge base for an answer, and draft a reply to the customer. Show it to me before you send it.",
+      "actions": ["list_tickets", "get_ticket", "search_answers", "reply_to_customer"],
+      "family": "helpdesk"
+    },
+    {
+      "key": "leaving",
+      "title": "Hand over their tickets",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets they own",
+          "action": "list_tickets",
+          "input": {"agent": "input.person.login", "limit": "1000"},
+          "when": "input.person.found",
+          "show": {
+            "label": "Their open tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "State", "value": "row.state"},
+              {"label": "Last changed", "value": "row.updated"}
+            ]
+          }
+        },
+        {
+          "key": "move",
+          "title": "Move the tickets to who takes over",
+          "action": "hand_over_tickets",
+          "input": {"from_agent": "input.person.login", "to_agent": "input.successor.login"},
+          "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "undo": {
+            "action": "hand_over_tickets",
+            "input": {"from_agent": "input.to_agent", "to_agent": "input.from_agent", "ticket_ids": "out.ticket_ids"}
+          },
+          "optional": true
+        },
+        {
+          "key": "left",
+          "title": "See what is still with them",
+          "action": "list_tickets",
+          "input": {"agent": "input.person.login", "limit": "1000"},
+          "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "show": {
+            "label": "Open tickets still with them",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Group", "value": "row.group"}
+            ]
+          },
+          "optional": true,
+          "after_failure": true
+        },
+        {
+          "key": "off",
+          "title": "Turn off their account",
+          "action": "turn_off_person",
+          "input": {"person": "input.person.login"},
+          "when": "input.person.found",
+          "optional": true,
+          "after_failure": true
+        }
+      ]
+    },
+    {
+      "key": "tickets",
+      "title": "Tickets",
+      "family": "helpdesk",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "counts",
+          "title": "Count the tickets",
+          "action": "ticket_counts",
+          "input": {"from": "input.period.from", "to": "input.period.to"},
+          "show": {
+            "label": "Tickets",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Opened", "value": "row.created"},
+              {"label": "Closed", "value": "row.closed"},
+              {"label": "Open now", "value": "row.open_now"},
+              {"label": "Nobody took", "value": "row.unassigned_now"},
+              {"label": "Hours to the first answer", "value": "row.first_answer_hours"}
+            ]
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Count the tickets of each group",
+          "action": "ticket_counts",
+          "input": {"from": "input.period.from", "to": "input.period.to"},
+          "show": {
+            "label": "Tickets by group",
+            "rows": "out.by_group",
+            "columns": [
+              {"label": "Group", "value": "row.group"},
+              {"label": "Opened", "value": "row.created"},
+              {"label": "Closed", "value": "row.closed"},
+              {"label": "Open now", "value": "row.open_now"}
+            ]
+          }
+        },
+        {
+          "key": "oldest",
+          "title": "Find the oldest open tickets",
+          "action": "list_tickets",
+          "input": {"oldest_first": "true", "limit": "10"},
+          "show": {
+            "label": "Oldest open tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Owner", "value": "row.owner"},
+              {"label": "Opened", "value": "row.created"}
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "watches": [
+    {
+      "key": "tickets_waiting",
+      "title": "Tickets waiting over a day",
+      "topic": "tickets_waiting",
+      "read": {
+        "action": "list_tickets",
+        "input": {"waiting_hours": "24", "limit": "1000"},
+        "items": "out.tickets.map(t, {'id': t.ticket_id, 'title': t.number + ' ' + t.subject})"
+      },
+      "says": "Customers in {system} who have waited over a day for an answer: {count}",
+      "fix": "waiting"
+    },
+    {
+      "key": "nobody_took",
+      "title": "Tickets nobody took",
+      "read": {
+        "action": "list_tickets",
+        "input": {"unassigned": "true", "oldest_first": "true", "limit": "200"},
+        "items": "out.tickets.filter(t, text(t.created) != '' && timestamp(text(t.created)) < timestamp(now) - duration('24h')).map(t, {'id': t.ticket_id, 'title': t.number + ' ' + t.subject})"
+      },
+      "says": "Tickets in {system} that nobody has taken for over a day: {count}",
+      "fix": "nobody_took"
+    },
+    {
+      "key": "reminders_due",
+      "title": "Reminders that are due",
+      "read": {
+        "action": "list_tickets",
+        "input": {"reminder_due": "true", "limit": "200"},
+        "items": "out.tickets.map(t, {'id': t.ticket_id, 'title': t.number + ' ' + t.subject})"
+      },
+      "says": "Tickets in {system} whose reminder is due: {count}",
+      "fix": "reminders"
+    },
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {"kind": "person", "changes": ["admin_given"]},
+      "says": "People made admins in {system}: {count}"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_people",
+        "input": {"kind": "'agents'", "limit": "200"},
+        "items": "out.people.filter(p, p.active && text(p.last_sign_in) < day(now, -90) && text(p.created) < day(now, -90)).map(p, {'id': p.person_id, 'title': p.login})"
+      },
+      "says": "Agent accounts in {system} that haven't been used for 90 days: {count}",
+      "fix": "turn_off"
+    }
+  ],
+  "translations": {
+    "ro": {
+      "Server address": "Adresa serverului",
+      "Access token": "Token de acces",
+      "Paste the token here": "Lipește tokenul aici",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Verify TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
+      "Ticket text": "Textul tichetului",
+      "How your AI reads what people write in tickets. Anyone can write one and they often name other people, so your AI gets a short summary written by a model you run, not the text, unless you choose otherwise.": "Cum citește AI-ul tău ce scriu oamenii în tichete. Oricine poate scrie unul și adesea apar nume de oameni, așa că AI-ul tău primește un scurt rezumat scris de un model pe care îl rulezi tu, nu textul, dacă nu alegi altfel.",
+      "Find the tickets": "Găsește tichetele",
+      "Ticket": "Tichet",
+      "Subject": "Subiect",
+      "Customer": "Client",
+      "Owner": "Proprietar",
+      "Waiting since": "Așteaptă de la",
+      "Deal with tickets nobody took": "Rezolvă tichetele pe care nu le-a luat nimeni",
+      "Leave it empty to only see the list.": "Lasă gol ca să vezi doar lista.",
+      "Find the tickets nobody took": "Găsește tichetele pe care nu le-a luat nimeni",
+      "Nobody took these": "Nu le-a luat nimeni",
+      "Group": "Grup",
+      "Opened": "Deschise",
+      "State": "Stare",
+      "Log a request": "Înregistrează o cerere",
+      "What they need": "De ce are nevoie",
+      "Create the ticket": "Creează tichetul",
+      "Hand someone's tickets to a colleague": "Predă tichetele cuiva unui coleg",
+      "In {system}, hand every open ticket of sam@example.org to jordan@example.org.": "În {system}, mută toate tichetele deschise ale lui sam@example.org la jordan@example.org.",
+      "Whose tickets": "Tichetele cui",
+      "Who takes them over": "Cine le preia",
+      "Their open tickets": "Tichetele deschise ale persoanei",
+      "Last changed": "Ultima schimbare",
+      "Move the tickets to who takes over": "Mută tichetele la cine le preia",
+      "Whose account": "Contul cui",
+      "Turn off their account": "Oprește-le contul",
+      "Draft an answer to a ticket": "Pregătește un răspuns la un tichet",
+      "Hand over their tickets": "Predă-le tichetele",
+      "Tickets": "Tichete",
+      "Count the tickets": "Numără tichetele",
+      "Closed": "Închise",
+      "Open now": "Deschise acum",
+      "Nobody took": "Neluate de nimeni",
+      "Find the oldest open tickets": "Găsește cele mai vechi tichete deschise",
+      "Oldest open tickets": "Cele mai vechi tichete deschise",
+      "Add a note": "Adaugă o notiță",
+      "Note": "Notiță",
+      "Who sees it": "Cine îl vede",
+      "Access": "Acces",
+      "Person": "Persoană",
+      "Groups": "Grupuri",
+      "Agent": "Agent",
+      "Close a ticket": "Închide un tichet",
+      "closed": "închisă",
+      "Create a person": "Creează o persoană",
+      "Email": "E-mail",
+      "First name": "Prenume",
+      "Role": "Rol",
+      "Last name": "Nume de familie",
+      "Organisation": "Organizația",
+      "Name": "Nume",
+      "Create a ticket": "Creează un tichet",
+      "Priority": "Prioritate",
+      "What is needed": "Ce este nevoie",
+      "Delete a note": "Șterge o notă",
+      "removed": "eliminat",
+      "Find a person": "Găsește o persoană",
+      "Read a ticket": "Citește un tichet",
+      "Hand over tickets": "Mută tichete la altcineva",
+      "From": "De la",
+      "To": "Până la",
+      "List groups": "Listează grupurile",
+      "Changed since": "Schimbate din",
+      "How many": "Câte",
+      "Page": "Pagină",
+      "Search": "Caută",
+      "List people": "Listează persoanele",
+      "Who": "Cine",
+      "List tickets": "Listează tichetele",
+      "Oldest first": "Cele mai vechi primele",
+      "Nobody took it": "Nu l-a luat nimeni",
+      "Reopen a ticket": "Redeschide un tichet",
+      "open": "deschis",
+      "Tags": "Etichete",
+      "Count tickets": "Numără tichetele",
+      "Turn an account off": "Oprește un cont",
+      "Account": "Cont",
+      "on": "activă",
+      "off": "inactivă",
+      "Turn an account on": "Pornește un cont",
+      "People": "Persoane",
+      "Members": "Membri",
+      "Tickets waiting over a day": "Tichete care așteaptă de peste o zi",
+      "Tickets nobody took": "Tichete pe care nu le-a luat nimeni",
+      "Tickets in {system} that nobody has taken for over a day: {count}": "Tichete din {system} pe care nu le-a luat nimeni de peste o zi: {count}",
+      "New admins": "Administratori noi",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.": "Lucrează la tichetele din Zammad: găsește cine așteaptă, răspunde, atribuie, predă și închide tichete și gestionează clienții și agenții.",
+      "The address you open Zammad at.": "Adresa la care deschizi Zammad.",
+      "https://help.example.org": "https://help.example.org",
+      "A personal access token of a Zammad agent. incentru sees and changes only what that agent may.": "Un token de acces personal al unui agent Zammad. incentru vede și schimbă doar ce are voie acel agent.",
+      "Make one in Zammad": "Creează unul în Zammad",
+      "Sign in to Zammad as the agent incentru works as. It sees the tickets of the groups that agent may see.": "Autentifică-te în Zammad cu agentul cu care lucrează incentru. El vede tichetele grupurilor pe care le poate vedea acel agent.",
+      "Click your avatar at the bottom left, choose Profile and then Token Access, and click Add a Personal Access Token.": "Apasă avatarul tău din stânga jos, alege Profile, apoi Token Access, și apasă Add a Personal Access Token.",
+      "Copy the token straight away, because Zammad shows it only once. Paste it here with the address of your Zammad.": "Copiază tokenul imediat, pentru că Zammad îl arată o singură dată. Lipește-l aici împreună cu adresa Zammad-ului tău.",
+      "Zammad did not accept the token, or the token may not do this.": "Zammad nu a acceptat tokenul sau tokenul nu are voie să facă asta.",
+      "Make a new token under Profile \u2192 Token Access with the ticket.agent permission, and paste it here. If Token Access is missing, an administrator turns it on under System \u2192 API.": "Creează un token nou în Profile → Token Access cu permisiunea ticket.agent și lipește-l aici. Dacă Token Access lipsește, un administrator îl pornește în System → API.",
+      "This address doesn't answer as a Zammad server.": "La această adresă nu răspunde un server Zammad.",
+      "Use the address you open Zammad at, such as https://help.example.org, without /api or anything after #.": "Folosește adresa la care deschizi Zammad, cum ar fi https://help.example.org, fără /api și fără nimic după #.",
+      "Find customers who wait for an answer": "Găsește clienții care așteaptă un răspuns",
+      "List the open tickets whose customer wrote last, some hours ago.": "Listează tichetele deschise la care clientul a scris ultimul, acum câteva ore.",
+      "In {system}, list the tickets whose customers have waited over a day for an answer, and say what each one needs.": "În {system}, listează tichetele ai căror clienți așteaptă un răspuns de peste o zi și spune de ce are nevoie fiecare.",
+      "Waiting for at least how many hours": "Așteaptă de cel puțin câte ore",
+      "Waiting for an answer": "Așteaptă un răspuns",
+      "List the open tickets without an owner, and give them to an agent if you like.": "Listează tichetele deschise fără proprietar și dă-le unui agent, dacă vrei.",
+      "Give them to": "Dă-le lui",
+      "Give each ticket to them": "Dă-i fiecare tichet",
+      "Find reminders that are due": "Găsește mementourile ajunse la termen",
+      "List the tickets that waited for a time that has come.": "Listează tichetele care au așteptat până la un moment care a sosit.",
+      "Reminders that are due": "Mementouri ajunse la termen",
+      "Waited until": "A așteptat până la",
+      "See a customer's tickets": "Vezi tichetele unui client",
+      "List the tickets of one customer, open and closed.": "Listează tichetele unui client, deschise și închise.",
+      "In {system}, list every ticket of jordan@example.org, and sum up what they wrote about.": "În {system}, listează toate tichetele lui jordan@example.org și rezumă despre ce a scris.",
+      "Which customer": "Care client",
+      "Find their tickets": "Găsește tichetele clientului",
+      "Their tickets": "Tichetele clientului",
+      "Open a ticket for a customer who asked for help. They get no email about it.": "Deschide un tichet pentru un client care a cerut ajutor. Clientul nu primește niciun email despre asta.",
+      "In {system}, create a ticket for jordan@example.org in the group Users, saying their screen flickers.": "În {system}, creează un tichet pentru jordan@example.org în grupul Users, care spune că îi pâlpâie ecranul.",
+      "The customer's email address": "Adresa de email a clientului",
+      "Give it to": "Dă-l lui",
+      "Close a ticket with a note": "Închide un tichet cu o notă",
+      "Close a ticket and write down why, for the other agents.": "Închide un tichet și scrie motivul, pentru ceilalți agenți.",
+      "Which ticket": "Care tichet",
+      "Why it is closed": "De ce se închide",
+      "Close the ticket": "Închide tichetul",
+      "Move the open tickets of one agent to another, for a holiday or a new role.": "Mută tichetele deschise ale unui agent la altul, pentru un concediu sau un rol nou.",
+      "Find the tickets they own": "Găsește tichetele pe care le deține",
+      "Turn off an account": "Oprește un cont",
+      "Stop a person from signing in to Zammad. Their tickets stay.": "Oprește autentificarea unei persoane în Zammad. Tichetele ei rămân.",
+      "In {system}, read the ticket 86002, look in the knowledge base for an answer, and draft a reply to the customer. Show it to me before you send it.": "În {system}, citește tichetul 86002, caută un răspuns în baza de cunoștințe și pregătește un răspuns pentru client. Arată-mi-l înainte să îl trimiți.",
+      "Hours to the first answer": "Ore până la primul răspuns",
+      "Count the tickets of each group": "Numără tichetele fiecărui grup",
+      "Tickets by group": "Tichete pe grupuri",
+      "Run \"Delete a note\" to undo it, within ten minutes: Zammad keeps notes after that.": "Rulează „Șterge o notă” ca să anulezi, în cel mult zece minute: după aceea Zammad păstrează notele.",
+      "Customer sees it": "O vede clientul",
+      "agents and the customer": "agenții și clientul",
+      "only agents": "doar agenții",
+      "Add an agent to a group": "Adaugă un agent într-un grup",
+      "Give a ticket to an agent": "Dă un tichet unui agent",
+      "Undoing it turns the account off; Zammad keeps it.": "Anularea oprește contul; Zammad îl păstrează.",
+      "Undoing it closes the ticket: Zammad lets only administrators delete one.": "Anularea închide tichetul: Zammad permite doar administratorilor să șteargă unul.",
+      "Delete logged time": "Șterge timpul înregistrat",
+      "Entry": "Înregistrare",
+      "Time spent": "Timp lucrat",
+      "To undo it, hand the same tickets back: give their ids and the two people the other way round.": "Ca să anulezi, mută aceleași tichete înapoi: dă id-urile lor și cele două persoane în ordine inversă.",
+      "List organisations": "Listează organizațiile",
+      "List ticket tags": "Listează etichetele tichetelor",
+      "Created from": "Creat de la",
+      "Created until": "Creat până la",
+      "Ticket number": "Numărul tichetului",
+      "Reminder is due": "Mementoul a ajuns la termen",
+      "Waiting for hours": "Ore de așteptare",
+      "Log time on a ticket": "Înregistrează timp pe un tichet",
+      "Run \"Delete logged time\" to undo it. It needs the admin.time_accounting permission.": "Rulează „Șterge timpul înregistrat” ca să anulezi. E nevoie de permisiunea admin.time_accounting.",
+      "Merge two tickets": "Unește două tichete",
+      "Ticket to keep": "Tichetul care rămâne",
+      "Ticket to close": "Tichetul care se închide",
+      "merged": "unit",
+      "Merged into": "Unit cu",
+      "Move a ticket to a group": "Mută un tichet în alt grup",
+      "Remove an agent from a group": "Scoate un agent dintr-un grup",
+      "Reply to the customer": "Răspunde clientului",
+      "An email can't be taken back.": "Un email nu poate fi luat înapoi.",
+      "Answer": "Răspuns",
+      "the customer": "clientul",
+      "Put a ticket back": "Readu un tichet la starea dinainte",
+      "Change the ticket again to undo it.": "Schimbă din nou tichetul ca să anulezi.",
+      "Waits until": "Așteaptă până la",
+      "Search the knowledge base": "Caută în baza de cunoștințe",
+      "Change a ticket": "Schimbă un tichet",
+      "Tag a ticket": "Etichetează un tichet",
+      "Tag": "Etichetă",
+      "Take a tag off a ticket": "Scoate o etichetă de pe un tichet",
+      "Organisations": "Organizații",
+      "Customers in {system} who have waited over a day for an answer: {count}": "Clienți din {system} care așteaptă un răspuns de peste o zi: {count}",
+      "Tickets in {system} whose reminder is due: {count}": "Tichete din {system} al căror memento a ajuns la termen: {count}",
+      "Agent accounts in {system} that haven't been used for 90 days: {count}": "Conturi de agent din {system} care nu au fost folosite de 90 de zile: {count}",
+      "Your avatar (bottom left) \u2192 Profile \u2192 Token Access \u2192 Add a Personal Access Token: tick ticket.agent, and admin.time_accounting to delete logged time.": "Avatarul tău (stânga jos) → Profile → Token Access → Add a Personal Access Token: bifează ticket.agent, iar pentru a șterge timp înregistrat și admin.time_accounting.",
+      "Type incentru as the name and tick ticket.agent. To add agents, turn agent accounts off or change their groups, sign in as an administrator and tick admin.user too. To delete logged time, tick admin.time_accounting.": "Scrie incentru ca nume și bifează ticket.agent. Ca să adaugi agenți, să le oprești conturile sau să le schimbi grupurile, autentifică-te ca administrator și bifează și admin.user. Pentru a șterge timp înregistrat, bifează admin.time_accounting.",
+      "Say when not all are listed": "Spune când nu sunt afișate toate",
+      "Not all who wait are listed": "Nu sunt afișați toți cei care așteaptă",
+      "Listed": "Afișate",
+      "There may be more": "Pot exista și altele",
+      "See what is still with them": "Vezi ce a mai rămas la ei",
+      "Open tickets still with them": "Tichete deschise rămase la ei",
+      "Undoing it gives the ticket the state it had. The note stays: \"Delete a note\" takes it away within ten minutes.": "Anularea readuce tichetul la starea avută. Nota rămâne: „Șterge o notă” o elimină în cel mult zece minute.",
+      "A deleted note can't be brought back.": "O notă ștearsă nu mai poate fi recuperată.",
+      "A deleted time entry can't be brought back.": "O înregistrare de timp ștearsă nu mai poate fi recuperată.",
+      "Access to keep": "Accesul păstrat"
+    }
+  }
+}
