@@ -10,7 +10,7 @@ Find and read Freshdesk tickets, contacts and help articles, reply to customers,
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,15 +42,15 @@ Key `freshdesk`, declarative module, version 1.10.0, published by incentru. Capa
 | `list_contacts` (List contacts) | reads | Lists the contacts of the helpdesk, a page at a time, with their email address and job title. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_tickets` (List tickets) | reads | Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time. |
-| `oldest_open_tickets` (List the oldest open tickets) | reads | Lists the open and pending tickets, or only those no agent has yet, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 of them and sorts them. |
-| `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets. |
+| `oldest_open_tickets` (List the oldest open tickets) | reads | Lists the oldest open and pending tickets by opening date, or only those no agent has yet. Reads and sorts at most 300. |
+| `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets due on or before a day; give today for overdue and due today. Search finds at most 300. |
 | `reply_to_ticket` (Reply to a ticket) | changes | Sends a reply on a ticket, which the requester receives by email. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys. |
 | `search_articles` (Search articles) | reads | Searches the knowledge base for articles; drafts are left out unless asked for. |
 | `search_tickets` (Search tickets) | reads | Finds tickets with a Freshdesk search query, up to 10 pages of 30. |
-| `ticket_counts` (Count tickets) | reads | Counts the tickets opened in a period, the resolved or closed tickets last changed in the period, and the open and pending tickets now. Freshdesk search keeps no resolved date, so a resolved ticket changed again later counts in the later period. |
+| `ticket_counts` (Count tickets) | reads | Counts tickets opened in a period, those resolved or closed and last changed in it (a later change counts them later), and those open or pending now. |
 | `update_ticket` (Update a ticket) | changes | Changes the status, priority, assigned agent or group of a ticket. |
-| `update_tickets` (Update several tickets) | changes | Assigns up to 100 tickets to an agent or group, or changes their status or priority, in one go. Freshdesk does it in the background: the result is a job; Check a background job says when it is done. Freshdesk may email requesters about a status change, as it does when an agent makes it. |
+| `update_tickets` (Update several tickets) | changes | Assigns or changes up to 100 tickets at once, in the background: see “Check a background job”. Requesters may get email about a status change. |
 
 **Privacy defaults** on this connector's connections
 

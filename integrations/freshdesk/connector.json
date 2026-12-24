@@ -4,7 +4,7 @@
   "language": 7,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -105,23 +105,70 @@
         "properties": {
           "filter": {
             "type": "string",
+            "title": "View",
+            "description": "a predefined view of tickets",
+            "x-help": "A ready-made list of tickets to show.",
             "enum": ["new_and_my_open", "watching", "spam", "deleted"],
-            "description": "a predefined view of tickets"
+            "x-options": {
+              "new_and_my_open": "New and my open",
+              "watching": "Watching",
+              "spam": "Spam",
+              "deleted": "Deleted"
+            }
           },
-          "requester_id": {"description": "only tickets of this requester id"},
+          "requester_id": {
+            "title": "Requester",
+            "description": "only tickets of this requester id",
+            "x-help": "Show only this person’s tickets.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
           "email": {
             "type": "string",
-            "description": "only tickets of the requester with this email, such as ada@example.org"
+            "title": "Requester’s email",
+            "description": "only tickets of the requester with this email, such as ada@example.org",
+            "x-help": "Show only the tickets of the person with this address.",
+            "x-kind": "person"
           },
-          "company_id": {"description": "only tickets of this company id"},
+          "company_id": {
+            "title": "Company number",
+            "description": "only tickets of this company id",
+            "x-help": "Show only the tickets of this company, by its number in Freshdesk.",
+            "x-more": true
+          },
           "updated_since": {
             "type": "string",
-            "description": "only tickets updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z"
+            "title": "Changed since",
+            "description": "only tickets updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "A date and time such as 2026-01-31T00:00:00Z."
           },
-          "order_by": {"type": "string", "description": "the field to sort by: created_at, due_by, updated_at or status"},
-          "order_type": {"type": "string", "description": "asc or desc"},
-          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "description": "tickets per page; 30 when empty"},
-          "page": {"type": "integer", "minimum": 1, "description": "the page to read; 1 when empty"}
+          "order_by": {
+            "type": "string",
+            "title": "Sort by",
+            "description": "the field to sort by: created_at, due_by, updated_at or status",
+            "x-help": "Type created_at, due_by, updated_at or status."
+          },
+          "order_type": {
+            "type": "string",
+            "title": "Sort direction",
+            "description": "asc or desc",
+            "x-help": "Type asc for smallest or oldest first, or desc for the reverse."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "tickets per page; 30 when empty",
+            "x-help": "Up to 100; 30 when left empty.",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read; 1 when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -210,10 +257,19 @@
         "properties": {
           "query": {
             "type": "string",
+            "title": "Search",
             "description": "the search query, such as status:2 AND priority:3; at most 510 characters",
+            "x-help": "A Freshdesk search, such as status:2 AND priority:3.",
             "maxLength": 510
           },
-          "page": {"type": "integer", "minimum": 1, "maximum": 10, "description": "the page to read; 1 when empty"}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read; 1 when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1,
+            "maximum": 10
+          }
         },
         "required": ["query"]
       },
@@ -284,11 +340,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "description": "the ticket id, such as 42", "pattern": "^[0-9]+$"},
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket id, such as 42",
+            "x-help": "Pick the ticket, or type its number, such as 42.",
+            "pattern": "^[0-9]+$",
+            "x-kind": "ticket"
+          },
           "conversations_page": {
             "type": "integer",
-            "minimum": 1,
-            "description": "the page of the conversation to read; 1 when empty"
+            "title": "Conversation page",
+            "description": "the page of the conversation to read; 1 when empty",
+            "x-help": "Only for a long conversation: the next page of replies and notes.",
+            "minimum": 1
           }
         },
         "required": ["ticket_id"]
@@ -390,7 +455,17 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"contact_id": {"type": "string", "description": "the contact id, such as 42", "pattern": "^[0-9]+$"}},
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "title": "Contact",
+            "description": "the contact id, such as 42",
+            "x-help": "Pick the contact, or type its number.",
+            "pattern": "^[0-9]+$",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["contact_id"]
       },
       "output_schema": {
@@ -446,15 +521,38 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "email": {"type": "string", "description": "an exact email address, such as ada@example.org"},
-          "phone": {"type": "string", "description": "an exact phone number"},
-          "mobile": {"type": "string", "description": "an exact mobile number"},
-          "name": {"type": "string", "description": "the start of a name, used only when no email or number is given"},
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "an exact email address, such as ada@example.org",
+            "x-help": "The exact email address.",
+            "x-kind": "person"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone number",
+            "description": "an exact phone number",
+            "x-help": "The exact phone number."
+          },
+          "mobile": {
+            "type": "string",
+            "title": "Mobile number",
+            "description": "an exact mobile number",
+            "x-help": "The exact mobile number."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "the start of a name, used only when no email or number is given",
+            "x-help": "The start of the name; used only when no email or number is given."
+          },
           "limit": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most contacts to return; 30 when empty",
+            "x-help": "Up to 100; 30 when left empty.",
             "minimum": 1,
-            "maximum": 100,
-            "description": "the most contacts to return; 30 when empty"
+            "maximum": 100
           }
         }
       },
@@ -525,13 +623,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "the words to search for"},
-          "include_drafts": {"type": "boolean", "description": "also return draft articles; off when empty"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "the words to search for",
+            "x-help": "Words to look for in the articles."
+          },
+          "include_drafts": {
+            "type": "boolean",
+            "title": "Include drafts",
+            "description": "also return draft articles; off when empty",
+            "x-help": "Also show articles that are not published yet."
+          },
           "limit": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most articles to return; 10 when empty",
+            "x-help": "Up to 30; 10 when left empty.",
             "minimum": 1,
-            "maximum": 30,
-            "description": "the most articles to return; 10 when empty"
+            "maximum": 30
           }
         },
         "required": ["query"]
@@ -577,11 +687,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "article_id": {"type": "string", "description": "the article id, such as 42", "pattern": "^[0-9]+$"},
+          "article_id": {
+            "type": "string",
+            "title": "Article",
+            "description": "the article id, such as 42",
+            "x-help": "Pick the article, or type its number.",
+            "pattern": "^[0-9]+$",
+            "x-kind": "page"
+          },
           "part": {
             "type": "integer",
-            "minimum": 1,
-            "description": "the part to read when the article is long; 1 when empty"
+            "title": "Part",
+            "description": "the part to read when the article is long; 1 when empty",
+            "x-help": "Only for a long article: which part to read, starting at 1.",
+            "minimum": 1
           }
         },
         "required": ["article_id"]
@@ -627,10 +746,32 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "description": "the ticket id, such as 42", "pattern": "^[0-9]+$"},
-          "body": {"type": "string", "description": "the text of the note"},
-          "private": {"type": "boolean", "description": "keep the note from the requester; on when empty"},
-          "notify_emails": {"description": "emails of agents to notify, as a list or a comma separated string"}
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket id, such as 42",
+            "x-help": "Pick the ticket, or type its number, such as 42.",
+            "pattern": "^[0-9]+$",
+            "x-kind": "ticket"
+          },
+          "body": {
+            "type": "string",
+            "title": "Note",
+            "description": "the text of the note",
+            "x-help": "What the note says.",
+            "x-long": true
+          },
+          "private": {
+            "type": "boolean",
+            "title": "Private note",
+            "description": "keep the note from the requester; on when empty",
+            "x-help": "The requester does not see a private note; on when left empty."
+          },
+          "notify_emails": {
+            "title": "Agents to notify",
+            "description": "emails of agents to notify, as a list or a comma separated string",
+            "x-help": "Their email addresses, separated by commas."
+          }
         },
         "required": ["ticket_id", "body"]
       },
@@ -676,13 +817,32 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "description": "the ticket id, such as 42", "pattern": "^[0-9]+$"},
-          "body": {"type": "string", "description": "the text of the reply"},
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket id, such as 42",
+            "x-help": "Pick the ticket, or type its number, such as 42.",
+            "pattern": "^[0-9]+$",
+            "x-kind": "ticket"
+          },
+          "body": {
+            "type": "string",
+            "title": "Message",
+            "description": "the text of the reply",
+            "x-help": "The reply the requester receives.",
+            "x-long": true
+          },
           "from_email": {
             "type": "string",
-            "description": "the support address to send from; the helpdesk default when empty"
+            "title": "Send from",
+            "description": "the support address to send from; the helpdesk default when empty",
+            "x-help": "A support address; the helpdesk’s default when left empty."
           },
-          "cc_emails": {"description": "emails to copy, as a list or a comma separated string"}
+          "cc_emails": {
+            "title": "Copy to",
+            "description": "emails to copy, as a list or a comma separated string",
+            "x-help": "Email addresses to copy, separated by commas."
+          }
         },
         "required": ["ticket_id", "body"]
       },
@@ -723,14 +883,36 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "description": "the ticket id, such as 42", "pattern": "^[0-9]+$"},
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket id, such as 42",
+            "x-help": "Pick the ticket, or type its number, such as 42.",
+            "pattern": "^[0-9]+$",
+            "x-kind": "ticket"
+          },
           "status": {
             "type": "string",
-            "description": "open, pending, resolved, closed, or the number of a custom status"
+            "title": "Status",
+            "description": "open, pending, resolved, closed, or the number of a custom status",
+            "x-help": "Type open, pending, resolved or closed, or the number of a custom status."
           },
-          "priority": {"type": "string", "description": "low, medium, high or urgent"},
-          "responder_id": {"description": "the id of the agent to assign, a number"},
-          "group_id": {"description": "the id of the group to assign, a number"}
+          "priority": {
+            "type": "string",
+            "title": "Priority",
+            "description": "low, medium, high or urgent",
+            "x-help": "Type low, medium, high or urgent."
+          },
+          "responder_id": {
+            "title": "Agent number",
+            "description": "the id of the agent to assign, a number",
+            "x-help": "The number of the agent to assign; the list of agents shows it."
+          },
+          "group_id": {
+            "title": "Group number",
+            "description": "the id of the group to assign, a number",
+            "x-help": "The number of the group to assign; the list of groups shows it."
+          }
         },
         "required": ["ticket_id"]
       },
@@ -810,7 +992,9 @@
         "properties": {
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -891,7 +1075,9 @@
         "properties": {
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -956,48 +1142,47 @@
     },
     "update_tickets": {
       "title": "Update several tickets",
-      "description": "Assigns up to 100 tickets to an agent or group, or changes their status or priority, in one go. Freshdesk does it in the background: the result is a job; Check a background job says when it is done. Freshdesk may email requesters about a status change, as it does when an agent makes it.",
+      "description": "Assigns or changes up to 100 tickets at once, in the background: see “Check a background job”. Requesters may get email about a status change.",
       "input_schema": {
         "type": "object",
         "properties": {
           "ticket_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Tickets",
+            "description": "the ticket ids, from List tickets or Search tickets; at most 100",
+            "x-help": "Pick the tickets, at most 100.",
+            "items": {"type": "integer"},
             "minItems": 1,
             "maxItems": 100,
-            "description": "the ticket ids, from List tickets or Search tickets; at most 100"
+            "x-kind": "ticket"
           },
           "responder_id": {
             "type": "string",
-            "description": "the agent to assign, from List agents"
+            "title": "Agent number",
+            "description": "the agent to assign, from List agents",
+            "x-help": "The number of the agent to assign; the list of agents shows it."
           },
           "group_id": {
             "type": "string",
-            "description": "the group to assign, from List groups"
+            "title": "Group number",
+            "description": "the group to assign, from List groups",
+            "x-help": "The number of the group to assign; the list of groups shows it."
           },
           "status": {
             "type": "string",
-            "enum": [
-              "",
-              "open",
-              "pending",
-              "resolved",
-              "closed"
-            ],
-            "description": "the new status"
+            "title": "Status",
+            "description": "the new status",
+            "x-help": "Leave empty to keep each ticket’s status.",
+            "enum": ["", "open", "pending", "resolved", "closed"],
+            "x-options": {"open": "Open", "pending": "Pending", "resolved": "Resolved", "closed": "Closed"}
           },
           "priority": {
             "type": "string",
-            "enum": [
-              "",
-              "low",
-              "medium",
-              "high",
-              "urgent"
-            ],
-            "description": "the new priority"
+            "title": "Priority",
+            "description": "the new priority",
+            "x-help": "Leave empty to keep each ticket’s priority.",
+            "enum": ["", "low", "medium", "high", "urgent"],
+            "x-options": {"low": "Low", "medium": "Medium", "high": "High", "urgent": "Urgent"}
           }
         }
       },
@@ -1060,12 +1245,12 @@
         "properties": {
           "job_id": {
             "type": "string",
-            "description": "the job's id, from Update several tickets"
+            "title": "Job number",
+            "description": "the job's id, from Update several tickets",
+            "x-help": "The number you got when you updated several tickets."
           }
         },
-        "required": [
-          "job_id"
-        ]
+        "required": ["job_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1119,29 +1304,34 @@
     },
     "overdue_tickets": {
       "title": "List overdue tickets",
-      "description": "Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets.",
+      "description": "Lists open and pending tickets due on or before a day; give today for overdue and due today. Search finds at most 300.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "before": {
             "type": "string",
-            "description": "tickets due on or before this day, a date such as 2026-12-14"
+            "title": "Due by",
+            "description": "tickets due on or before this day",
+            "x-help": "Tickets due on or before this day; pick today to see what is late or due today.",
+            "format": "date"
           },
           "first_response": {
             "type": "boolean",
-            "description": "true looks at the first response due date instead of the resolution due date; Freshdesk keeps that date, so tickets already answered are listed too"
+            "title": "First response due",
+            "description": "true uses the first response due date, not the resolution's; Freshdesk keeps it, so answered tickets are listed too",
+            "x-help": "Looks at when the first answer was due instead of the resolution; answered tickets are listed too."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 300; 100 when left empty.",
             "minimum": 1,
             "maximum": 300
           }
         },
-        "required": [
-          "before"
-        ]
+        "required": ["before"]
       },
       "output_schema": {
         "type": "object",
@@ -1251,11 +1441,16 @@
         "properties": {
           "since": {
             "type": "string",
-            "description": "only ratings given on or after this day, a date such as 2026-12-01; the last 30 days when empty"
+            "title": "Since",
+            "description": "only ratings given on or after this day; the last 30 days when empty",
+            "x-help": "Ratings from this day on; the last 30 days when left empty.",
+            "format": "date"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -1373,18 +1568,24 @@
         "properties": {
           "updated_since": {
             "type": "string",
-            "description": "only contacts updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z"
+            "title": "Changed since",
+            "description": "only contacts updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "A date and time such as 2026-01-31T00:00:00Z."
           },
           "limit": {
             "type": "integer",
+            "title": "How many",
+            "description": "contacts per page; 30 when empty",
+            "x-help": "Up to 100; 30 when left empty.",
             "minimum": 1,
-            "maximum": 100,
-            "description": "contacts per page; 30 when empty"
+            "maximum": 100
           },
           "page": {
             "type": "integer",
-            "minimum": 1,
-            "description": "the page to read; 1 when empty"
+            "title": "Page",
+            "description": "the page to read; 1 when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
           }
         }
       },
@@ -1576,18 +1777,25 @@
     },
     "oldest_open_tickets": {
       "title": "List the oldest open tickets",
-      "description": "Lists the open and pending tickets, or only those no agent has yet, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 of them and sorts them.",
+      "description": "Lists the oldest open and pending tickets by opening date, or only those no agent has yet. Reads and sorts at most 300.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 10 when empty",
+            "x-help": "Up to 300; 10 when left empty.",
             "minimum": 1,
             "maximum": 300
           },
-          "unassigned": {"type": "boolean", "description": "true lists only the tickets no agent has yet"}
+          "unassigned": {
+            "type": "boolean",
+            "title": "Only unassigned",
+            "description": "true lists only the tickets no agent has yet",
+            "x-help": "Only tickets no agent has yet."
+          }
         }
       },
       "output_schema": {
@@ -1655,24 +1863,27 @@
     },
     "ticket_counts": {
       "title": "Count tickets",
-      "description": "Counts the tickets opened in a period, the resolved or closed tickets last changed in the period, and the open and pending tickets now. Freshdesk search keeps no resolved date, so a resolved ticket changed again later counts in the later period.",
+      "description": "Counts tickets opened in a period, those resolved or closed and last changed in it (a later change counts them later), and those open or pending now.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, a date such as 2026-12-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, included, a date such as 2026-12-31"
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, included.",
+            "format": "date"
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -2264,7 +2475,114 @@
       "Customer": "Client",
       "Their email address or name.": "Adresa de e-mail sau numele.",
       "List their tickets": "Listează tichetele clientului",
-      "Their tickets (at most 100)": "Tichetele clientului (cel mult 100)"
+      "Their tickets (at most 100)": "Tichetele clientului (cel mult 100)",
+      "Pick the ticket, or type its number, such as 42.": "Alege tichetul sau scrie numărul lui, de exemplu 42.",
+      "View": "Vizualizare",
+      "A ready-made list of tickets to show.": "O listă de tichete gata pregătită.",
+      "New and my open": "Noi și deschise ale mele",
+      "Watching": "Urmărite",
+      "Spam": "Spam",
+      "Deleted": "Șterse",
+      "Show only this person’s tickets.": "Doar tichetele acestei persoane.",
+      "Requester’s email": "E-mailul solicitantului",
+      "Show only the tickets of the person with this address.": "Doar tichetele persoanei cu această adresă.",
+      "Company number": "Numărul companiei",
+      "Show only the tickets of this company, by its number in Freshdesk.": "Doar tichetele acestei companii, după numărul ei din Freshdesk.",
+      "Changed since": "Modificate din",
+      "A date and time such as 2026-01-31T00:00:00Z.": "O dată cu oră, de exemplu 2026-01-31T00:00:00Z.",
+      "Sort by": "Sortează după",
+      "Type created_at, due_by, updated_at or status.": "Scrie created_at, due_by, updated_at sau status.",
+      "Sort direction": "Ordinea sortării",
+      "Type asc for smallest or oldest first, or desc for the reverse.": "Scrie asc pentru crescător sau desc pentru descrescător.",
+      "How many": "Câte",
+      "Up to 100; 30 when left empty.": "Cel mult 100; 30 dacă nu completezi.",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "Search": "Caută",
+      "A Freshdesk search, such as status:2 AND priority:3.": "O căutare Freshdesk, de exemplu status:2 AND priority:3.",
+      "Conversation page": "Pagina conversației",
+      "Only for a long conversation: the next page of replies and notes.": "Doar pentru o conversație lungă: pagina următoare de răspunsuri și note.",
+      "Contact": "Contactul",
+      "Pick the contact, or type its number.": "Alege contactul sau scrie numărul lui.",
+      "The exact email address.": "Adresa de e-mail exactă.",
+      "Phone number": "Număr de telefon",
+      "The exact phone number.": "Numărul de telefon exact.",
+      "Mobile number": "Număr de mobil",
+      "The exact mobile number.": "Numărul de mobil exact.",
+      "The start of the name; used only when no email or number is given.": "Începutul numelui; folosit doar dacă nu dai un e-mail sau un număr.",
+      "Words to look for in the articles.": "Cuvinte de căutat în articole.",
+      "Include drafts": "Include ciornele",
+      "Also show articles that are not published yet.": "Arată și articolele nepublicate încă.",
+      "Up to 30; 10 when left empty.": "Cel mult 30; 10 dacă nu completezi.",
+      "Article": "Articolul",
+      "Pick the article, or type its number.": "Alege articolul sau scrie numărul lui.",
+      "Part": "Partea",
+      "Only for a long article: which part to read, starting at 1.": "Doar pentru un articol lung: ce parte să citești, începând de la 1.",
+      "What the note says.": "Ce scrie în notă.",
+      "Private note": "Notă privată",
+      "The requester does not see a private note; on when left empty.": "Solicitantul nu vede o notă privată; pornit dacă nu alegi.",
+      "Agents to notify": "Agenți de anunțat",
+      "Their email addresses, separated by commas.": "Adresele lor de e-mail, separate prin virgulă.",
+      "Message": "Mesajul",
+      "The reply the requester receives.": "Răspunsul pe care îl primește solicitantul.",
+      "Send from": "Trimite de la",
+      "A support address; the helpdesk’s default when left empty.": "O adresă de asistență; cea implicită dacă nu completezi.",
+      "Copy to": "Copie către",
+      "Email addresses to copy, separated by commas.": "Adrese de e-mail în copie, separate prin virgulă.",
+      "Type open, pending, resolved or closed, or the number of a custom status.": "Scrie open, pending, resolved sau closed, ori numărul unei stări personalizate.",
+      "Type low, medium, high or urgent.": "Scrie low, medium, high sau urgent.",
+      "Agent number": "Numărul agentului",
+      "The number of the agent to assign; the list of agents shows it.": "Numărul agentului care preia tichetul; îl vezi în lista de agenți.",
+      "Group number": "Numărul grupului",
+      "The number of the group to assign; the list of groups shows it.": "Numărul grupului care preia tichetul; îl vezi în lista de grupuri.",
+      "Up to 1000; 100 when left empty.": "Cel mult 1000; 100 dacă nu completezi.",
+      "Pick the tickets, at most 100.": "Alege tichetele, cel mult 100.",
+      "Leave empty to keep each ticket’s status.": "Lasă gol ca să păstrezi starea fiecărui tichet.",
+      "Open": "Deschis",
+      "Pending": "În așteptare",
+      "Resolved": "Rezolvat",
+      "Closed": "Închis",
+      "Leave empty to keep each ticket’s priority.": "Lasă gol ca să păstrezi prioritatea fiecărui tichet.",
+      "Low": "Scăzută",
+      "Medium": "Medie",
+      "High": "Ridicată",
+      "Urgent": "Urgentă",
+      "Job number": "Numărul sarcinii",
+      "The number you got when you updated several tickets.": "Numărul primit când ai actualizat mai multe tichete.",
+      "Due by": "Termen până la",
+      "Tickets due on or before this day; pick today to see what is late or due today.": "Tichete cu termen până în această zi; alege azi pentru cele întârziate sau scadente.",
+      "First response due": "Termenul primului răspuns",
+      "Looks at when the first answer was due instead of the resolution; answered tickets are listed too.": "Se uită la termenul primului răspuns, nu al rezolvării; apar și tichetele la care s-a răspuns.",
+      "Up to 300; 100 when left empty.": "Cel mult 300; 100 dacă nu completezi.",
+      "Lists open and pending tickets due on or before a day; give today for overdue and due today. Search finds at most 300.": "Listează tichetele deschise și în așteptare cu termen până într-o zi; dă ziua de azi pentru cele întârziate. Cel mult 300.",
+      "Since": "Începând cu",
+      "Ratings from this day on; the last 30 days when left empty.": "Evaluări din această zi; ultimele 30 de zile dacă nu completezi.",
+      "Up to 300; 10 when left empty.": "Cel mult 300; 10 dacă nu completezi.",
+      "Only unassigned": "Doar neatribuite",
+      "Only tickets no agent has yet.": "Doar tichetele pe care nu le-a preluat încă niciun agent.",
+      "Lists the oldest open and pending tickets by opening date, or only those no agent has yet. Reads and sorts at most 300.": "Listează cele mai vechi tichete deschise și în așteptare, sau doar pe cele fără agent. Citește și sortează cel mult 300.",
+      "From": "De la",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "To": "Până la",
+      "The last day of the period, included.": "Ultima zi a perioadei, inclusă.",
+      "Counts tickets opened in a period, those resolved or closed and last changed in it (a later change counts them later), and those open or pending now.": "Numără tichetele deschise într-o perioadă, cele rezolvate sau închise modificate ultima dată în ea (o modificare ulterioară le mută mai târziu) și cele deschise sau în așteptare acum.",
+      "Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time.": "Listează tichetele, implicit cele mai noi primele, opțional restrânse după vizualizare, solicitant, companie sau dată.",
+      "Finds tickets with a Freshdesk search query, up to 10 pages of 30.": "Găsește tichete cu o căutare Freshdesk, până la 10 pagini a câte 30.",
+      "Reads one ticket with its requester and a page of its conversation: replies and notes.": "Citește un tichet cu solicitantul și o pagină din conversație: răspunsuri și note.",
+      "Reads one contact's details: names, emails, phones, job title and custom fields.": "Citește detaliile unui contact: nume, e-mailuri, telefoane, funcție și câmpuri personalizate.",
+      "Finds contacts by email, phone or mobile number, or by the start of a name.": "Găsește contacte după e-mail, telefon sau mobil, ori după începutul numelui.",
+      "Searches the knowledge base for articles; drafts are left out unless asked for.": "Caută în baza de cunoștințe; ciornele sunt omise dacă nu le ceri.",
+      "Reads a knowledge base article as text, in parts of up to 6000 characters.": "Citește ca text un articol din baza de cunoștințe, în părți de cel mult 6000 de caractere.",
+      "Adds a note to a ticket. It is private, seen by agents only, unless you say otherwise.": "Adaugă o notă la un tichet. E privată, văzută doar de agenți, dacă nu alegi altfel.",
+      "Sends a reply on a ticket, which the requester receives by email.": "Trimite un răspuns pe un tichet, pe care solicitantul îl primește pe e-mail.",
+      "Changes the status, priority, assigned agent or group of a ticket.": "Schimbă starea, prioritatea, agentul sau grupul unui tichet.",
+      "Lists the helpdesk's agents with their id, email and whether they are available, to assign tickets to.": "Listează agenții cu număr, e-mail și disponibilitate, ca să le atribui tichete.",
+      "Lists the agent groups tickets can be assigned to.": "Listează grupurile de agenți cărora li se pot atribui tichete.",
+      "Says whether a job Freshdesk runs in the background, such as updating several tickets, is done, and which tickets failed.": "Spune dacă o sarcină din fundal, cum ar fi actualizarea mai multor tichete, s-a terminat și ce tichete au eșuat.",
+      "Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys.": "Listează răspunsurile clienților la sondajele de satisfacție, cu comentarii. Cere un plan Freshdesk cu sondaje.",
+      "Lists the contacts of the helpdesk, a page at a time, with their email address and job title.": "Listează contactele, câte o pagină, cu adresa de e-mail și funcția.",
+      "Lists every article of the knowledge base, going through each category and folder, with its status and when it was last updated.": "Listează toate articolele din baza de cunoștințe, din fiecare categorie și dosar, cu starea și data ultimei modificări.",
+      "Assigns or changes up to 100 tickets at once, in the background: see “Check a background job”. Requesters may get email about a status change.": "Atribuie sau modifică până la 100 de tichete odată, în fundal; vezi „Verifică o sarcină din fundal”. Solicitanții pot primi e-mail despre schimbarea stării."
     }
   },
   "index": {
