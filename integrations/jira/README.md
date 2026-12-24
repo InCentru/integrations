@@ -10,15 +10,13 @@ Create, find and read Jira issues, comment on them, assign them and move them al
 
 Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions.
 
-Key `jira`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.
-2. To move issues to another project, also give the account the global permission Make bulk changes (Jira settings → System → Global permissions). To create or release versions, it needs the permission Administer projects in the project.
-3. Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).
-4. Click Create API token, type incentru as the name, choose when it expires and click Create.
-5. Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site.
+1. Use an Atlassian account for incentru and give it access to the projects it should work with. In them it needs the permissions to browse, create, edit, assign and transition issues and to add comments, and Administer projects to create or release versions.
+2. To move issues to another project it also needs the global permission Make bulk changes (Jira settings → System → Global permissions).
+3. Open the page with the link by the API token field, signed in as that account. Click Create API token, not the one with scopes, which does not work here. Type incentru as the name, choose when it expires, click Create and copy the token: Atlassian shows it only once.
 
 **Connection fields**
 

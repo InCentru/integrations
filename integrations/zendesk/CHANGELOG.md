@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.0
+
+- The connection check says whether the account can manage users and groups.
+- A link opens the Admin Center.
+- incentru recognises a Zendesk account from its address.
+- Shorter setup steps.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.16.0
 
 - Suspending or unsuspending someone changes nothing when they already are so. Undoing "Someone is leaving" no longer lets in someone who was suspended before.

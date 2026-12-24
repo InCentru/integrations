@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0
+
+- The connection check names each scope the app lacks.
+- The setup says what each scope is for, and that new apps can't be made in the Shopify admin any more.
+- incentru recognises a Shopify store from its address, and fills in its .myshopify.com address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.7.0
 
 - Undoing a new stock takes back only the difference, so sales made in between stay counted. It can also be undone when you run it outside a task.

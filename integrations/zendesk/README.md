@@ -10,15 +10,13 @@ Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.
-2. Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.
-3. Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.
-4. Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.
-5. Paste your account address, the client's Identifier and its Secret here.
+1. Sign in to Zendesk as the administrator incentru should act as. Tickets and changes are made as this administrator, so an administrator made for incentru keeps them apart from yours.
+2. In the Admin Center, open Apps and integrations → APIs → OAuth clients and click Add OAuth client. Type incentru as the name, set Client kind to Confidential and leave Scopes empty. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it.
+3. Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again. Paste it here with the client's Identifier.
 
 **Connection fields**
 

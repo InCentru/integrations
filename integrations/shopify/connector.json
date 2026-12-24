@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 13,
   "key": "shopify",
   "name": "Shopify",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.",
@@ -66,14 +66,12 @@
       }
     ],
     "setup": [
-      "Open the Shopify Dev Dashboard and sign in with the account that owns your store.",
-      "Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.",
-      "On the app's Versions page, under Scopes, add: read_orders, write_orders, read_customers, read_products, write_products, read_inventory, write_inventory, read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Add read_all_orders too to see orders older than 60 days. Then click Release.",
-      "Click Install app, choose your store and click Install.",
+      "Open the Shopify Dev Dashboard with the link by the Client ID field, signed in with the account that owns your store. Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.",
+      "On the app's Versions page, under Scopes, add these and click Release. Orders and refunds: read_orders, write_orders. Customers: read_customers. Products and prices: read_products, write_products. Stock: read_inventory, write_inventory. Shipping: read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. To see orders older than 60 days: read_all_orders.",
+      "Click Install app, choose your store and click Install. The app and the store must belong to the same organization in the Dev Dashboard.",
       "In the app's Settings → Access requests, open Protected customer data access, click Manage, choose the customer details (name, email, phone and address) and click Request access.",
-      "In the app's Settings, copy the Client ID and the Client secret and paste them here with your store's .myshopify.com address.",
-      "The app and the store must belong to the same organization in the Dev Dashboard.",
-      "Already have an app made in the Shopify admin under Settings → Apps → Develop apps? Paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret."
+      "In the app's Settings, copy the Client ID and the Client secret.",
+      "An app made in the Shopify admin before 2026 still works: paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret. New apps can't be made there any more."
     ],
     "problems": {
       "denied": {
@@ -92,6 +90,15 @@
         "title": "A setting is missing.",
         "fix": "Give your store's .myshopify.com address, and the Client ID and Client secret of your app, or an Admin API access token."
       }
+    }
+  },
+  "recognise": {
+    "is": "a Shopify store",
+    "home": "text.contains('Shopify.shop = \"')",
+    "path": "/meta.json",
+    "if": "present(get(body, 'myshopify_domain'))",
+    "set": {
+      "shop": "text.contains('Shopify.shop = \"') ? text.split('Shopify.shop = \"')[1].split('\"')[0] : get(body, 'myshopify_domain', '')"
     }
   },
   "checks": [
@@ -153,7 +160,7 @@
         "name": "shop",
         "method": "POST",
         "path": "'/admin/api/2026-10/graphql.json'",
-        "json": "{'query': 'query { shop { name myshopifyDomain currencyCode plan { publicDisplayName partnerDevelopment } } }', 'variables': {}}",
+        "json": "{'query': 'query { shop { name myshopifyDomain currencyCode plan { publicDisplayName partnerDevelopment } } currentAppInstallation { accessScopes { handle } } }', 'variables': {}}",
         "after": [
           {
             "if": "asList(get(r.shop.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
@@ -177,7 +184,7 @@
         ]
       }
     ],
-    "output": "cel.bind(s, get(r.shop.body, 'data.shop'), {'ok': s != null, 'shop': text(get(s, 'name')), 'address': text(get(s, 'myshopifyDomain')), 'currency': text(get(s, 'currencyCode')), 'plan': text(get(s, 'plan.publicDisplayName')), 'development_store': get(s, 'plan.partnerDevelopment') == true})"
+    "output": "cel.bind(sc, objects(get(r.shop.body, 'data.currentAppInstallation.accessScopes', [])).map(x, text(get(x, 'handle'))), cel.bind(lacks, ['orders', 'products', 'inventory'].filter(x, !(('read_' + x) in sc || ('write_' + x) in sc)).map(x, 'read_' + x), cel.bind(s, get(r.shop.body, 'data.shop'), {'ok': s != null, 'shop': text(get(s, 'name')), 'address': text(get(s, 'myshopifyDomain')), 'currency': text(get(s, 'currencyCode')), 'plan': text(get(s, 'plan.publicDisplayName')), 'development_store': get(s, 'plan.partnerDevelopment') == true, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the store ' + text(get(s, 'name')), 'detail': text(get(s, 'myshopifyDomain'))}] + (size(sc) == 0 ? [] : [probe('allow.read', size(lacks) == 0, 'Can see orders, products and stock', \"Can't see everything. Missing scopes: \" + lacks.join(', '), 'Add ' + lacks.join(', ') + ' under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.', ['find_orders', 'get_order', 'orders_to_ship', 'find_products', 'get_product', 'low_stock']), probe('allow.customers', 'read_customers' in sc || 'write_customers' in sc, 'Can see customers', \"Can't see customers: the scope read_customers is missing\", 'Add ' + 'read_customers' + ' under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.', ['find_customers', 'get_customer']), probe('allow.orders', 'write_orders' in sc, 'Can refund orders and add notes', \"Can't refund orders or add notes: the scope write_orders is missing\", 'Add ' + 'write_orders' + ' under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.', ['refund_order', 'add_order_note']), probe('allow.shipping', sc.exists(x, x.startsWith('write_') && x.endsWith('_fulfillment_orders')), 'Can mark orders as shipped', \"Can't mark orders as shipped: the scope write_merchant_managed_fulfillment_orders is missing\", 'Add ' + 'write_merchant_managed_fulfillment_orders' + ' under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.', ['fulfil_order', 'cancel_fulfilment']), probe('allow.stock', 'write_inventory' in sc, 'Can change stock', \"Can't change stock: the scope write_inventory is missing\", 'Add ' + 'write_inventory' + ' under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.', ['set_stock', 'change_stock']), probe('allow.prices', 'write_products' in sc, 'Can change prices', \"Can't change prices: the scope write_products is missing\", 'Add ' + 'write_products' + ' under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.', ['set_price'])])})))"
   },
   "actions": {
     "find_orders": {
@@ -3626,14 +3633,7 @@
       "Shopify admin → Settings → Apps → Develop apps → your app → API credentials": "Shopify admin → Settings → Apps → Develop apps → aplicația ta → API credentials",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Open the Shopify Dev Dashboard and sign in with the account that owns your store.": "Deschide Shopify Dev Dashboard și conectează-te cu contul care deține magazinul tău.",
-      "Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.": "Fă clic pe Apps → Create app, alege Start from Dev Dashboard, scrie incentru ca nume și fă clic pe Create.",
-      "On the app's Versions page, under Scopes, add: read_orders, write_orders, read_customers, read_products, write_products, read_inventory, write_inventory, read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Add read_all_orders too to see orders older than 60 days. Then click Release.": "Pe pagina Versions a aplicației, la Scopes, adaugă: read_orders, write_orders, read_customers, read_products, write_products, read_inventory, write_inventory, read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Adaugă și read_all_orders ca să vezi comenzile mai vechi de 60 de zile. Apoi fă clic pe Release.",
-      "Click Install app, choose your store and click Install.": "Fă clic pe Install app, alege magazinul tău și fă clic pe Install.",
       "In the app's Settings → Access requests, open Protected customer data access, click Manage, choose the customer details (name, email, phone and address) and click Request access.": "În Settings → Access requests al aplicației, deschide Protected customer data access, fă clic pe Manage, alege datele clienților (nume, e-mail, telefon și adresă) și fă clic pe Request access.",
-      "In the app's Settings, copy the Client ID and the Client secret and paste them here with your store's .myshopify.com address.": "În Settings al aplicației, copiază Client ID și Client secret și lipește-le aici, împreună cu adresa .myshopify.com a magazinului tău.",
-      "The app and the store must belong to the same organization in the Dev Dashboard.": "Aplicația și magazinul trebuie să aparțină aceleiași organizații din Dev Dashboard.",
-      "Already have an app made in the Shopify admin under Settings → Apps → Develop apps? Paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret.": "Ai deja o aplicație creată în Shopify admin, la Settings → Apps → Develop apps? Lipește Admin API access token al ei (începe cu shpat_) în locul Client ID și secret.",
       "Shopify did not accept the app's details, or the app may not do this.": "Shopify nu a acceptat datele aplicației sau este posibil ca aplicația să nu poată face acest lucru.",
       "Check that you copied the whole Client ID and Client secret from the app's Settings in the Dev Dashboard, that the app is installed on this store, and that the app and the store belong to the same organization. If Shopify names an access the app lacks, add it under Scopes in a new version of the app, release it and approve the update in your store.": "Verifică dacă ai copiat întregul Client ID și Client secret din Settings al aplicației în Dev Dashboard, dacă aplicația este instalată în acest magazin și dacă aplicația și magazinul aparțin aceleiași organizații. Dacă Shopify numește un acces pe care aplicația nu îl are, adaugă-l la Scopes într-o versiune nouă a aplicației, publică-o cu Release și aprobă actualizarea în magazinul tău.",
       "A setting is missing.": "Lipsește o setare.",
@@ -3848,7 +3848,13 @@
       "To undo it, change the stock by the opposite number.": "Ca să anulezi, schimbă stocul cu numărul opus.",
       "Changes how many of a product option can be sold at a location by a number, on top of sales made meanwhile. Needs the location if stocked at several.": "Schimbă cu un număr câte bucăți dintr-o variantă sunt de vânzare într-o locație, peste vânzările făcute între timp. Dacă are stoc în mai multe locații, alege locația.",
       "By how many": "Cu câte",
-      "How many to add, such as 12. Put a minus to take out, such as -3.": "Câte adaugi, de exemplu 12. Pune minus ca să scoți, de exemplu -3."
+      "How many to add, such as 12. Put a minus to take out, such as -3.": "Câte adaugi, de exemplu 12. Pune minus ca să scoți, de exemplu -3.",
+      "a Shopify store": "un magazin Shopify",
+      "Open the Shopify Dev Dashboard with the link by the Client ID field, signed in with the account that owns your store. Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.": "Deschide Shopify Dev Dashboard cu linkul de lângă câmpul Client ID, conectat cu contul care deține magazinul tău. Fă clic pe Apps → Create app, alege Start from Dev Dashboard, scrie incentru ca nume și fă clic pe Create.",
+      "On the app's Versions page, under Scopes, add these and click Release. Orders and refunds: read_orders, write_orders. Customers: read_customers. Products and prices: read_products, write_products. Stock: read_inventory, write_inventory. Shipping: read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. To see orders older than 60 days: read_all_orders.": "Pe pagina Versions a aplicației, la Scopes, adaugă-le pe acestea și fă clic pe Release. Comenzi și rambursări: read_orders, write_orders. Clienți: read_customers. Produse și prețuri: read_products, write_products. Stoc: read_inventory, write_inventory. Livrare: read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Ca să vezi comenzile mai vechi de 60 de zile: read_all_orders.",
+      "Click Install app, choose your store and click Install. The app and the store must belong to the same organization in the Dev Dashboard.": "Fă clic pe Install app, alege magazinul tău și fă clic pe Install. Aplicația și magazinul trebuie să aparțină aceleiași organizații din Dev Dashboard.",
+      "In the app's Settings, copy the Client ID and the Client secret.": "În Settings al aplicației, copiază Client ID și Client secret.",
+      "An app made in the Shopify admin before 2026 still works: paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret. New apps can't be made there any more.": "O aplicație creată în Shopify admin înainte de 2026 merge în continuare: lipește Admin API access token al ei (începe cu shpat_) în locul Client ID și secret. Acolo nu se mai pot crea aplicații noi."
     }
   },
   "watches": [
