@@ -21,7 +21,7 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 | Licences | `LicenseAssignment.Read.All` | `User.ReadWrite.All` or `LicenseAssignment.ReadWrite.All` |
 | Apps, and when their secrets end | `Application.Read.All` | |
 
-A permission to change something also allows looking at it. `Directory.Read.All` is also what "Someone is joining" needs to give a new person the groups of a colleague.
+A permission to change something also allows looking at it, except for licences: `User.ReadWrite.All` gives them out but can't list them. `Directory.Read.All` is also what "Someone is joining" needs to give a new person the groups of a colleague.
 
 Resetting the password of an administrator, or disabling or deleting one, also needs a directory role for the app, such as User Administrator. Adding people to groups that can hold administrator roles needs `RoleManagement.ReadWrite.Directory`, which can make anyone an administrator.
 
