@@ -2,11 +2,12 @@
 # Copyright 2026 The InCentru owners
 # SPDX-License-Identifier: Apache-2.0
 #
-# Checks the scripts in setup/: shellcheck, their tests, that the part both share is the same, and
-# that they ask for every permission the integrations name.
+# Checks the scripts in setup/: shellcheck, their tests, that the part both share is the same, that
+# they ask for every permission the integrations name, and that the addresses in the integrations'
+# setup steps name a commit on main that holds the script.
 #
 # Usage: scripts/check-setup.sh
-# Needs shellcheck (SHELLCHECK sets another command), jq and openssl.
+# Needs shellcheck (SHELLCHECK sets another command), jq, openssl and the history of main.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -51,6 +52,29 @@ for name in $(grep -ohE '\b[A-Z][A-Za-z]+(-[A-Za-z]+)*(\.[A-Za-z]+)*\.(Read|Read
     status=1
   fi
 done
+
+# The setup steps name a script at a commit, which has to be on main and hold that file.
+main=origin/main
+git rev-parse -q --verify "$main" >/dev/null || main=main
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  echo "This checkout has no history, so the addresses in the setup steps can't be checked: git fetch --unshallow"
+  status=1
+else
+  for address in $(grep -ohE 'raw\.githubusercontent\.com/InCentru/integrations/[^/ ]+/[A-Za-z0-9_./-]+' integrations/*/connector.json | sort -u); do
+    rest=${address#raw.githubusercontent.com/InCentru/integrations/}
+    commit=${rest%%/*} file=${rest#*/}
+    if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
+      echo "$address names no full commit."
+      status=1
+    elif ! git merge-base --is-ancestor "$commit" "$main" 2>/dev/null; then
+      echo "$address: that commit isn't on main."
+      status=1
+    elif ! git cat-file -e "$commit:$file" 2>/dev/null; then
+      echo "$address: that commit has no such file."
+      status=1
+    fi
+  done
+fi
 
 setup/tests/run.sh || status=1
 exit "$status"
