@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Copyright 2026 The InCentru owners
+# SPDX-License-Identifier: Apache-2.0
+#
+# Stands in for az in the tests. It logs every call and request body to $FAKE/calls, and keeps the
+# apps in $FAKE/apps/<object id>.json. Files a test creates change its answers:
+#   signed-out      nobody is signed in
+#   no-apps         making an app is refused
+#   secret-policy   making a secret is refused
+#   not-ready       the first try at making the service principal fails
+#   consent         the administrator accepted: every permission the apps ask for counts as granted
+#   consent-late    the first try at reading what was accepted fails, as on a new app
+#   hidden          the owners may not be read
+#   principal-secret  the entry under Enterprise applications has a secret of its own
+#   owners          names of the apps' owners besides the signed-in one
+set -euo pipefail
+echo "az $*" >>"$FAKE/calls"
+no() { echo "ERROR: Bad Request({\"error\":{\"message\":\"$1\"}})" >&2; exit 1; }
+
+if [ "$*" = "account show --output json" ]; then
+  [ ! -e "$FAKE/signed-out" ] || no "Please run 'az login' to setup account."
+  echo '{"tenantId":"11111111-1111-1111-1111-111111111111","environmentName":"AzureCloud","user":{"name":"admin@example.org","type":"user"}}'
+  exit
+fi
+[ "$1" = rest ]
+while [ $# -gt 0 ]; do
+  case $1 in
+    --method) method=$2; shift ;;
+    --url) path=${2#https://graph.microsoft.com/v1.0/}; shift ;;
+    --body) body=${2#@}; echo "body $(jq -c . "$body")" >>"$FAKE/calls"; shift ;;
+  esac
+  shift
+done
+mkdir -p "$FAKE/apps"
+apps() { find "$FAKE/apps" -name '*.json' | sort | xargs -r cat | jq -s .; }
+app_of() { apps | jq -e --arg id "$1" '.[] | select(.appId == $id)' || no "Resource '$1' does not exist"; }
+graph_id=00000003-0000-0000-c000-000000000000
+in_quotes=${path#*\'}
+in_quotes=${in_quotes%%\'*}
+object=${path#applications/}
+object=${object%%/*}
+
+case "$method $path" in
+  "get organization"*) echo '{"value":[{"displayName":"Example Org"}]}' ;;
+  "get applications?"*"tags/any(t:t eq 'incentru-setup')") apps | jq '{value: map(select(.tags // [] | index("incentru-setup")))}' ;;
+  "get applications(appId="*) app_of "$in_quotes" ;;
+  "get servicePrincipals(appId='$graph_id')"*) cat "$(dirname "$0")/graph.json" ;;
+  "get servicePrincipals(appId="*"/appRoleAssignments"*)
+    if [ -e "$FAKE/consent-late" ]; then rm "$FAKE/consent-late"; no "Resource '$in_quotes' does not exist"; fi
+    if [ -e "$FAKE/consent" ]; then
+      app_of "$in_quotes" | jq '{value: [.requiredResourceAccess[].resourceAccess[] | {resourceId: "graph-object", appRoleId: .id}]}'
+    else echo '{"value":[]}'; fi ;;
+  "get applications/"*"/owners")
+    [ ! -e "$FAKE/hidden" ] || no "Insufficient privileges to complete the operation."
+    { echo admin@example.org; cat "$FAKE/owners" 2>/dev/null || true; } | jq -R '{userPrincipalName: .}' | jq -s '{value: .}' ;;
+  "get servicePrincipals(appId="*"/owners" | "get applications/"*"/federatedIdentityCredentials") echo '{"value":[]}' ;;
+  "get servicePrincipals(appId="*"select=passwordCredentials"*)
+    if [ -e "$FAKE/principal-secret" ]; then echo '{"passwordCredentials":[{"keyId":"x"}]}'; else no "Resource does not exist"; fi ;;
+  "get servicePrincipals(appId="*) [ -e "$FAKE/principal-$in_quotes" ] && echo '{"id":"x"}' || no "Resource does not exist" ;;
+  "post applications")
+    [ ! -e "$FAKE/no-apps" ] || no "Insufficient privileges to complete the operation."
+    number=$(($(apps | jq length) + 1))
+    jq --arg n "$number" '. + {id: "object-\($n)", appId: "22222222-2222-2222-2222-22222222222\($n)",
+      createdDateTime: "2026-01-02T03:04:05Z", passwordCredentials: []}' "$body" | tee "$FAKE/apps/object-$number.json" ;;
+  "post servicePrincipals")
+    if [ -e "$FAKE/not-ready" ]; then rm "$FAKE/not-ready"; no "The appId does not reference a valid application object."; fi
+    touch "$FAKE/principal-$(jq -r .appId "$body")"
+    echo '{}' ;;
+  "patch applications/"*) jq -s '.[0] + .[1]' "$FAKE/apps/$object.json" "$body" >"$FAKE/new"; mv "$FAKE/new" "$FAKE/apps/$object.json" ;;
+  "post applications/"*"/addPassword")
+    [ ! -e "$FAKE/secret-policy" ] || no "Credential type not allowed as per assigned policy '33333333'."
+    count=$(jq '.passwordCredentials | length' "$FAKE/apps/$object.json")
+    secret=$(jq --arg n "$((count + 1))" '.passwordCredential + {keyId: "secret-\($n)", startDateTime: "2026-01-02T03:04:05.1Z"}' "$body")
+    jq --argjson new "$secret" '.passwordCredentials += [$new]' "$FAKE/apps/$object.json" >"$FAKE/new"
+    mv "$FAKE/new" "$FAKE/apps/$object.json"
+    jq '. + {secretText: "client-secret~value"}' <<<"$secret" ;;
+  "post applications/"*"/removePassword")
+    jq --slurpfile gone "$body" '.passwordCredentials |= map(select(.keyId != $gone[0].keyId))' "$FAKE/apps/$object.json" >"$FAKE/new"
+    mv "$FAKE/new" "$FAKE/apps/$object.json" ;;
+  "delete applications/"*) rm "$FAKE/apps/$object.json" ;;
+  *) no "the stand-in doesn't know: $method $path" ;;
+esac
