@@ -4,7 +4,7 @@
   "language": 9,
   "key": "stripe",
   "name": "Stripe",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "payments",
   "description": "Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.",
@@ -133,13 +133,16 @@
   "actions": {
     "list_payments": {
       "title": "List payments",
-      "description": "Lists payments (PaymentIntents), newest first, with amount, status, what was refunded and the customer. Filters by status, a first and last day and a customer (id or email). Failed means the last try to charge failed.",
+      "description": "Lists payments (PaymentIntents), newest first: amount, status, refunds, customer. Filters by status, days and customer. Failed means the last charge attempt failed.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
+            "title": "Status",
+            "description": "only payments in this state; failed are payments whose last charge attempt failed, refunded those refunded in part or in full; all when empty",
+            "x-help": "Only payments in this state; all when empty.",
             "enum": [
               "all",
               "succeeded",
@@ -150,31 +153,52 @@
               "canceled",
               "refunded"
             ],
-            "description": "only payments in this state; failed are payments whose last charge attempt failed, refunded those refunded in part or in full; all when empty"
+            "x-options": {
+              "all": "All",
+              "succeeded": "Succeeded",
+              "failed": "Failed",
+              "processing": "Processing",
+              "requires_action": "Waiting for the customer",
+              "requires_capture": "Waiting to be captured",
+              "canceled": "Canceled",
+              "refunded": "Refunded"
+            }
           },
           "since": {
             "type": "string",
-            "description": "only those created on or after this day, such as 2026-12-01"
+            "title": "From",
+            "description": "only those created on or after this day",
+            "x-help": "Only payments made on or after this day.",
+            "format": "date"
           },
           "until": {
             "type": "string",
-            "description": "only those created on or before this day, such as 2026-12-31"
+            "title": "To",
+            "description": "only those created on or before this day",
+            "x-help": "Only payments made on or before this day.",
+            "format": "date"
           },
           "customer": {
             "type": "string",
+            "title": "Customer",
             "description": "a customer's id (cus_...) or email address",
+            "x-help": "Only the payments of this customer.",
             "x-kind": "person",
             "x-field": "email"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to look at, newest first; 100 when empty",
+            "x-help": "How many of the newest to look at; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to look at, newest first; 100 when empty"
+            "maximum": 1000
           },
           "after": {
             "type": "string",
-            "description": "continue after this id, from next of the previous call"
+            "title": "Next part",
+            "description": "continue after this id, from next of the previous call",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -307,24 +331,27 @@
     },
     "payment_totals": {
       "title": "Add up payments",
-      "description": "Adds up the payments made between two days, per currency: how many were paid and how much they brought in, what was refunded in those days, and the payments that failed. It looks at the latest 1000 payments and refunds of the period; an amount with a + is at least that much.",
+      "description": "Adds up the payments between two days per currency: count and money in, refunds, failed payments. Reads the latest 1000 payments and refunds; a + means at least that much.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, such as 2026-11-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day to count.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, such as 2026-11-30"
+            "title": "To",
+            "description": "the last day",
+            "x-help": "The last day to count.",
+            "format": "date"
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -401,21 +428,21 @@
     },
     "get_payment": {
       "title": "Look at a payment",
-      "description": "Shows one payment: amount, what was received and refunded, what is left to refund, currency, status, the customer, its charge and refunds.",
+      "description": "Shows one payment: amount, received, refunded, left to refund, currency, status, customer, charge and refunds.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "payment": {
             "type": "string",
+            "title": "Payment",
             "description": "the payment's id, pi_...",
+            "x-help": "The payment to look at.",
             "x-kind": "order",
             "x-field": "id"
           }
         },
-        "required": [
-          "payment"
-        ]
+        "required": ["payment"]
       },
       "output_schema": {
         "type": "object",
@@ -545,37 +572,45 @@
     "refund_payment": {
       "title": "Refund a payment",
       "always_approve": true,
-      "description": "Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. You can keep a note on the refund, such as why. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days.",
+      "description": "Refunds a payment, in full or in part, to the card or account it was paid with. Stripe tells the bank; the money arrives in 5 to 10 business days.",
       "input_schema": {
         "type": "object",
         "properties": {
           "payment": {
             "type": "string",
+            "title": "Payment",
             "description": "the payment's id, pi_...",
+            "x-help": "The payment to refund.",
             "x-kind": "order",
             "x-field": "id"
           },
           "amount": {
             "type": "string",
-            "description": "how much to refund, in the payment's currency, such as 12.50; empty refunds everything that is left"
+            "title": "Amount",
+            "description": "how much to refund, in the payment's currency, such as 12.50; empty refunds everything that is left",
+            "x-help": "In the payment's currency, such as 12.50; empty refunds everything that is left."
           },
           "reason": {
             "type": "string",
-            "enum": [
-              "requested_by_customer",
-              "duplicate",
-              "fraudulent"
-            ],
-            "description": "why, kept on the refund"
+            "title": "Reason",
+            "description": "why, kept on the refund",
+            "x-help": "Why, kept on the refund.",
+            "enum": ["requested_by_customer", "duplicate", "fraudulent"],
+            "x-options": {
+              "requested_by_customer": "Asked by the customer",
+              "duplicate": "Paid twice",
+              "fraudulent": "Fraudulent"
+            }
           },
           "note": {
             "type": "string",
-            "description": "a note kept on the refund, such as why it was made; Stripe shows it in the refund's details"
+            "title": "Note",
+            "description": "kept on the refund; Stripe shows it in the refund's details",
+            "x-help": "Kept on the refund; Stripe shows it in the refund's details.",
+            "x-long": true
           }
         },
-        "required": [
-          "payment"
-        ]
+        "required": ["payment"]
       },
       "output_schema": {
         "type": "object",
@@ -704,23 +739,32 @@
         "properties": {
           "payment": {
             "type": "string",
+            "title": "Payment",
             "description": "only the refunds of this payment, pi_...",
+            "x-help": "Only the refunds of this payment.",
             "x-kind": "order",
             "x-field": "id"
           },
           "since": {
             "type": "string",
-            "description": "only those created on or after this day, such as 2026-12-01"
+            "title": "From",
+            "description": "only those created on or after this day",
+            "x-help": "Only refunds made on or after this day.",
+            "format": "date"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to look at, newest first; 100 when empty",
+            "x-help": "How many of the newest to look at; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to look at, newest first; 100 when empty"
+            "maximum": 1000
           },
           "after": {
             "type": "string",
-            "description": "continue after this id, from next of the previous call"
+            "title": "Next part",
+            "description": "continue after this id, from next of the previous call",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -806,28 +850,36 @@
     },
     "find_customers": {
       "title": "Find customers",
-      "description": "Finds customers by exact email address, or by part of their name or email among the newest customers. With neither, lists customers newest first.",
+      "description": "Finds customers by exact email, or by part of the name or email among the newest ones. With neither, lists customers newest first.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
-            "description": "the exact email address"
+            "title": "Email",
+            "description": "the exact email address",
+            "x-help": "The exact email address."
           },
           "name": {
             "type": "string",
-            "description": "part of the name or email address, any case"
+            "title": "Name or email",
+            "description": "part of the name or email address, any case",
+            "x-help": "Part of the name or email address, in any case."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to look at, newest first; 100 when empty",
+            "x-help": "How many of the newest to look at; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to look at, newest first; 100 when empty"
+            "maximum": 1000
           },
           "after": {
             "type": "string",
-            "description": "continue after this id, from next of the previous call"
+            "title": "Next part",
+            "description": "continue after this id, from next of the previous call",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -913,14 +965,14 @@
         "properties": {
           "customer": {
             "type": "string",
+            "title": "Customer",
             "description": "a customer's id (cus_...) or email address",
+            "x-help": "The customer to look at.",
             "x-kind": "person",
             "x-field": "email"
           }
         },
-        "required": [
-          "customer"
-        ]
+        "required": ["customer"]
       },
       "output_schema": {
         "type": "object",
@@ -1128,35 +1180,40 @@
     },
     "list_disputes": {
       "title": "List disputes",
-      "description": "Lists disputes (chargebacks), those that need an answer first, soonest due first, with the amount, reason and the day evidence is due. open is every dispute not yet decided.",
+      "description": "Lists disputes (chargebacks), those needing an answer first, soonest due first: amount, reason, evidence due day. open means not yet decided.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "needs_response",
-              "open",
-              "all"
-            ],
-            "description": "needs_response: waiting for your evidence; open: not decided yet; all. needs_response when empty"
+            "title": "Status",
+            "description": "needs_response: waiting for your evidence; open: not decided yet; all. needs_response when empty",
+            "x-help": "Which disputes to list; those waiting for your evidence when empty.",
+            "enum": ["needs_response", "open", "all"],
+            "x-options": {"needs_response": "Need an answer", "open": "Not decided yet", "all": "All"}
           },
           "payment": {
             "type": "string",
+            "title": "Payment",
             "description": "only the disputes of this payment, pi_...",
+            "x-help": "Only the disputes of this payment.",
             "x-kind": "order",
             "x-field": "id"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to look at, newest first; 100 when empty",
+            "x-help": "How many of the newest to look at; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to look at, newest first; 100 when empty"
+            "maximum": 1000
           },
           "after": {
             "type": "string",
-            "description": "continue after this id, from next of the previous call"
+            "title": "Next part",
+            "description": "continue after this id, from next of the previous call",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -1260,14 +1317,14 @@
         "properties": {
           "dispute": {
             "type": "string",
+            "title": "Dispute",
             "description": "the dispute's id, dp_... or du_...",
+            "x-help": "The dispute to look at.",
             "x-kind": "ticket",
             "x-field": "id"
           }
         },
-        "required": [
-          "dispute"
-        ]
+        "required": ["dispute"]
       },
       "output_schema": {
         "type": "object",
@@ -1396,84 +1453,127 @@
     },
     "save_dispute_evidence": {
       "title": "Save evidence for a dispute",
-      "description": "Saves written evidence on a dispute without submitting it, so it can still be changed. Give only the fields to set; others keep what was saved. Submit it in the Stripe Dashboard once it is complete.",
+      "description": "Saves written evidence on a dispute without submitting it. Only the fields given change. Submit it in the Stripe Dashboard once complete.",
       "input_schema": {
         "type": "object",
         "properties": {
           "dispute": {
             "type": "string",
+            "title": "Dispute",
             "description": "the dispute's id, dp_... or du_...",
+            "x-help": "The dispute the evidence is for.",
             "x-kind": "ticket",
             "x-field": "id"
           },
           "product_description": {
             "type": "string",
-            "description": "what was sold, and how it matches what the customer bought"
+            "title": "Product description",
+            "description": "what was sold, and how it matches what the customer bought",
+            "x-help": "What was sold, and how it matches what the customer bought.",
+            "x-long": true
           },
           "customer_name": {
             "type": "string",
-            "description": "the customer's name"
+            "title": "Customer name",
+            "description": "the customer's name",
+            "x-help": "The customer's name."
           },
           "customer_email_address": {
             "type": "string",
-            "description": "the customer's email address"
+            "title": "Customer email",
+            "description": "the customer's email address",
+            "x-help": "The customer's email address.",
+            "x-kind": "person"
           },
           "billing_address": {
             "type": "string",
-            "description": "the customer's billing address"
+            "title": "Billing address",
+            "description": "the customer's billing address",
+            "x-help": "The customer's billing address."
           },
           "shipping_address": {
             "type": "string",
-            "description": "the address the order was sent to"
+            "title": "Shipping address",
+            "description": "the address the order was sent to",
+            "x-help": "The address the order was sent to."
           },
           "shipping_carrier": {
             "type": "string",
-            "description": "who delivered it, such as a postal service"
+            "title": "Delivery company",
+            "description": "who delivered it, such as a postal service",
+            "x-help": "Who delivered it, such as a postal service."
           },
           "shipping_tracking_number": {
             "type": "string",
-            "description": "the tracking number"
+            "title": "Tracking number",
+            "description": "the tracking number",
+            "x-help": "The tracking number of the parcel."
           },
           "shipping_date": {
             "type": "string",
-            "description": "when it was sent, such as 2026-12-01"
+            "title": "Shipping date",
+            "description": "when it was sent",
+            "x-help": "When the order was sent.",
+            "format": "date"
           },
           "service_date": {
             "type": "string",
-            "description": "when the service was given, such as 2026-12-01"
+            "title": "Service date",
+            "description": "when the service was given",
+            "x-help": "When the service was given.",
+            "format": "date"
           },
           "access_activity_log": {
             "type": "string",
-            "description": "when and how the customer used what they bought, such as sign-ins or downloads"
+            "title": "Usage record",
+            "description": "when and how the customer used what they bought, such as sign-ins or downloads",
+            "x-help": "When and how the customer used what they bought, such as sign-ins or downloads.",
+            "x-long": true
           },
           "refund_policy_disclosure": {
             "type": "string",
-            "description": "how the customer was shown the refund policy"
+            "title": "Refund policy shown",
+            "description": "how the customer was shown the refund policy",
+            "x-help": "How the customer was shown the refund policy.",
+            "x-long": true
           },
           "refund_refusal_explanation": {
             "type": "string",
-            "description": "why the customer is not owed a refund"
+            "title": "Why no refund",
+            "description": "why the customer is not owed a refund",
+            "x-help": "Why the customer is not owed a refund.",
+            "x-long": true
           },
           "cancellation_policy_disclosure": {
             "type": "string",
-            "description": "how the customer was shown the cancellation policy"
+            "title": "Cancellation policy shown",
+            "description": "how the customer was shown the cancellation policy",
+            "x-help": "How the customer was shown the cancellation policy.",
+            "x-long": true
           },
           "cancellation_rebuttal": {
             "type": "string",
-            "description": "why the subscription was not cancelled"
+            "title": "Why not cancelled",
+            "description": "why the subscription was not cancelled",
+            "x-help": "Why the subscription was not cancelled.",
+            "x-long": true
           },
           "duplicate_charge_explanation": {
             "type": "string",
-            "description": "why the two payments are not the same payment"
+            "title": "Why not a duplicate",
+            "description": "why the two payments are not the same payment",
+            "x-help": "Why the two payments are not the same payment.",
+            "x-long": true
           },
           "uncategorized_text": {
             "type": "string",
-            "description": "anything else that answers the dispute"
+            "title": "Anything else",
+            "description": "anything else that answers the dispute",
+            "x-help": "Anything else that answers the dispute.",
+            "x-long": true
           }
         },
-        "required": [
-          "dispute"
-        ]
+        "required": ["dispute"]
       },
       "output_schema": {
         "type": "object",
@@ -1590,14 +1690,14 @@
         "properties": {
           "dispute": {
             "type": "string",
+            "title": "Dispute",
             "description": "the dispute's id, dp_... or du_...",
+            "x-help": "The dispute to accept.",
             "x-kind": "ticket",
             "x-field": "id"
           }
         },
-        "required": [
-          "dispute"
-        ]
+        "required": ["dispute"]
       },
       "output_schema": {
         "type": "object",
@@ -1673,28 +1773,38 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "pending",
-              "in_transit",
-              "paid",
-              "failed",
-              "canceled"
-            ],
-            "description": "only payouts in this state; every state when empty"
+            "title": "Status",
+            "description": "only payouts in this state; every state when empty",
+            "x-help": "Only payouts in this state; every state when empty.",
+            "enum": ["pending", "in_transit", "paid", "failed", "canceled"],
+            "x-options": {
+              "pending": "Pending",
+              "in_transit": "On the way",
+              "paid": "Paid",
+              "failed": "Failed",
+              "canceled": "Canceled"
+            }
           },
           "since": {
             "type": "string",
-            "description": "only payouts arriving on or after this day, such as 2026-12-01"
+            "title": "From",
+            "description": "only payouts arriving on or after this day",
+            "x-help": "Only payouts arriving on or after this day.",
+            "format": "date"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to look at, newest first; 100 when empty",
+            "x-help": "How many of the newest to look at; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to look at, newest first; 100 when empty"
+            "maximum": 1000
           },
           "after": {
             "type": "string",
-            "description": "continue after this id, from next of the previous call"
+            "title": "Next part",
+            "description": "continue after this id, from next of the previous call",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -1839,39 +1949,48 @@
     },
     "list_subscriptions": {
       "title": "List subscriptions",
-      "description": "Lists subscriptions, newest first, with the customer, plan, amount and the day they renew. past_due: a payment failed and Stripe is retrying; canceling: set to end at the end of the period.",
+      "description": "Lists subscriptions, newest first: customer, plan, amount, renewal day. Payment overdue: Stripe is retrying. Ending soon: ends with the period.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "active",
-              "past_due",
-              "canceling",
-              "unpaid",
-              "trialing",
-              "canceled",
-              "all"
-            ],
-            "description": "only subscriptions in this state; active when empty"
+            "title": "Status",
+            "description": "only subscriptions in this state; active when empty",
+            "x-help": "Only subscriptions in this state; the active ones when empty.",
+            "enum": ["active", "past_due", "canceling", "unpaid", "trialing", "canceled", "all"],
+            "x-options": {
+              "active": "Active",
+              "past_due": "Payment overdue",
+              "canceling": "Ending soon",
+              "unpaid": "Unpaid",
+              "trialing": "In trial",
+              "canceled": "Canceled",
+              "all": "All"
+            }
           },
           "customer": {
             "type": "string",
+            "title": "Customer",
             "description": "a customer's id (cus_...) or email address",
+            "x-help": "Only the subscriptions of this customer.",
             "x-kind": "person",
             "x-field": "email"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
+            "description": "the most to look at, newest first; 100 when empty",
+            "x-help": "How many of the newest to look at; 100 when empty.",
             "minimum": 1,
-            "maximum": 1000,
-            "description": "the most to look at, newest first; 100 when empty"
+            "maximum": 1000
           },
           "after": {
             "type": "string",
-            "description": "continue after this id, from next of the previous call"
+            "title": "Next part",
+            "description": "continue after this id, from next of the previous call",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -2002,14 +2121,14 @@
         "properties": {
           "subscription": {
             "type": "string",
+            "title": "Subscription",
             "description": "the subscription's id, sub_...",
+            "x-help": "The subscription to look at.",
             "x-kind": "other",
             "x-field": "id"
           }
         },
-        "required": [
-          "subscription"
-        ]
+        "required": ["subscription"]
       },
       "output_schema": {
         "type": "object",
@@ -2117,20 +2236,20 @@
     },
     "cancel_subscription": {
       "title": "Cancel a subscription at the end of its period",
-      "description": "Sets a subscription to end when the period already paid for ends. The customer keeps access until then and is not charged again. Keep the subscription undoes it.",
+      "description": "Sets a subscription to end with the period already paid. The customer keeps access until then and is not charged again. Keep a subscription undoes it.",
       "input_schema": {
         "type": "object",
         "properties": {
           "subscription": {
             "type": "string",
+            "title": "Subscription",
             "description": "the subscription's id, sub_...",
+            "x-help": "The subscription to cancel.",
             "x-kind": "other",
             "x-field": "id"
           }
         },
-        "required": [
-          "subscription"
-        ]
+        "required": ["subscription"]
       },
       "output_schema": {
         "type": "object",
@@ -2210,14 +2329,14 @@
         "properties": {
           "subscription": {
             "type": "string",
+            "title": "Subscription",
             "description": "the subscription's id, sub_...",
+            "x-help": "The subscription to keep.",
             "x-kind": "other",
             "x-field": "id"
           }
         },
-        "required": [
-          "subscription"
-        ]
+        "required": ["subscription"]
       },
       "output_schema": {
         "type": "object",
@@ -2298,14 +2417,14 @@
         "properties": {
           "subscription": {
             "type": "string",
+            "title": "Subscription",
             "description": "the subscription's id, sub_...",
+            "x-help": "The subscription to end now.",
             "x-kind": "other",
             "x-field": "id"
           }
         },
-        "required": [
-          "subscription"
-        ]
+        "required": ["subscription"]
       },
       "output_schema": {
         "type": "object",
@@ -3298,7 +3417,7 @@
       "In {system}, show the customer jane.doe@example.org with their latest payments, refunds and subscriptions.": "În {system}, arată clientul jane.doe@example.org cu ultimele sale plăți, rambursări și abonamente.",
       "Accept a dispute": "Acceptă o contestație",
       "Accepting a dispute can't be undone: the customer keeps the money.": "Acceptarea unei contestații nu poate fi anulată: banii rămân la client.",
-      "Status": "Stare",
+      "Status": "Starea",
       "lost": "pierdută",
       "Ends": "Se încheie",
       "renews": "se reînnoiește",
@@ -3321,9 +3440,9 @@
       "A refund can't be taken back once Stripe has sent it.": "O rambursare nu mai poate fi anulată după ce Stripe a trimis-o.",
       "Refund": "Rambursare",
       "everything that is left": "tot ce a rămas",
-      "Refunded": "Rambursat",
+      "Refunded": "Rambursate",
       "Left to refund": "Rămas de rambursat",
-      "Reason": "Motiv",
+      "Reason": "Motivul",
       "Save evidence for a dispute": "Salvează dovezi pentru o contestație",
       "Saved evidence can be changed until it is submitted: save it again, or change it in the Stripe Dashboard.": "Dovezile salvate pot fi modificate până sunt trimise: salvează-le din nou sau modifică-le în Stripe Dashboard.",
       "product_description": "Descrierea produsului",
@@ -3343,16 +3462,16 @@
       "duplicate_charge_explanation": "Explicația debitării duble",
       "uncategorized_text": "Alte informații",
       "Customers": "Clienți",
-      "Email": "E-mail",
+      "Email": "Email",
       "Payments": "Plăți",
-      "Amount": "Sumă",
-      "Customer": "Client",
+      "Amount": "Suma",
+      "Customer": "Clientul",
       "Disputes": "Contestații",
       "Due by": "Termen",
-      "Payment": "Plată",
+      "Payment": "Plata",
       "Subscriptions": "Abonamente",
       "Renews": "Se reînnoiește",
-      "Note": "Notiță",
+      "Note": "Nota",
       "Refund the payment in Stripe": "Rambursează plata în Stripe",
       "Look up the payment": "Caută plata",
       "The payment": "Plata",
@@ -3375,7 +3494,7 @@
       "Find the subscriptions": "Găsește abonamentele",
       "Past due": "Restante",
       "Plan": "Plan",
-      "Subscription": "Abonament",
+      "Subscription": "Abonamentul",
       "List the payouts to your bank, with those that failed and why, and the balance.": "Listează viramentele către banca ta, cu cele eșuate și motivul lor, și soldul.",
       "List the payouts": "Listează viramentele",
       "Payouts": "Viramente",
@@ -3393,7 +3512,7 @@
       "Send a payment back to the customer, in full or in part. A refund can't be taken back.": "Trimite o plată înapoi clientului, integral sau parțial. O rambursare nu poate fi retrasă.",
       "In the payment's currency, such as 12.50. Leave empty to refund everything that is left.": "În moneda plății, de exemplu 12.50. Lasă gol ca să rambursezi tot ce a mai rămas.",
       "The customer asked": "A cerut clientul",
-      "Paid twice": "Plătit de două ori",
+      "Paid twice": "Plătită de două ori",
       "Fraud": "Fraudă",
       "Kept with the refund in Stripe, such as why it was made.": "Se păstrează cu rambursarea în Stripe, de exemplu de ce a fost făcută.",
       "The customer keeps access until the period they paid for ends, and is not charged again.": "Clientul păstrează accesul până se încheie perioada plătită și nu mai este taxat.",
@@ -3404,7 +3523,113 @@
       "Received": "Încasat",
       "Not paid": "Neîncasat",
       "Find the disputes that need an answer": "Găsește contestațiile care așteaptă un răspuns",
-      "Add up payments": "Adună plățile"
+      "Add up payments": "Adună plățile",
+      "Only payments in this state; all when empty.": "Doar plățile aflate în această stare; toate dacă lași gol.",
+      "All": "Toate",
+      "Succeeded": "Reușite",
+      "Failed": "Eșuate",
+      "Processing": "În curs de procesare",
+      "Waiting for the customer": "Așteaptă clientul",
+      "Waiting to be captured": "Așteaptă încasarea",
+      "Canceled": "Anulate",
+      "From": "De la",
+      "Only payments made on or after this day.": "Doar plățile făcute din această zi încolo.",
+      "To": "Până la",
+      "Only payments made on or before this day.": "Doar plățile făcute până în această zi, inclusiv.",
+      "Only the payments of this customer.": "Doar plățile acestui client.",
+      "How many": "Câte",
+      "How many of the newest to look at; 100 when empty.": "Câte dintre cele mai noi să fie luate în calcul; 100 dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "Lists payments (PaymentIntents), newest first: amount, status, refunds, customer. Filters by status, days and customer. Failed means the last charge attempt failed.": "Listează plățile, cele mai noi primele, cu suma, starea, rambursările și clientul. Filtrează după stare, zile și client.",
+      "The first day to count.": "Prima zi luată în calcul.",
+      "The last day to count.": "Ultima zi luată în calcul.",
+      "Adds up the payments between two days per currency: count and money in, refunds, failed payments. Reads the latest 1000 payments and refunds; a + means at least that much.": "Adună plățile dintre două zile, pe monede: câte și cât au adus, rambursările și plățile eșuate. Citește ultimele 1000 de plăți și rambursări; un + înseamnă cel puțin atât.",
+      "The payment to look at.": "Plata pe care vrei s-o vezi.",
+      "Shows one payment: amount, received, refunded, left to refund, currency, status, customer, charge and refunds.": "Arată o plată: suma, cât s-a primit și rambursat, cât mai poate fi rambursat, moneda, starea, clientul și rambursările.",
+      "The payment to refund.": "Plata pe care o rambursezi.",
+      "In the payment's currency, such as 12.50; empty refunds everything that is left.": "În moneda plății, de exemplu 12.50; dacă lași gol, se rambursează tot ce a rămas.",
+      "Why, kept on the refund.": "De ce, păstrat pe rambursare.",
+      "Asked by the customer": "Cerută de client",
+      "Fraudulent": "Frauduloasă",
+      "Kept on the refund; Stripe shows it in the refund's details.": "Păstrată pe rambursare; Stripe o arată în detaliile rambursării.",
+      "Refunds a payment, in full or in part, to the card or account it was paid with. Stripe tells the bank; the money arrives in 5 to 10 business days.": "Rambursează o plată, integral sau parțial, pe cardul sau în contul folosit. Stripe anunță banca; banii ajung în 5–10 zile lucrătoare.",
+      "Only the refunds of this payment.": "Doar rambursările acestei plăți.",
+      "Only refunds made on or after this day.": "Doar rambursările făcute din această zi încolo.",
+      "Lists refunds, newest first: amount, status, reason and the payment refunded. Filters by payment and a start day.": "Listează rambursările, cele mai noi primele: suma, starea, motivul și plata rambursată. Filtrează după plată și ziua de început.",
+      "The exact email address.": "Adresa de email exactă.",
+      "Name or email": "Nume sau email",
+      "Part of the name or email address, in any case.": "O parte din nume sau din adresa de email, cu litere mari sau mici.",
+      "Finds customers by exact email, or by part of the name or email among the newest ones. With neither, lists customers newest first.": "Găsește clienți după adresa de email exactă sau după o parte din nume sau email, printre cei mai noi. Fără niciuna, îi listează pe cei mai noi.",
+      "The customer to look at.": "Clientul pe care vrei să-l vezi.",
+      "Shows one customer, by id or email address, with their latest payments and subscriptions.": "Arată un client, cu ultimele lui plăți și abonamente.",
+      "Which disputes to list; those waiting for your evidence when empty.": "Ce contestații să fie listate; dacă lași gol, cele care așteaptă dovezile tale.",
+      "Need an answer": "Așteaptă răspuns",
+      "Not decided yet": "Încă nedecise",
+      "Only the disputes of this payment.": "Doar contestațiile acestei plăți.",
+      "Lists disputes (chargebacks), those needing an answer first, soonest due first: amount, reason, evidence due day. open means not yet decided.": "Listează contestațiile (chargeback), întâi cele care așteaptă un răspuns, după termen: suma, motivul și până când trimiți dovezile.",
+      "Dispute": "Contestația",
+      "The dispute to look at.": "Contestația pe care vrei s-o vezi.",
+      "Shows one dispute: amount, reason, status, the day evidence is due, and the written evidence saved so far.": "Arată o contestație: suma, motivul, starea, termenul pentru dovezi și dovezile scrise salvate până acum.",
+      "The dispute the evidence is for.": "Contestația pentru care sunt dovezile.",
+      "Product description": "Descrierea produsului",
+      "What was sold, and how it matches what the customer bought.": "Ce s-a vândut și cum corespunde cu ce a cumpărat clientul.",
+      "Customer name": "Numele clientului",
+      "The customer's name.": "Numele clientului.",
+      "Customer email": "Emailul clientului",
+      "The customer's email address.": "Adresa de email a clientului.",
+      "Billing address": "Adresa de facturare",
+      "The customer's billing address.": "Adresa de facturare a clientului.",
+      "Shipping address": "Adresa de livrare",
+      "The address the order was sent to.": "Adresa la care a fost trimisă comanda.",
+      "Delivery company": "Firma de livrare",
+      "Who delivered it, such as a postal service.": "Cine a livrat, de exemplu un serviciu poștal.",
+      "Tracking number": "Număr de urmărire",
+      "The tracking number of the parcel.": "Numărul de urmărire al coletului.",
+      "Shipping date": "Data expedierii",
+      "When the order was sent.": "Când a fost trimisă comanda.",
+      "Service date": "Data serviciului",
+      "When the service was given.": "Când a fost prestat serviciul.",
+      "Usage record": "Istoricul utilizării",
+      "When and how the customer used what they bought, such as sign-ins or downloads.": "Când și cum a folosit clientul ce a cumpărat, de exemplu autentificări sau descărcări.",
+      "Refund policy shown": "Politica de rambursare arătată",
+      "How the customer was shown the refund policy.": "Cum i-a fost arătată clientului politica de rambursare.",
+      "Why no refund": "De ce fără rambursare",
+      "Why the customer is not owed a refund.": "De ce clientului nu i se cuvine o rambursare.",
+      "Cancellation policy shown": "Politica de anulare arătată",
+      "How the customer was shown the cancellation policy.": "Cum i-a fost arătată clientului politica de anulare.",
+      "Why not cancelled": "De ce nu s-a anulat",
+      "Why the subscription was not cancelled.": "De ce abonamentul nu a fost anulat.",
+      "Why not a duplicate": "De ce nu e dublură",
+      "Why the two payments are not the same payment.": "De ce cele două plăți nu sunt aceeași plată.",
+      "Anything else": "Alte dovezi",
+      "Anything else that answers the dispute.": "Orice altceva care răspunde contestației.",
+      "Saves written evidence on a dispute without submitting it. Only the fields given change. Submit it in the Stripe Dashboard once complete.": "Salvează dovezi scrise la o contestație, fără să le trimită. Se schimbă doar câmpurile completate. Când sunt complete, le trimiți din Stripe.",
+      "The dispute to accept.": "Contestația pe care o accepți.",
+      "Accepts a dispute: you give up the disputed amount and the customer keeps it. Only for disputes that need a response, not for inquiries.": "Acceptă o contestație: renunți la suma contestată, iar clientul o păstrează. Doar pentru contestații care așteaptă răspuns, nu pentru solicitări de informații.",
+      "Only payouts in this state; every state when empty.": "Doar viramentele aflate în această stare; toate dacă lași gol.",
+      "Pending": "În așteptare",
+      "On the way": "Pe drum",
+      "Paid": "Plătite",
+      "Only payouts arriving on or after this day.": "Doar viramentele care ajung din această zi încolo.",
+      "Lists payouts to your bank account, newest first, with amount, status, the day they arrive and why one failed.": "Listează viramentele către contul tău bancar, cele mai noi primele, cu suma, starea, ziua în care ajung și motivul eșecului.",
+      "Shows the money in the Stripe account for each currency: available to pay out now, and pending (not yet available).": "Arată banii din contul Stripe, pe monede: cât poate fi virat acum și cât e încă în așteptare.",
+      "Only subscriptions in this state; the active ones when empty.": "Doar abonamentele aflate în această stare; cele active dacă lași gol.",
+      "Active": "Active",
+      "Payment overdue": "Plată întârziată",
+      "Ending soon": "Se încheie curând",
+      "Unpaid": "Neplătite",
+      "In trial": "În perioada de probă",
+      "Only the subscriptions of this customer.": "Doar abonamentele acestui client.",
+      "The subscription to look at.": "Abonamentul pe care vrei să-l vezi.",
+      "Shows one subscription: customer, status, each price and quantity, the day it renews, and whether it is set to end.": "Arată un abonament: clientul, starea, fiecare preț și cantitate, ziua reînnoirii și dacă urmează să se încheie.",
+      "The subscription to cancel.": "Abonamentul pe care îl anulezi.",
+      "Sets a subscription to end with the period already paid. The customer keeps access until then and is not charged again. Keep a subscription undoes it.": "Abonamentul se încheie odată cu perioada plătită. Clientul păstrează accesul până atunci și nu mai e taxat. Poți reveni cu „Păstrează un abonament”.",
+      "The subscription to keep.": "Abonamentul pe care îl păstrezi.",
+      "Undoes a cancellation at the end of the period, so the subscription renews as before. Only while the period has not ended.": "Renunță la anularea de la sfârșitul perioadei, așa că abonamentul se reînnoiește ca înainte. Merge doar cât perioada nu s-a încheiat.",
+      "The subscription to end now.": "Abonamentul pe care îl închei acum.",
+      "Ends a subscription at once. The customer loses access now and gets no refund for the rest of the period; refund a payment separately if one is owed.": "Încheie imediat un abonament. Clientul pierde accesul acum și nu primește bani pentru restul perioadei; dacă i se cuvin, rambursează plata separat.",
+      "Lists subscriptions, newest first: customer, plan, amount, renewal day. Payment overdue: Stripe is retrying. Ending soon: ends with the period.": "Listează abonamentele, cele mai noi primele, cu clientul, planul, suma și ziua reînnoirii."
     }
   },
   "watches": [

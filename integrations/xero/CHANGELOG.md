@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the contact or the invoice in a form from a list instead of typing its id.
+
 ## 1.3.0
 
 - All eight tasks now run without an AI tool: overdue invoices, invoices and bills due this week, send an invoice reminder, what a customer owes, change a contact's email address, add a note to an invoice, and add a contact. Each change is shown first; a changed email address and a new contact can be undone.

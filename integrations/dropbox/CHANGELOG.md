@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person or the shared link in a form from a list instead of typing an address.
+
 ## 1.4.0
 
 - Every task now runs without an AI tool, including: check how full the team space is and who uses the most, and find a file in someone's Dropbox.

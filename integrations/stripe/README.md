@@ -55,7 +55,7 @@ incentru connector test --live --env-file <file> integrations/stripe
 
 Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.
 
-Key `stripe`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `stripe`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -81,23 +81,23 @@ Key `stripe`, declarative module, version 1.4.0, published by incentru. Capabili
 | Action | | What it does |
 |---|---|---|
 | `accept_dispute` (Accept a dispute) | changes | Accepts a dispute: you give up the disputed amount and the customer keeps it. Only for disputes that need a response, not for inquiries. |
-| `cancel_subscription` (Cancel a subscription at the end of its period) | changes | Sets a subscription to end when the period already paid for ends. The customer keeps access until then and is not charged again. Keep the subscription undoes it. |
+| `cancel_subscription` (Cancel a subscription at the end of its period) | changes | Sets a subscription to end with the period already paid. The customer keeps access until then and is not charged again. Keep a subscription undoes it. |
 | `cancel_subscription_now` (Cancel a subscription now) | changes | Ends a subscription at once. The customer loses access now and gets no refund for the rest of the period; refund a payment separately if one is owed. |
-| `find_customers` (Find customers) | reads | Finds customers by exact email address, or by part of their name or email among the newest customers. With neither, lists customers newest first. |
+| `find_customers` (Find customers) | reads | Finds customers by exact email, or by part of the name or email among the newest ones. With neither, lists customers newest first. |
 | `get_balance` (Show the balance) | reads | Shows the money in the Stripe account for each currency: available to pay out now, and pending (not yet available). |
 | `get_customer` (Look at a customer) | reads | Shows one customer, by id or email address, with their latest payments and subscriptions. |
 | `get_dispute` (Look at a dispute) | reads | Shows one dispute: amount, reason, status, the day evidence is due, and the written evidence saved so far. |
-| `get_payment` (Look at a payment) | reads | Shows one payment: amount, what was received and refunded, what is left to refund, currency, status, the customer, its charge and refunds. |
+| `get_payment` (Look at a payment) | reads | Shows one payment: amount, received, refunded, left to refund, currency, status, customer, charge and refunds. |
 | `get_subscription` (Look at a subscription) | reads | Shows one subscription: customer, status, each price and quantity, the day it renews, and whether it is set to end. |
 | `keep_subscription` (Keep a subscription) | changes | Undoes a cancellation at the end of the period, so the subscription renews as before. Only while the period has not ended. |
-| `list_disputes` (List disputes) | reads | Lists disputes (chargebacks), those that need an answer first, soonest due first, with the amount, reason and the day evidence is due. open is every dispute not yet decided. |
-| `list_payments` (List payments) | reads | Lists payments (PaymentIntents), newest first, with amount, status, what was refunded and the customer. Filters by status, a first and last day and a customer (id or email). Failed means the last try to charge failed. |
+| `list_disputes` (List disputes) | reads | Lists disputes (chargebacks), those needing an answer first, soonest due first: amount, reason, evidence due day. open means not yet decided. |
+| `list_payments` (List payments) | reads | Lists payments (PaymentIntents), newest first: amount, status, refunds, customer. Filters by status, days and customer. Failed means the last charge attempt failed. |
 | `list_payouts` (List payouts) | reads | Lists payouts to your bank account, newest first, with amount, status, the day they arrive and why one failed. |
 | `list_refunds` (List refunds) | reads | Lists refunds, newest first: amount, status, reason and the payment refunded. Filters by payment and a start day. |
-| `list_subscriptions` (List subscriptions) | reads | Lists subscriptions, newest first, with the customer, plan, amount and the day they renew. past_due: a payment failed and Stripe is retrying; canceling: set to end at the end of the period. |
-| `payment_totals` (Add up payments) | reads | Adds up the payments made between two days, per currency: how many were paid and how much they brought in, what was refunded in those days, and the payments that failed. It looks at the latest 1000 payments and refunds of the period; an amount with a + is at least that much. |
-| `refund_payment` (Refund a payment) | changes | Refunds a payment to the card or account the customer paid with. Give an amount in the payment's currency, such as 12.50, or leave it empty to refund everything that is left. You can keep a note on the refund, such as why. Stripe tells the customer's bank; the money reaches them in 5 to 10 business days. |
-| `save_dispute_evidence` (Save evidence for a dispute) | changes | Saves written evidence on a dispute without submitting it, so it can still be changed. Give only the fields to set; others keep what was saved. Submit it in the Stripe Dashboard once it is complete. |
+| `list_subscriptions` (List subscriptions) | reads | Lists subscriptions, newest first: customer, plan, amount, renewal day. Payment overdue: Stripe is retrying. Ending soon: ends with the period. |
+| `payment_totals` (Add up payments) | reads | Adds up the payments between two days per currency: count and money in, refunds, failed payments. Reads the latest 1000 payments and refunds; a + means at least that much. |
+| `refund_payment` (Refund a payment) | changes | Refunds a payment, in full or in part, to the card or account it was paid with. Stripe tells the bank; the money arrives in 5 to 10 business days. |
+| `save_dispute_evidence` (Save evidence for a dispute) | changes | Saves written evidence on a dispute without submitting it. Only the fields given change. Submit it in the Stripe Dashboard once complete. |
 
 **Privacy defaults** on this connector's connections
 

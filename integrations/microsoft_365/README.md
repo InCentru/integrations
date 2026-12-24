@@ -35,7 +35,7 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -63,24 +63,24 @@ Key `microsoft_365`, declarative module, version 1.6.0, published by incentru. C
 | Action | | What it does |
 |---|---|---|
 | `add_team_owner` (Make someone an owner of a team) | changes | Makes a person an owner of a team. A member becomes an owner; a person not in the team is added as an owner. |
-| `archive_team` (Archive a team) | changes | Archives a team: its channels become read-only and it moves to the archived teams list. Nothing is deleted, and it can be brought back with unarchive_team. |
-| `find_forwarding` (Find mail forwarded outside the organisation) | reads | Goes through people's mailboxes and lists every inbox rule that forwards or redirects mail, marking addresses outside the organisation. An address is inside when its domain is the person's own domain or one of internal_domains. Reads one mailbox per person, up to max_people (200 by default, at most 1000); people without a mailbox are counted and skipped. Mailbox-level forwarding set by an administrator in Exchange is not visible here. |
+| `archive_team` (Archive a team) | changes | Archives a team: channels become read-only and it moves to the archived teams list. Nothing is deleted; "Bring back an archived team" undoes it. |
+| `find_forwarding` (Find mail forwarded outside the organisation) | reads | Finds inbox rules in everyone's mailboxes that forward mail, marking outside addresses; people without a mailbox are skipped. Admin-set forwarding isn't shown. |
 | `get_out_of_office` (Show a person's out-of-office reply) | reads | Reads a person's automatic replies: off, on, or on between two times, with the messages for people inside and outside the organisation. |
 | `list_channels` (List a team's channels) | reads | Lists the channels of a team with their description and kind (standard, private or shared), and says whether the team is archived. |
-| `list_devices` (List managed devices) | reads | Lists the phones, tablets and computers managed by Intune with their owner, operating system, compliance and when they last checked in. Can be limited to one person's devices or to devices that are not compliant. |
-| `list_forwarding_rules` (List a person's mail forwarding rules) | reads | Lists the inbox rules of one mailbox that forward or redirect mail, with the addresses they send it to. Rules that only move or flag mail are left out. Mailbox-level forwarding set by an administrator in Exchange is not visible here. |
-| `list_shared_mailboxes` (List shared mailboxes) | reads | Lists the shared mailboxes, with the space each uses and when it was last used, from the Microsoft 365 usage report (uses the Microsoft Graph beta reports endpoint). Who has access to a shared mailbox is not available through Microsoft Graph. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports). |
-| `list_sharing_links` (Find files shared by link) | reads | Lists the sharing links on the files and folders of a person's OneDrive or a SharePoint site's document library that anyone, or anyone in the organisation, can open. It looks one folder level deep: the top of the library, or the folder given; give a folder to look further down. Or give drive_id and item_id to see the links of one file. Checks up to max_items files (200 by default, at most 1000), one request each. |
+| `list_devices` (List managed devices) | reads | Lists devices managed by Intune: owner, system, compliance and last check-in. Can be limited to one person or to one compliance state. |
+| `list_forwarding_rules` (List a person's mail forwarding rules) | reads | Lists one mailbox's inbox rules that forward or redirect mail, with the target addresses. Admin-set forwarding in Exchange is not visible. |
+| `list_shared_mailboxes` (List shared mailboxes) | reads | Lists shared mailboxes, space and last use (Graph beta usage report); not who has access. Names show as codes unless the admin center reveals them. |
+| `list_sharing_links` (Find files shared by link) | reads | Lists links anyone or the organisation can open in a OneDrive or SharePoint library, one folder level (the top or folder), or for one file. |
 | `list_sites` (List SharePoint sites) | reads | Lists SharePoint sites, optionally those whose name matches a search text, with their address. |
 | `list_team_members` (List a team's members and owners) | reads | Lists the members of a team with their role: owner, member or guest. |
-| `list_teams` (List teams and how many owners each has) | reads | Lists the teams in Microsoft Teams with their privacy and number of owners, and marks teams that have no owner. Counting owners takes one request per team, so it checks up to max_items teams (200 by default, at most 1000). |
-| `mailbox_sizes` (Show how full each mailbox is) | reads | Lists every mailbox with the space it uses, its item count, its quota and when it was last used, from the Microsoft 365 usage report of the last period (uses the Microsoft Graph beta reports endpoint). Microsoft fills the report a day or two late. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports). |
-| `onedrive_usage` (Show how much OneDrive space each person uses) | reads | Lists every OneDrive with its owner, the space used and allotted, its file counts and when it was last used, from the Microsoft 365 usage report (uses the Microsoft Graph beta reports endpoint). Microsoft fills the report a day or two late. Names are replaced by codes unless concealed names are turned off in the Microsoft 365 admin center (Settings → Org settings → Reports). |
-| `remove_forwarding_rule` (Delete a mail forwarding rule) | changes | Deletes one inbox rule from a person's mailbox, such as a rule that forwards mail outside. Take the rule_id from list_forwarding_rules or find_forwarding. |
-| `remove_sharing_link` (Stop a file being shared by link) | changes | Deletes one sharing link from a file or folder, so the link stops working. People given access by name keep it. Take drive_id, item_id and permission_id from list_sharing_links. |
+| `list_teams` (List teams and how many owners each has) | reads | Lists teams with privacy and number of owners, marking those without one. Checks 200 teams by default, at most 1000, one request each. |
+| `mailbox_sizes` (Show how full each mailbox is) | reads | Lists mailboxes with space, items, quota and last use, from the usage report (Graph beta, 1-2 days late). Names show as codes unless the admin center reveals them. |
+| `onedrive_usage` (Show how much OneDrive space each person uses) | reads | Lists each OneDrive's owner, space used and allotted, files and last use (Graph beta report, 1-2 days late). Names show as codes unless an admin reveals them. |
+| `remove_forwarding_rule` (Delete a mail forwarding rule) | changes | Deletes one of a person's inbox rules, such as one forwarding mail outside. "Find mail forwarded outside the organisation" gives its id. |
+| `remove_sharing_link` (Stop a file being shared by link) | changes | Deletes one sharing link from a file or folder, so it stops working. People given access by name keep it. Take its ids from "Find files shared by link". |
 | `remove_team_owner` (Stop someone being an owner of a team) | changes | Takes away a person's owner role in a team. They stay in the team as a member. Microsoft refuses to remove a team's last owner. |
 | `set_channel_description` (Change a channel's description) | changes | Sets the description of a channel in a team. |
-| `set_out_of_office` (Set a person's out-of-office reply) | changes | Turns a person's automatic replies off, on, or on between two times (scheduled), with a message for people inside the organisation and one for people outside. |
+| `set_out_of_office` (Set a person's out-of-office reply) | changes | Turns a person's automatic replies off, on, or scheduled between two times, with messages for people inside and outside the organisation. |
 | `unarchive_team` (Bring back an archived team) | changes | Restores an archived team so its members can post again. |
 
 **Privacy defaults** on this connector's connections
