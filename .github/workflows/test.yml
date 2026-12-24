@@ -199,8 +199,13 @@ jobs:
             integrations verify -keys "$scratch/keys.json" -release "$doc" -bundle "${doc%.release.json}.tar.gz"
           done
           mkdir "$scratch/releases" "$scratch/index"
-          cp "$scratch"/*.release.json "$scratch"/*.release.json.sig "$scratch/releases"/
-          integrations index -keys "$scratch/keys.json" -releases "$scratch/releases" -withdrawn withdrawn.json -out "$scratch/index"
+          cp "$scratch"/*.release.json "$scratch"/*.release.json.sig "$scratch"/*.tar.gz "$scratch/releases"/
+          integrations index -keys "$scratch/keys.json" -releases "$scratch/releases" -modules integrations -withdrawn withdrawn.json -out "$scratch/index"
+          missing=$(jq -r '.integrations[] | select((.logo // "") == "") | .key' "$scratch/index/index.json")
+          if [ -n "$missing" ]; then
+            echo "the index has no logo for: ${missing//$'\n'/ }" >&2
+            exit 1
+          fi
           integrations sign -keys "$scratch/keys.json" "$scratch/index/index.json"
           integrations verify -keys "$scratch/keys.json" -index "$scratch/index/index.json"
           # A key that did not sign the index must not verify it.

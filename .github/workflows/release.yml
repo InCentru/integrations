@@ -130,14 +130,15 @@ jobs:
         run: |
           mkdir -p releases previous index
           if compgen -G 'signed/*.release.json' > /dev/null; then
-            cp signed/*.release.json signed/*.release.json.sig releases/
+            # The index takes each logo and the translated descriptions from the bundles.
+            cp signed/*.release.json signed/*.release.json.sig signed/*.tar.gz releases/
           fi
           previous=()
           if gh release view index > /dev/null 2>&1; then
             gh release download index -p 'index.json*' -D previous
             previous=(-previous previous/index.json)
           fi
-          integrations index -releases releases -withdrawn withdrawn.json "${previous[@]}" -out index
+          integrations index -releases releases -modules integrations -withdrawn withdrawn.json "${previous[@]}" -out index
       - name: Sign the index
         env:
           INCENTRU_MARKETPLACE_SIGNING_KEY: ${{ secrets.INCENTRU_MARKETPLACE_SIGNING_KEY }}
