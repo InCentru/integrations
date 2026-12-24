@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0
+
+- The first release: import rows pasted from a spreadsheet, find, read, add and change records,
+  comment on them, and see the tables of a base and who can open it.
+- The import checks every cell against its column before it adds anything, and leaves out rows that
+  are in the table already.
+- Jobs that run without an AI tool: import rows, find a record, add one, change a value, see what
+  changed, comment, look at the tables of a base, and see who can open it.
+- For the tables you name in the connection: their records in Find, a part in the ready-made
+  reports, and a watch for new records.

@@ -1,0 +1,33 @@
+{
+  "description": "Import rows into a test table, leave out the ones that are there, and delete them",
+  "connection": {},
+  "secrets": {"token": "${AIRTABLE_TOKEN}"},
+  "steps": [
+    {
+      "action": "check_rows",
+      "input": {"table": "${AIRTABLE_TABLE}", "rows": "Name\tSize\nx\tbig"},
+      "expect": {"output": {"ready": false, "count": 1}}
+    },
+    {
+      "action": "import_rows",
+      "input": {"table": "${AIRTABLE_TABLE}", "rows": "Name\tSize\nx\tbig"},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "import_rows",
+      "input": {
+        "table": "${AIRTABLE_TABLE}",
+        "rows": "Name\tEmail\tSize\nOne ${run}\ta${run}@example.org\t1,5\nTwo ${run}\tb${run}@example.org\t2",
+        "unique": "Email"
+      },
+      "save": {"ids": "record_ids"},
+      "expect": {"output": {"added": 2, "skipped": 0}}
+    },
+    {
+      "action": "import_rows",
+      "input": {"table": "${AIRTABLE_TABLE}", "rows": "Name\tEmail\nOne ${run}\tA${run}@example.org", "unique": "Email"},
+      "expect": {"output": {"added": 0, "skipped": 1}}
+    }
+  ],
+  "cleanup": [{"action": "delete_records", "input": {"record_ids": "${ids}"}}]
+}

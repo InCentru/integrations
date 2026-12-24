@@ -1,0 +1,76 @@
+{
+  "description": "Add a record to a test table, change every kind of column, comment on it, and delete it",
+  "connection": {},
+  "secrets": {"token": "${AIRTABLE_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true}}},
+    {"action": "list_bases", "input": {}},
+    {"action": "get_table", "input": {"table": "${AIRTABLE_TABLE}"}},
+    {
+      "action": "add_record",
+      "input": {
+        "table": "${AIRTABLE_TABLE}",
+        "values": [
+          "Name: Test ${run}",
+          "Email: ${run}@example.org",
+          "Status: Lead",
+          "Tags: Web, Q1",
+          "Size: 12.5",
+          "Active: yes",
+          "Since: 2026-01-31",
+          "Notes: It's \"${run}\""
+        ]
+      },
+      "save": {"r": "record_id"},
+      "expect": {"output": {"created": true}}
+    },
+    {"action": "get_record", "input": {"record": "${r}"}, "expect": {"output": {"title": "Test ${run}"}}},
+    {
+      "action": "find_records",
+      "input": {"table": "${AIRTABLE_TABLE}", "column": "Name", "value": "test ${run}"},
+      "expect": {"output": {"count": 1}}
+    },
+    {
+      "action": "find_records",
+      "input": {"table": "${AIRTABLE_TABLE}", "text": "it's \"${run}\""},
+      "expect": {"output": {"count": 1}}
+    },
+    {
+      "action": "find_records",
+      "input": {"table": "${AIRTABLE_TABLE}", "column": "Email", "value": "${run}@example.org", "columns": ["Since", "Size"]},
+      "expect": {"output": {"count": 1}}
+    },
+    {"action": "find_records", "input": {"table": "${AIRTABLE_TABLE}", "changed_since": "2026-01-01", "limit": 5}},
+    {
+      "action": "update_record",
+      "input": {"record": "${r}", "values": ["Status: customer", "Tags:", "Size: 3", "Active: no"]},
+      "save": {"p": "previous"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "update_record",
+      "input": {"record": "${r}", "values": ["Status: Customer"]},
+      "expect": {"output": {"changed": false}}
+    },
+    {"action": "put_back_values", "input": {"record": "${r}", "previous": "${p}"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "find_records",
+      "input": {"table": "${AIRTABLE_TABLE}", "column": "Name", "value": "Test ${run}", "columns": ["Status"]},
+      "expect": {"output": {"/records/0/cells/0/choice": "Lead"}}
+    },
+    {
+      "action": "add_record",
+      "input": {"table": "${AIRTABLE_TABLE}", "values": ["Status: No such status"]},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "add_record",
+      "input": {"table": "${AIRTABLE_TABLE}", "values": ["No such column: 1"]},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {"action": "add_comment", "input": {"record": "${r}", "text": "Test ${run}"}, "save": {"c": "comment_id"}},
+    {"action": "list_comments", "input": {"record": "${r}"}, "expect": {"output": {"count": 1}}},
+    {"action": "delete_comment", "input": {"record": "${r}", "comment_id": "${c}"}, "expect": {"output": {"deleted": true}}}
+  ],
+  "cleanup": [{"action": "delete_records", "input": {"record_ids": ["${r}"]}}]
+}
