@@ -12,14 +12,13 @@ Security alerts are not covered: Gitea does not have them.
 
 Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.
-2. Open your avatar → Settings → Applications.
-3. Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for issues and pull requests, repository for repositories, branches, releases and workflow runs. Choose Read and Write for each; for managing users also choose admin.
-4. Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.
+1. Sign in to Gitea as an account made for incentru. Managing teams needs an owner of the organisation, and creating, suspending or deleting users a site administrator.
+2. Open Applications with the link by the token field and type incentru as the token name. Choose Read for user, and Read and Write for organization (teams and members), issue (issues and pull requests) and repository (repositories, branches, releases and workflow runs). Add Read and Write for admin only to manage users.
+3. Click Generate Token and copy it: Gitea shows it only once.
 
 **Connection fields**
 

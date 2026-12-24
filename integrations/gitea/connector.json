@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 13,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
@@ -29,7 +29,7 @@
         "group": "simple",
         "secret": true,
         "help": "An access token of the Gitea user incentru acts as. You can delete it at any time on the same page.",
-        "where": "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token: type incentru as the name, choose the permissions and click Generate Token.",
+        "where": "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token.",
         "link": {
           "label": "Open Applications in Gitea",
           "url": "{base_url}/user/settings/applications"
@@ -71,10 +71,9 @@
       }
     ],
     "setup": [
-      "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.",
-      "Open your avatar → Settings → Applications.",
-      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for issues and pull requests, repository for repositories, branches, releases and workflow runs. Choose Read and Write for each; for managing users also choose admin.",
-      "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server."
+      "Sign in to Gitea as an account made for incentru. Managing teams needs an owner of the organisation, and creating, suspending or deleting users a site administrator.",
+      "Open Applications with the link by the token field and type incentru as the token name. Choose Read for user, and Read and Write for organization (teams and members), issue (issues and pull requests) and repository (repositories, branches, releases and workflow runs). Add Read and Write for admin only to manage users.",
+      "Click Generate Token and copy it: Gitea shows it only once."
     ],
     "problems": {
       "denied": {
@@ -90,6 +89,10 @@
         "fix": "Give the address of your Gitea server and an access token."
       }
     }
+  },
+  "recognise": {
+    "is": "a Gitea server",
+    "home": "(get(headers, 'set-cookie', '').contains('i_like_gitea') || text.contains('Powered by Gitea')) && !text.lowerAscii().contains('forgejo')"
   },
   "capabilities": ["test"],
   "privacy": {"outside_content": true, "preset": "hide-personal"},
@@ -2123,8 +2126,20 @@
   "auth": [{"type": "header", "header": "Authorization", "value": "'token ' + text(conn.token)"}],
   "error_message": "type(get(body, 'message')) == string ? body.message : ''",
   "test": {
-    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'login'), 'is_admin': get(r.me.body, 'is_admin', false)}"
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/user'"
+      },
+      {
+        "name": "scopes",
+        "method": "GET",
+        "path": "'/notifications/new'",
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(msg, has(r.scopes) && r.scopes.status == 403 ? text(get(r.scopes.body, 'message')) : '', cel.bind(sc, msg.contains('token scope=') ? msg.split('token scope=')[1].split(',').map(x, x.trim()) : [], cel.bind(admin, get(r.me.body, 'is_admin', false) == true, {'ok': true, 'username': get(r.me.body, 'login'), 'is_admin': get(r.me.body, 'is_admin', false), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Gitea', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(get(r.me.body, 'login'))}, probe('allow.accounts', admin && (size(sc) == 0 || ('write:admin' in sc || 'all' in sc)), 'Can manage users', admin ? \"Can't manage users: the token lacks the admin permission\" : \"Can't manage users: the account is not a site administrator\", admin ? 'Make a new token under Settings → Applications, with Read and Write for admin.' : 'Make the account a site administrator, or leave it if incentru should not manage users.', ['create_user', 'suspend_user', 'unsuspend_user', 'delete_user'])] + (size(sc) == 0 ? [] : [probe('allow.groups', ('write:organization' in sc || 'all' in sc), 'Can manage teams', \"Can't manage teams: the token lacks the organization permission\", 'Make a new token under Settings → Applications, with Read and Write for organization.', ['add_to_team', 'remove_from_team']), probe('allow.issues', ('write:issue' in sc || 'all' in sc), 'Can create issues', \"Can't create issues: the token lacks the issue permission\", 'Make a new token under Settings → Applications, with Read and Write for issue.', ['create_issue']), probe('allow.repositories', ('write:repository' in sc || 'all' in sc), 'Can change repositories', \"Can't change repositories: the token lacks the repository permission\", 'Make a new token under Settings → Applications, with Read and Write for repository.', ['make_repository_public', 'make_repository_private', 'protect_branch', 'unprotect_branch', 'create_release'])])})))"
   },
   "tasks": [
     {
@@ -2630,7 +2645,6 @@
       "https://git.example.org": "https://git.example.org",
       "Access token": "Token de acces",
       "An access token of the Gitea user incentru acts as. You can delete it at any time on the same page.": "Un token de acces al utilizatorului Gitea în numele căruia acționează incentru. Îl poți șterge oricând, pe aceeași pagină.",
-      "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token: type incentru as the name, choose the permissions and click Generate Token.": "Avatarul tău → Settings → Applications → Manage Access Tokens → Generate New Token: scrie incentru ca nume, alege permisiunile și apasă Generate Token.",
       "Open Applications in Gitea": "Deschide Applications în Gitea",
       "Default organisation": "Organizația implicită",
       "The organisation the team and member actions use when none is named. It is the name in the organisation's address on your server.": "Organizația folosită de acțiunile cu echipe și membri când nu este numită alta. Este numele din adresa organizației pe serverul tău.",
@@ -2642,9 +2656,6 @@
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, when the server certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, când certificatul serverului este semnat de o autoritate privată.",
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
-      "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.": "Conectează-te în Gitea ca utilizatorul în numele căruia acționează incentru: un cont creat pentru incentru. Fă-l administrator de site dacă trebuie să creeze, să suspende sau să șteargă utilizatori; altfel, pentru echipe este de ajuns să fie proprietar al organizației.",
-      "Open your avatar → Settings → Applications.": "Deschide avatarul tău → Settings → Applications.",
-      "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.": "Apasă Generate Token și copiază tokenul: Gitea îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
       "Gitea did not accept the token, or it lacks a permission.": "Gitea nu a acceptat tokenul sau îi lipsește o permisiune.",
       "A setting is missing.": "Lipsește o setare.",
       "Give the address of your Gitea server and an access token.": "Scrie adresa serverului tău Gitea și un token de acces.",
@@ -2683,7 +2694,6 @@
       "Visibility": "Vizibilitate",
       "Archived": "Arhivat",
       "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.": "Gestionează utilizatorii, echipele, depozitele, ramurile protejate și lansările din Gitea și urmărește problemele, cererile de îmbinare și rulările eșuate.",
-      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for issues and pull requests, repository for repositories, branches, releases and workflow runs. Choose Read and Write for each; for managing users also choose admin.": "Sub Manage Access Tokens, scrie incentru ca nume al tokenului și alege permisiunile: user și organization pentru gestionarea utilizatorilor și organizațiilor, issue pentru probleme și cereri de îmbinare, repository pentru depozite, ramuri, lansări și rulări ale fluxurilor. Alege Read and Write pentru fiecare; pentru gestionarea utilizatorilor alege și admin.",
       "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, repository, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users. Changing who can see a repository or how its branches are protected needs an administrator of that repository.": "Verifică dacă tokenul nu a fost șters în Settings → Applications și fă unul nou dacă e nevoie. Verifică dacă are permisiunile pentru ce îi ceri (user, organization, repository, issue și admin pentru gestionarea utilizatorilor); un utilizator care nu este administrator de site nu poate crea, suspenda sau șterge utilizatori. Pentru a schimba cine vede un depozit sau cum îi sunt protejate ramurile ai nevoie de un administrator al acelui depozit.",
       "You can make the repository public again, and its forks with it, but the stars and watches are gone.": "Poți face depozitul din nou public, împreună cu copiile lui (fork-uri), dar stelele și urmăritorii s-au pierdut.",
       "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in Gitea, under the repository's Settings → Branches.": "Regula este ștearsă și nu poate fi adusă înapoi. „Protejează o ramură” pune din nou o regulă de bază; restul se setează în Gitea, în depozit, la Settings → Branches.",
@@ -2874,7 +2884,12 @@
       "Give them administrator rights": "Dă-i drepturi de administrator",
       "See if someone is in a team": "Vezi dacă cineva este într-o echipă",
       "Says whether a user is in a team, with the names of both.": "Spune dacă un utilizator este într-o echipă și arată numele persoanei și al echipei.",
-      "Who to look for in the team.": "Pe cine să cauți în echipă."
+      "Who to look for in the team.": "Pe cine să cauți în echipă.",
+      "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token.": "Avatarul tău → Settings → Applications → Manage Access Tokens → Generate New Token.",
+      "Sign in to Gitea as an account made for incentru. Managing teams needs an owner of the organisation, and creating, suspending or deleting users a site administrator.": "Conectează-te în Gitea cu un cont creat pentru incentru. Pentru gestionarea echipelor trebuie să fie proprietar al organizației, iar pentru crearea, suspendarea sau ștergerea utilizatorilor, administrator de site.",
+      "Open Applications with the link by the token field and type incentru as the token name. Choose Read for user, and Read and Write for organization (teams and members), issue (issues and pull requests) and repository (repositories, branches, releases and workflow runs). Add Read and Write for admin only to manage users.": "Deschide Applications cu linkul de lângă câmpul tokenului și scrie incentru ca nume al tokenului. Alege Read pentru user și Read and Write pentru organization (echipe și membri), issue (probleme și cereri de îmbinare) și repository (depozite, ramuri, lansări și rulări ale fluxurilor). Adaugă Read and Write pentru admin doar ca să gestionezi utilizatori.",
+      "Click Generate Token and copy it: Gitea shows it only once.": "Apasă Generate Token și copiază tokenul: Gitea îl arată o singură dată.",
+      "a Gitea server": "un server Gitea"
     }
   },
   "watches": [

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0
+
+- The connection check says which permission the token lacks for managing users, teams, issues and repositories.
+- The token needs fewer permissions: reading is enough for user, and admin is only for managing users.
+- incentru recognises a Gitea server from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.13.0
 
 - Adding someone to a team, taking them out, suspending and unsuspending can be undone wherever you run them, not only in a task.

@@ -10,22 +10,20 @@ Manage Grafana people, roles and teams, see firing alerts and silence them, list
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Grafana as an administrator.
-2. Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.
-3. Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.
-4. Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.
-5. Paste the token (or the administrator's username and password) here with your server's address.
+1. Sign in to Grafana as an administrator and open the page with the link by the token field. Type incentru as the display name, choose the role Admin and click Create. Admin is needed for people and teams; Editor is enough for alerts, silences and dashboards.
+2. Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.
+3. Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (Server address) | url | required | The address you open Grafana at in your browser, without /api. |
-| `token` (Service account token) | string | secret | A token of a Grafana service account with the Admin role. incentru uses it when it is set. |
+| `token` (Service account token) | string | secret | A token of a Grafana service account. incentru uses it when it is set, and the username and password only when it is empty. |
 | `username` (Admin username) | string |  | Only when no token is given: the username of a Grafana server administrator. |
 | `password` (Admin password) | string | secret | Only when no token is given: the password of that server administrator. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |

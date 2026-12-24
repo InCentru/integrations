@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0
+
+- The link opens Grafana's page for a new service account.
+- The connection check says what the account can't do and which role is missing.
+- The setup says when the role Editor is enough.
+- incentru recognises a Grafana server from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.13.0
 
 - Setting a role that someone already has changes nothing.
