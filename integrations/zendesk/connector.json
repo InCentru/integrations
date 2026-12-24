@@ -4,7 +4,7 @@
   "language": 11,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -433,11 +433,24 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "suspended": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was suspended"}
+      }},
+      "classes": {"user_id": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': true}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': true}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'user.suspended') != true",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'user': {'suspended': true}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'suspended': true, 'changed': 'set' in r}",
       "preview": {
         "target": "'User ' + text(input.user_id)",
         "rows": "[{'field': 'Account', 'before': '', 'after': 'suspended'}]"
@@ -461,11 +474,24 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "suspended": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was active"}
+      }},
+      "classes": {"user_id": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': false}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'user.suspended') != false",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'user': {'suspended': false}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'suspended': false, 'changed': 'set' in r}",
       "preview": {
         "target": "'User ' + text(input.user_id)",
         "rows": "[{'field': 'Account', 'before': '', 'after': 'active'}]"

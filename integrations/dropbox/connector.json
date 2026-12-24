@@ -4,7 +4,7 @@
   "language": 7,
   "key": "dropbox",
   "name": "Dropbox",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
@@ -971,12 +971,14 @@
           },
           "suspended": {
             "type": "boolean"
-          }
+          },
+          "changed": {"type": "boolean", "description": "false when they already were suspended"}
         }
       },
       "classes": {
         "member": "personal",
-        "suspended": "organisational"
+        "suspended": "organisational",
+        "changed": "organisational"
       },
       "defaults": {
         "wipe_devices": false
@@ -990,13 +992,25 @@
       "undo": "unsuspend_member",
       "requests": [
         {
+          "name": "now",
+          "method": "POST",
+          "path": "'/team/members/get_info_v2'",
+          "json": "{'members': [input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}]}",
+          "after": [
+            {
+              "if": "r.now.body.members_info[0]['.tag'] != 'member_info'",
+              "code": "not_found",
+              "error": "'No one with ' + input.member + ' is in the Dropbox team. list_members shows the team.'"
+            }
+          ]
+        },
+        {
           "name": "suspend",
+          "when": "text(get(r.now.body.members_info[0], 'profile.status', {})['.tag']) != 'suspended' || input.wipe_devices == true",
           "method": "POST",
           "path": "'/team/members/suspend'",
           "json": "{'user': input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}, 'wipe_data': input.wipe_devices}",
-          "ok_status": [
-            409
-          ],
+          "ok_status": [409],
           "after": [
             {
               "if": "r.suspend.status == 409",
@@ -1006,7 +1020,7 @@
           ]
         }
       ],
-      "output": "{'member': input.member, 'suspended': true}"
+      "output": "{'member': input.member, 'suspended': true, 'changed': 'suspend' in r}"
     },
     "unsuspend_member": {
       "title": "Unsuspend a team member",
@@ -1035,12 +1049,14 @@
           },
           "suspended": {
             "type": "boolean"
-          }
+          },
+          "changed": {"type": "boolean", "description": "false when they were not suspended"}
         }
       },
       "classes": {
         "member": "personal",
-        "suspended": "organisational"
+        "suspended": "organisational",
+        "changed": "organisational"
       },
       "preview": {
         "read": "get_member",
@@ -1051,13 +1067,25 @@
       "undo": "suspend_member",
       "requests": [
         {
+          "name": "now",
+          "method": "POST",
+          "path": "'/team/members/get_info_v2'",
+          "json": "{'members': [input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}]}",
+          "after": [
+            {
+              "if": "r.now.body.members_info[0]['.tag'] != 'member_info'",
+              "code": "not_found",
+              "error": "'No one with ' + input.member + ' is in the Dropbox team. list_members shows the team.'"
+            }
+          ]
+        },
+        {
           "name": "unsuspend",
+          "when": "text(get(r.now.body.members_info[0], 'profile.status', {})['.tag']) != 'active'",
           "method": "POST",
           "path": "'/team/members/unsuspend'",
           "json": "{'user': input.member.startsWith('dbmid:') ? {'.tag': 'team_member_id', 'team_member_id': input.member} : {'.tag': 'email', 'email': input.member}}",
-          "ok_status": [
-            409
-          ],
+          "ok_status": [409],
           "after": [
             {
               "if": "r.unsuspend.status == 409",
@@ -1067,7 +1095,7 @@
           ]
         }
       ],
-      "output": "{'member': input.member, 'suspended': false}"
+      "output": "{'member': input.member, 'suspended': false, 'changed': 'unsuspend' in r}"
     },
     "remove_member": {
       "title": "Remove a team member",

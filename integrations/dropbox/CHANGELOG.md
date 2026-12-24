@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Suspending someone who already is suspended, or letting back in someone who is active, changes nothing and says so. Undoing never lets in someone who was suspended before.
+- Someone who is not in the team gives "not found".
+
 ## 1.6.0
 
 - Joins "Someone is leaving": suspends the account. Removing the person and giving their files to who takes over is a choice of its own, off unless you turn it on, because it can't be undone here.

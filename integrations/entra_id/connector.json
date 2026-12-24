@@ -4,7 +4,7 @@
   "language": 11,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -767,6 +767,75 @@
       ],
       "output": "{'groups': objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group').map(g, {'name': get(g, 'displayName'), 'can_add': !('DynamicMembership' in get(g, 'groupTypes', [])) && get(g, 'onPremisesSyncEnabled') != true && (get(g, 'mailEnabled') != true || 'Unified' in get(g, 'groupTypes', [])), 'admin': get(g, 'isAssignableToRole') == true, 'id': get(g, 'id')}), 'count': size(objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group')), 'more': '@odata.nextLink' in obj(r.list.body)}"
     },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user was added to a group directly, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's object ID",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID",
+            "x-help": "Who to look for in the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "member": {"type": ["boolean", "null"], "description": "empty when Microsoft did not show all their groups"}
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "group": "personal",
+        "user_id": "identifier",
+        "username": "personal",
+        "name": "personal",
+        "member": "organisational"
+      },
+      "require": ["group_id", "user_id"],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {"$select": "'id,displayName,userPrincipalName'"}
+        },
+        {
+          "name": "group",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id)",
+          "query": {"$select": "'id,displayName'"}
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/memberOf'",
+          "query": {"$top": "999"},
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ok, 'groups' in r && r.groups.status < 300.0, cel.bind(on, ok && objects(get(r.groups.body, 'value', [])).exists(g, text(get(g, 'id')).lowerAscii() == text(input.group_id).lowerAscii()), {'group_id': input.group_id, 'group': text(get(r.group.body, 'displayName')), 'user_id': input.user_id, 'username': text(get(r.user.body, 'userPrincipalName')), 'name': text(get(r.user.body, 'displayName')), 'member': on ? dyn(true) : (ok && !('@odata.nextLink' in r.groups.body) ? dyn(false) : null)}))"
+    },
     "group_add_member": {
       "title": "Add a group member",
       "description": "Adds a user to a group.",
@@ -808,10 +877,10 @@
       ],
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.add.status < 300.0}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.displayName', input.group_id))}]"
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && get(before, 'member') == true ? text(first([before == null ? '' : text(before.group), input.group_id])) : '', 'after': text(first([before == null ? '' : text(before.group), input.group_id]))}]"
       },
       "undo": "group_remove_member"
     },
@@ -855,10 +924,10 @@
       ],
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.displayName', input.group_id)), 'after': ''}]"
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && get(before, 'member') == false ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}]"
       },
       "undo": "group_add_member"
     },
@@ -1930,7 +1999,11 @@
       "Whose groups to list.": "Grupurile cui să fie listate.",
       "incentru can add people": "incentru poate adăuga persoane",
       "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates. To give a new person the groups of a colleague, also add Directory.Read.All, and RoleManagement.ReadWrite.Directory only to add people to groups that can hold administrator roles.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile, secretele și certificatele lor. Ca să dai unei persoane noi grupurile unui coleg, adaugă și Directory.Read.All, iar RoleManagement.ReadWrite.Directory doar ca să adaugi persoane în grupuri care pot avea roluri de administrator.",
-      "Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles.": "Listează grupurile în care un utilizator este membru direct. can_add este false la grupurile ai căror membri nu pot fi schimbați aici: cele dinamice, cele sincronizate dintr-un director local și grupurile de e-mail care nu sunt grupuri Microsoft 365. admin arată că grupul poate avea roluri de administrator."
+      "Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles.": "Listează grupurile în care un utilizator este membru direct. can_add este false la grupurile ai căror membri nu pot fi schimbați aici: cele dinamice, cele sincronizate dintr-un director local și grupurile de e-mail care nu sunt grupuri Microsoft 365. admin arată că grupul poate avea roluri de administrator.",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a user was added to a group directly, with the names of both.": "Spune dacă un utilizator a fost adăugat direct într-un grup, cu numele amândurora.",
+      "Who to look for in the group.": "Pe cine să cauți în grup.",
+      "The group to look in.": "Grupul în care cauți."
     }
   },
   "watches": [

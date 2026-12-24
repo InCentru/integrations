@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- Before a group change, incentru shows the name of the person instead of an ID, and whether they are in the group.
+- See if someone is in a group.
+
 ## 1.14.0
 
 - Joins "Someone is joining": makes the account with a first password, which Microsoft asks the person to change, and adds it to the groups of a colleague. Groups that can hold administrator roles are a choice of their own, off unless you turn it on. Reading the groups of a colleague needs the permission Directory.Read.All, and adding people to groups that can hold administrator roles needs RoleManagement.ReadWrite.Directory. Dynamic groups, groups synced from a local directory and mail groups are left out.

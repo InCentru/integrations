@@ -10,7 +10,7 @@ See and manage a Dropbox Business team: its members, their storage and shared li
 
 See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.
 
-Key `dropbox`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `dropbox`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -51,7 +51,7 @@ Key `dropbox`, declarative module, version 1.6.0, published by incentru. Capabil
 - personal: `email`, `files_to`, `incomplete`, `member_email`, `member`, `name`
 - identifier: `id`, `job_id`, `member_id`, `next_cursor`, `url`
 - text: `file_name`, `path`
-- organisational: `admin`, `can_remove`, `count`, `created`, `expires`, `finished`, `free_bytes`, `groups`, `invited`, `joined`, `kept_as_basic`, `kind`, `licences_used`, `licences`, `limit_bytes`, `limit_type`, `members`, `modified`, `more`, `percent_used`, `quota_bytes`, `removed`, `roles`, `size`, `status`, `suspended_on`, `suspended`, `team_quota_bytes`, `team_used_bytes`, `team`, `used_bytes`, `visibility`
+- organisational: `admin`, `can_remove`, `changed`, `count`, `created`, `expires`, `finished`, `free_bytes`, `groups`, `invited`, `joined`, `kept_as_basic`, `kind`, `licences_used`, `licences`, `limit_bytes`, `limit_type`, `members`, `modified`, `more`, `percent_used`, `quota_bytes`, `removed`, `roles`, `size`, `status`, `suspended_on`, `suspended`, `team_quota_bytes`, `team_used_bytes`, `team`, `used_bytes`, `visibility`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
