@@ -12,7 +12,7 @@ What it can't do: Nextcloud's API has no way to install app updates, so incentru
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -46,6 +46,7 @@ Key `nextcloud`, declarative module, version 1.12.0, published by incentru. Capa
 | `enable_app` (Turn an app on) | changes | Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first. |
 | `enable_user` (Enable a person) | changes | Enables a disabled account. |
 | `find_users` (Find people) | reads | Lists the accounts matching a search text, a page at a time. |
+| `get_app` (See if an app is on) | reads | Says whether an app is installed and on, and for which groups when it is not on for everyone. |
 | `get_share` (Read a share) | reads | Gives one share of the connection's account. |
 | `get_user` (Get a person) | reads | Reads one person's account: name, email, state, groups and last login. |
 | `list_apps` (List apps) | reads | Lists installed apps and whether each is on. Nextcloud's API cannot update apps: "Check the server" shows which have updates; an administrator installs them. |
@@ -56,6 +57,7 @@ Key `nextcloud`, declarative module, version 1.12.0, published by incentru. Capa
 | `quota_usage` (Check storage per person) | reads | Gives each person's storage use and quota, if any, largest first. Looks at the first accounts in Nextcloud's order (200 by default) and says if there are more. |
 | `remove_from_group` (Remove a person from a group) | changes | Removes an account from a group. |
 | `remove_share` (Stop sharing) | changes | Removes a share: the people or the link lose access. The file or folder itself stays. |
+| `restore_app` (Set an app on or off) | changes | Turns an installed app on for everyone, or off. Nextcloud lets no program limit an app to groups. |
 | `server_status` (Check the server) | reads | Gives version and available update, free disk space, accounts and activity, files and shares (public links included), and app updates. Needs the Monitoring app. |
 | `set_share_expiry` (Change when a share ends) | changes | Sets or removes the last day a share works. Nextcloud's sharing settings may require a last day for public links. |
 | `update_user` (Change a person) | changes | Changes an account's display name, email address or storage quota. |
@@ -65,7 +67,7 @@ Key `nextcloud`, declarative module, version 1.12.0, published by incentru. Capa
 - personal: `display_name`, `email`, `last_login`, `shared_with_name`
 - identifier: `group_id`, `groups`, `link`, `members`, `owner`, `share_id`, `shared_with`, `user_id`
 - text: `name`, `path`
-- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `changed`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
+- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `changed`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `installed`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `only_groups`, `people`, `percent`, `php_version`, `previous_groups`, `previous_state`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `state`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

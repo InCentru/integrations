@@ -10,7 +10,7 @@ Send messages to Matrix rooms, find quiet rooms, invite or remove people, and ad
 
 Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -54,10 +54,10 @@ Key `matrix`, declarative module, version 1.10.0, published by incentru. Capabil
 
 **Privacy defaults** on this connector's connections
 
-- personal: `alias`, `display_name`, `emails`, `name`
+- personal: `alias`, `display_name`, `emails`, `name`, `previous_display_name`, `previous_emails`
 - identifier: `event_id`, `login`, `members`, `next_from`, `room_id`, `user_id`
 - text: `error`, `topic`
-- organisational: `added`, `admin`, `can_invite`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `locked`, `member_count`, `more`, `public`, `removed`, `sent`, `updated`
+- organisational: `added`, `admin`, `can_invite`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `locked`, `member_count`, `more`, `previous_admin`, `public`, `removed`, `sent`, `updated`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

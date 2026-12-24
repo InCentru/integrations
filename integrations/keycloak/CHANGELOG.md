@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- Giving someone a realm role they already have, or taking away one they were not given, changes nothing, and so does undoing it.
+- Before a role change, incentru shows the name of the person and whether they have the role directly, through another role or a group, or not at all.
+- See if someone has a realm role.
+
 ## 1.13.0
 
 - Undoing leaves an account that already was off turned off, also after "Someone is leaving".

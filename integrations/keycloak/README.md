@@ -10,7 +10,7 @@ Find, add, change and turn off Keycloak users, set passwords, and manage their g
 
 Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.13.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -50,6 +50,7 @@ Key `keycloak`, declarative module, version 1.13.0, published by incentru. Capab
 | `get_group` (Get a group) | reads | Reads one group's full record. |
 | `get_group_member` (See if someone is in a group) | reads | Says whether a user is in a group, with the names of both. |
 | `get_user` (Get a user) | reads | Reads one user's full record, with attributes. |
+| `get_user_realm_role` (See if someone has a realm role) | reads | Says whether a user has a realm role, given directly or through another role or a group. |
 | `group_add_member` (Add a user to a group) | changes | Makes a user a member of a group. Does nothing when the user already is one. |
 | `group_remove_member` (Remove a user from a group) | changes | Removes a user from a group. Does nothing when the user is not a member. |
 | `list_clients` (List clients) | reads | Lists the apps (clients) that sign people in through Keycloak, optionally by part of their client ID. Gives no secrets. Needs view-clients. |
@@ -60,7 +61,7 @@ Key `keycloak`, declarative module, version 1.13.0, published by incentru. Capab
 | `list_user_federations` (List user federations) | reads | Lists the external user directories (such as LDAP) the realm is linked to. |
 | `list_user_groups` (List a user's groups) | reads | Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name. |
 | `list_users` (List users) | reads | Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each. |
-| `remove_realm_role` (Remove a realm role) | changes | Takes a realm role away from a user. |
+| `remove_realm_role` (Remove a realm role) | changes | Takes away a realm role that was given to a user directly. They keep it if they also have it through another role or a group. |
 | `set_password` (Set a password) | changes | Sets a user's password, optionally to be changed at the next sign-in. |
 | `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's sessions, offline ones too; issued access tokens work until they expire. Reports offline sessions it could not end. |
 | `sync_federation` (Sync a user federation) | changes | Starts a synchronisation of users from a linked directory and returns Keycloak's result. |
@@ -71,7 +72,7 @@ Key `keycloak`, declarative module, version 1.13.0, published by incentru. Capab
 - personal: `email`, `federations`, `firstname`, `group`, `groups`, `ip`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
 - identifier: `federation_id`, `group_id`, `id`, `next_first`, `path`, `providerid`, `session_id`, `user_id`, `username`
 - text: `description`, `note`
-- organisational: `action`, `admin`, `apps`, `assigned`, `changed`, `client_id`, `client`, `count`, `deleted`, `enabled`, `ended_offline`, `error`, `kept_days`, `label`, `last_used`, `member`, `must_change`, `offline_count`, `offline`, `protocol`, `reason`, `recording`, `removed`, `service_account`, `signed_out`, `started`, `time`, `type`
+- organisational: `action`, `admin`, `apps`, `assigned`, `changed`, `client_id`, `client`, `count`, `deleted`, `direct`, `enabled`, `ended_offline`, `error`, `has`, `kept_days`, `label`, `last_used`, `member`, `must_change`, `offline_count`, `offline`, `protocol`, `reason`, `recording`, `removed`, `service_account`, `signed_out`, `started`, `time`, `type`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

@@ -4,7 +4,7 @@
   "language": 11,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -805,6 +805,59 @@
       ],
       "output": "cel.bind(on, get(r.on.body, 'ocs.data.apps', []), cel.bind(off, get(r.off.body, 'ocs.data.apps', []), {'apps': on.map(a, {'app': a, 'enabled': true}) + off.map(a, {'app': a, 'enabled': false}), 'enabled_count': size(on), 'disabled_count': size(off)}))"
     },
+    "get_app": {
+      "title": "See if an app is on",
+      "description": "Says whether an app is installed and on, and for which groups when it is not on for everyone.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "the app's id, from List apps, such as calendar",
+            "x-help": "The app's short name, as \"List apps\" shows it, such as calendar."
+          }
+        },
+        "required": ["app"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app": {"type": "string"},
+          "installed": {"type": "boolean"},
+          "state": {"type": "string", "description": "on, off, or limited (on only for some groups)"},
+          "only_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it is on for, when it is limited"
+          }
+        }
+      },
+      "classes": {
+        "app": "organisational",
+        "installed": "organisational",
+        "state": "organisational",
+        "only_groups": "organisational"
+      },
+      "require": ["app"],
+      "checks": [
+        {
+          "if": "!text(input.app).matches('^[a-z0-9_]+$')",
+          "error": "'Give the app id as List apps gives it, such as calendar.'"
+        }
+      ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {"name": "info", "method": "GET", "path": "'/cloud/apps/' + seg(text(input.app))", "ok_status": [404]}
+      ],
+      "output": "{'app': text(input.app), 'installed': r.info.status != 404.0, 'state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'only_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : [])}"
+    },
     "enable_app": {
       "title": "Turn an app on",
       "description": "Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first.",
@@ -828,12 +881,22 @@
           },
           "enabled": {
             "type": "boolean"
-          }
+          },
+          "previous_state": {"type": "string", "description": "what it was before: on, off, or limited (on only for some groups)"},
+          "previous_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it was on for, when it was limited"
+          },
+          "changed": {"type": "boolean", "description": "false when it already was on for everyone"}
         }
       },
       "classes": {
         "app": "organisational",
-        "enabled": "organisational"
+        "enabled": "organisational",
+        "previous_state": "organisational",
+        "previous_groups": "organisational",
+        "changed": "organisational"
       },
       "require": [
         "app"
@@ -844,21 +907,29 @@
           "error": "'Give the app id as List apps gives it, such as calendar.'"
         }
       ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {
           "name": "change",
+          "when": "text(get(r.now.body, 'ocs.data.data')) != 'yes'",
           "method": "POST",
-          "path": "'/apps/' + seg(text(input.app))"
+          "path": "'/cloud/apps/' + seg(text(input.app))"
         }
       ],
-      "output": "{'app': text(input.app), 'enabled': true}",
+      "output": "{'app': text(input.app), 'enabled': true, 'previous_state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'previous_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : []), 'changed': 'change' in r}",
       "preview": {
-        "read": "list_apps",
-        "input": "{}",
+        "read": "get_app",
+        "input": "{'app': input.app}",
         "target": "text(input.app)",
-        "rows": "cel.bind(a, before == null ? [] : before.apps.filter(x, x.app == input.app), [{'field': 'App', 'before': size(a) == 0 ? 'not installed' : (a[0].enabled ? 'on' : 'off'), 'after': 'on'}])"
+        "rows": "[{'field': 'App', 'before': before == null ? '' : before.state == 'limited' ? 'on, only for some groups' : before.state == 'on' ? 'on' : before.installed ? 'off' : 'not installed', 'after': 'on'}] + (before != null && before.state == 'limited' ? [{'field': 'Groups', 'before': before.only_groups, 'after': 'everyone'}] : [])"
       },
-      "undo": "disable_app"
+      "undo": {"action": "restore_app", "input": {"app": "input.app", "state": "out.previous_state"}},
+      "undo_note": "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud. An app that was downloaded stays installed, turned off."
     },
     "disable_app": {
       "title": "Turn an app off",
@@ -883,12 +954,22 @@
           },
           "enabled": {
             "type": "boolean"
-          }
+          },
+          "previous_state": {"type": "string", "description": "what it was before: on, off, or limited (on only for some groups)"},
+          "previous_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it was on for, when it was limited"
+          },
+          "changed": {"type": "boolean", "description": "false when it already was off"}
         }
       },
       "classes": {
         "app": "organisational",
-        "enabled": "organisational"
+        "enabled": "organisational",
+        "previous_state": "organisational",
+        "previous_groups": "organisational",
+        "changed": "organisational"
       },
       "require": [
         "app"
@@ -899,21 +980,142 @@
           "error": "'Give the app id as List apps gives it, such as calendar.'"
         }
       ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {
           "name": "change",
+          "when": "text(get(r.now.body, 'ocs.data.data')) == 'yes' || text(get(r.now.body, 'ocs.data.data')).startsWith('[')",
           "method": "DELETE",
-          "path": "'/apps/' + seg(text(input.app))"
+          "path": "'/cloud/apps/' + seg(text(input.app))"
+        },
+        {
+          "name": "info",
+          "method": "GET",
+          "path": "'/cloud/apps/' + seg(text(input.app))",
+          "ok_status": [404],
+          "when": "!('change' in r)",
+          "after": [
+            {
+              "if": "r.info.status == 404.0",
+              "error": "'There is no app ' + text(input.app) + ' in Nextcloud.'",
+              "code": "not_found"
+            }
+          ]
         }
       ],
-      "output": "{'app': text(input.app), 'enabled': false}",
+      "output": "{'app': text(input.app), 'enabled': false, 'previous_state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'previous_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : []), 'changed': 'change' in r}",
       "preview": {
-        "read": "list_apps",
-        "input": "{}",
+        "read": "get_app",
+        "input": "{'app': input.app}",
         "target": "text(input.app)",
-        "rows": "cel.bind(a, before == null ? [] : before.apps.filter(x, x.app == input.app), [{'field': 'App', 'before': size(a) == 0 ? 'not installed' : (a[0].enabled ? 'on' : 'off'), 'after': 'off'}])"
+        "rows": "[{'field': 'App', 'before': before == null ? '' : before.state == 'limited' ? 'on, only for some groups' : before.state == 'on' ? 'on' : before.installed ? 'off' : 'not installed', 'after': 'off'}] + (before != null && before.state == 'limited' ? [{'field': 'Groups', 'before': before.only_groups, 'after': ''}] : [])"
       },
-      "undo": "enable_app"
+      "undo": {"action": "restore_app", "input": {"app": "input.app", "state": "out.previous_state"}},
+      "undo_note": "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud."
+    },
+    "restore_app": {
+      "title": "Set an app on or off",
+      "description": "Turns an installed app on for everyone, or off. Nextcloud lets no program limit an app to groups.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "the app's id, from List apps, such as calendar",
+            "x-help": "The app's short name, as \"List apps\" shows it, such as calendar."
+          },
+          "state": {
+            "type": "string",
+            "title": "App state",
+            "description": "on (for everyone) or off",
+            "x-help": "On is for everyone.",
+            "enum": ["on", "off"],
+            "x-options": {"on": "On", "off": "Off"}
+          }
+        },
+        "required": ["app", "state"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "previous_state": {"type": "string", "description": "what it was before: on, off, or limited (on only for some groups)"},
+          "previous_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it was on for, when it was limited"
+          },
+          "changed": {"type": "boolean", "description": "false when it already was so"}
+        }
+      },
+      "classes": {
+        "app": "organisational",
+        "enabled": "organisational",
+        "previous_state": "organisational",
+        "previous_groups": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["app", "state"],
+      "checks": [
+        {
+          "if": "!text(input.app).matches('^[a-z0-9_]+$')",
+          "error": "'Give the app id as List apps gives it, such as calendar.'"
+        },
+        {
+          "if": "text(input.state) == 'limited'",
+          "error": "'The app ' + text(input.app) + ' was on only for some groups. Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud.'"
+        },
+        {"if": "!(text(input.state) in ['on', 'off'])", "error": "\"'state' must be on or off\""}
+      ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {
+          "name": "on",
+          "when": "input.state == 'on' && text(get(r.now.body, 'ocs.data.data')) != 'yes'",
+          "method": "POST",
+          "path": "'/cloud/apps/' + seg(text(input.app))"
+        },
+        {
+          "name": "off",
+          "when": "input.state == 'off' && (text(get(r.now.body, 'ocs.data.data')) == 'yes' || text(get(r.now.body, 'ocs.data.data')).startsWith('['))",
+          "method": "DELETE",
+          "path": "'/cloud/apps/' + seg(text(input.app))"
+        },
+        {
+          "name": "info",
+          "method": "GET",
+          "path": "'/cloud/apps/' + seg(text(input.app))",
+          "ok_status": [404],
+          "when": "!('on' in r) && !('off' in r)",
+          "after": [
+            {
+              "if": "r.info.status == 404.0",
+              "error": "'There is no app ' + text(input.app) + ' in Nextcloud.'",
+              "code": "not_found"
+            }
+          ]
+        }
+      ],
+      "output": "{'app': text(input.app), 'enabled': input.state == 'on', 'previous_state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'previous_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : []), 'changed': 'on' in r || 'off' in r}",
+      "preview": {
+        "read": "get_app",
+        "input": "{'app': input.app}",
+        "target": "text(input.app)",
+        "rows": "[{'field': 'App', 'before': before == null ? '' : before.state == 'limited' ? 'on, only for some groups' : before.state == 'on' ? 'on' : before.installed ? 'off' : 'not installed', 'after': input.state == 'on' ? 'on' : 'off'}] + (before != null && before.state == 'limited' ? [{'field': 'Groups', 'before': before.only_groups, 'after': input.state == 'on' ? 'everyone' : ''}] : [])"
+      },
+      "undo_note": "Set the state it had before to undo it."
     },
     "quota_usage": {
       "title": "Check storage per person",
@@ -2380,7 +2582,20 @@
       "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
       "Make the account": "Fă contul",
       "Add them to the same groups": "Adaugă-l în aceleași grupuri",
-      "Give them administrator rights": "Dă-i drepturi de administrator"
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "See if an app is on": "Vezi dacă o aplicație este pornită",
+      "Set an app on or off": "Pornește sau oprește o aplicație",
+      "Says whether an app is installed and on, and for which groups when it is not on for everyone.": "Spune dacă o aplicație este instalată și pornită și pentru ce grupuri, când nu e pornită pentru toată lumea.",
+      "Turns an installed app on for everyone, or off. Nextcloud lets no program limit an app to groups.": "Pornește o aplicație instalată pentru toată lumea sau o oprește. Nextcloud nu lasă niciun program să limiteze o aplicație la anumite grupuri.",
+      "App state": "Starea aplicației",
+      "On is for everyone.": "Pornită înseamnă pentru toată lumea.",
+      "On": "Pornită",
+      "Off": "Oprită",
+      "on, only for some groups": "pornită, doar pentru unele grupuri",
+      "everyone": "toată lumea",
+      "Set the state it had before to undo it.": "Ca să anulezi, pune starea pe care o avea înainte.",
+      "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud.": "O aplicație pornită doar pentru unele grupuri nu este pusă la loc: Nextcloud nu lasă niciun program să limiteze o aplicație la grupuri, așa că setează asta la Aplicații, în Nextcloud.",
+      "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud. An app that was downloaded stays installed, turned off.": "O aplicație pornită doar pentru unele grupuri nu este pusă la loc: Nextcloud nu lasă niciun program să limiteze o aplicație la grupuri, așa că setează asta la Aplicații, în Nextcloud. O aplicație descărcată rămâne instalată, oprită."
     }
   },
   "watches": [

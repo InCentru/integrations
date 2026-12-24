@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Changing a user writes only what is different, and the answer says whether anything changed.
+- The answer gives the earlier name, email addresses and administrator rights, so that you can put them back.
+
 ## 1.10.0
 
 - Joins "Someone is joining": makes the account with a first password and invites it to the rooms of a colleague that incentru is in. Making it a server administrator is a choice of its own, off unless you turn it on. Undoing deactivates the account; its Matrix ID stays taken.

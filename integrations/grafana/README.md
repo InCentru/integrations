@@ -10,7 +10,7 @@ Manage Grafana people, roles and teams, see firing alerts and silence them, list
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
