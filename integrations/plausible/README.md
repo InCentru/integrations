@@ -31,7 +31,7 @@ Or run `scripts/test-live.sh plausible`, which does all three.
 
 See visitors, top pages, where visitors come from, countries and visits over time in Plausible Analytics. Read only.
 
-Key `plausible`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `plausible`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -56,10 +56,10 @@ Key `plausible`, declarative module, version 1.3.0, published by incentru. Capab
 |---|---|---|
 | `current_visitors` (See who is on the website now) | reads | Shows how many people are on the website right now: visitors who viewed a page in the last 5 minutes. |
 | `top_countries` (See which countries visitors are in) | reads | Lists the countries visitors were in over a stretch of time, busiest first. |
-| `top_pages` (See the most visited pages) | reads | Lists the pages of the website that were visited most over a stretch of time, with the number of visitors and page views of each. The page is its path, such as /pricing. |
-| `top_sources` (See where visitors come from) | reads | Lists where visitors came from over a stretch of time, busiest first, such as Google, another website, or Direct / None for people who typed the address or used a bookmark. |
-| `visitors` (See visitors) | reads | Shows how many people visited the website over a stretch of time: visitors, visits, page views, bounce rate (the share of visits that left after one page, in percent) and the average visit duration in seconds. It also gives the same numbers for the stretch of the same length just before, to compare with. |
-| `visits_over_time` (See visits over time) | reads | Shows visitors, visits and page views for each day, week or month of a stretch of time, oldest first. Days with no visits show zeros. A week is named by its first day (Monday), a month by its first day. |
+| `top_pages` (See the most visited pages) | reads | Lists the website's most visited pages in a period, by path (such as /pricing), with visitors and page views. |
+| `top_sources` (See where visitors come from) | reads | Lists where visitors came from in a period, busiest first: Google, other websites, or Direct / None (typed address or bookmark). |
+| `visitors` (See visitors) | reads | Visitors, visits, page views, bounce rate (% of one-page visits) and average visit seconds for a period, and for the equal period just before. |
+| `visits_over_time` (See visits over time) | reads | Visitors, visits and page views per day, week or month, oldest first; empty days show zeros. A week or month is named by its first day (weeks start Monday). |
 
 **Privacy defaults** on this connector's connections
 

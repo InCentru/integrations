@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the domain or the DNS record in a form from a list instead of typing it.
+
 ## 1.4.0
 
 - Every task now runs without an AI tool, including: clear the cached copy of pages, see what the firewall stopped today and turn on Under Attack mode.

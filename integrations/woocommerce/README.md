@@ -10,7 +10,7 @@ Look after your WooCommerce shop's orders, shipping, customers, products, stock,
 
 Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.
 
-Key `woocommerce`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `woocommerce`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -37,29 +37,29 @@ Key `woocommerce`, declarative module, version 1.8.0, published by incentru. Cap
 | Action | | What it does |
 |---|---|---|
 | `add_order_note` (Add a note to an order) | changes | Adds a note to an order. A private note is seen only by the shop's staff; a note to the customer is also emailed to them. |
-| `change_order_status` (Change an order's status) | changes | Moves an order to another status: pending payment, processing, on hold, completed or cancelled. WooCommerce may email the customer about it, as it does when you change the status yourself, and cancelling an order puts its items back in stock. To refund an order, use Refund an order. |
+| `change_order_status` (Change an order's status) | changes | Sets an order to pending payment, processing, on hold, completed or cancelled. May email the customer; cancelling restocks the items. To refund, use Refund an order. |
 | `count_orders` (Count orders by status) | reads | Counts the shop's orders in each status: pending payment, processing, on hold, completed, cancelled, refunded and failed. |
 | `create_coupon` (Create a coupon) | changes | Creates a coupon code customers type at checkout. It works as soon as it is created. |
 | `delete_coupon` (Delete a coupon) | changes | Deletes a coupon for good; customers can no longer use its code. |
-| `find_customers` (Find customers) | reads | Lists the customers with an account in the shop, newest first, by a search text or an email. People who bought as guests have no account: find them with Find orders. |
-| `find_orders` (Find orders) | reads | Lists orders, newest first or oldest first, by status, customer, a search text or when they were placed. Give dates yourself: for orders placed more than 3 days ago, give placed_before as the date 3 days back. |
+| `find_customers` (Find customers) | reads | Lists customers with a shop account, newest first, by search text or email. Guest buyers have no account: find them with Find orders. |
+| `find_orders` (Find orders) | reads | Lists orders, newest or oldest first, by status, customer, text or date placed. For orders over 3 days old, ask for those placed before the day 3 days ago. |
 | `find_products` (Find products) | reads | Lists the shop's products, by a search text, a SKU, a status or whether they are in stock, with their prices and stock. |
 | `get_coupon` (Read a coupon) | reads | Gives one coupon with its discount, limits and expiry date. |
 | `get_customer` (Look at a customer) | reads | Shows one customer: their details and addresses, and their 10 latest orders. |
-| `get_order` (Look at an order) | reads | Shows one order: what was bought, the totals, what was refunded and what is left to refund, the payment method, the customer and their addresses, and the order's notes. |
-| `get_product` (Look at a product) | reads | Shows one product: its prices, stock and categories. For a product with sizes, colours or other options it lists each option with its own price and stock; give variation_id to look at one option. |
+| `get_order` (Look at an order) | reads | Shows one order: items, totals, amounts refunded and still refundable, payment method, the customer and their addresses, and the order's notes. |
+| `get_product` (Look at a product) | reads | Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option. |
 | `get_review` (Read a product review) | reads | Gives one product review with its text, rating and status. |
 | `list_coupons` (List coupons) | reads | Lists the shop's coupons with their discount, expiry date and how often each was used. |
 | `list_reviews` (List product reviews) | reads | Lists product reviews, newest first, by status or product. |
-| `low_stock` (List what is running low) | reads | Lists the published products, and the sizes, colours or other options of products that have them, that are sold out or whose stock is at or below the shop's low-stock amount. |
-| `mark_orders_shipped` (Mark orders as shipped) | changes | Completes up to 100 orders that are waiting to be shipped (status processing); orders in another status are skipped and listed. WooCommerce emails each customer that the order is complete. An optional note is added to each completed order for the shop's staff only, such as a tracking number. |
-| `orders_to_ship` (List orders to ship) | reads | Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, how many days each has waited since it was paid, and a packing list that adds up each product across them. |
-| `refund_order` (Refund an order) | changes | Refunds part or all of an order. With return_money true, the payment provider the customer paid with (such as Stripe or PayPal) sends the money back; with false, the refund is only recorded, for money you returned another way. Items are not put back in stock. |
+| `low_stock` (List what is running low) | reads | Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount. |
+| `mark_orders_shipped` (Mark orders as shipped) | changes | Completes up to 100 orders in processing; others are skipped and listed. Customers are emailed. An optional note, for staff only, goes on each. |
+| `orders_to_ship` (List orders to ship) | reads | Lists orders in processing, oldest first: shipping name and address, items, days waited since payment, and a packing list totalling each product. |
+| `refund_order` (Refund an order) | changes | Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked. |
 | `sales_report` (Report sales) | reads | Adds up the shop's sales between two dates: totals, each day's sales and orders, and the best-selling products. |
 | `set_review_status` (Approve, hold or mark a review as spam) | changes | Approves a product review so it shows on the shop, holds it for approval, marks it as spam or moves it to the trash. |
 | `set_stock` (Set how many are in stock) | changes | Sets the number in stock of a product, or of one size, colour or other option of a product, and turns on stock tracking for it. |
 | `update_coupon` (Change a coupon) | changes | Changes a coupon's discount, expiry date or usage limit; what is not given stays as it is. |
-| `update_product` (Change a product's price or status) | changes | Changes the regular price or the sale price of a product, or of one size, colour or other option, ends a sale, or publishes a product, makes it a draft or makes it private. |
+| `update_product` (Change a product's price or status) | changes | Changes the regular or sale price of a product or one of its options, ends a sale, or sets it published, draft or private. |
 
 **Privacy defaults** on this connector's connections
 

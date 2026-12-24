@@ -12,7 +12,7 @@ What it can't do: WordPress's REST API has no way to install updates, make backu
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -39,27 +39,27 @@ Key `wordpress`, declarative module, version 1.9.0, published by incentru. Capab
 |---|---|---|
 | `approve_comment` (Approve a comment) | changes | Approves a comment, so it shows on the site. |
 | `change_role` (Change someone's role) | changes | Gives a person a new role, which replaces the one they have: administrator, editor, author, contributor or subscriber. |
-| `core_version` (Check the WordPress version) | reads | Gives the WordPress version the site runs, read from its news feed. It is null when the site hides it, which some security plugins do; compare it with the latest release listed at wordpress.org/download/releases. |
+| `core_version` (Check the WordPress version) | reads | Gives the WordPress version, read from the news feed; empty if hidden (some security plugins do). Latest: wordpress.org/download/releases. |
 | `create_draft` (Write a draft) | changes | Saves a new post or page as a draft, which nobody sees on the site until it is published. |
-| `create_user` (Add a person) | changes | Creates an account with a role (subscriber when not given). WordPress needs a first password; the person can choose their own with "Lost your password?" on the login page. |
-| `delete_comment` (Delete a comment) | changes | Moves a comment to the trash, where WordPress keeps it for 30 days; permanently true deletes it for good. |
-| `delete_media` (Delete a media file) | changes | Deletes a file from the media library for good, with its resized copies; WordPress keeps no trash for media. Pages that still show it will show a broken image or link. |
+| `create_user` (Add a person) | changes | Creates an account with a role (subscriber if not given) and a first password; the person can set their own with "Lost your password?" at login. |
+| `delete_comment` (Delete a comment) | changes | Moves a comment to the trash, where WordPress keeps it for 30 days, or deletes it for good. |
+| `delete_media` (Delete a media file) | changes | Deletes a media file and its resized copies for good (media has no trash). Pages that still show it get a broken image or link. |
 | `find_users` (Find people) | reads | Lists the people with an account on the site, newest first, by a search text or a role. |
 | `get_comment` (Read a comment) | reads | Gives one comment with who wrote it and its status. |
 | `get_media` (Read a media file) | reads | Gives one file of the media library with its size and the post or page it is attached to (0 when none). |
 | `get_post` (Read a post or page) | reads | Gives one post or page with its full text. |
 | `get_user` (Look up a person) | reads | Gives one person's account: username, name, email, roles and when they signed up. |
 | `list_comments` (List comments) | reads | Lists comments, newest first: those waiting for approval unless another status is asked for. |
-| `list_media` (List media files) | reads | Lists the files in the media library, newest first, with their size and the post or page each is attached to (0 when none). Not being attached does not prove a file is unused: a page can show a file it is not attached to. The size is null for files uploaded before WordPress 6.0. |
+| `list_media` (List media files) | reads | Lists media files, newest first, with size (empty if uploaded before WordPress 6.0) and attached post (0 if none). Unattached does not prove a file is unused. |
 | `list_plugins` (List plugins) | reads | Lists the installed plugins with their versions, whether each is turned on, and the WordPress and PHP versions each needs. |
 | `list_posts` (List posts or pages) | reads | Lists posts or pages, newest first, by status or a search text. |
 | `list_themes` (List themes) | reads | Lists the installed themes with their versions, which one is in use, and the WordPress and PHP versions each needs. |
-| `remove_user` (Remove a person) | changes | Deletes a person's account. Their posts and pages go to another person (reassign_to), or are deleted with the account when delete_their_content is true; one of the two is needed. |
+| `remove_user` (Remove a person) | changes | Deletes a person's account. Their posts and pages go to another person or are deleted too; one of the two must be chosen. |
 | `reset_password` (Set a new password) | changes | Gives a person's account a new password. Their old password stops working; application passwords keep working. |
-| `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live by itself at a date and time, in the site's time zone. One already published goes offline until then; a date in the past publishes it now. |
+| `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live at a date and time (site's time zone). A published one goes offline until then; a past date publishes it now. |
 | `set_plugin_status` (Turn a plugin on or off) | changes | Turns an installed plugin on (active) or off (inactive). Turning one off keeps its settings. |
 | `site_activity` (Count posts and comments) | reads | Counts the posts published and the approved comments written in a period, by the site's time. |
-| `site_health` (Check the site's health) | reads | Runs WordPress's site health checks (automatic updates, HTTPS, reaching WordPress.org, page cache and more) and gives each result: good, recommended or critical. |
+| `site_health` (Check the site's health) | reads | Runs WordPress's site health checks (updates, HTTPS, reaching WordPress.org, page cache and more) and rates each good, recommended or critical. |
 | `spam_comment` (Mark a comment as spam) | changes | Marks a comment as spam, which takes it off the site and helps spot similar ones. |
 | `update_post` (Change a post or page) | changes | Changes the title, text, summary or status of a post or page; what is not given stays as it is. Status publish puts it on the site. |
 

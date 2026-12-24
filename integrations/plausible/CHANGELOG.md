@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Every form has short labels and plain help, in English and Romanian.
+
 ## 1.3.0
 
 - Every task now runs without an AI tool: see how the website is doing, the most visited pages, where visitors come from, the visits week by week and who is on the site now.
