@@ -47,7 +47,7 @@ incentru connector test --live --env-file <file> integrations/trello
 
 Find overdue and forgotten cards, add, move, assign and archive them, and manage who is on your Trello boards.
 
-Key `trello`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `trello`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -78,9 +78,9 @@ Key `trello`, declarative module, version 1.0.0, published by incentru. Capabili
 | `archive_cards` (Archive cards) | changes | Archives up to 50 cards. Trello keeps them, and they can be taken out again. |
 | `archive_list` (Archive a list) | changes | Archives a list with the cards on it. Trello keeps them, and the list can be taken out again. |
 | `assign_card` (Give a card to somebody) | changes | Puts a person on a card, next to those already on it. They must be on the board. |
-| `board_changes` (See what changed on a board) | reads | Lists what people did on a board, the last first: cards added, moved, archived and commented on. Trello leaves out label changes and edited comments. |
+| `board_changes` (See what changed on a board) | reads | Lists what people did on a board, newest first: cards added, moved, archived, commented on. Trello omits label changes and edited comments. |
 | `cards_by_board` (Read cards board by board) | reads | Reads every card that is not archived, one board after the other, up to 1000 at a time. |
-| `count_cards` (Count cards) | reads | Counts the cards added and finished in a period, and those open and overdue now, in all and by board. Finished means moved to a list named like Done. |
+| `count_cards` (Count cards) | reads | Counts, in all and by board, cards added and finished in a period and those open and overdue now. Finished means moved to a list named like Done. |
 | `create_card` (Add a card) | changes | Adds a card to a list of a board. Undoing it archives the card. |
 | `create_list` (Add a list) | changes | Adds a list at the end of a board. Undoing it archives the list. |
 | `delete_checklist` (Delete a checklist) | changes | Deletes a checklist and its items for good. |
@@ -89,10 +89,10 @@ Key `trello`, declarative module, version 1.0.0, published by incentru. Capabili
 | `get_card` (Read a card) | reads | Reads a card: its text, people, labels, checklists, the names of its attachments, and its last 50 comments. |
 | `hand_over_cards` (Hand over cards) | changes | Puts one person in place of another on up to 50 cards. A card stays as it is when the new person is not on its board, and is listed. |
 | `list_boards` (List boards) | reads | Lists the open boards this account sees, with their lists and the people on each: all of them, or those of one person. |
-| `list_cards` (List cards) | reads | Lists the cards on your boards that are not done, with their list, people and due time. The ones due or left alone the longest come first, unless more than 500 match. Archived cards are left out. Done means ticked as complete, or on a list named like Done. |
-| `list_people` (List people) | reads | Lists the people on your boards and in your workspaces, with their boards, and who is a workspace admin. Trello shows nobody else's email address. |
+| `list_cards` (List cards) | reads | Lists cards not done, with list, people and due time: soonest due and longest untouched first, unless over 500 match. Leaves out archived cards. |
+| `list_people` (List people) | reads | Lists the people on your boards and in your workspaces, with their boards and who is a workspace admin. Trello shows no email addresses but your own. |
 | `list_workspaces` (List workspaces) | reads | Lists the workspaces of this account with how many people are in each and who the admins are. |
-| `move_card` (Move a card) | changes | Moves a card to the end of another list, on the same board or on another one. On another board it may lose people and labels that board does not have. |
+| `move_card` (Move a card) | changes | Moves a card to the end of another list, on the same board or another. It may lose people and labels that the other board lacks. |
 | `put_back_card` (Put a card back) | changes | Gives a card the title, text, due time, list, people and labels it had before a change. |
 | `remove_from_board` (Take somebody off a board) | changes | Takes a person off a board. A board keeps at least one admin. |
 | `remove_label` (Take a label off a card) | changes | Takes a label off a card. The board keeps the label. |

@@ -10,7 +10,7 @@ Work on your Zammad tickets: find who waits, answer, assign, hand over and close
 
 Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.
 
-Key `zammad`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `zammad`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -38,28 +38,28 @@ Key `zammad`, declarative module, version 1.0.0, published by incentru. Capabili
 | `assign_ticket` (Give a ticket to an agent) | changes | Makes an agent the owner of a ticket, in place of the one it has. |
 | `close_ticket` (Close a ticket) | changes | Closes a ticket, with a note only agents see when one is given. A ticket that is already closed only gets the note. |
 | `create_person` (Create a person) | changes | Adds a customer or an agent to Zammad. An agent needs a token with the admin.user permission. Nobody is emailed. |
-| `create_ticket` (Create a ticket) | changes | Creates a ticket for a customer with a first note only agents see, so the customer gets no automatic email. An email address Zammad does not know becomes a new customer. |
+| `create_ticket` (Create a ticket) | changes | Creates a ticket with a first note only agents see, so no automatic email goes out. An email address Zammad doesn't know becomes a new customer. |
 | `delete_note` (Delete a note) | changes | Deletes a note this account wrote in the last ten minutes. Zammad keeps older notes, and emails. |
 | `delete_time` (Delete logged time) | changes | Deletes one entry of time logged on a ticket. It needs the admin.time_accounting permission. |
 | `find_person` (Find a person) | reads | Finds a person by login, email address or number. |
 | `get_ticket` (Read a ticket) | reads | Shows one ticket with everything written on it, in order, and its tags. |
-| `hand_over_tickets` (Hand over tickets) | changes | Makes one agent the owner of the tickets of another: the ones given, or up to 500 open ones. Tickets of a group the new owner has no access to stay as they are, and are listed. It also says how many open tickets the first agent still has. |
+| `hand_over_tickets` (Hand over tickets) | changes | Gives one agent's tickets to another: those chosen, or up to 500 open ones. Lists those kept for lack of group access, and counts the open ones left. |
 | `list_groups` (List groups) | reads | Lists the groups tickets belong to, with the agents in each. |
 | `list_organisations` (List organisations) | reads | Lists the organisations customers belong to. |
 | `list_people` (List people) | reads | Lists people in Zammad: everyone, or only customers, agents or administrators, with their roles, groups and last sign-in. |
 | `list_ticket_tags` (List ticket tags) | reads | Lists the tags tickets can have, or those that contain a text. |
-| `list_tickets` (List tickets) | reads | Lists tickets, the last changed first: open ones or those in another state, those nobody took, that wait for an answer, of a customer, an agent or a group, or with a text in them. With waiting hours, those who wrote longest ago come first. |
+| `list_tickets` (List tickets) | reads | Lists tickets, last changed first, filtered by state, owner, customer, group, text or dates. With waiting hours, the longest waiting come first. |
 | `log_time` (Log time on a ticket) | changes | Adds the time spent on a ticket, in the unit your Zammad counts in, usually minutes. Time accounting must be on in Zammad. |
 | `merge_tickets` (Merge two tickets) | changes | Moves everything on one ticket to another and closes the first as merged. It can't be undone. |
 | `move_ticket` (Move a ticket to a group) | changes | Moves a ticket to another group. When its owner has no access to that group, Zammad leaves it without an owner. |
 | `remove_from_group` (Remove an agent from a group) | changes | Takes away the access an agent has to the tickets of a group, or all but the access to keep. The token needs the admin.user permission. |
 | `reopen_ticket` (Reopen a ticket) | changes | Opens a closed ticket again. |
 | `reply_to_customer` (Reply to the customer) | changes | Emails an answer to the customer of a ticket, from the group's address. It can't be taken back. |
-| `restore_ticket` (Put a ticket back) | changes | Gives a ticket the owner, group, state and priority it had before a change. An empty owner means nobody. |
+| `restore_ticket` (Put a ticket back) | changes | Gives a ticket the owner, group, state and priority it had before a change. |
 | `search_answers` (Search the knowledge base) | reads | Finds answers in the knowledge base of Zammad by words in them. |
 | `set_ticket` (Change a ticket) | changes | Changes the state or priority of a ticket, or makes it wait until a time. |
 | `tag_ticket` (Tag a ticket) | changes | Puts a tag on a ticket. |
-| `ticket_counts` (Count tickets) | reads | Counts the tickets created and closed in a period, in all and by group, those open and without an owner now, and how long customers waited for the first answer: the middle value over at most 500 tickets created in the period. |
+| `ticket_counts` (Count tickets) | reads | Counts tickets created and closed in a period, in all and by group, those open and unowned now, and the median first-answer wait of up to 500 new ones. |
 | `turn_off_person` (Turn an account off) | changes | Stops a person from signing in to Zammad. Their tickets stay as they are. For an agent, the token needs the admin.user permission. |
 | `turn_on_person` (Turn an account on) | changes | Lets a person sign in to Zammad again. |
 | `untag_ticket` (Take a tag off a ticket) | changes | Takes a tag off a ticket. |

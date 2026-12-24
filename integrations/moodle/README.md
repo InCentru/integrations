@@ -26,7 +26,7 @@ Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grade
 
 Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grades, messages and announcements.
 
-Key `moodle`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `moodle`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -53,15 +53,15 @@ Key `moodle`, declarative module, version 1.0.0, published by incentru. Capabili
 | `add_to_cohort` (Add a person to a cohort) | changes | Puts a person in a cohort. Courses that follow the cohort enrol them by themselves. |
 | `assignment_status` (See who handed in an assignment) | reads | Lists the students of an assignment, with who handed it in and whose work waits for a grade. |
 | `cohort_people` (List the people in a cohort) | reads | Lists who is in a cohort, up to 500 people. |
-| `copy_course` (Copy a course) | changes | Makes a copy of a course with its activities, but without its people and their work. The copy is hidden from students until you show it. A big course can take minutes. |
+| `copy_course` (Copy a course) | changes | Copies a course with its activities, without people or their work. The copy stays hidden until you show it. A big course can take minutes. |
 | `course_grades` (See the grades of a course) | reads | Shows the grades in a course: of one person, or of the students, some at a time. |
-| `course_people` (List the people in a course) | reads | Lists who is in a course, with their roles and when they last opened it. Can list only those who never opened it, or did not open it for some days. |
+| `course_people` (List the people in a course) | reads | Lists who is in a course, with roles and when they last opened it; can list only those who never did, or not for some days. |
 | `create_course` (Create a course) | changes | Makes a new, empty course. Students see it once you show it. |
 | `create_person` (Create a person) | changes | Adds a person who can sign in to Moodle. Moodle makes a password and emails it to them. |
 | `delete_announcement` (Delete an announcement) | changes | Deletes an announcement of a course and the replies to it. Other forum posts are refused. |
 | `delete_empty_course` (Delete a course nobody is in) | changes | Deletes a course with everything in it, only when nobody is in it. This can't be undone. |
 | `delete_message` (Delete a message) | changes | Deletes a message the token's user sent, for everybody in the conversation. |
-| `enrol` (Enrol a person in a course) | changes | Puts a person in a course. Somebody who is active in it with that role stays as they are; otherwise they get the role, and their enrolment by hand becomes active with the end given here. Moodle may send a welcome message, if the course does so. |
+| `enrol` (Enrol a person in a course) | changes | Puts a person in a course with a role. If already active with it, nothing changes; else their manual enrolment gets this end date. Moodle may message them. |
 | `enrol_cohort` (Enrol the people of a cohort in a course) | changes | Puts everybody who is in a cohort now in a course, up to 500 people. People who join the cohort later are not added. |
 | `find_person` (Find a person) | reads | Finds one person by username, email address or id, with when they last signed in. |
 | `get_course` (Read a course) | reads | Shows one course, by its short name or id. |
@@ -73,7 +73,7 @@ Key `moodle`, declarative module, version 1.0.0, published by incentru. Capabili
 | `list_cohorts` (List cohorts) | reads | Lists the cohorts, which are groups of people across the site, with the ids of who is in each. |
 | `list_courses` (List courses) | reads | Lists the courses: all, those students can see, hidden ones, or those past their end date that students can still see. |
 | `list_deadlines` (List deadlines) | reads | Lists assignments that are due and quizzes that close, the first one first, in one course or in all of them. |
-| `list_people` (List people) | reads | Lists the people who have an account in Moodle, with when they last signed in: all, those who are on or turned off, or those who never signed in. |
+| `list_people` (List people) | reads | Lists the people with a Moodle account and when they last signed in: all, on, turned off or never signed in. |
 | `person_courses` (List the courses of a person) | reads | Lists the courses a person is in, with when they last opened each one. |
 | `post_announcement` (Post an announcement) | changes | Posts an announcement in a course. Everybody in the course can read it, and Moodle emails it to them, usually about half an hour later. |
 | `remove_from_cohort` (Remove a person from a cohort) | changes | Takes a person out of a cohort. Courses that follow the cohort may unenrol them by themselves. |

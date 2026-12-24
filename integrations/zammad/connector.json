@@ -4,7 +4,7 @@
   "language": 9,
   "key": "zammad",
   "name": "Zammad",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.",
@@ -273,30 +273,50 @@
   "actions": {
     "list_tickets": {
       "title": "List tickets",
-      "description": "Lists tickets, the last changed first: open ones or those in another state, those nobody took, that wait for an answer, of a customer, an agent or a group, or with a text in them. With waiting hours, those who wrote longest ago come first.",
+      "description": "Lists tickets, last changed first, filtered by state, owner, customer, group, text or dates. With waiting hours, the longest waiting come first.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "state": {
             "type": "string",
-            "title": "State",
+            "title": "Status",
             "description": "open (everything not closed), new, pending, closed or all; open when empty",
-            "enum": ["open", "new", "pending", "closed", "all"]
+            "x-help": "Open means every ticket that isn't closed. Left empty, open tickets are listed.",
+            "enum": ["open", "new", "pending", "closed", "all"],
+            "x-options": {
+              "open": "Open",
+              "new": "New",
+              "pending": "Pending",
+              "closed": "Closed",
+              "all": "All"
+            }
           },
-          "unassigned": {"type": "boolean", "title": "Nobody took it", "description": "only tickets without an owner"},
+          "unassigned": {
+            "type": "boolean",
+            "title": "Nobody took it",
+            "description": "only tickets without an owner",
+            "x-help": "Only tickets that have no owner."
+          },
           "waiting_hours": {
             "type": "integer",
             "title": "Waiting for hours",
             "description": "only tickets whose customer wrote last, at least this many hours ago",
+            "x-help": "Only tickets where the customer wrote last, at least this many hours ago.",
             "minimum": 0,
             "maximum": 8760
           },
-          "reminder_due": {"type": "boolean", "title": "Reminder is due", "description": "only pending tickets whose time has come"},
+          "reminder_due": {
+            "type": "boolean",
+            "title": "Reminder is due",
+            "description": "only pending tickets whose time has come",
+            "x-help": "Only pending tickets whose time has come."
+          },
           "customer": {
             "type": "string",
             "title": "Customer",
             "description": "only tickets of this customer: their login or email address",
+            "x-help": "Only this customer's tickets. Pick them, or type their login or email address.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -304,36 +324,70 @@
             "type": "string",
             "title": "Agent",
             "description": "only tickets this agent owns: their login or email address",
+            "x-help": "Only the tickets this agent owns. Pick them, or type their login or email address.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "only tickets of this group: its name", "x-kind": "group"},
-          "number": {"type": "string", "title": "Ticket number", "description": "the number people see, such as 86002"},
-          "query": {"type": "string", "title": "Search", "description": "words in the ticket"},
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "only tickets of this group: its name",
+            "x-help": "Only tickets of this group. Pick it, or type its name.",
+            "x-kind": "group"
+          },
+          "number": {
+            "type": "string",
+            "title": "Ticket number",
+            "description": "the number people see, such as 86002",
+            "x-help": "The number people see on the ticket, such as 86002."
+          },
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "words in the ticket",
+            "x-help": "Words written in the ticket."
+          },
           "created_from": {
             "type": "string",
             "title": "Created from",
-            "description": "only tickets created on or after this day, such as 2026-12-01"
+            "description": "only tickets created on or after this day",
+            "x-help": "Only tickets created on this day or after it.",
+            "format": "date"
           },
           "created_to": {
             "type": "string",
             "title": "Created until",
-            "description": "only tickets created on or before this day, such as 2026-12-31"
+            "description": "only tickets created on or before this day",
+            "x-help": "Only tickets created on this day or before it.",
+            "format": "date"
           },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time. Type it such as 2026-12-01T00:00:00Z."
           },
-          "oldest_first": {"type": "boolean", "title": "Oldest first", "description": "list the tickets created first at the top"},
+          "oldest_first": {
+            "type": "boolean",
+            "title": "Oldest first",
+            "description": "list the tickets created first at the top",
+            "x-help": "Show the tickets created first at the top."
+          },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 50 when empty",
+            "x-help": "The most to show, up to 1000. Left empty, up to 50.",
             "minimum": 1,
             "maximum": 1000
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -495,6 +549,7 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           }
         },
@@ -571,13 +626,25 @@
     },
     "ticket_counts": {
       "title": "Count tickets",
-      "description": "Counts the tickets created and closed in a period, in all and by group, those open and without an owner now, and how long customers waited for the first answer: the middle value over at most 500 tickets created in the period.",
+      "description": "Counts tickets created and closed in a period, in all and by group, those open and unowned now, and the median first-answer wait of up to 500 new ones.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "from": {"type": "string", "title": "From", "description": "the first day, such as 2026-12-01"},
-          "to": {"type": "string", "title": "To", "description": "the last day, included, such as 2026-12-31"}
+          "from": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, counted too.",
+            "format": "date"
+          }
         },
         "required": ["from", "to"]
       },
@@ -698,22 +765,42 @@
             "type": "string",
             "title": "Who",
             "description": "all, customers, agents or admins; all when empty",
-            "enum": ["all", "customers", "agents", "admins"]
+            "x-help": "Left empty, everyone is listed.",
+            "enum": ["all", "customers", "agents", "admins"],
+            "x-options": {
+              "all": "Everyone",
+              "customers": "Customers",
+              "agents": "Agents",
+              "admins": "Administrators"
+            }
           },
-          "query": {"type": "string", "title": "Search", "description": "part of the name or email address"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the name or email address",
+            "x-help": "Part of a name or email address."
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time. Type it such as 2026-12-01T00:00:00Z."
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 100 when empty",
+            "x-help": "The most to show, up to 200. Left empty, up to 100.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -784,6 +871,7 @@
             "type": "string",
             "title": "Person",
             "description": "the login, email address or number of the person",
+            "x-help": "Pick the person, or type their login, email address or number.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -857,20 +945,33 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "title": "Search", "description": "part of the name"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the name",
+            "x-help": "Part of the organisation's name."
+          },
           "changed_since": {
             "type": "string",
             "title": "Changed since",
-            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z"
+            "description": "only what changed since this time, such as 2026-12-01T00:00:00Z",
+            "x-help": "Only what changed since this time. Type it such as 2026-12-01T00:00:00Z."
           },
           "limit": {
             "type": "integer",
             "title": "How many",
             "description": "how many to return; 100 when empty",
+            "x-help": "The most to show, up to 200. Left empty, up to 100.",
             "minimum": 1,
             "maximum": 200
           },
-          "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "which page; next_page of the page before",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
         }
       },
       "output_schema": {
@@ -924,7 +1025,17 @@
       "title": "List ticket tags",
       "description": "Lists the tags tickets can have, or those that contain a text.",
       "read_only": true,
-      "input_schema": {"type": "object", "properties": {"query": {"type": "string", "title": "Search", "description": "part of the tag"}}},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "part of the tag",
+            "x-help": "Part of a tag. Left empty, all tags are listed."
+          }
+        }
+      },
       "output_schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "count": {"type": "integer"}}},
       "defaults": {"query": null},
       "requests": [{"name": "list", "method": "GET", "path": "'/tag_search'", "query": {"term": "text(input.query)", "limit": "'1000'"}}],
@@ -936,7 +1047,14 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"query": {"type": "string", "title": "Search", "description": "words in the answer"}},
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "words in the answer",
+            "x-help": "Words to look for in the answers."
+          }
+        },
         "required": ["query"]
       },
       "output_schema": {
@@ -971,28 +1089,52 @@
     },
     "create_ticket": {
       "title": "Create a ticket",
-      "description": "Creates a ticket for a customer with a first note only agents see, so the customer gets no automatic email. An email address Zammad does not know becomes a new customer.",
+      "description": "Creates a ticket with a first note only agents see, so no automatic email goes out. An email address Zammad doesn't know becomes a new customer.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "subject": {"type": "string", "title": "Subject", "description": "the title of the ticket"},
-          "text": {"type": "string", "title": "What is needed", "description": "the first note on the ticket"},
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "the title of the ticket",
+            "x-help": "The title of the ticket."
+          },
+          "text": {
+            "type": "string",
+            "title": "What is needed",
+            "description": "the first note on the ticket",
+            "x-help": "The first note on the ticket. Only agents see it.",
+            "x-long": true
+          },
           "customer": {
             "type": "string",
             "title": "Customer",
             "description": "who asks: their email address or login",
+            "x-help": "Who asks. Pick them, or type their email address or login; an unknown address makes a new customer.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name, from List groups",
+            "x-help": "Pick the group, or type its name.",
+            "x-kind": "group"
+          },
           "agent": {
             "type": "string",
             "title": "Owner",
             "description": "the agent who takes it: their login or email address",
+            "x-help": "The agent who takes the ticket. Pick them, or type their login or email address.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "priority": {"type": "string", "title": "Priority", "description": "such as 1 low, 2 normal or 3 high; normal when empty"}
+          "priority": {
+            "type": "string",
+            "title": "Priority",
+            "description": "such as 1 low, 2 normal or 3 high; normal when empty",
+            "x-help": "Such as 1 low, 2 normal or 3 high. Left empty, it is normal."
+          }
         },
         "required": ["subject", "text", "customer", "group"]
       },
@@ -1088,9 +1230,16 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "text": {"type": "string", "title": "Answer", "description": "what to write"}
+          "text": {
+            "type": "string",
+            "title": "Answer",
+            "description": "what to write",
+            "x-help": "It is emailed to the customer and can't be taken back.",
+            "x-long": true
+          }
         },
         "required": ["ticket_id", "text"]
       },
@@ -1157,10 +1306,22 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "text": {"type": "string", "title": "Note", "description": "what to write"},
-          "customer_sees_it": {"type": "boolean", "title": "Customer sees it", "description": "the customer may read it too"}
+          "text": {
+            "type": "string",
+            "title": "Note",
+            "description": "what to write",
+            "x-help": "It isn't emailed.",
+            "x-long": true
+          },
+          "customer_sees_it": {
+            "type": "boolean",
+            "title": "Customer sees it",
+            "description": "the customer may read it too",
+            "x-help": "Let the customer read the note too."
+          }
         },
         "required": ["ticket_id", "text"]
       },
@@ -1208,7 +1369,14 @@
       "description": "Deletes a note this account wrote in the last ten minutes. Zammad keeps older notes, and emails.",
       "input_schema": {
         "type": "object",
-        "properties": {"message_id": {"type": "string", "title": "Note", "description": "the note's message_id, from Read a ticket"}},
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "title": "Note",
+            "description": "the note's message_id, from Read a ticket",
+            "x-help": "The note's id, as \"Read a ticket\" shows it."
+          }
+        },
         "required": ["message_id"]
       },
       "output_schema": {"type": "object", "properties": {"message_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -1239,12 +1407,14 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
           "agent": {
             "type": "string",
             "title": "Agent",
             "description": "who takes it: their login or email address",
+            "x-help": "Pick the agent, or type their login or email address.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -1328,21 +1498,23 @@
     },
     "hand_over_tickets": {
       "title": "Hand over tickets",
-      "description": "Makes one agent the owner of the tickets of another: the ones given, or up to 500 open ones. Tickets of a group the new owner has no access to stay as they are, and are listed. It also says how many open tickets the first agent still has.",
+      "description": "Gives one agent's tickets to another: those chosen, or up to 500 open ones. Lists those kept for lack of group access, and counts the open ones left.",
       "input_schema": {
         "type": "object",
         "properties": {
           "from_agent": {
             "type": "string",
-            "title": "From",
+            "title": "Whose tickets",
             "description": "whose tickets: their login or email address",
+            "x-help": "The agent whose tickets are handed over. Pick them, or type their login or email address.",
             "x-kind": "person",
             "x-field": "login"
           },
           "to_agent": {
             "type": "string",
-            "title": "To",
+            "title": "Who takes them over",
             "description": "who takes them over: their login or email address",
+            "x-help": "The new owner. Pick them, or type their login or email address.",
             "x-kind": "person",
             "x-field": "login"
           },
@@ -1350,8 +1522,10 @@
             "type": "array",
             "title": "Tickets",
             "description": "the ticket ids; every open ticket of the first agent when empty",
+            "x-help": "Left empty, every open ticket of the first agent is handed over, up to 500.",
             "items": {"type": "string"},
-            "maxItems": 500
+            "maxItems": 500,
+            "x-kind": "ticket"
           }
         },
         "required": ["from_agent", "to_agent"]
@@ -1467,9 +1641,16 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name, from List groups",
+            "x-help": "Pick the group, or type its name.",
+            "x-kind": "group"
+          }
         },
         "required": ["ticket_id", "group"]
       },
@@ -1550,15 +1731,27 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
           "state": {
             "type": "string",
-            "title": "State",
-            "description": "the state, such as open, pending reminder, pending close or closed"
+            "title": "Status",
+            "description": "the state, such as open, pending reminder, pending close or closed",
+            "x-help": "Such as open, pending reminder, pending close or closed."
           },
-          "priority": {"type": "string", "title": "Priority", "description": "such as 1 low, 2 normal or 3 high"},
-          "pending_until": {"type": "string", "title": "Waits until", "description": "for a pending state: the time, such as 2026-12-31T09:00:00Z"}
+          "priority": {
+            "type": "string",
+            "title": "Priority",
+            "description": "such as 1 low, 2 normal or 3 high",
+            "x-help": "Type it as Zammad names it, such as 1 low, 2 normal or 3 high."
+          },
+          "pending_until": {
+            "type": "string",
+            "title": "Waits until",
+            "description": "for a pending state: the time, such as 2026-12-31T09:00:00Z",
+            "x-help": "Needed for a pending status. Type the time such as 2026-12-31T09:00:00Z."
+          }
         },
         "required": ["ticket_id"]
       },
@@ -1664,9 +1857,16 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "note": {"type": "string", "title": "Note", "description": "a note for agents, such as why it is closed"}
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "a note for agents, such as why it is closed",
+            "x-help": "Only agents see it, for example why the ticket is closed.",
+            "x-long": true
+          }
         },
         "required": ["ticket_id"]
       },
@@ -1748,6 +1948,7 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           }
         },
@@ -1795,7 +1996,7 @@
     },
     "restore_ticket": {
       "title": "Put a ticket back",
-      "description": "Gives a ticket the owner, group, state and priority it had before a change. An empty owner means nobody.",
+      "description": "Gives a ticket the owner, group, state and priority it had before a change.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1803,19 +2004,41 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
           "owner": {
             "type": "string",
             "title": "Owner",
             "description": "the login it had; empty for nobody, and left as it is when not given",
+            "x-help": "The owner it had before. Left empty, the owner stays as it is.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
-          "state": {"type": "string", "title": "State", "description": "the state it had"},
-          "priority": {"type": "string", "title": "Priority", "description": "the priority it had"},
-          "pending_until": {"type": "string", "title": "Waits until", "description": "the time it waited for"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name, from List groups",
+            "x-help": "The name of the group it had before."
+          },
+          "state": {
+            "type": "string",
+            "title": "Status",
+            "description": "the state it had",
+            "x-help": "The status it had before."
+          },
+          "priority": {
+            "type": "string",
+            "title": "Priority",
+            "description": "the priority it had",
+            "x-help": "The priority it had before."
+          },
+          "pending_until": {
+            "type": "string",
+            "title": "Waits until",
+            "description": "the time it waited for",
+            "x-help": "The time it was waiting for."
+          }
         },
         "required": ["ticket_id"]
       },
@@ -1920,12 +2143,14 @@
             "type": "string",
             "title": "Ticket to close",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "This ticket is closed and everything on it moves to the other.",
             "x-kind": "ticket"
           },
           "into_ticket_id": {
             "type": "string",
             "title": "Ticket to keep",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "The ticket that stays and gets everything.",
             "x-kind": "ticket"
           }
         },
@@ -2001,9 +2226,15 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "tag": {"type": "string", "title": "Tag", "description": "the tag, such as hardware"}
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "the tag, such as hardware",
+            "x-help": "Such as hardware."
+          }
         },
         "required": ["ticket_id", "tag"]
       },
@@ -2059,9 +2290,15 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "tag": {"type": "string", "title": "Tag", "description": "the tag, such as hardware"}
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "the tag, such as hardware",
+            "x-help": "The tag to remove, such as hardware."
+          }
         },
         "required": ["ticket_id", "tag"]
       },
@@ -2121,9 +2358,16 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "time": {"type": "number", "title": "Time spent", "description": "how much, such as 15", "minimum": 0.1}
+          "time": {
+            "type": "number",
+            "title": "Time spent",
+            "description": "how much, such as 15",
+            "x-help": "In the unit your Zammad counts, usually minutes, such as 15.",
+            "minimum": 0.1
+          }
         },
         "required": ["ticket_id", "time"]
       },
@@ -2178,9 +2422,15 @@
             "type": "string",
             "title": "Ticket",
             "description": "the ticket's id, from List tickets (the number people see is another one)",
+            "x-help": "Pick the ticket. If you type it instead, give its id, which differs from the number people see.",
             "x-kind": "ticket"
           },
-          "entry_id": {"type": "string", "title": "Entry", "description": "the entry's id, as Log time on a ticket gave it"}
+          "entry_id": {
+            "type": "string",
+            "title": "Entry",
+            "description": "the entry's id, as Log time on a ticket gave it",
+            "x-help": "The entry's id, as \"Log time on a ticket\" gave it."
+          }
         },
         "required": ["ticket_id", "entry_id"]
       },
@@ -2237,24 +2487,43 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "email": {"type": "string", "title": "Email", "description": "the email address, such as ada@example.org"},
-          "first_name": {"type": "string", "title": "First name", "description": "the first name, such as Ada"},
-          "last_name": {"type": "string", "title": "Last name", "description": "the last name, such as Example"},
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "Their email address, such as ada@example.org."
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First name",
+            "description": "the first name, such as Ada",
+            "x-help": "Such as Ada."
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last name",
+            "description": "the last name, such as Example",
+            "x-help": "Such as Example."
+          },
           "kind": {
             "type": "string",
             "title": "Role",
             "description": "customer or agent; customer when empty",
-            "enum": ["customer", "agent"]
+            "x-help": "Left empty, a customer is added.",
+            "enum": ["customer", "agent"],
+            "x-options": {"customer": "Customer", "agent": "Agent"}
           },
           "organisation": {
             "type": "string",
             "title": "Organisation",
-            "description": "for a customer: the name of their organisation, as in Zammad"
+            "description": "for a customer: the name of their organisation, as in Zammad",
+            "x-help": "For a customer: the organisation's name, exactly as in Zammad."
           },
           "group": {
             "type": "string",
             "title": "Group",
             "description": "for an agent: a group whose tickets they work on",
+            "x-help": "For an agent: a group whose tickets they work on.",
             "x-kind": "group"
           }
         },
@@ -2342,6 +2611,7 @@
             "type": "string",
             "title": "Person",
             "description": "the login, email address or number of the person",
+            "x-help": "Pick the person, or type their login, email address or number.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2408,6 +2678,7 @@
             "type": "string",
             "title": "Person",
             "description": "the login, email address or number of the person",
+            "x-help": "Pick the person, or type their login, email address or number.",
             "x-kind": "person",
             "x-field": "login"
           }
@@ -2462,11 +2733,23 @@
             "type": "string",
             "title": "Person",
             "description": "the login, email address or number of the person",
+            "x-help": "Pick the person, or type their login, email address or number.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
-          "access": {"type": "string", "title": "Access", "description": "full, or a list such as read, change; full when empty"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name, from List groups",
+            "x-help": "Pick the group, or type its name.",
+            "x-kind": "group"
+          },
+          "access": {
+            "type": "string",
+            "title": "Access",
+            "description": "full, or a list such as read, change; full when empty",
+            "x-help": "Type full, or some of read, create, change and overview, separated by commas. Left empty, full."
+          }
         },
         "required": ["person", "group"]
       },
@@ -2550,11 +2833,23 @@
             "type": "string",
             "title": "Person",
             "description": "the login, email address or number of the person",
+            "x-help": "Pick the person, or type their login, email address or number.",
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
-          "keep": {"type": "string", "title": "Access to keep", "description": "what stays, such as read; nothing when empty"}
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name, from List groups",
+            "x-help": "Pick the group, or type its name.",
+            "x-kind": "group"
+          },
+          "keep": {
+            "type": "string",
+            "title": "Access to keep",
+            "description": "what stays, such as read; nothing when empty",
+            "x-help": "Access they keep, such as read. Left empty, all of it is taken away."
+          }
         },
         "required": ["person", "group"]
       },
@@ -3073,7 +3368,7 @@
       "How your AI reads what people write in tickets. Anyone can write one and they often name other people, so your AI gets a short summary written by a model you run, not the text, unless you choose otherwise.": "Cum citește AI-ul tău ce scriu oamenii în tichete. Oricine poate scrie unul și adesea apar nume de oameni, așa că AI-ul tău primește un scurt rezumat scris de un model pe care îl rulezi tu, nu textul, dacă nu alegi altfel.",
       "Find the tickets": "Găsește tichetele",
       "Ticket": "Tichet",
-      "Subject": "Subiect",
+      "Subject": "Subiectul",
       "Customer": "Client",
       "Owner": "Proprietar",
       "Waiting since": "Așteaptă de la",
@@ -3081,7 +3376,7 @@
       "Leave it empty to only see the list.": "Lasă gol ca să vezi doar lista.",
       "Find the tickets nobody took": "Găsește tichetele pe care nu le-a luat nimeni",
       "Nobody took these": "Nu le-a luat nimeni",
-      "Group": "Grup",
+      "Group": "Grupul",
       "Opened": "Deschise",
       "State": "Stare",
       "Log a request": "Înregistrează o cerere",
@@ -3089,7 +3384,7 @@
       "Create the ticket": "Creează tichetul",
       "Hand someone's tickets to a colleague": "Predă tichetele cuiva unui coleg",
       "In {system}, hand every open ticket of sam@example.org to jordan@example.org.": "În {system}, mută toate tichetele deschise ale lui sam@example.org la jordan@example.org.",
-      "Whose tickets": "Tichetele cui",
+      "Whose tickets": "Ale cui tichete",
       "Who takes them over": "Cine le preia",
       "Their open tickets": "Tichetele deschise ale persoanei",
       "Last changed": "Ultima schimbare",
@@ -3106,16 +3401,16 @@
       "Find the oldest open tickets": "Găsește cele mai vechi tichete deschise",
       "Oldest open tickets": "Cele mai vechi tichete deschise",
       "Add a note": "Adaugă o notiță",
-      "Note": "Notiță",
+      "Note": "Notița",
       "Who sees it": "Cine îl vede",
       "Access": "Acces",
-      "Person": "Persoană",
+      "Person": "Persoana",
       "Groups": "Grupuri",
       "Agent": "Agent",
       "Close a ticket": "Închide un tichet",
       "closed": "închisă",
       "Create a person": "Creează o persoană",
-      "Email": "E-mail",
+      "Email": "Email",
       "First name": "Prenume",
       "Role": "Rol",
       "Last name": "Nume de familie",
@@ -3124,7 +3419,7 @@
       "Create a ticket": "Creează un tichet",
       "Priority": "Prioritate",
       "What is needed": "Ce este nevoie",
-      "Delete a note": "Șterge o notă",
+      "Delete a note": "Șterge o notiță",
       "removed": "eliminat",
       "Find a person": "Găsește o persoană",
       "Read a ticket": "Citește un tichet",
@@ -3134,12 +3429,12 @@
       "List groups": "Listează grupurile",
       "Changed since": "Schimbate din",
       "How many": "Câte",
-      "Page": "Pagină",
+      "Page": "Pagina",
       "Search": "Caută",
       "List people": "Listează persoanele",
       "Who": "Cine",
       "List tickets": "Listează tichetele",
-      "Oldest first": "Cele mai vechi primele",
+      "Oldest first": "Întâi cele mai vechi",
       "Nobody took it": "Nu l-a luat nimeni",
       "Reopen a ticket": "Redeschide un tichet",
       "open": "deschis",
@@ -3167,7 +3462,7 @@
       "Click your avatar at the bottom left, choose Profile and then Token Access, and click Add a Personal Access Token.": "Apasă avatarul tău din stânga jos, alege Profile, apoi Token Access, și apasă Add a Personal Access Token.",
       "Copy the token straight away, because Zammad shows it only once. Paste it here with the address of your Zammad.": "Copiază tokenul imediat, pentru că Zammad îl arată o singură dată. Lipește-l aici împreună cu adresa Zammad-ului tău.",
       "Zammad did not accept the token, or the token may not do this.": "Zammad nu a acceptat tokenul sau tokenul nu are voie să facă asta.",
-      "Make a new token under Profile \u2192 Token Access with the ticket.agent permission, and paste it here. If Token Access is missing, an administrator turns it on under System \u2192 API.": "Creează un token nou în Profile → Token Access cu permisiunea ticket.agent și lipește-l aici. Dacă Token Access lipsește, un administrator îl pornește în System → API.",
+      "Make a new token under Profile → Token Access with the ticket.agent permission, and paste it here. If Token Access is missing, an administrator turns it on under System → API.": "Creează un token nou în Profile → Token Access cu permisiunea ticket.agent și lipește-l aici. Dacă Token Access lipsește, un administrator îl pornește în System → API.",
       "This address doesn't answer as a Zammad server.": "La această adresă nu răspunde un server Zammad.",
       "Use the address you open Zammad at, such as https://help.example.org, without /api or anything after #.": "Folosește adresa la care deschizi Zammad, cum ar fi https://help.example.org, fără /api și fără nimic după #.",
       "Find customers who wait for an answer": "Găsește clienții care așteaptă un răspuns",
@@ -3214,15 +3509,15 @@
       "Undoing it turns the account off; Zammad keeps it.": "Anularea oprește contul; Zammad îl păstrează.",
       "Undoing it closes the ticket: Zammad lets only administrators delete one.": "Anularea închide tichetul: Zammad permite doar administratorilor să șteargă unul.",
       "Delete logged time": "Șterge timpul înregistrat",
-      "Entry": "Înregistrare",
+      "Entry": "Înregistrarea",
       "Time spent": "Timp lucrat",
       "To undo it, hand the same tickets back: give their ids and the two people the other way round.": "Ca să anulezi, mută aceleași tichete înapoi: dă id-urile lor și cele două persoane în ordine inversă.",
       "List organisations": "Listează organizațiile",
       "List ticket tags": "Listează etichetele tichetelor",
-      "Created from": "Creat de la",
-      "Created until": "Creat până la",
+      "Created from": "Create din",
+      "Created until": "Create până la",
       "Ticket number": "Numărul tichetului",
-      "Reminder is due": "Mementoul a ajuns la termen",
+      "Reminder is due": "Memento ajuns la termen",
       "Waiting for hours": "Ore de așteptare",
       "Log time on a ticket": "Înregistrează timp pe un tichet",
       "Run \"Delete logged time\" to undo it. It needs the admin.time_accounting permission.": "Rulează „Șterge timpul înregistrat” ca să anulezi. E nevoie de permisiunea admin.time_accounting.",
@@ -3235,7 +3530,7 @@
       "Remove an agent from a group": "Scoate un agent dintr-un grup",
       "Reply to the customer": "Răspunde clientului",
       "An email can't be taken back.": "Un email nu poate fi luat înapoi.",
-      "Answer": "Răspuns",
+      "Answer": "Răspunsul",
       "the customer": "clientul",
       "Put a ticket back": "Readu un tichet la starea dinainte",
       "Change the ticket again to undo it.": "Schimbă din nou tichetul ca să anulezi.",
@@ -3249,7 +3544,7 @@
       "Customers in {system} who have waited over a day for an answer: {count}": "Clienți din {system} care așteaptă un răspuns de peste o zi: {count}",
       "Tickets in {system} whose reminder is due: {count}": "Tichete din {system} al căror memento a ajuns la termen: {count}",
       "Agent accounts in {system} that haven't been used for 90 days: {count}": "Conturi de agent din {system} care nu au fost folosite de 90 de zile: {count}",
-      "Your avatar (bottom left) \u2192 Profile \u2192 Token Access \u2192 Add a Personal Access Token: tick ticket.agent, and admin.time_accounting to delete logged time.": "Avatarul tău (stânga jos) → Profile → Token Access → Add a Personal Access Token: bifează ticket.agent, iar pentru a șterge timp înregistrat și admin.time_accounting.",
+      "Your avatar (bottom left) → Profile → Token Access → Add a Personal Access Token: tick ticket.agent, and admin.time_accounting to delete logged time.": "Avatarul tău (stânga jos) → Profile → Token Access → Add a Personal Access Token: bifează ticket.agent, iar pentru a șterge timp înregistrat și admin.time_accounting.",
       "Type incentru as the name and tick ticket.agent. To add agents, turn agent accounts off or change their groups, sign in as an administrator and tick admin.user too. To delete logged time, tick admin.time_accounting.": "Scrie incentru ca nume și bifează ticket.agent. Ca să adaugi agenți, să le oprești conturile sau să le schimbi grupurile, autentifică-te ca administrator și bifează și admin.user. Pentru a șterge timp înregistrat, bifează admin.time_accounting.",
       "Say when not all are listed": "Spune când nu sunt afișate toate",
       "Not all who wait are listed": "Nu sunt afișați toți cei care așteaptă",
@@ -3260,7 +3555,108 @@
       "Undoing it gives the ticket the state it had. The note stays: \"Delete a note\" takes it away within ten minutes.": "Anularea readuce tichetul la starea avută. Nota rămâne: „Șterge o notă” o elimină în cel mult zece minute.",
       "A deleted note can't be brought back.": "O notă ștearsă nu mai poate fi recuperată.",
       "A deleted time entry can't be brought back.": "O înregistrare de timp ștearsă nu mai poate fi recuperată.",
-      "Access to keep": "Accesul păstrat"
+      "Access to keep": "Accesul păstrat",
+      "Lists tickets, last changed first, filtered by state, owner, customer, group, text or dates. With waiting hours, the longest waiting come first.": "Listează tichetele, de la ultima schimbare, filtrate după stare, responsabil, client, grup, text sau date. Cu ore de așteptare, cele mai vechi întâi.",
+      "Shows one ticket with everything written on it, in order, and its tags.": "Arată un tichet cu tot ce s-a scris pe el, în ordine, și etichetele lui.",
+      "Counts tickets created and closed in a period, in all and by group, those open and unowned now, and the median first-answer wait of up to 500 new ones.": "Numără tichetele create și închise, total și pe grupuri, cele deschise și fără proprietar acum și așteptarea mediană a primului răspuns (max. 500 noi).",
+      "Lists people in Zammad: everyone, or only customers, agents or administrators, with their roles, groups and last sign-in.": "Listează persoanele din Zammad: toate sau doar clienți, agenți ori administratori, cu rolurile, grupurile și ultima autentificare.",
+      "Finds a person by login, email address or number.": "Găsește o persoană după numele de utilizator, adresa de email sau număr.",
+      "Lists the groups tickets belong to, with the agents in each.": "Listează grupurile de care aparțin tichetele, cu agenții din fiecare.",
+      "Lists the organisations customers belong to.": "Listează organizațiile de care aparțin clienții.",
+      "Lists the tags tickets can have, or those that contain a text.": "Listează etichetele pe care le pot avea tichetele sau pe cele care conțin un text.",
+      "Finds answers in the knowledge base of Zammad by words in them.": "Găsește răspunsuri în baza de cunoștințe Zammad după cuvinte din ele.",
+      "Creates a ticket with a first note only agents see, so no automatic email goes out. An email address Zammad doesn't know becomes a new customer.": "Creează un tichet cu o primă notiță văzută doar de agenți, fără email automat. O adresă de email necunoscută de Zammad devine client nou.",
+      "Emails an answer to the customer of a ticket, from the group's address. It can't be taken back.": "Trimite pe email un răspuns clientului unui tichet, de pe adresa grupului. Nu se poate anula.",
+      "Writes a note on a ticket that only agents see, or that the customer may see too. A note is not emailed.": "Scrie o notiță pe un tichet, văzută doar de agenți sau și de client. O notiță nu se trimite pe email.",
+      "Deletes a note this account wrote in the last ten minutes. Zammad keeps older notes, and emails.": "Șterge o notiță scrisă de acest cont în ultimele zece minute. Zammad păstrează notițele mai vechi și emailurile.",
+      "Makes an agent the owner of a ticket, in place of the one it has.": "Face un agent proprietarul unui tichet, în locul celui actual.",
+      "Gives one agent's tickets to another: those chosen, or up to 500 open ones. Lists those kept for lack of group access, and counts the open ones left.": "Dă tichetele unui agent altuia: cele alese sau cel mult 500 deschise. Arată cele rămase fiindcă noul agent nu are acces la grup și câte mai sunt deschise.",
+      "Moves a ticket to another group. When its owner has no access to that group, Zammad leaves it without an owner.": "Mută un tichet în alt grup. Dacă proprietarul nu are acces la acel grup, Zammad îl lasă fără proprietar.",
+      "Changes the state or priority of a ticket, or makes it wait until a time.": "Schimbă starea sau prioritatea unui tichet ori îl pune în așteptare până la un moment.",
+      "Closes a ticket, with a note only agents see when one is given. A ticket that is already closed only gets the note.": "Închide un tichet, cu o notiță văzută doar de agenți dacă o dai. Un tichet deja închis primește doar notița.",
+      "Opens a closed ticket again.": "Redeschide un tichet închis.",
+      "Moves everything on one ticket to another and closes the first as merged. It can't be undone.": "Mută tot ce e pe un tichet în altul și îl închide pe primul ca unit. Nu se poate anula.",
+      "Puts a tag on a ticket.": "Pune o etichetă pe un tichet.",
+      "Takes a tag off a ticket.": "Scoate o etichetă de pe un tichet.",
+      "Adds the time spent on a ticket, in the unit your Zammad counts in, usually minutes. Time accounting must be on in Zammad.": "Adaugă timpul petrecut pe un tichet, în unitatea din Zammad, de obicei minute. Contorizarea timpului trebuie să fie pornită în Zammad.",
+      "Deletes one entry of time logged on a ticket. It needs the admin.time_accounting permission.": "Șterge o înregistrare de timp de pe un tichet. Are nevoie de permisiunea admin.time_accounting.",
+      "Adds a customer or an agent to Zammad. An agent needs a token with the admin.user permission. Nobody is emailed.": "Adaugă un client sau un agent în Zammad. Pentru un agent, tokenul are nevoie de permisiunea admin.user. Nu se trimite niciun email.",
+      "Stops a person from signing in to Zammad. Their tickets stay as they are. For an agent, the token needs the admin.user permission.": "Nu mai lasă o persoană să intre în Zammad. Tichetele rămân cum sunt. Pentru un agent, tokenul are nevoie de permisiunea admin.user.",
+      "Lets a person sign in to Zammad again.": "Lasă din nou o persoană să intre în Zammad.",
+      "Sets what an agent may do with the tickets of a group: everything, unless an access is given. The token needs the admin.user permission.": "Stabilește ce poate face un agent cu tichetele unui grup: orice, dacă nu dai un anumit acces. Tokenul are nevoie de permisiunea admin.user.",
+      "Takes away the access an agent has to the tickets of a group, or all but the access to keep. The token needs the admin.user permission.": "Retrage accesul unui agent la tichetele unui grup, tot sau fără ce păstrezi. Tokenul are nevoie de permisiunea admin.user.",
+      "Status": "Starea",
+      "Open": "Deschise",
+      "New": "Noi",
+      "Pending": "În așteptare",
+      "All": "Toate",
+      "Everyone": "Toți",
+      "Customers": "Clienți",
+      "Agents": "Agenți",
+      "Administrators": "Administratori",
+      "Open means every ticket that isn't closed. Left empty, open tickets are listed.": "Deschise înseamnă orice tichet neînchis. Dacă lași gol, apar tichetele deschise.",
+      "Only tickets that have no owner.": "Doar tichetele fără proprietar.",
+      "Only tickets where the customer wrote last, at least this many hours ago.": "Doar tichetele în care clientul a scris ultimul, acum cel puțin atâtea ore.",
+      "Only pending tickets whose time has come.": "Doar tichetele în așteptare cărora le-a venit timpul.",
+      "Only this customer's tickets. Pick them, or type their login or email address.": "Doar tichetele acestui client. Alege-l sau scrie numele lui de utilizator ori adresa de email.",
+      "Only the tickets this agent owns. Pick them, or type their login or email address.": "Doar tichetele acestui agent. Alege-l sau scrie numele lui de utilizator ori adresa de email.",
+      "Only tickets of this group. Pick it, or type its name.": "Doar tichetele acestui grup. Alege-l sau scrie numele lui.",
+      "The number people see on the ticket, such as 86002.": "Numărul pe care îl văd oamenii pe tichet, de exemplu 86002.",
+      "Words written in the ticket.": "Cuvinte scrise în tichet.",
+      "Only tickets created on this day or after it.": "Doar tichetele create în această zi sau după.",
+      "Only tickets created on this day or before it.": "Doar tichetele create în această zi sau înainte.",
+      "Only what changed since this time. Type it such as 2026-12-01T00:00:00Z.": "Doar ce s-a schimbat din acel moment. Scrie-l ca 2026-12-01T00:00:00Z.",
+      "Show the tickets created first at the top.": "Arată sus tichetele create primele.",
+      "The most to show, up to 1000. Left empty, up to 50.": "Câte să apară cel mult, până la 1000. Dacă lași gol, cel mult 50.",
+      "The most to show, up to 200. Left empty, up to 100.": "Câte să apară cel mult, până la 200. Dacă lași gol, cel mult 100.",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "Pick the ticket. If you type it instead, give its id, which differs from the number people see.": "Alege tichetul. Dacă îl scrii, dă id-ul lui, care diferă de numărul văzut de oameni.",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "The last day of the period, counted too.": "Ultima zi a perioadei, inclusă.",
+      "Left empty, everyone is listed.": "Dacă lași gol, apar toți.",
+      "Part of a name or email address.": "O parte din nume sau din adresa de email.",
+      "Pick the person, or type their login, email address or number.": "Alege persoana sau scrie numele ei de utilizator, adresa de email ori numărul.",
+      "Part of the organisation's name.": "O parte din numele organizației.",
+      "Part of a tag. Left empty, all tags are listed.": "O parte dintr-o etichetă. Dacă lași gol, apar toate etichetele.",
+      "Words to look for in the answers.": "Cuvinte de căutat în răspunsuri.",
+      "The title of the ticket.": "Titlul tichetului.",
+      "The first note on the ticket. Only agents see it.": "Prima notiță de pe tichet. O văd doar agenții.",
+      "Who asks. Pick them, or type their email address or login; an unknown address makes a new customer.": "Cine cere. Alege persoana sau scrie emailul ori numele de utilizator; o adresă necunoscută creează un client nou.",
+      "Pick the group, or type its name.": "Alege grupul sau scrie numele lui.",
+      "The agent who takes the ticket. Pick them, or type their login or email address.": "Agentul care preia tichetul. Alege-l sau scrie numele lui de utilizator ori adresa de email.",
+      "Such as 1 low, 2 normal or 3 high. Left empty, it is normal.": "De exemplu 1 low, 2 normal sau 3 high. Dacă lași gol, este normală.",
+      "It is emailed to the customer and can't be taken back.": "Se trimite clientului pe email și nu poate fi retras.",
+      "It isn't emailed.": "Nu se trimite pe email.",
+      "Let the customer read the note too.": "Lasă și clientul să citească notița.",
+      "Pick the agent, or type their login or email address.": "Alege agentul sau scrie numele lui de utilizator ori adresa de email.",
+      "The agent whose tickets are handed over. Pick them, or type their login or email address.": "Agentul ale cărui tichete se predau. Alege-l sau scrie numele lui de utilizator ori adresa de email.",
+      "The new owner. Pick them, or type their login or email address.": "Noul proprietar. Alege-l sau scrie numele lui de utilizator ori adresa de email.",
+      "Left empty, every open ticket of the first agent is handed over, up to 500.": "Dacă lași gol, se predau toate tichetele deschise ale primului agent, cel mult 500.",
+      "Such as open, pending reminder, pending close or closed.": "De exemplu open, pending reminder, pending close sau closed.",
+      "Type it as Zammad names it, such as 1 low, 2 normal or 3 high.": "Scrie-o cum o numește Zammad, de exemplu 1 low, 2 normal sau 3 high.",
+      "Needed for a pending status. Type the time such as 2026-12-31T09:00:00Z.": "Necesar pentru o stare de așteptare. Scrie momentul ca 2026-12-31T09:00:00Z.",
+      "Only agents see it, for example why the ticket is closed.": "O văd doar agenții, de exemplu de ce s-a închis tichetul.",
+      "The name of the group it had before.": "Numele grupului de dinainte.",
+      "The status it had before.": "Starea de dinainte.",
+      "The priority it had before.": "Prioritatea de dinainte.",
+      "The time it was waiting for.": "Momentul până la care aștepta.",
+      "This ticket is closed and everything on it moves to the other.": "Acest tichet se închide și tot ce are trece în celălalt.",
+      "The ticket that stays and gets everything.": "Tichetul care rămâne și primește totul.",
+      "Such as hardware.": "De exemplu hardware.",
+      "The tag to remove, such as hardware.": "Eticheta de scos, de exemplu hardware.",
+      "In the unit your Zammad counts, usually minutes, such as 15.": "În unitatea din Zammad, de obicei minute, de exemplu 15.",
+      "Their email address, such as ada@example.org.": "Adresa de email a persoanei, de exemplu ada@example.org.",
+      "Such as Ada.": "De exemplu Ada.",
+      "Such as Example.": "De exemplu Example.",
+      "Left empty, a customer is added.": "Dacă lași gol, se adaugă un client.",
+      "For a customer: the organisation's name, exactly as in Zammad.": "Pentru un client: numele organizației, exact ca în Zammad.",
+      "For an agent: a group whose tickets they work on.": "Pentru un agent: un grup la ale cărui tichete lucrează.",
+      "Type full, or some of read, create, change and overview, separated by commas. Left empty, full.": "Scrie full sau câteva dintre read, create, change și overview, despărțite prin virgulă. Dacă lași gol, full.",
+      "Access they keep, such as read. Left empty, all of it is taken away.": "Accesul păstrat, de exemplu read. Dacă lași gol, se retrage tot.",
+      "The note's id, as \"Read a ticket\" shows it.": "Id-ul notiței, așa cum apare la „Citește un tichet”.",
+      "The entry's id, as \"Log time on a ticket\" gave it.": "Id-ul înregistrării, dat de „Înregistrează timp pe un tichet”.",
+      "The owner it had before. Left empty, the owner stays as it is.": "Proprietarul de dinainte. Dacă lași gol, proprietarul rămâne cum este.",
+      "Gives a ticket the owner, group, state and priority it had before a change.": "Îi dă unui tichet proprietarul, grupul, starea și prioritatea de dinaintea unei schimbări."
     }
   }
 }

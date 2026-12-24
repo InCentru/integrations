@@ -18,7 +18,7 @@ It works through the shop's webservice, which is part of PrestaShop 8 and 9.
 
 Look after your PrestaShop shop: orders, tracking numbers, stock, prices, sales, vouchers, customers and employees.
 
-Key `prestashop`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `prestashop`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -43,7 +43,7 @@ Key `prestashop`, declarative module, version 1.0.0, published by incentru. Capa
 
 | Action | | What it does |
 |---|---|---|
-| `change_order_state` (Change the state of an order) | changes | Puts an order in another state, such as shipped or canceled. The first paid state makes an invoice and takes the products out of the stock, and a canceled one puts them back. |
+| `change_order_state` (Change the state of an order) | changes | Changes an order's state. The first paid state makes an invoice and takes the products from stock; canceling puts them back. |
 | `create_customer` (Create a customer) | changes | Adds a customer account to the shop. PrestaShop sends no email about it. |
 | `create_employee` (Create an employee) | changes | Adds a person who can sign in to the back office. PrestaShop sends no email about it, so give them the password yourself. |
 | `create_voucher` (Make a voucher) | changes | Makes a voucher code that takes a percent or an amount off an order. |
@@ -56,13 +56,13 @@ Key `prestashop`, declarative module, version 1.0.0, published by incentru. Capa
 | `get_product` (Read a product) | reads | Shows one product: its price without tax, its stock, the stock of each combination such as a size or a colour, and its sales. |
 | `list_employees` (List employees) | reads | Lists the people who can sign in to the back office, or finds one by email address or id. |
 | `list_order_states` (List order states) | reads | Lists the states an order can have, and whether each counts as paid or shipped. |
-| `list_people` (List people) | reads | Lists everyone with an account in the shop: the employees, on the first page, and the customers. An employee who is a customer too is listed once. |
+| `list_people` (List people) | reads | Lists all accounts: employees, on the first page, and customers. An employee who is also a customer is listed once. |
 | `list_sales` (List sales) | reads | Lists the products that are on sale, with their reductions and when each ends. A sale that starts later is listed with its first day. |
 | `list_vouchers` (List vouchers) | reads | Lists the vouchers customers can use, or finds one by its code. |
-| `low_stock` (Find low stock) | reads | Lists the products on sale in the shop, and their combinations such as a size or a colour, that have few left. It reads up to 2000 stock entries, the lowest first, and lists up to 200. |
+| `low_stock` (Find low stock) | reads | Lists products and combinations on sale in the shop with few left, lowest first. Reads up to 2000 stock entries and lists up to 200. |
 | `orders_to_ship` (Orders to ship) | reads | Lists the orders that are paid and not shipped, the oldest first, with how many days ago each was placed. It reads up to 1000 of them. |
 | `put_on_sale` (Put a product on sale) | changes | Gives a product a reduction for every customer, by a percent or an amount, until a day or until the sale is ended. |
-| `sales_report` (Report sales) | reads | Adds up the shop's valid orders between two days, with tax and shipping, in the shop's own currency: the total, the number of orders, the average and the ten best days. Best days are worked out for up to 3000 orders; from 6000 orders on, choose fewer days. |
+| `sales_report` (Report sales) | reads | Adds up valid orders in a period, in the shop's currency: total, count, average and ten best days (up to 3000 orders). From 6000 orders, choose fewer days. |
 | `set_stock` (Set the stock) | changes | Sets how many of a product the shop has left, or of one of its combinations, such as a size or a colour. |
 | `set_tracking` (Set the tracking number) | changes | Writes the tracking number of the parcel on an order. |
 | `turn_off_customer` (Turn a customer's account off) | changes | Stops a customer from signing in to the shop. Their orders stay. |

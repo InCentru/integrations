@@ -50,6 +50,10 @@ lists.
   `permission_denied`, `rate_limited`, `transient`, `permanent`, `unreachable`, `timeout`).
 - Mark every action that changes the system, and every destructive one, in its flags.
 - Mark every field that holds a secret as secret, and never put a secret in an action's output.
+- Give every input a `title`, the label a person sees on the form: one to four words, at most 40
+  characters. Add `x-help` where the label is not enough and `x-options` to name the values of an
+  `enum`. [The form of an action](https://github.com/InCentru/incentru/blob/main/docs/connector-contract.md#the-form-of-an-action)
+  lists them all. `scripts/check-forms.sh` checks the labels.
 - Every action needs a fixture or a live scenario: the checks run with `--require-coverage`.
 - Fixtures and scenarios use invented data only (Example Org, `example.org`, invented people) and
   dummy secrets.

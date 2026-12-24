@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Every form has plain help under each input, in English and Romanian.
+- Days are picked from a calendar.
+- Pick the records to delete from a list instead of pasting their links.
+
 ## 1.0.0
 
 - The first release: import rows pasted from a spreadsheet, find, read, add and change records,

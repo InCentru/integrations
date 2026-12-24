@@ -45,7 +45,7 @@ incentru connector test --live --env-file <file> integrations/notion
 
 Find and read pages, add rows to databases, change values, write notes and comments, and see what changed in Notion.
 
-Key `notion`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `notion`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -71,8 +71,8 @@ Key `notion`, declarative module, version 1.0.0, published by incentru. Capabili
 | `add_comment` (Comment on a page) | changes | Writes a comment on a page. Who follows the page is told. |
 | `add_row` (Add a row) | changes | Adds a row to a database: a title, the other columns as "Column: value", and text on its page as Markdown. |
 | `append_text` (Write at the end of a page) | changes | Adds text at the end of a page, one paragraph for each line. Lines can start with #, -, 1. or - [ ] for headings, lists and boxes to tick. |
-| `count_pages` (Count new pages) | reads | Counts the pages and rows created in a period, by database. Reads at most the 1000 pages changed last; more says it stopped there. |
-| `create_page` (Add a page) | changes | Adds a page under another page, with its text in Markdown. Without a page to put it under, it becomes a private page, which only a personal access token can make. |
+| `count_pages` (Count new pages) | reads | Counts the pages and rows created in a period, by database. Reads at most the 1000 pages changed last and says if it stopped there. |
+| `create_page` (Add a page) | changes | Adds a page under another, with its text in Markdown. With none to put it under, it becomes private, which only a personal access token allows. |
 | `delete_comment` (Delete a comment) | changes | Deletes a comment this connection wrote. It can't be taken back. |
 | `find` (Find pages and databases) | reads | Finds pages and databases by words in their title. Notion does not look inside the text, and new pages can take a few minutes to appear. |
 | `get_database` (Look at a database) | reads | Shows the columns of a database with their type and choices, and which status choices mean done. |
@@ -82,13 +82,13 @@ Key `notion`, declarative module, version 1.0.0, published by incentru. Capabili
 | `list_databases` (List databases) | reads | Lists the databases this connection may see, with the names of their columns. |
 | `list_people` (List people) | reads | Lists the members of the workspace with their email addresses. Guests are not in this list, and a personal access token can't read it. |
 | `list_rows` (List rows) | reads | Lists the rows of a database, the last changed first: all, those with a value in one column, or those changed since a day. |
-| `put_back_value` (Put a value back) | changes | Gives a column of a row the value it had before a change, as Change a value returned it in previous. |
-| `recent_changes` (List changed pages) | reads | Lists pages and rows, the last changed first: all of them, or those changed since a day. With trash, lists those in the trash. Notion can take a few minutes to show a new change. |
-| `remove_blocks` (Remove added text) | changes | Moves paragraphs of a page to the trash, by the ids Write at the end of a page returned. |
-| `replace_text` (Replace a passage) | changes | Replaces one passage in the text of a page. The passage must be there exactly once, written as Read a page shows it. |
+| `put_back_value` (Put a value back) | changes | Gives a column of a row the value it had before a change, as "Change a value" returned it. |
+| `recent_changes` (List changed pages) | reads | Lists pages and rows, last changed first: all, or those changed since a day, or those in the trash. A new change can take a few minutes to show. |
+| `remove_blocks` (Remove added text) | changes | Moves paragraphs of a page to the trash, by the ids "Write at the end of a page" returned. |
+| `replace_text` (Replace a passage) | changes | Replaces one passage in the text of a page. The passage must be there exactly once, written as "Read a page" shows it. |
 | `restore_page` (Take a page out of the trash) | changes | Puts a page or a row back from Notion's trash. |
 | `rows_due` (List rows that are due) | reads | Lists the rows of a database whose date has come, or comes by a day, and whose status is not done, the oldest first. |
-| `set_property` (Change a value) | changes | Changes one column of a row: a text, a number, a choice, a day, yes or no, people by email address or links to pages. An empty value clears it. |
+| `set_property` (Change a value) | changes | Changes one column of a row: text, number, choice, day, yes or no, people by email address or page links. An empty value clears it. |
 | `trash_page` (Move a page to the trash) | changes | Moves a page, or a row of a database, to Notion's trash, from where it can be put back. |
 
 **Privacy defaults** on this connector's connections
