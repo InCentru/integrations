@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- Undoing a new stock takes back only the difference, so sales made in between stay counted. It can also be undone when you run it outside a task.
+- Add to the stock, or take from it, by a number.
+- Needs an incentru release that reads declarative language 9.
+
 ## 1.6.0
 
 - Every form has short labels and plain help, in English and Romanian.

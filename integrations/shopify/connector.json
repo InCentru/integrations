@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 9,
   "key": "shopify",
   "name": "Shopify",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.",
@@ -1762,6 +1762,10 @@
     "set_stock": {
       "title": "Set how many are in stock",
       "description": "Sets how many of a product option can be sold at a location (a product without options has one too). Needs the location if stocked at several.",
+      "undo": {
+        "action": "change_stock",
+        "input": {"variant_id": "input.variant_id", "location_id": "out.location_id", "by": "-int(out.change)"}
+      },
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1790,29 +1794,18 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "variant_id": {
-            "type": "string"
-          },
-          "product": {
-            "type": "string"
-          },
-          "variant": {
-            "type": "string"
-          },
-          "location": {
-            "type": "string"
-          },
-          "before": {
-            "type": "integer"
-          },
-          "stock": {
-            "type": "integer"
-          },
-          "change": {
-            "type": "integer"
-          }
+          "variant_id": {"type": "string"},
+          "product": {"type": "string"},
+          "variant": {"type": "string"},
+          "location": {"type": "string"},
+          "before": {"type": "integer"},
+          "stock": {"type": "integer"},
+          "change": {"type": "integer"},
+          "location_id": {"type": "string"},
+          "changed": {"type": "boolean", "description": "false when it already had this stock"}
         }
       },
+      "classes": {"changed": "organisational"},
       "defaults": {
         "location_id": ""
       },
@@ -1923,14 +1916,160 @@
           ]
         }
       ],
-      "output": "{'variant_id': text(get(get(r.v.body, 'data.productVariant'), 'id')), 'product': text(get(get(r.v.body, 'data.productVariant'), 'product.title')), 'variant': text(get(get(r.v.body, 'data.productVariant'), 'title')), 'location': text(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.name')), 'before': int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0])), 'stock': int(input.quantity), 'change': int(input.quantity) - int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0]))}",
+      "output": "{'variant_id': text(get(get(r.v.body, 'data.productVariant'), 'id')), 'product': text(get(get(r.v.body, 'data.productVariant'), 'product.title')), 'variant': text(get(get(r.v.body, 'data.productVariant'), 'title')), 'location': text(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.name')), 'before': int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0])), 'stock': int(input.quantity), 'change': int(input.quantity) - int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0])), 'location_id': text(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.id')), 'changed': int(input.quantity) != int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0]))}",
       "preview": {
         "read": "get_product",
         "input": "{'variant_id': input.variant_id}",
         "target": "before == null || before.variant == null ? 'Product option ' + text(input.variant_id) : text(before.product) + (text(before.variant.variant) != 'Default Title' ? ' (' + text(before.variant.variant) + ')' : '')",
         "rows": "[{'field': 'In stock', 'before': before == null || before.variant == null ? '' : cel.bind(ls, text(input.location_id) != '' ? before.variant.locations.filter(l, l.location_id == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : before.variant.locations, size(ls) == 1 ? string(ls[0].available) : string(before.variant.stock)), 'after': string(int(input.quantity))}]"
       },
-      "undo_note": "Set the stock back to the number it had to undo it."
+      "undo_note": "Undoing takes the same number back out or puts it back in, so sales made in between stay counted."
+    },
+    "change_stock": {
+      "title": "Add to or take from the stock",
+      "description": "Changes how many of a product option can be sold at a location by a number, on top of sales made meanwhile. Needs the location if stocked at several.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "title": "Product option",
+            "description": "the option's id, from Look at a product, such as gid://shopify/ProductVariant/1234567890",
+            "x-help": "Paste the option id shown by Look at a product, such as gid://shopify/ProductVariant/1234567890."
+          },
+          "by": {
+            "type": "integer",
+            "title": "By how many",
+            "description": "how many to add, such as 12; a minus takes them out, such as -3",
+            "x-help": "How many to add, such as 12. Put a minus to take out, such as -3."
+          },
+          "location_id": {
+            "type": "string",
+            "title": "Location",
+            "description": "the location's id, from Look at a product; may be empty when the option is stocked at one location only",
+            "x-help": "Needed only if the option is stocked at several places: paste the location id shown by Look at a product."
+          }
+        },
+        "required": ["variant_id", "by"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "variant_id": {"type": "string"},
+          "product": {"type": "string"},
+          "variant": {"type": "string"},
+          "location": {"type": "string"},
+          "before": {"type": "integer"},
+          "stock": {"type": "integer"},
+          "change": {"type": "integer"},
+          "location_id": {"type": "string"}
+        }
+      },
+      "require": ["variant_id", "by"],
+      "defaults": {"location_id": ""},
+      "checks": [
+        {
+          "if": "!text(input.variant_id).trim().matches('^(gid://shopify/ProductVariant/)?[0-9]+$')",
+          "error": "'Give the option as its id from Look at a product, such as gid://shopify/ProductVariant/1234567890 or 1234567890.'"
+        },
+        {
+          "if": "text(input.location_id).trim() != '' && !text(input.location_id).trim().matches('^(gid://shopify/Location/)?[0-9]+$')",
+          "error": "'Give the location as its id from Look at a product, such as gid://shopify/Location/1234567890 or 1234567890.'"
+        },
+        {"if": "int(input.by) == 0", "error": "'Give how many to add, or with a minus, how many to take out.'"}
+      ],
+      "requests": [
+        {
+          "name": "v",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'query Stock($id: ID!) { productVariant(id: $id) { id title sku product { title } inventoryItem { id tracked inventoryLevels(first: 50) { nodes { location { id name } quantities(names: [\"available\"]) { name quantity } } } } } }', 'variables': {'id': cel.bind(g, text(input.variant_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/ProductVariant/' + g)}}",
+          "after": [
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.v.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.v.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.v.body, 'errors'))) > 0",
+              "error": "asList(get(r.v.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "get(r.v.body, 'data.productVariant') == null",
+              "code": "not_found",
+              "error": "'There is no product option ' + text(input.variant_id) + ' in the store.'"
+            },
+            {
+              "if": "get(get(r.v.body, 'data.productVariant'), 'inventoryItem.tracked') != true",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' does not track its stock. Turn on Track quantity for it in Shopify admin first.'"
+            },
+            {
+              "if": "size(asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes'))) == 0",
+              "code": "conflict",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' is not stocked at any location. Choose a location for it in Shopify admin first.'"
+            },
+            {
+              "if": "text(input.location_id).trim() == '' && size(asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes'))) > 1",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' is stocked at more than one location. Say which with location_id: ' + asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).map(l, text(get(l, 'location.name')) + ' (' + text(get(l, 'location.id')) + ')').join(', ') + '.'"
+            },
+            {
+              "if": "size((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))) == 0",
+              "code": "not_found",
+              "error": "text(get(get(r.v.body, 'data.productVariant'), 'product.title')) + ' is not stocked at location ' + text(input.location_id) + '.'"
+            }
+          ]
+        },
+        {
+          "name": "change",
+          "method": "POST",
+          "path": "'/admin/api/2026-10/graphql.json'",
+          "json": "{'query': 'mutation ChangeStock($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id reason changes { name delta quantityAfterChange location { id name } } } userErrors { code field message } } }', 'variables': {'key': cel.bind(k, text(call.idempotency_key), k.matches('^[0-9a-f]{32}$') ? k.substring(0, 8) + '-' + k.substring(8, 12) + '-' + k.substring(12, 16) + '-' + k.substring(16, 20) + '-' + k.substring(20, 32) : k), 'input': {'name': 'available', 'reason': 'correction', 'changes': [{'delta': int(input.by), 'inventoryItemId': get(get(r.v.body, 'data.productVariant'), 'inventoryItem.id'), 'locationId': get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.id'), 'changeFromQuantity': null}]}}}",
+          "after": [
+            {
+              "if": "asList(get(r.change.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'THROTTLED')",
+              "code": "rate_limited",
+              "error": "'Shopify is answering too many requests for this store. Try again in a minute.'"
+            },
+            {
+              "if": "asList(get(r.change.body, 'errors')).exists(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.change.body, 'errors')).filter(x, text(get(x, 'extensions.code')) == 'ACCESS_DENIED')[0], 'message')) + ' Add the access it names under Scopes in a new version of the app in the Dev Dashboard, release it, and approve the update in your store.'"
+            },
+            {
+              "if": "asList(get(r.change.body, 'errors')).exists(x, text(get(x, 'message')).contains('not approved to'))",
+              "code": "permission_denied",
+              "error": "text(get(asList(get(r.change.body, 'errors')).filter(x, text(get(x, 'message')).contains('not approved to'))[0], 'message')) + ' In the Dev Dashboard, open the app → Settings → Access requests → Protected customer data access → Manage, choose the customer details, and click Request access.'"
+            },
+            {
+              "if": "size(asList(get(r.change.body, 'errors'))) > 0",
+              "error": "asList(get(r.change.body, 'errors')).map(x, text(get(x, 'message'))).join(' ')"
+            },
+            {
+              "if": "size(asList(get(r.change.body, 'data.inventoryAdjustQuantities.userErrors'))) > 0",
+              "code": "invalid_input",
+              "error": "asList(get(r.change.body, 'data.inventoryAdjustQuantities.userErrors')).map(x, text(get(x, 'message'))).join(' ')"
+            }
+          ]
+        }
+      ],
+      "output": "{'variant_id': text(get(get(r.v.body, 'data.productVariant'), 'id')), 'product': text(get(get(r.v.body, 'data.productVariant'), 'product.title')), 'variant': text(get(get(r.v.body, 'data.productVariant'), 'title')), 'location': text(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.name')), 'before': int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0])), 'stock': int(first([first(asList(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'quantities')).filter(q, text(get(q, 'name')) == 'available').map(q, get(q, 'quantity'))), 0])) + int(input.by), 'change': int(input.by), 'location_id': text(get((text(input.location_id).trim() != '' ? asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')).filter(l, text(get(l, 'location.id')) == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : asList(get(r.v.body, 'data.productVariant.inventoryItem.inventoryLevels.nodes')))[0], 'location.id'))}",
+      "undo_note": "To undo it, change the stock by the opposite number.",
+      "preview": {
+        "read": "get_product",
+        "input": "{'variant_id': input.variant_id}",
+        "target": "before == null || before.variant == null ? 'Product option ' + text(input.variant_id) : text(before.product) + (text(before.variant.variant) != 'Default Title' ? ' (' + text(before.variant.variant) + ')' : '')",
+        "rows": "[{'field': 'In stock', 'before': before == null || before.variant == null ? '' : cel.bind(ls, text(input.location_id) != '' ? before.variant.locations.filter(l, l.location_id == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : before.variant.locations, size(ls) == 1 ? string(ls[0].available) : string(before.variant.stock)), 'after': before == null || before.variant == null ? (int(input.by) > 0 ? '+' : '') + string(int(input.by)) : cel.bind(ls, text(input.location_id) != '' ? before.variant.locations.filter(l, l.location_id == cel.bind(g, text(input.location_id).trim(), g.startsWith('gid://') ? g : 'gid://shopify/Location/' + g)) : before.variant.locations, string(int(size(ls) == 1 ? ls[0].available : before.variant.stock) + int(input.by)))}]"
+      }
     },
     "set_price": {
       "title": "Set a price",
@@ -3087,14 +3226,6 @@
         {
           "key": "stock",
           "title": "Set the stock",
-          "undo": {
-            "action": "set_stock",
-            "input": {
-              "variant_id": "input.variant_id",
-              "quantity": "out.before",
-              "location_id": "input.location_id"
-            }
-          },
           "action": "set_stock",
           "when": "steps.product.ok",
           "input": {
@@ -3559,7 +3690,6 @@
       "Price": "Preț",
       "Crossed-out price": "Preț tăiat",
       "Set how many are in stock": "Setează câte sunt în stoc",
-      "Set the stock back to the number it had to undo it.": "Setează stocul înapoi la numărul pe care îl avea ca să anulezi.",
       "In stock": "În stoc",
       "Customers": "Clienți",
       "Orders": "Comenzi",
@@ -3712,7 +3842,13 @@
       "Marks everything left on an order as shipped, with carrier and tracking number if given. Shopify emails the customer unless that is turned off.": "Marchează ca expediat tot ce a mai rămas dintr-o comandă, cu curier și număr de urmărire, dacă le dai. Clientul primește email, dacă nu dezactivezi.",
       "Reads a product and its options (sizes, colours): price, crossed-out price, SKU and stock per location. Needs the product or one option.": "Arată un produs și variantele lui (mărimi, culori): prețul, prețul tăiat, SKU și stocul în fiecare locație. Poți vedea și o singură variantă.",
       "Sets how many of a product option can be sold at a location (a product without options has one too). Needs the location if stocked at several.": "Setează câte bucăți dintr-o variantă de produs sunt de vânzare într-o locație. Dacă varianta are stoc în mai multe locații, alege locația.",
-      "Sets a product option's price and, optionally, the crossed-out price that shows a sale. A product without options has one option too.": "Setează prețul unei variante de produs și, dacă vrei, prețul tăiat de lângă el, ca să arate ca o reducere."
+      "Sets a product option's price and, optionally, the crossed-out price that shows a sale. A product without options has one option too.": "Setează prețul unei variante de produs și, dacă vrei, prețul tăiat de lângă el, ca să arate ca o reducere.",
+      "Add to or take from the stock": "Adaugă în stoc sau scoate din stoc",
+      "Undoing takes the same number back out or puts it back in, so sales made in between stay counted.": "Anularea scoate sau pune înapoi același număr, așa că vânzările făcute între timp rămân scăzute din stoc.",
+      "To undo it, change the stock by the opposite number.": "Ca să anulezi, schimbă stocul cu numărul opus.",
+      "Changes how many of a product option can be sold at a location by a number, on top of sales made meanwhile. Needs the location if stocked at several.": "Schimbă cu un număr câte bucăți dintr-o variantă sunt de vânzare într-o locație, peste vânzările făcute între timp. Dacă are stoc în mai multe locații, alege locația.",
+      "By how many": "Cu câte",
+      "How many to add, such as 12. Put a minus to take out, such as -3.": "Câte adaugi, de exemplu 12. Pune minus ca să scoți, de exemplu -3."
     }
   },
   "watches": [

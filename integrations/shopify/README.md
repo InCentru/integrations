@@ -37,7 +37,7 @@ incentru connector test --live --env-file <file> integrations/shopify
 
 Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.
 
-Key `shopify`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `shopify`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -66,6 +66,7 @@ Key `shopify`, declarative module, version 1.6.0, published by incentru. Capabil
 |---|---|---|
 | `add_order_note` (Add to an order's note) | changes | Adds a line to the end of an order's note, which staff see on the order in Shopify admin. The customer does not see it. |
 | `cancel_fulfilment` (Cancel a shipment) | changes | Cancels a shipment made with Mark an order as shipped, so its items are to ship again. The customer is not emailed. |
+| `change_stock` (Add to or take from the stock) | changes | Changes how many of a product option can be sold at a location by a number, on top of sales made meanwhile. Needs the location if stocked at several. |
 | `find_customers` (Find customers) | reads | Lists customers by name, email, Shopify search words (country:Romania, tag:wholesale) or change date, with order count and total spent. |
 | `find_orders` (Find orders) | reads | Lists orders, newest or oldest first, by state, customer email, search text or date. Orders over 60 days old need the read_all_orders access. |
 | `find_products` (Find products) | reads | Lists products by name, Shopify search words (sku:EX-MUG, vendor:Example) or change date, with price range and stock. Every status by default. |
@@ -84,7 +85,7 @@ Key `shopify`, declarative module, version 1.6.0, published by incentru. Capabil
 - personal: `address`, `city`, `company`, `customer_name`, `email`, `first_name`, `last_name`, `phone`, `ship_to`, `shipping_address`, `shipping_name`
 - identifier: `admin_url`, `customer_id`, `tracking_number`, `tracking_url`
 - text: `note`, `reason`
-- organisational: `amount`, `available`, `before`, `can_refund`, `cancelled`, `carrier`, `change`, `closed`, `compare_at_price`, `count`, `country`, `created`, `currency`, `current_quantity`, `current_total`, `customer_notified`, `development_store`, `found`, `fulfilment_id`, `fulfilment`, `left_to_refund`, `line_item_id`, `location_id`, `location`, `marketing`, `more`, `next_cursor`, `number`, `ok`, `options`, `order_id`, `orders_count`, `payment_method`, `payment`, `placed`, `plan`, `price_before`, `price_from`, `price_to`, `price`, `product_id`, `product`, `quantity`, `refund_id`, `refundable_quantity`, `refunded`, `shipped`, `shop`, `sku`, `sold_out`, `spent`, `state`, `status`, `stock`, `tags`, `to_ship`, `total`, `tracked`, `tracks_stock`, `type`, `updated`, `url`, `variant_id`, `variant`, `vendor`, `verified`
+- organisational: `amount`, `available`, `before`, `can_refund`, `cancelled`, `carrier`, `change`, `changed`, `closed`, `compare_at_price`, `count`, `country`, `created`, `currency`, `current_quantity`, `current_total`, `customer_notified`, `development_store`, `found`, `fulfilment_id`, `fulfilment`, `left_to_refund`, `line_item_id`, `location_id`, `location`, `marketing`, `more`, `next_cursor`, `number`, `ok`, `options`, `order_id`, `orders_count`, `payment_method`, `payment`, `placed`, `plan`, `price_before`, `price_from`, `price_to`, `price`, `product_id`, `product`, `quantity`, `refund_id`, `refundable_quantity`, `refunded`, `shipped`, `shop`, `sku`, `sold_out`, `spent`, `state`, `status`, `stock`, `tags`, `to_ship`, `total`, `tracked`, `tracks_stock`, `type`, `updated`, `url`, `variant_id`, `variant`, `vendor`, `verified`
 - `address` hides behind a `value` placeholder
 - `city` hides behind a `value` placeholder
 - `company` hides behind a `value` placeholder
