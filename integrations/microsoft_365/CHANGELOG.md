@@ -6,7 +6,8 @@
 - Undoing "Give a team an owner" takes someone who was not in the team out of it again.
 - People are found by their sign-in address also when their email address is a different one.
 - Archiving a team that already is archived, or bringing back one that is not, leaves it as it is when you undo it.
-- Set someone's role in a team.
+- Before a change to a team's owners, incentru shows the role the person has now, also for a guest.
+- See someone's role in a team, and set it.
 
 ## 1.8.0
 

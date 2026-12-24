@@ -1681,8 +1681,8 @@
           "expires_at": {
             "type": "string",
             "title": "End date",
-            "description": "when the access ends, such as 2027-01-31T00:00:00Z; no end if left out",
-            "x-help": "When their access ends, such as 2027-01-31T00:00:00Z. Leave empty for no end.",
+            "description": "when the access ends, such as 2027-01-31T00:00:00Z; if left out, someone new has no end and someone already in the drive keeps theirs",
+            "x-help": "When their access ends, such as 2027-01-31T00:00:00Z. Left empty, someone new has no end, and someone already in the drive keeps theirs.",
             "x-more": true
           }
         },
@@ -1700,7 +1700,7 @@
             "description": "the role they had before, or none when they were not in the shared drive"
           },
           "previous_expires_at": {"type": "string", "description": "when their access was going to end; empty for no end"},
-          "changed": {"type": "boolean", "description": "false when they already had this role"}
+          "changed": {"type": "boolean", "description": "false when they already had this role and end date"}
         }
       },
       "classes": {
@@ -1748,7 +1748,7 @@
         },
         {
           "name": "set",
-          "when": "r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii()).exists(p, get(p, 'role') != input.role || (present(input.expires_at) && get(p, 'expirationTime') != input.expires_at))",
+          "when": "r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii()).exists(p, get(p, 'role') != input.role || (present(input.expires_at) && text(get(p, 'expirationTime')).replace('.000Z', 'Z') != text(input.expires_at).replace('.000Z', 'Z')))",
           "method": "PATCH",
           "path": "'/files/' + seg(input.drive_id) + '/permissions/' + seg(r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii())[0].id)",
           "query": {"supportsAllDrives": "'true'", "useDomainAdminAccess": "'true'"},
@@ -1768,7 +1768,7 @@
         "read": "list_shared_drive_members",
         "input": "{'drive_id': input.drive_id}",
         "target": "text(get(before, 'drive_title', input.drive_id))",
-        "rows": "[{'field': text(input.email), 'before': cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), size(m) == 0 ? '' : text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(m[0].role), m[0].role))), 'after': text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(input.role), input.role))}]"
+        "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), cel.bind(w, {'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer', 'none': 'no access'}, [{'field': text(input.email), 'before': size(m) == 0 ? '' : text(get(w, text(m[0].role), m[0].role)), 'after': text(get(w, text(input.role), input.role))}] + (present(input.expires_at) ? [{'field': 'End date', 'before': size(m) == 0 ? '' : text(get(m[0], 'expires')), 'after': text(input.expires_at)}] : [])))"
       },
       "undo": {
         "action": "set_shared_drive_role",
@@ -2004,7 +2004,7 @@
         "read": "list_shared_drive_members",
         "input": "{'drive_id': input.drive_id}",
         "target": "text(get(before, 'drive_title', input.drive_id))",
-        "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(p, text(get(p, 'permission_id')) == text(input.permission_id)), cel.bind(w, {'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer', 'none': 'no access'}, [{'field': size(m) == 0 ? text(input.permission_id) : text(first([get(m[0], 'email'), input.permission_id])), 'before': size(m) == 0 ? '' : text(get(w, text(m[0].role), m[0].role)), 'after': text(get(w, text(input.role), input.role))}]))"
+        "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(p, text(get(p, 'permission_id')) == text(input.permission_id)), cel.bind(w, {'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer', 'none': 'no access'}, [{'field': size(m) == 0 ? text(input.permission_id) : text(first([get(m[0], 'email'), input.permission_id])), 'before': size(m) == 0 ? '' : text(get(w, text(m[0].role), m[0].role)), 'after': text(get(w, text(input.role), input.role))}] + (input.role != 'none' && (present(input.expires_at) || (size(m) > 0 && present(get(m[0], 'expires')))) ? [{'field': 'End date', 'before': size(m) == 0 ? '' : text(get(m[0], 'expires')), 'after': text(input.expires_at)}] : [])))"
       },
       "undo_note": "Set the role and end date they had before to undo it. To bring back someone who was taken out, add them again."
     },
@@ -4435,10 +4435,11 @@
       "Set the role and end date they had before to undo it. To bring back someone who was taken out, add them again.": "Ca să anulezi, pune rolul și data de sfârșit pe care le avea înainte. Pe cineva scos din drive, adaugă-l din nou.",
       "End date": "Data de sfârșit",
       "When their access ends, such as 2027-01-31T00:00:00Z. Leave empty for no end.": "Când se termină accesul, de exemplu 2027-01-31T00:00:00Z. Lasă gol pentru acces fără sfârșit.",
-      "The shared drive they are in.": "drive-ul partajat în care este.",
+      "The shared drive they are in.": "Drive-ul partajat în care este.",
       "The number \"List who is in a shared drive\" shows for them.": "Numărul afișat pentru persoana aceasta de „Listează cine are acces la un drive partajat”.",
       "No access takes them out of it.": "Fără acces îl scoate din drive.",
-      "No access": "Fără acces"
+      "No access": "Fără acces",
+      "When their access ends, such as 2027-01-31T00:00:00Z. Left empty, someone new has no end, and someone already in the drive keeps theirs.": "Când se termină accesul, de exemplu 2027-01-31T00:00:00Z. Dacă lași gol, cineva nou are acces fără sfârșit, iar cine este deja în drive își păstrează data."
     }
   },
   "index": {

@@ -67,6 +67,7 @@ Key `microsoft_365`, declarative module, version 1.9.0, published by incentru. C
 | `archive_team` (Archive a team) | changes | Archives a team: channels become read-only and it moves to the archived teams list. Nothing is deleted; "Bring back an archived team" undoes it. |
 | `find_forwarding` (Find mail forwarded outside the organisation) | reads | Finds inbox rules in everyone's mailboxes that forward mail, marking outside addresses; people without a mailbox are skipped. Admin-set forwarding isn't shown. |
 | `get_out_of_office` (Show a person's out-of-office reply) | reads | Reads a person's automatic replies: off, on, or on between two times, with the messages for people inside and outside the organisation. |
+| `get_team_member` (See someone's role in a team) | reads | Says whether a person is in a team and as what: owner, member or guest. |
 | `list_channels` (List a team's channels) | reads | Lists the channels of a team with their description and kind (standard, private or shared), and says whether the team is archived. |
 | `list_devices` (List managed devices) | reads | Lists devices managed by Intune: owner, system, compliance and last check-in. Can be limited to one person or to one compliance state. |
 | `list_forwarding_rules` (List a person's mail forwarding rules) | reads | Lists one mailbox's inbox rules that forward or redirect mail, with the target addresses. Admin-set forwarding in Exchange is not visible. |
