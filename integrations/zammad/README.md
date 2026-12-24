@@ -6,7 +6,8 @@ Work on your Zammad tickets: find who waits, answer, assign, hand over and close
 
 The new account gets the colleague's roles, except those that give administrator rights, and the same access (full, or only read,
 create, change or overview) to the same groups. A role gives administrator rights when it has the permission `admin` or one that
-starts with `admin.`; such roles are given only when you tick that step. Without a colleague the new person is a customer.
+starts with `admin.`; such roles are given only when you tick that step. When the colleague
+has no other role, the new person is an agent. Without a colleague the new person is a customer.
 
 It needs a token with `admin.user`. People sign in with their email address. Undoing it turns the account off; Zammad keeps it,
 so the address stays in use.
