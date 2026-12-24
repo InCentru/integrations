@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0
+
+- The connection check says whether the user can manage users and groups.
+- incentru recognises a Redmine server from its address.
+- Shorter setup steps.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.9.0
 
 - Undoing a lock gives the account the status it had before. An account waiting for approval goes back to waiting, not to active.

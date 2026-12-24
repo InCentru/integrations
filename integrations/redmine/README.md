@@ -10,16 +10,13 @@ Create and update Redmine issues, manage users and who is in each project, and l
 
 Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.
-2. Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage or list users; otherwise add it as a member of the projects it works in.
-3. To let incentru create and change versions, give its role in the project the permission Manage versions under Administration → Roles and permissions.
-4. Sign in as that user and open My account.
-5. In the right-hand column, under API access key, click Show and copy the key.
-6. Paste the key here with your server's address.
+1. As a Redmine administrator, open Administration → Settings → API, tick Enable REST web service and click Save.
+2. Under Administration → Users, make a user for incentru: an administrator to manage users and groups, otherwise a member of the projects it works in. Its role needs the permission Manage versions to create and change versions.
+3. Sign in as that user and open My account with the link by the key field. Under API access key, click Show and copy the key.
 
 **Connection fields**
 

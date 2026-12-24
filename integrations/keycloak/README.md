@@ -10,16 +10,16 @@ Find, add, change and turn off Keycloak users, set passwords, and manage their g
 
 Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.15.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.
-2. For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.
-3. Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.
-4. For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).
-5. Open the client's Credentials tab and copy the Client Secret.
-6. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
+1. Fill in the server address and the realm, sign in to Keycloak as an administrator and open the page with the link by the Client ID field.
+2. Type incentru as the Client ID and click Next. Turn on Client authentication and Service accounts roles, turn the other flows off, then click Next and Save.
+3. Open the client's Service accounts roles tab and assign these realm-management roles: manage-users (accounts, passwords and groups), view-users, query-groups and view-realm (groups and roles), view-clients (clients, and which groups give administrator rights), view-events (failed sign-ins). Add manage-realm only to sync user federations.
+4. Open the client's Credentials tab and copy the Client Secret.
+5. Failed sign-ins are recorded only from the moment user events are on: Realm settings → Events.
+6. Instead of a client you can give an admin user's username and password; then leave the client secret empty.
 
 **Connection fields**
 
