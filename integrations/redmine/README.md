@@ -64,7 +64,7 @@ Key `redmine`, declarative module, version 1.8.0, published by incentru. Capabil
 - personal: `assigned_to`, `author`, `email`, `first_name`, `firstname`, `last_name`, `lastname`, `mail`, `name`, `person`
 - identifier: `assigned_to_id`, `group_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
 - text: `description`, `error`, `subject`
-- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `groups`, `is_public`, `last_active`, `locked`, `must_change`, `open_now`, `opened`, `overdue`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
+- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `groups`, `is_public`, `last_active`, `locked`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

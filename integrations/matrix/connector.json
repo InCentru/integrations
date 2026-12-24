@@ -234,7 +234,7 @@
         {
           "name": "get",
           "method": "GET",
-          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email)",
+          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email.lowerAscii())",
           "ok_status": [404]
         }
       ],
@@ -476,7 +476,7 @@
           "name": "mail",
           "when": "present(input.email)",
           "method": "GET",
-          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email)",
+          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email.lowerAscii())",
           "ok_status": [404],
           "after": [
             {
@@ -568,10 +568,24 @@
           "after": [{"if": "r.have.status == 404.0", "error": "'there is no account ' + v.uid", "code": "not_found"}]
         },
         {
+          "name": "mail",
+          "when": "present(input.email)",
+          "method": "GET",
+          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email.lowerAscii())",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.mail.status != 404.0 && get(r.mail.body, 'user_id') != v.uid",
+              "error": "'the email address ' + input.email + ' belongs to another account'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
           "name": "put",
           "method": "PUT",
           "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
-          "json": "compact({'password': input.password, 'displayname': input.display_name, 'admin': input.admin, 'threepids': present(input.email) ? dyn([{'medium': 'email', 'address': input.email}]) : null})"
+          "json": "compact({'password': input.password, 'displayname': input.display_name, 'admin': input.admin, 'threepids': present(input.email) ? dyn(objects(get(r.have.body, 'threepids', [])).filter(t, get(t, 'medium') != 'email').map(t, {'medium': get(t, 'medium'), 'address': get(t, 'address')}) + [{'medium': 'email', 'address': input.email}]) : null})"
         }
       ],
       "output": "{'user_id': v.uid, 'admin': get(r.put.body, 'admin', false), 'updated': true}",
@@ -849,7 +863,7 @@
     },
     "list_user_rooms": {
       "title": "List a user's rooms",
-      "description": "Lists the rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others. Needs a server administrator.",
+      "description": "Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -881,7 +895,8 @@
               }
             }
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
         }
       },
       "classes": {
@@ -889,7 +904,8 @@
         "alias": "personal",
         "member_count": "organisational",
         "can_invite": "organisational",
-        "room_id": "identifier"
+        "room_id": "identifier",
+        "more": "organisational"
       },
       "require": ["user"],
       "checks": [
@@ -909,15 +925,15 @@
         {"name": "own", "method": "GET", "path": "'/_matrix/client/v3/joined_rooms'"},
         {
           "name": "room",
-          "for_each": "get(r.joined.body, 'joined_rooms', [])",
-          "max_items": 200,
+          "for_each": "cel.bind(own, get(r.own.body, 'joined_rooms', []), cel.bind(js, get(r.joined.body, 'joined_rooms', []), cel.bind(both, uniqueBy((own + js).map(x, {'id': x}), 'id'), cel.bind(others, both.slice(size(own), size(both)), uniqueBy(others + js.map(x, {'id': x}), 'id').slice(size(others), size(js)).map(x, {'id': x.id, 'own': true}) + others.map(x, {'id': x.id, 'own': false})))))",
+          "max_items": 500,
           "concurrency": 4,
           "method": "GET",
-          "path": "'/_synapse/admin/v1/rooms/' + seg(item)",
+          "path": "'/_synapse/admin/v1/rooms/' + seg(item.id)",
           "ok_status": [404]
         }
       ],
-      "output": "{'rooms': r.room.map(x, {'name': get(x.body, 'name'), 'alias': get(x.body, 'canonical_alias'), 'member_count': get(x.body, 'joined_members'), 'can_invite': x.item in get(r.own.body, 'joined_rooms', []), 'room_id': x.item}), 'count': size(r.room)}"
+      "output": "{'rooms': r.room.map(x, {'name': get(x.body, 'name'), 'alias': get(x.body, 'canonical_alias'), 'member_count': get(x.body, 'joined_members'), 'can_invite': x.item.own, 'room_id': x.item.id}), 'count': size(r.room), 'more': size(get(r.joined.body, 'joined_rooms', [])) > size(r.room)}"
     },
     "get_room": {
       "title": "Get a room",
@@ -1375,7 +1391,7 @@
           "title": "Check that the login is free",
           "action": "get_user",
           "input": {
-            "user": "input.login.startsWith('@') ? input.login : cel.bind(s, present(conn.server_name) ? text(conn.server_name) : (input.colleague.found && input.colleague.id.contains(':') ? input.colleague.id.substring(input.colleague.id.indexOf(':') + 1) : ''), cel.bind(n, input.login.split('@')[0].lowerAscii(), s == '' ? n : '@' + n + ':' + s))"
+            "user": "input.login.startsWith('@') ? input.login : cel.bind(s, has(conn.server_name) && present(conn.server_name) ? text(conn.server_name) : (input.colleague.found && input.colleague.id.contains(':') ? input.colleague.id.substring(input.colleague.id.indexOf(':') + 1) : ''), cel.bind(n, input.login.split('@')[0].lowerAscii(), s == '' ? n : '@' + n + ':' + s))"
           },
           "taken": "out.found ? text(out.user_id) : ''"
         },
@@ -1395,7 +1411,7 @@
           "optional": true,
           "show": {
             "label": "Rooms of the colleague",
-            "rows": "out.rooms.filter(x, present(x.name) || present(x.alias))",
+            "rows": "cel.bind(rs, out.rooms.filter(x, present(x.name) || present(x.alias)), (out.more || size(rs.filter(x, x.can_invite)) > 200 ? [{'name': 'There are more, not used here', 'alias': '', 'can_invite': false}] : []) + rs)",
             "columns": [
               {"label": "Room", "value": "text(first([row.name, row.alias]))"},
               {"label": "incentru can invite", "value": "row.can_invite ? 'yes' : 'no'"}
@@ -1407,7 +1423,7 @@
           "title": "Make the account",
           "action": "create_user",
           "input": {
-            "user": "input.login.startsWith('@') ? input.login : cel.bind(s, present(conn.server_name) ? text(conn.server_name) : (input.colleague.found && input.colleague.id.contains(':') ? input.colleague.id.substring(input.colleague.id.indexOf(':') + 1) : ''), cel.bind(n, input.login.split('@')[0].lowerAscii(), s == '' ? n : '@' + n + ':' + s))",
+            "user": "input.login.startsWith('@') ? input.login : cel.bind(s, has(conn.server_name) && present(conn.server_name) ? text(conn.server_name) : (input.colleague.found && input.colleague.id.contains(':') ? input.colleague.id.substring(input.colleague.id.indexOf(':') + 1) : ''), cel.bind(n, input.login.split('@')[0].lowerAscii(), s == '' ? n : '@' + n + ':' + s))",
             "password": "input.password",
             "display_name": "(input.first_name + ' ' + input.last_name).trim()",
             "email": "input.email"
@@ -1618,7 +1634,11 @@
       "Look up the rooms of the colleague": "Caută camerele colegului",
       "Rooms of the colleague": "Camerele colegului",
       "incentru can invite": "incentru poate invita",
-      "Invite them to the same rooms": "Invită-l în aceleași camere"
+      "Invite them to the same rooms": "Invită-l în aceleași camere",
+      "Finds the user an email address belongs to. Needs a server administrator.": "Găsește utilizatorul căruia îi aparține o adresă de e-mail. Necesită un administrator de server.",
+      "Creates a user. Refuses a Matrix ID or an email address that is taken. Needs a server administrator.": "Creează un utilizator. Refuză un ID Matrix sau o adresă de e-mail deja ocupată. Necesită un administrator de server.",
+      "Changes a user's display name, email address, password or administrator rights. What is not given stays as it is. Needs a server administrator.": "Modifică numele afișat, adresa de e-mail, parola sau drepturile de administrator ale unui utilizator. Ce nu dai rămâne cum este. Necesită un administrator de server.",
+      "Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator.": "Listează cel mult 500 de camere în care a intrat un utilizator, cu numele, adresa și numărul de membri, și dacă este în ele și contul folosit de incentru, ca să poată invita pe alții; acelea apar primele. Necesită un administrator de server."
     }
   },
   "watches": [

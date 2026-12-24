@@ -443,7 +443,8 @@
                 "id": {"type": "string"}
               }
             }
-          }
+          },
+          "more": {"type": "boolean", "description": "the user is a member of more projects than are listed"}
         }
       },
       "classes": {
@@ -452,7 +453,8 @@
         "name": "personal",
         "id": "identifier",
         "roles": "organisational",
-        "closed": "organisational"
+        "closed": "organisational",
+        "more": "organisational"
       },
       "require": ["user_id"],
       "requests": [
@@ -465,14 +467,14 @@
         {
           "name": "project",
           "for_each": "objects(get(r.user.body, 'user.memberships', [])).filter(x, size(objects(get(x, 'roles', [])).filter(o, get(o, 'inherited') != true)) > 0)",
-          "max_items": 200,
+          "max_items": 500,
           "concurrency": 4,
           "method": "GET",
           "path": "'/projects/' + seg(text(item.project.id)) + '.json'",
           "ok_status": [403, 404]
         }
       ],
-      "output": "{'groups': objects(get(r.user.body, 'user.groups', [])).map(g, {'name': get(g, 'name'), 'id': text(get(g, 'id', ''))}), 'projects': r.project.map(p, cel.bind(x, p.item, {'name': get(x, 'project.name'), 'roles': objects(get(x, 'roles', [])).filter(o, get(o, 'inherited') != true).map(o, get(o, 'name')), 'closed': get(p.body, 'project.status') != 1.0, 'id': text(get(x, 'project.id', ''))}))}"
+      "output": "{'groups': objects(get(r.user.body, 'user.groups', [])).map(g, {'name': get(g, 'name'), 'id': text(get(g, 'id', ''))}), 'projects': r.project.map(p, cel.bind(x, p.item, {'name': get(x, 'project.name'), 'roles': objects(get(x, 'roles', [])).filter(o, get(o, 'inherited') != true).map(o, get(o, 'name')), 'closed': get(p.body, 'project.status') != 1.0, 'id': text(get(x, 'project.id', ''))})), 'more': size(objects(get(r.user.body, 'user.memberships', [])).filter(x, size(objects(get(x, 'roles', [])).filter(o, get(o, 'inherited') != true)) > 0)) > size(r.project)}"
     },
     "create_user": {
       "title": "Create a user",
@@ -766,15 +768,16 @@
           "name": "list",
           "method": "GET",
           "path": "'/projects/' + seg(input.project) + '/memberships.json'",
-          "query": {"limit": "100"}
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'memberships'))", "size": "100", "limit": "10000"}
         },
         {
-          "when": "objects(get(r.list.body, 'memberships')).exists(m, text(get(m, 'user.id', '')) == input.user_id)",
+          "when": "r.list.items.exists(m, text(get(m, 'user.id', '')) == input.user_id)",
           "method": "DELETE",
-          "path": "'/memberships/' + seg(text(objects(r.list.body.memberships).filter(m, text(get(m, 'user.id', '')) == input.user_id)[0].id)) + '.json'"
+          "path": "'/memberships/' + seg(text(r.list.items.filter(m, text(get(m, 'user.id', '')) == input.user_id)[0].id)) + '.json'"
         }
       ],
-      "output": "{'project': input.project, 'user_id': input.user_id, 'removed': objects(get(r.list.body, 'memberships')).exists(m, text(get(m, 'user.id', '')) == input.user_id)}"
+      "output": "{'project': input.project, 'user_id': input.user_id, 'removed': r.list.items.exists(m, text(get(m, 'user.id', '')) == input.user_id)}"
     },
     "add_to_group": {
       "title": "Add a user to a group",
@@ -2560,7 +2563,7 @@
           "optional": true,
           "show": {
             "label": "Projects of the colleague",
-            "rows": "out.projects",
+            "rows": "cel.bind(ps, out.projects.filter(p, !p.closed), (out.more || size(ps) > 200 ? [{'name': 'There are more, not used here', 'roles': []}] : []) + ps)",
             "columns": [{"label": "Project", "value": "row.name"}, {"label": "Roles", "value": "row.roles.join(', ')"}]
           }
         },
@@ -2974,7 +2977,12 @@
       "The group's number, as the address of its page in Redmine shows it.": "Numărul grupului, așa cum apare în adresa paginii lui din Redmine.",
       "More roles": "Mai multe roluri",
       "The names of more roles, when they have several.": "Numele celorlalte roluri, când are mai multe.",
-      "Look up the access of the colleague": "Caută accesul colegului"
+      "Look up the access of the colleague": "Caută accesul colegului",
+      "Lists the groups a user is in and the projects they are a member of themselves, with their roles there. Roles that come from a group are left out. Needs an administrator.": "Listează grupurile unui utilizator și proiectele în care este membru direct, cu rolurile lui acolo. Rolurile primite printr-un grup nu apar. Necesită un administrator.",
+      "Deletes a user. Their issues, comments and time stay, and Redmine shows them as made by Anonymous. Needs an administrator.": "Șterge un utilizator. Tichetele, comentariile și timpul lui rămân, iar Redmine le arată ca fiind ale lui Anonymous. Necesită un administrator.",
+      "Adds a user to a project with one or more roles. Nothing changes if they already are a member.": "Adaugă un utilizator într-un proiect, cu unul sau mai multe roluri. Dacă e deja membru, nu se schimbă nimic.",
+      "Adds a user to a group. Nothing changes if they are already in it. Needs an administrator.": "Adaugă un utilizator într-un grup. Dacă e deja în el, nu se schimbă nimic. Necesită un administrator.",
+      "Removes a user from a group. Nothing changes if they are not in it. Needs an administrator.": "Scoate un utilizator dintr-un grup. Dacă nu e în el, nu se schimbă nimic. Necesită un administrator."
     }
   }
 }

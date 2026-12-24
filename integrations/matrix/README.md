@@ -44,7 +44,7 @@ Key `matrix`, declarative module, version 1.10.0, published by incentru. Capabil
 | `invite_to_room` (Invite a user to a room) | changes | Invites a user to a room. Nothing changes if they are already in it. |
 | `list_room_members` (List room members) | reads | Lists the users in a room. Needs a server administrator. |
 | `list_rooms` (List rooms) | reads | Lists the rooms of the homeserver, a page at a time, with their name, address and number of members. Needs a server administrator. |
-| `list_user_rooms` (List a user's rooms) | reads | Lists the rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others. Needs a server administrator. |
+| `list_user_rooms` (List a user's rooms) | reads | Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator. |
 | `list_users` (List users) | reads | Lists the users of the homeserver, a page at a time. Needs a server administrator. |
 | `quiet_rooms` (Find quiet rooms) | reads | Shows each room's last message time (joins don't count; none when nobody wrote or old messages were deleted), private chats too, longest silent first per page. An empty page may not be last. Needs a server admin. |
 | `remove_from_room` (Remove a user from a room) | changes | Removes a user from a room. |
@@ -57,7 +57,7 @@ Key `matrix`, declarative module, version 1.10.0, published by incentru. Capabil
 - personal: `alias`, `display_name`, `emails`, `name`
 - identifier: `event_id`, `login`, `members`, `next_from`, `room_id`, `user_id`
 - text: `error`, `topic`
-- organisational: `added`, `admin`, `can_invite`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `locked`, `member_count`, `public`, `removed`, `sent`, `updated`
+- organisational: `added`, `admin`, `can_invite`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `locked`, `member_count`, `more`, `public`, `removed`, `sent`, `updated`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
