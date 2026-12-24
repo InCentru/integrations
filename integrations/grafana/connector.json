@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -220,6 +220,8 @@
     "create_user": {
       "title": "Create a person",
       "description": "Creates a user, and sets the role in the organisation when one is given.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it deletes the person from Grafana.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -284,10 +286,19 @@
           ]
         },
         {
+          "name": "role",
           "when": "present(input.role)",
           "method": "PATCH",
           "path": "'/org/users/' + seg(text(get(r.create.body, 'id')))",
-          "json": "{'role': input.role}"
+          "json": "{'role': input.role}",
+          "ok_status": [400, 404, 500]
+        },
+        {
+          "name": "join",
+          "when": "'role' in r && r.role.status >= 400",
+          "method": "POST",
+          "path": "'/org/users'",
+          "json": "{'loginOrEmail': input.email, 'role': input.role}"
         }
       ],
       "output": "{'user_id': text(get(r.create.body, 'id', '')), 'created': true}"
@@ -567,24 +578,39 @@
             "x-kind": "person",
             "x-field": "id"
           },
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Pick the team, or give its name instead.",
+            "x-kind": "group"
+          },
           "team": {
             "type": "string",
             "title": "Team name",
-            "description": "the team name, such as Platform",
-            "x-help": "The exact name of the team, such as Platform."
+            "description": "the team name, such as Platform; or give team_id",
+            "x-help": "The exact name of the team, such as Platform, if you did not pick it."
           }
         },
-        "required": ["team", "user_id"]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "user_id": {"type": "string"},
+          "added": {"type": "boolean"}
+        }
       },
-      "classes": {"team": "personal", "user_id": "identifier", "added": "organisational"},
-      "require": ["team", "user_id"],
+      "classes": {"team_id": "identifier", "team": "personal", "user_id": "identifier", "added": "organisational"},
+      "require": ["user_id"],
+      "defaults": {"team_id": null, "team": null},
+      "checks": [{"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"}],
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/teams/search'",
           "query": {"name": "input.team"},
@@ -598,12 +624,12 @@
         },
         {
           "method": "POST",
-          "path": "'/teams/' + seg(text(objects(r.team.body.teams)[0].id)) + '/members'",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
           "json": "{'userId': int(input.user_id)}",
           "ok_if": "resp.status == 400.0 && text(get(resp.body, 'message')).contains('already')"
         }
       ],
-      "output": "{'team': input.team, 'user_id': input.user_id, 'added': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'added': true}"
     },
     "remove_from_team": {
       "title": "Remove a person from a team",
@@ -619,24 +645,39 @@
             "x-kind": "person",
             "x-field": "id"
           },
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Pick the team, or give its name instead.",
+            "x-kind": "group"
+          },
           "team": {
             "type": "string",
             "title": "Team name",
-            "description": "the team name, such as Platform",
-            "x-help": "The exact name of the team, such as Platform."
+            "description": "the team name, such as Platform; or give team_id",
+            "x-help": "The exact name of the team, such as Platform, if you did not pick it."
           }
         },
-        "required": ["team", "user_id"]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"}
+        }
       },
-      "classes": {"team": "personal", "user_id": "identifier", "removed": "organisational"},
-      "require": ["team", "user_id"],
+      "classes": {"team_id": "identifier", "team": "personal", "user_id": "identifier", "removed": "organisational"},
+      "require": ["user_id"],
+      "defaults": {"team_id": null, "team": null},
+      "checks": [{"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"}],
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/teams/search'",
           "query": {"name": "input.team"},
@@ -650,11 +691,11 @@
         },
         {
           "method": "DELETE",
-          "path": "'/teams/' + seg(text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
           "ok_status": [404]
         }
       ],
-      "output": "{'team': input.team, 'user_id': input.user_id, 'removed': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'removed': true}"
     },
     "firing_alerts": {
       "title": "List firing alerts",
@@ -1431,6 +1472,61 @@
           "when": "steps.account.ok && steps.account.ran"
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Grafana account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"login_or_email": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"login_or_email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "email": "input.email",
+            "login": "input.login",
+            "password": "input.password",
+            "role": "size(input.colleague.roles) > 0 ? input.colleague.roles[0] : 'Viewer'"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_team",
+          "input": {"team_id": "item", "user_id": "steps.create.out.user_id"},
+          "each": "input.colleague.groups",
+          "optional": true,
+          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "user_id": "input.user_id"}}
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "set_role",
+          "input": {"user_id": "steps.create.out.user_id", "role": "'Admin'"},
+          "when": "input.colleague.admin",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "set_role", "input": {"user_id": "input.user_id", "role": "'Viewer'"}}
+        }
+      ]
     }
   ],
   "translations": {
@@ -1557,7 +1653,6 @@
       "Person": "Persoana",
       "Pick the person, or type their user number.": "Alege persoana sau scrie numărul de utilizator.",
       "Team name": "Numele echipei",
-      "The exact name of the team, such as Platform.": "Numele exact al echipei, de exemplu Platform.",
       "Pick the person, or type their login or email.": "Alege persoana sau scrie numele de autentificare ori e-mailul.",
       "Search": "Caută",
       "Text in logins, names or emails; everyone when left empty.": "Text din numele de autentificare, nume sau e-mail; toți dacă nu completezi.",
@@ -1613,7 +1708,16 @@
       "Lists silences of Grafana's own Alertmanager: what they match, until when, why and who made them. Ended ones need “Include ended”.": "Listează perioadele de silențios din Grafana: ce acoperă, până când, de ce și cine le-a creat. Cele încheiate cer „Include cele încheiate”.",
       "Stops one alert rule's notifications for a time, optionally only for some labels; it still fires and shows. Rule IDs: “List firing alerts”.": "Oprește o vreme notificările unei reguli de alertă, opțional doar pentru unele etichete. Alerta rămâne activă și vizibilă. ID-ul regulii: „Listează alertele active”.",
       "Ends a silence, so the alerts it muted send notifications again at once. Silence IDs come from “List silences”.": "Încheie o perioadă de silențios, iar alertele trimit din nou notificări imediat. ID-ul apare în „Listează perioadele de silențios”.",
-      "Checks up to 100 data sources: ok, problem (with Grafana's message), no health check or no answer, and counts the problems.": "Verifică până la 100 de surse de date: în regulă, cu problemă (și mesajul), fără verificare sau fără răspuns, și numără problemele."
+      "Checks up to 100 data sources: ok, problem (with Grafana's message), no health check or no answer, and counts the problems.": "Verifică până la 100 de surse de date: în regulă, cu problemă (și mesajul), fără verificare sau fără răspuns, și numără problemele.",
+      "The exact name of the team, such as Platform, if you did not pick it.": "Numele exact al echipei, de exemplu Platform, dacă nu ai ales-o din listă.",
+      "Pick the team, or give its name instead.": "Alege echipa sau dă-i numele în schimb.",
+      "Undoing it deletes the person from Grafana.": "Anularea șterge persoana din Grafana.",
+      "Make their Grafana account": "Fă-i contul Grafana",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator"
     }
   },
   "watches": [

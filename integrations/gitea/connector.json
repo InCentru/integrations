@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
@@ -204,6 +204,8 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user. Needs a token of a site administrator.",
+      "undo": {"action": "delete_user", "input": {"username": "out.username"}},
+      "undo_note": "Undoing it deletes the user.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -248,9 +250,14 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"id": {"type": "integer"}, "username": {"type": "string"}, "created": {"type": "boolean"}}
+        "properties": {
+          "id": {"type": "integer"},
+          "username": {"type": "string"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean", "description": "whether Gitea asks for a new password at the first sign-in"}
+        }
       },
-      "classes": {"id": "identifier", "username": "identifier"},
+      "classes": {"id": "identifier", "username": "identifier", "must_change": "organisational"},
       "defaults": {"full_name": null, "must_change_password": true, "send_notify": false},
       "require": ["username", "email", "password"],
       "requests": [
@@ -261,7 +268,7 @@
           "json": "compact({'username': input.username, 'email': input.email, 'full_name': input.full_name, 'password': input.password, 'must_change_password': input.must_change_password == true, 'send_notify': input.send_notify == true})"
         }
       ],
-      "output": "{'id': get(r.create.body, 'id'), 'username': get(r.create.body, 'login'), 'created': true}"
+      "output": "{'id': get(r.create.body, 'id'), 'username': get(r.create.body, 'login'), 'created': true, 'must_change': input.must_change_password == true}"
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -787,11 +794,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Pick the team, or give its name instead.",
+            "x-kind": "group"
+          },
           "team": {
             "type": "string",
             "title": "Team name",
-            "description": "the team name, such as developers",
-            "x-help": "The team's name, such as developers."
+            "description": "the team name, such as developers; or give team_id",
+            "x-help": "The team's name, such as developers, if you did not pick it."
           },
           "username": {
             "type": "string",
@@ -809,16 +823,22 @@
             "x-more": true
           }
         },
-        "required": ["team", "username"]
+        "required": ["username"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "username": {"type": "string"}, "added": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "added": {"type": "boolean"}
+        }
       },
-      "classes": {"team": "identifier", "username": "identifier", "added": "organisational"},
-      "defaults": {"organisation": null},
-      "require": ["team", "username"],
+      "classes": {"team_id": "identifier", "team": "identifier", "username": "identifier", "added": "organisational"},
+      "defaults": {"team_id": null, "team": null, "organisation": null},
+      "require": ["username"],
       "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
         {
           "if": "!present(input.organisation) && !present(conn.organisation)",
           "error": "'give the organisation, or set one on the connection'"
@@ -828,6 +848,7 @@
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/orgs/' + seg(v.org) + '/teams/search'",
           "query": {"q": "input.team"},
@@ -841,15 +862,15 @@
         },
         {
           "method": "PUT",
-          "path": "'/teams/' + seg(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id) + '/members/' + seg(input.username)"
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)"
         }
       ],
-      "output": "{'team': input.team, 'username': input.username, 'added': true}",
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'added': true}",
       "preview": {
         "read": "find_user",
         "input": "{'username': input.username}",
         "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
-        "rows": "[{'field': 'Team', 'before': '', 'after': input.team}]"
+        "rows": "[{'field': 'Team', 'before': '', 'after': text(first([input.team, input.team_id]))}]"
       }
     },
     "remove_from_team": {
@@ -858,11 +879,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Pick the team, or give its name instead.",
+            "x-kind": "group"
+          },
           "team": {
             "type": "string",
             "title": "Team name",
-            "description": "the team name, such as developers",
-            "x-help": "The team's name, such as developers."
+            "description": "the team name, such as developers; or give team_id",
+            "x-help": "The team's name, such as developers, if you did not pick it."
           },
           "username": {
             "type": "string",
@@ -880,16 +908,22 @@
             "x-more": true
           }
         },
-        "required": ["team", "username"]
+        "required": ["username"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "username": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "removed": {"type": "boolean"}
+        }
       },
-      "classes": {"team": "identifier", "username": "identifier", "removed": "organisational"},
-      "defaults": {"organisation": null},
-      "require": ["team", "username"],
+      "classes": {"team_id": "identifier", "team": "identifier", "username": "identifier", "removed": "organisational"},
+      "defaults": {"team_id": null, "team": null, "organisation": null},
+      "require": ["username"],
       "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
         {
           "if": "!present(input.organisation) && !present(conn.organisation)",
           "error": "'give the organisation, or set one on the connection'"
@@ -899,6 +933,7 @@
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/orgs/' + seg(v.org) + '/teams/search'",
           "query": {"q": "input.team"},
@@ -912,16 +947,16 @@
         },
         {
           "method": "DELETE",
-          "path": "'/teams/' + seg(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id) + '/members/' + seg(input.username)",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
           "ok_status": [404]
         }
       ],
-      "output": "{'team': input.team, 'username': input.username, 'removed': true}",
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'removed': true}",
       "preview": {
         "read": "find_user",
         "input": "{'username': input.username}",
         "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
-        "rows": "[{'field': 'Team', 'before': input.team, 'after': ''}]"
+        "rows": "[{'field': 'Team', 'before': text(first([input.team, input.team_id])), 'after': ''}]"
       }
     },
     "create_issue": {
@@ -2356,6 +2391,60 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Gitea account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"username": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "search_users",
+          "input": {"query": "input.email"},
+          "taken": "out.users.exists(u, text(u.email).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login",
+            "email": "input.email",
+            "full_name": "(input.first_name + ' ' + input.last_name).trim()",
+            "password": "input.password"
+          },
+          "undo": {"action": "delete_user", "input": {"username": "out.username"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_team",
+          "input": {"team_id": "item", "username": "steps.create.out.username"},
+          "each": "input.colleague.groups",
+          "optional": true,
+          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "username": "input.username"}}
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_team",
+          "input": {"team_id": "item", "username": "steps.create.out.username"},
+          "each": "input.colleague.admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "username": "input.username"}}
+        }
+      ]
     }
   ],
   "index": {
@@ -2383,7 +2472,7 @@
         "input": {"empty_without_organisation": "true"},
         "rows": "out.teams",
         "next": {"input": "page", "value": "out.next_page"},
-        "fields": {"id": "row.id", "title": "row.name"},
+        "fields": {"id": "row.id", "title": "row.name", "admin": "row.permission in ['owner', 'admin']"},
         "facts": [{"label": "Permission", "value": "row.permission"}],
         "members": {
           "action": "list_team_members",
@@ -2624,7 +2713,6 @@
       "The team whose members you want.": "Echipa ai cărei membri îi vrei.",
       "Only those changed since this time, such as 2026-01-31T00:00:00Z.": "Doar cele modificate din acest moment, de exemplu 2026-01-31T00:00:00Z.",
       "Lists open and closed issues and pull requests in the organisation's repositories, or the account's, a page at a time.": "Listează problemele și cererile de îmbinare, deschise și închise, din depozitele organizației sau ale contului, pagină cu pagină.",
-      "The team's name, such as developers.": "Numele echipei, de exemplu developers.",
       "Who to add to the team.": "Pe cine adaugi în echipă.",
       "Who to take out of the team.": "Pe cine scoți din echipă.",
       "As owner/name, or just the name when an organisation is set.": "Ca proprietar/nume sau doar numele, când e setată o organizație.",
@@ -2674,7 +2762,16 @@
       "Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository.": "Listează lansările unui depozit, cele mai noi primele, pagină cu pagină. Ciornele apar dacă contul poate scrie în depozit.",
       "Reads a repository: public or private, default branch, archived, stars and forks. In a private organisation, even a public one is seen only by members.": "Citește un depozit: public sau privat, ramura implicită, dacă e arhivat, stele și copii (fork). Într-o organizație privată, și un depozit public e văzut doar de membri.",
       "Lists Actions runs failed since a UTC day, newest first, for the organisation, account or one repository. A page may be empty and not the last.": "Listează rulările Actions eșuate dintr-o zi (UTC) încoace, cele mai noi primele, din organizație, cont sau un depozit. O pagină poate fi goală, deși urmează altele.",
-      "Shows a branch's protection rule: approvals, checks, direct and force pushes, and if it covers several branches. Needs repository administrator.": "Arată regula de protecție a unei ramuri: aprobări, verificări, trimiteri directe și force push, și dacă acoperă mai multe ramuri. Contul trebuie să administreze depozitul."
+      "Shows a branch's protection rule: approvals, checks, direct and force pushes, and if it covers several branches. Needs repository administrator.": "Arată regula de protecție a unei ramuri: aprobări, verificări, trimiteri directe și force push, și dacă acoperă mai multe ramuri. Contul trebuie să administreze depozitul.",
+      "The team's name, such as developers, if you did not pick it.": "Numele echipei, de exemplu developers, dacă nu ai ales-o din listă.",
+      "Pick the team, or give its name instead.": "Alege echipa sau dă-i numele în schimb.",
+      "Undoing it deletes the user.": "Anularea șterge utilizatorul.",
+      "Make their Gitea account": "Fă-i contul Gitea",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator"
     }
   },
   "watches": [

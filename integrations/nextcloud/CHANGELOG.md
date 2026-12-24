@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0
+
+- Joins "Someone is joining": makes the account with a first password and adds it to the groups of a colleague. The admin group is a choice of its own, off unless you turn it on. Undoing deletes the account and its files.
+- Creating a person can be undone.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.10.0
 
 - Every form has short labels and plain help, in English and Romanian.

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -101,7 +101,7 @@
       "Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.",
       "For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.",
       "Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.",
-      "For sessions, failed sign-ins and clients also assign view-events and view-clients; only those actions need them. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).",
+      "For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).",
       "Open the client's Credentials tab and copy the Client Secret.",
       "Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty."
     ],
@@ -272,6 +272,19 @@
           },
           "first_name": {"type": "string", "title": "First name"},
           "last_name": {"type": "string", "title": "Last name"},
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the first password; without one the user cannot sign in until one is set",
+            "x-help": "The first password; leave empty to set one later."
+          },
+          "temporary_password": {
+            "type": "boolean",
+            "title": "Ask for new password",
+            "description": "whether Keycloak asks for a new password at the first sign-in; true by default",
+            "x-help": "Has the person choose their own password when they first sign in.",
+            "x-more": true
+          },
           "email_verified": {
             "type": "boolean",
             "title": "Email is verified",
@@ -296,8 +309,15 @@
         },
         "required": ["username"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean", "description": "whether Keycloak asks for a new password at the first sign-in"}
+        }
+      },
+      "classes": {"user_id": "identifier", "must_change": "organisational"},
       "defaults": {
         "enabled": true,
         "email": null,
@@ -305,17 +325,23 @@
         "last_name": null,
         "email_verified": null,
         "attributes": null,
-        "fields": null
+        "fields": null,
+        "password": null,
+        "temporary_password": true
       },
       "require": ["username"],
       "vars": [
         {
           "name": "rep",
           "expr": "merge(merge(merge({'username': input.username, 'enabled': truthy(input.enabled)}, compact({'email': input.email, 'firstName': input.first_name, 'lastName': input.last_name, 'emailVerified': input.email_verified})), type(input.attributes) == map ? {'attributes': input.attributes} : {}), obj(input.fields))"
+        },
+        {
+          "name": "login",
+          "expr": "present(input.password) ? {'credentials': [{'type': 'password', 'value': input.password, 'temporary': input.temporary_password != false}]} : {}"
         }
       ],
       "requests": [
-        {"name": "create", "method": "POST", "path": "'/users'", "json": "v.rep"},
+        {"name": "create", "method": "POST", "path": "'/users'", "json": "merge(v.rep, v.login)"},
         {
           "name": "lookup",
           "when": "!truthy(get(r.create, 'headers.location'))",
@@ -324,7 +350,7 @@
           "query": {"username": "v.rep.username", "exact": "true"}
         }
       ],
-      "output": "{'user_id': truthy(get(r.create, 'headers.location')) ? cel.bind(parts, trimRight(r.create.headers.location, '/').split('/'), parts[size(parts) - 1]) : ('lookup' in r && size(objects(r.lookup.body)) > 0 ? text(get(objects(r.lookup.body)[0], 'id', '')) : ''), 'created': true}",
+      "output": "{'user_id': truthy(get(r.create, 'headers.location')) ? cel.bind(parts, trimRight(r.create.headers.location, '/').split('/'), parts[size(parts) - 1]) : ('lookup' in r && size(objects(r.lookup.body)) > 0 ? text(get(objects(r.lookup.body)[0], 'id', '')) : ''), 'created': true, 'must_change': present(input.password) && input.temporary_password != false}",
       "preview": {
         "target": "text(input.username)",
         "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
@@ -707,6 +733,103 @@
         }
       ],
       "output": "cel.bind(users, objects(r.list.body), {'rows': users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email')}), 'count': size(users), 'next_first': size(users) >= int(input.max) ? dyn(int(input.first) + size(users)) : null})"
+    },
+    "list_user_groups": {
+      "title": "List a user's groups",
+      "description": "Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "path": {"type": "string"},
+                "admin": {
+                  "type": "boolean",
+                  "description": "whether being in the group gives administrator rights in Keycloak"
+                },
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"name": "personal", "path": "identifier", "admin": "organisational", "id": "identifier"},
+      "require": ["user_id"],
+      "vars": [{"name": "rights", "expr": "conn.realm == 'master' ? '-realm' : 'realm-management'"}],
+      "requests": [
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"briefRepresentation": "'true'", "max": "201"}
+        },
+        {
+          "name": "clients",
+          "when": "size(objects(r.groups.body)) > 0",
+          "method": "GET",
+          "path": "'/clients'",
+          "query": {"clientId": "v.rights", "search": "'true'", "max": "201"},
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.clients.status == 403.0 || !objects(r.clients.body).exists(c, get(c, 'clientId') == (conn.realm == 'master' ? 'master-realm' : 'realm-management'))",
+              "error": "'to see which groups give administrator rights, incentru needs the realm-management role view-clients in Keycloak'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "size(objects(r.groups.body)) > 200 || size(objects(r.clients.body)) > 200 || cel.bind(above, size(objects(r.groups.body).map(g, cel.bind(ps, g.path.split('/'), lists.range(size(ps)).filter(i, i > 1).map(i, ps.slice(0, i).join('/')))).flatten().distinct()), above > 200 || (size(objects(r.groups.body)) + above) * size(objects(r.clients.body).filter(c, text(get(c, 'clientId')).endsWith(v.rights))) > 1000)",
+              "error": "'there are too many groups to see which of them give administrator rights'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "parents",
+          "for_each": "objects(r.groups.body).map(g, cel.bind(ps, g.path.split('/'), lists.range(size(ps)).filter(i, i > 1).map(i, ps.slice(0, i).join('/')))).flatten().distinct()",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/group-by-path/' + item.split('/').filter(p, p != '').map(p, seg(p)).join('/')",
+          "ok_status": [404]
+        },
+        {
+          "name": "realm",
+          "for_each": "(objects(r.groups.body) + r.parents.filter(p, p.status != 404.0).map(p, obj(p.body))).map(g, {'id': g.id, 'path': g.path}).distinct()",
+          "max_items": 400,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/role-mappings/realm/composite'"
+        },
+        {
+          "name": "client",
+          "for_each": "'clients' in r ? (objects(r.groups.body) + r.parents.filter(p, p.status != 404.0).map(p, obj(p.body))).map(g, {'id': g.id, 'path': g.path}).distinct().map(g, objects(r.clients.body).filter(c, text(get(c, 'clientId')).endsWith(v.rights)).map(c, {'id': g.id, 'path': g.path, 'client': c.id})).flatten() : []",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/role-mappings/clients/' + seg(item.client) + '/composite'"
+        }
+      ],
+      "output": "cel.bind(known, r.parents.filter(p, p.status != 404.0).map(p, {'path': text(p.body.path), 'name': text(p.body.name)}), cel.bind(paths, known.map(p, p.path), cel.bind(admin, (r.realm.filter(x, objects(x.body).exists(o, get(o, 'name') in ['admin', 'create-realm'])).map(x, text(x.item.path)) + r.client.filter(x, size(objects(x.body)) > 0).map(x, text(x.item.path)) + (objects(r.groups.body).map(g, {'path': text(g.path), 'name': text(g.name)}) + known).filter(g, cel.bind(end, '/' + (g.path.endsWith('/' + g.name) ? g.name : g.name.replace('/', '~/')), g.path != end && !(g.path.endsWith(end) && g.path.substring(0, size(g.path) - size(end)) in paths))).map(g, g.path)).distinct(), {'groups': objects(r.groups.body).map(g, {'name': get(g, 'name'), 'path': get(g, 'path'), 'admin': admin.exists(a, (g.path + '/').startsWith(a + '/')) || text(get(g, 'path')).matches(r'(?i)(^|[^\\p{L}\\p{N}])([\\p{L}\\p{N}]*admins?\\p{N}*|admin[a-hj-z][\\p{L}\\p{N}]*|[\\p{L}\\p{N}]*administra(t[eo]|do)[\\p{L}\\p{N}]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^\\p{L}\\p{N}])'), 'id': get(g, 'id')}), 'count': size(objects(r.groups.body))})))"
     },
     "group_add_member": {
       "title": "Add a user to a group",
@@ -2018,6 +2141,77 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Keycloak account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.server_url, '/') + '/realms/' + conn.realm + '/account'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "list_users",
+          "input": {"search": "'\"' + input.login + '\"'", "max": "1000"},
+          "taken": "out.users.exists(u, text(get(u, 'username')).lowerAscii() == input.login.lowerAscii()) ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {"search": "'\"' + input.email + '\"'", "max": "1000"},
+          "taken": "out.users.exists(u, text(get(u, 'email')).lowerAscii() == input.email.lowerAscii() || text(get(u, 'username')).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login",
+            "email": "input.email",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : null",
+            "password": "input.password"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, !g.admin)",
+          "optional": true,
+          "undo": {"action": "group_remove_member", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.admin)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "group_remove_member", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}
+        }
+      ]
     }
   ],
   "watches": [
@@ -2193,7 +2387,6 @@
       "Email verified": "E-mail verificat",
       "Path": "Cale",
       "List the members of a group": "Listează membrii unui grup",
-      "For sessions, failed sign-ins and clients also assign view-events and view-clients; only those actions need them. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).": "Pentru sesiuni, autentificări eșuate și clienți atribuie și view-events și view-clients; doar acele acțiuni le necesită. Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite (Realm settings → Events).",
       "See who failed to sign in": "Vezi cine nu a reușit să se conecteze",
       "In {system}, list the failed sign-ins of the last week and tell me which user names failed most often. Don't change anything.": "În {system}, listează autentificările eșuate din ultima săptămână și spune-mi ce nume de utilizator au eșuat cel mai des. Nu schimba nimic.",
       "Sign someone out everywhere": "Deconectează pe cineva de peste tot",
@@ -2337,7 +2530,22 @@
       "The group to read.": "Grupul de citit.",
       "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
       "The group to add the person to.": "Grupul în care adaugi persoana.",
-      "The group to remove the person from.": "Grupul din care scoți persoana."
+      "The group to remove the person from.": "Grupul din care scoți persoana.",
+      "For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).": "Pentru sesiuni, autentificări eșuate și clienți atribuie și view-events și view-clients. Ca să dea unei persoane noi grupurile unui coleg, incentru are nevoie și de view-clients: cu el vede care grupuri dau drepturi de administrator. Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite (Realm settings → Events).",
+      "List a user's groups": "Listează grupurile unui utilizator",
+      "The first password; leave empty to set one later.": "Prima parolă; lasă gol ca să o setezi mai târziu.",
+      "Ask for new password": "Cere o parolă nouă",
+      "Has the person choose their own password when they first sign in.": "Persoana își alege propria parolă la prima conectare.",
+      "Make their Keycloak account": "Fă-i contul Keycloak",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Administrator rights": "Drepturi de administrator",
+      "Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name.": "Listează grupurile în care un utilizator este membru direct, inclusiv subgrupuri, și arată dacă fiecare dă drepturi de administrator prin rolurile lui, prin grupurile părinte sau prin nume."
     }
   }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0
+
+- Joins "Someone is joining": makes the account with a first password, the role of a colleague and their teams. The Admin role is a choice of its own, off unless you turn it on.
+- Add someone to a team, or take them out, by picking the team. The team's name still works, but is no longer required: give one of the two.
+- Creating a person can be undone.
+- Creating a person with a role also works in a Grafana that puts new people in another organisation: they are added to this one.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.10.0
 
 - Every form has short labels and plain help, in English and Romanian.

@@ -10,14 +10,14 @@ Find, add, change and turn off Keycloak users, set passwords, and manage their g
 
 Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.11.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.12.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
 1. Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.
 2. For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.
 3. Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.
-4. For sessions, failed sign-ins and clients also assign view-events and view-clients; only those actions need them. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).
+4. For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).
 5. Open the client's Credentials tab and copy the Client Secret.
 6. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
 
@@ -57,6 +57,7 @@ Key `keycloak`, declarative module, version 1.11.0, published by incentru. Capab
 | `list_realm_roles` (List realm roles) | reads | Lists the roles defined in the realm. |
 | `list_sessions` (List a person's sessions) | reads | Lists a person's sessions, normal and offline (which outlive the browser), with address, start and last use in UTC, and the apps (client IDs). |
 | `list_user_federations` (List user federations) | reads | Lists the external user directories (such as LDAP) the realm is linked to. |
+| `list_user_groups` (List a user's groups) | reads | Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name. |
 | `list_users` (List users) | reads | Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each. |
 | `remove_realm_role` (Remove a realm role) | changes | Takes a realm role away from a user. |
 | `set_password` (Set a password) | changes | Sets a user's password, optionally to be changed at the next sign-in. |
@@ -69,7 +70,7 @@ Key `keycloak`, declarative module, version 1.11.0, published by incentru. Capab
 - personal: `email`, `federations`, `firstname`, `group`, `groups`, `ip`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
 - identifier: `federation_id`, `group_id`, `id`, `next_first`, `path`, `providerid`, `session_id`, `user_id`, `username`
 - text: `description`, `note`
-- organisational: `action`, `apps`, `assigned`, `changed`, `client_id`, `client`, `count`, `deleted`, `enabled`, `ended_offline`, `error`, `kept_days`, `label`, `last_used`, `offline_count`, `offline`, `protocol`, `reason`, `recording`, `removed`, `service_account`, `signed_out`, `started`, `time`, `type`
+- organisational: `action`, `admin`, `apps`, `assigned`, `changed`, `client_id`, `client`, `count`, `deleted`, `enabled`, `ended_offline`, `error`, `kept_days`, `label`, `last_used`, `must_change`, `offline_count`, `offline`, `protocol`, `reason`, `recording`, `removed`, `service_account`, `signed_out`, `started`, `time`, `type`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
