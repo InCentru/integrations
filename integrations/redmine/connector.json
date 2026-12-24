@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 11,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.",
@@ -407,9 +407,80 @@
       "requests": [{"name": "user", "method": "GET", "path": "'/users/' + seg(text(input.user_id)) + '.json'"}],
       "output": "{'user_id': text(get(r.user.body, 'user.id')), 'name': joinPresent([get(r.user.body, 'user.firstname'), get(r.user.body, 'user.lastname')], ' '), 'login': get(r.user.body, 'user.login'), 'email': get(r.user.body, 'user.mail'), 'locked': text(get(r.user.body, 'user.status')) == '3'}"
     },
+    "user_access": {
+      "title": "See a user's access",
+      "description": "Lists the groups a user is in and the projects they are a member of themselves, with their roles there. Roles that come from a group are left out. Needs an administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Whose access to see.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"name": {"type": "string"}, "id": {"type": "string"}}}
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "roles": {"type": "array", "items": {"type": "string"}},
+                "closed": {"type": "boolean"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "more": {"type": "boolean", "description": "the user is a member of more projects than are listed"}
+        }
+      },
+      "classes": {
+        "groups": "organisational",
+        "projects": "organisational",
+        "name": "personal",
+        "id": "identifier",
+        "roles": "organisational",
+        "closed": "organisational",
+        "more": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "query": {"include": "'memberships,groups'"}
+        },
+        {
+          "name": "project",
+          "for_each": "objects(get(r.user.body, 'user.memberships', [])).filter(x, size(objects(get(x, 'roles', [])).filter(o, get(o, 'inherited') != true)) > 0)",
+          "max_items": 500,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/projects/' + seg(text(item.project.id)) + '.json'",
+          "ok_status": [403, 404]
+        }
+      ],
+      "output": "{'groups': objects(get(r.user.body, 'user.groups', [])).map(g, {'name': get(g, 'name'), 'id': text(get(g, 'id', ''))}), 'projects': r.project.map(p, cel.bind(x, p.item, {'name': get(x, 'project.name'), 'roles': objects(get(x, 'roles', [])).filter(o, get(o, 'inherited') != true).map(o, get(o, 'name')), 'closed': get(p.body, 'project.status') != 1.0, 'id': text(get(x, 'project.id', ''))})), 'more': size(objects(get(r.user.body, 'user.memberships', [])).filter(x, size(objects(get(x, 'roles', [])).filter(o, get(o, 'inherited') != true)) > 0)) > size(r.project)}"
+    },
     "create_user": {
       "title": "Create a user",
       "description": "Creates a Redmine user. A password is generated unless one is given.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it deletes the user.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -443,6 +514,13 @@
             "description": "the initial password; one is generated when not given",
             "x-help": "Leave empty to have one generated."
           },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Ask for new password",
+            "description": "whether Redmine asks for a new password at the first sign-in; false when not given",
+            "x-help": "Has the person choose their own password when they first sign in.",
+            "x-more": true
+          },
           "send_information": {
             "type": "boolean",
             "title": "Email account details",
@@ -454,20 +532,25 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "login": {"type": "string"}, "created": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "login": {"type": "string"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean"}
+        }
       },
-      "classes": {"user_id": "identifier", "login": "identifier"},
-      "defaults": {"password": null, "send_information": true},
+      "classes": {"user_id": "identifier", "login": "identifier", "must_change": "organisational"},
+      "defaults": {"password": null, "send_information": true, "must_change_password": false},
       "require": ["login", "first_name", "last_name", "email"],
       "requests": [
         {
           "name": "create",
           "method": "POST",
           "path": "'/users.json'",
-          "json": "{'user': compact({'login': input.login, 'firstname': input.first_name, 'lastname': input.last_name, 'mail': input.email, 'password': input.password, 'generate_password': present(input.password) ? null : dyn(true), 'send_information': input.send_information != false})}"
+          "json": "{'user': compact({'login': input.login, 'firstname': input.first_name, 'lastname': input.last_name, 'mail': input.email, 'password': input.password, 'generate_password': present(input.password) ? null : dyn(true), 'must_change_passwd': input.must_change_password == true ? dyn(true) : null, 'send_information': input.send_information != false})}"
         }
       ],
-      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'login': get(r.create.body, 'user.login'), 'created': true}"
+      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'login': get(r.create.body, 'user.login'), 'created': true, 'must_change': input.must_change_password == true}"
     },
     "lock_user": {
       "title": "Lock a user",
@@ -539,9 +622,34 @@
       },
       "undo": "lock_user"
     },
+    "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user. Their issues, comments and time stay, and Redmine shows them as made by Anonymous. Needs an administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Whose account to delete.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id) + '.json'"}],
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "undo": false,
+      "undo_note": "A deleted user can't be brought back."
+    },
     "add_project_member": {
       "title": "Add a project member",
-      "description": "Adds a user to a project with a role. Nothing changes if they already are a member.",
+      "description": "Adds a user to a project with one or more roles. Nothing changes if they already are a member.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -563,11 +671,19 @@
           "role": {
             "type": "string",
             "title": "Role",
-            "description": "the role name, such as Developer",
+            "description": "the role name, such as Developer; or give roles",
             "x-help": "The name of the role, such as Developer."
+          },
+          "roles": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "More roles",
+            "description": "the role names, when there is more than one; or give role",
+            "x-help": "The names of more roles, when they have several.",
+            "x-more": true
           }
         },
-        "required": ["project", "user_id", "role"]
+        "required": ["project", "user_id"]
       },
       "output_schema": {
         "type": "object",
@@ -575,11 +691,26 @@
           "project": {"type": "string"},
           "user_id": {"type": "string"},
           "role": {"type": "string"},
-          "added": {"type": "boolean"}
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean"}
         }
       },
-      "classes": {"project": "identifier", "user_id": "identifier", "role": "organisational", "added": "organisational"},
-      "require": ["project", "user_id", "role"],
+      "classes": {
+        "project": "identifier",
+        "user_id": "identifier",
+        "role": "organisational",
+        "added": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["project", "user_id"],
+      "defaults": {"role": null, "roles": null},
+      "checks": [{"if": "!present(input.role) && !present(input.roles)", "error": "'give the role'"}],
+      "vars": [
+        {
+          "name": "roles",
+          "expr": "((present(input.role) ? [input.role] : []) + (type(input.roles) == list ? input.roles : [])).distinct()"
+        }
+      ],
       "requests": [
         {
           "name": "roles",
@@ -587,19 +718,20 @@
           "path": "'/roles.json'",
           "after": [
             {
-              "if": "!objects(get(r.roles.body, 'roles')).exists(x, get(x, 'name') == input.role)",
-              "error": "'there is no role ' + input.role"
+              "if": "v.roles.exists(n, !objects(get(r.roles.body, 'roles')).exists(x, get(x, 'name') == n))",
+              "error": "'there is no role ' + v.roles.filter(n, !objects(get(r.roles.body, 'roles')).exists(x, get(x, 'name') == n))[0]"
             }
           ]
         },
         {
+          "name": "add",
           "method": "POST",
           "path": "'/projects/' + seg(input.project) + '/memberships.json'",
-          "json": "{'membership': {'user_id': int(input.user_id), 'role_ids': [objects(r.roles.body.roles).filter(x, get(x, 'name') == input.role)[0].id]}}",
+          "json": "{'membership': {'user_id': int(input.user_id), 'role_ids': objects(r.roles.body.roles).filter(x, get(x, 'name') in v.roles).map(x, x.id)}}",
           "ok_if": "resp.status == 422.0 && joinPresent(get(resp.body, 'errors', []), ' ').contains('already been taken')"
         }
       ],
-      "output": "{'project': input.project, 'user_id': input.user_id, 'role': input.role, 'added': true}"
+      "output": "{'project': input.project, 'user_id': input.user_id, 'role': v.roles.join(', '), 'added': true, 'changed': r.add.status != 422.0}"
     },
     "remove_project_member": {
       "title": "Remove a project member",
@@ -636,15 +768,117 @@
           "name": "list",
           "method": "GET",
           "path": "'/projects/' + seg(input.project) + '/memberships.json'",
-          "query": {"limit": "100"}
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'memberships'))", "size": "100", "limit": "10000"}
         },
         {
-          "when": "objects(get(r.list.body, 'memberships')).exists(m, text(get(m, 'user.id', '')) == input.user_id)",
+          "when": "r.list.items.exists(m, text(get(m, 'user.id', '')) == input.user_id)",
           "method": "DELETE",
-          "path": "'/memberships/' + seg(text(objects(r.list.body.memberships).filter(m, text(get(m, 'user.id', '')) == input.user_id)[0].id)) + '.json'"
+          "path": "'/memberships/' + seg(text(r.list.items.filter(m, text(get(m, 'user.id', '')) == input.user_id)[0].id)) + '.json'"
         }
       ],
-      "output": "{'project': input.project, 'user_id': input.user_id, 'removed': objects(get(r.list.body, 'memberships')).exists(m, text(get(m, 'user.id', '')) == input.user_id)}"
+      "output": "{'project': input.project, 'user_id': input.user_id, 'removed': r.list.items.exists(m, text(get(m, 'user.id', '')) == input.user_id)}"
+    },
+    "add_to_group": {
+      "title": "Add a user to a group",
+      "description": "Adds a user to a group. Nothing changes if they are already in it. Needs an administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Who to add to the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as user_access gives it",
+            "x-help": "The group's number, as the address of its page in Redmine shows it."
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "added": "organisational", "changed": "organisational"},
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "query": {"include": "'groups'"}
+        },
+        {
+          "when": "!objects(get(r.user.body, 'user.groups', [])).exists(g, text(get(g, 'id', '')) == input.group_id)",
+          "method": "POST",
+          "path": "'/groups/' + seg(input.group_id) + '/users.json'",
+          "json": "{'user_id': int(input.user_id)}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true, 'changed': !objects(get(r.user.body, 'user.groups', [])).exists(g, text(get(g, 'id', '')) == input.group_id)}",
+      "undo": "remove_from_group"
+    },
+    "remove_from_group": {
+      "title": "Remove a user from a group",
+      "description": "Removes a user from a group. Nothing changes if they are not in it. Needs an administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Who to take out of the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as user_access gives it",
+            "x-help": "The group's number, as the address of its page in Redmine shows it."
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational", "changed": "organisational"},
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "query": {"include": "'groups'"}
+        },
+        {
+          "when": "objects(get(r.user.body, 'user.groups', [])).exists(g, text(get(g, 'id', '')) == input.group_id)",
+          "method": "DELETE",
+          "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id) + '.json'"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': objects(get(r.user.body, 'user.groups', [])).exists(g, text(get(g, 'id', '')) == input.group_id)}",
+      "undo": "add_to_group"
     },
     "list_projects": {
       "title": "List projects",
@@ -2299,6 +2533,73 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Redmine account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/') + '/login'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"login_or_email": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"login_or_email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the access of the colleague",
+          "action": "user_access",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Projects of the colleague",
+            "rows": "cel.bind(ps, out.projects.filter(p, !p.closed), (out.more || size(ps) > 200 ? [{'name': 'There are more, not used here', 'roles': []}] : []) + ps)",
+            "columns": [{"label": "Project", "value": "row.name"}, {"label": "Roles", "value": "row.roles.join(', ')"}]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "login": "input.login",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : '-'",
+            "email": "input.email",
+            "password": "input.password",
+            "must_change_password": "true",
+            "send_information": "false"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "projects",
+          "title": "Add them to the same projects",
+          "action": "add_project_member",
+          "input": {"project": "item.id", "user_id": "steps.create.out.user_id", "roles": "item.roles"},
+          "each": "get(steps.access, 'out.projects', []).filter(p, !p.closed)",
+          "optional": true,
+          "undo": {"action": "remove_project_member", "input": {"project": "input.project", "user_id": "input.user_id"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_group",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', [])",
+          "optional": true
+        }
+      ]
     }
   ],
   "watches": [
@@ -2644,7 +2945,6 @@
       "Creates a Redmine user. A password is generated unless one is given.": "Creează un utilizator Redmine. Parola se generează dacă nu dai una.",
       "Locks a user so that they can no longer sign in.": "Blochează un utilizator, care nu se mai poate conecta.",
       "Unlocks a locked user so that they can sign in again.": "Deblochează un utilizator, care se poate conecta din nou.",
-      "Adds a user to a project with a role. Nothing changes if they already are a member.": "Adaugă un utilizator într-un proiect, cu un rol. Dacă e deja membru, nu se schimbă nimic.",
       "Removes a user from a project. Nothing changes if they are not a member.": "Scoate un utilizator dintr-un proiect. Dacă nu e membru, nu se schimbă nimic.",
       "Lists the projects, a page at a time.": "Listează proiectele, pagină cu pagină.",
       "Reads one version (milestone): its name, project, status and due date.": "Citește o versiune: nume, proiect, stare și termen.",
@@ -2652,7 +2952,37 @@
       "Lists the user accounts, active, registered and locked, a page at a time. Needs an administrator's API key.": "Listează conturile de utilizator, active, înregistrate și blocate, pagină cu pagină. Necesită cheia API a unui administrator.",
       "Renames a version or changes its description, due date or status. Closing it does not close its issues; \"List issues\" can show them by version.": "Redenumește o versiune sau îi schimbă descrierea, termenul ori starea. Închiderea ei nu închide tichetele; „Listează tichetele” le arată după versiune.",
       "Only issues assigned to this person; type none for unassigned ones.": "Doar tichetele atribuite acestei persoane; scrie none pentru cele fără responsabil.",
-      "Who takes them over; type none for nobody, or leave empty to keep them as they are.": "Cine le preia; scrie none pentru nimeni sau lasă gol ca să rămână cum sunt."
+      "Who takes them over; type none for nobody, or leave empty to keep them as they are.": "Cine le preia; scrie none pentru nimeni sau lasă gol ca să rămână cum sunt.",
+      "Delete a user": "Șterge un utilizator",
+      "See a user's access": "Vezi accesul unui utilizator",
+      "Add a user to a group": "Adaugă un utilizator într-un grup",
+      "Remove a user from a group": "Scoate un utilizator dintr-un grup",
+      "Make their Redmine account": "Fă-i contul Redmine",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Group": "Grup",
+      "Add them to the same projects": "Adaugă-l în aceleași proiecte",
+      "Projects of the colleague": "Proiectele colegului",
+      "Roles": "Roluri",
+      "Undoing it deletes the user.": "Anularea șterge utilizatorul.",
+      "A deleted user can't be brought back.": "Un utilizator șters nu mai poate fi adus înapoi.",
+      "Ask for new password": "Cere o parolă nouă",
+      "Has the person choose their own password when they first sign in.": "Persoana își alege propria parolă la prima conectare.",
+      "Whose account to delete.": "Al cui cont să fie șters.",
+      "Whose access to see.": "Accesul cui să fie arătat.",
+      "Who to add to the group.": "Cine să fie adăugat în grup.",
+      "Who to take out of the group.": "Cine să fie scos din grup.",
+      "The group's number, as the address of its page in Redmine shows it.": "Numărul grupului, așa cum apare în adresa paginii lui din Redmine.",
+      "More roles": "Mai multe roluri",
+      "The names of more roles, when they have several.": "Numele celorlalte roluri, când are mai multe.",
+      "Look up the access of the colleague": "Caută accesul colegului",
+      "Lists the groups a user is in and the projects they are a member of themselves, with their roles there. Roles that come from a group are left out. Needs an administrator.": "Listează grupurile unui utilizator și proiectele în care este membru direct, cu rolurile lui acolo. Rolurile primite printr-un grup nu apar. Necesită un administrator.",
+      "Deletes a user. Their issues, comments and time stay, and Redmine shows them as made by Anonymous. Needs an administrator.": "Șterge un utilizator. Tichetele, comentariile și timpul lui rămân, iar Redmine le arată ca fiind ale lui Anonymous. Necesită un administrator.",
+      "Adds a user to a project with one or more roles. Nothing changes if they already are a member.": "Adaugă un utilizator într-un proiect, cu unul sau mai multe roluri. Dacă e deja membru, nu se schimbă nimic.",
+      "Adds a user to a group. Nothing changes if they are already in it. Needs an administrator.": "Adaugă un utilizator într-un grup. Dacă e deja în el, nu se schimbă nimic. Necesită un administrator.",
+      "Removes a user from a group. Nothing changes if they are not in it. Needs an administrator.": "Scoate un utilizator dintr-un grup. Dacă nu e în el, nu se schimbă nimic. Necesită un administrator."
     }
   }
 }

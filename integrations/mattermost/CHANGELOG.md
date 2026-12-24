@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0
+
+- Joins "Someone is joining": makes the account with a first password and adds it to the teams and channels of a colleague. Undoing turns the account off; its user name and email address stay taken.
+- List a user's teams and channels, find a user by username, and add someone to a team or take them out.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.10.0
 
 - Every form has short labels and plain help, in English and Romanian.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+- Joins "Someone is joining": makes the account with a first password, which Redmine asks the person to change, and adds it to the groups and projects of a colleague, with the same roles. The password is never emailed.
+- See a user's groups and projects, add someone to a group or take them out, and delete a user.
+- Add someone to a project with several roles at once: give them in roles. role still works, but is no longer required: give one of the two.
+- Creating a user can ask for a new password at the first sign-in, and can be undone.
+- Removing someone from a project also works when the project has more than 100 members.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.7.0
 
 - Every form has short labels and plain help, in English and Romanian.

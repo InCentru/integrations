@@ -12,7 +12,7 @@ Scheduling a message is not covered: Mattermost offers it only with a paid licen
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -40,19 +40,23 @@ Key `mattermost`, declarative module, version 1.10.0, published by incentru. Cap
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Lets a deactivated user sign in again. |
 | `add_to_channel` (Add a user to a channel) | changes | Makes a user a member of a channel. |
+| `add_to_team` (Add a user to a team) | changes | Makes a user a member of a team. Nothing changes if they are already in it. |
 | `archive_channel` (Archive a channel) | changes | Archives a channel: it leaves the channel list and nobody can post in it. Its messages are kept, and it can be restored. |
 | `create_user` (Create a user) | changes | Creates a user account. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so they cannot sign in. Their posts stay. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the user with the email address given. |
+| `find_user_by_username` (Find a user by username) | reads | Finds the user with the username given, deactivated ones included. |
 | `get_channel` (Get a channel) | reads | Reads one channel: its name, header and purpose, whether it is archived, and when something was last posted in it. |
 | `list_all_channels` (List all channels) | reads | Lists every channel on the server, public and private, archived ones too, a page at a time. Needs a system administrator's account. |
 | `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel, 200 a page, with who administers it and whose account is deactivated. |
 | `list_channels` (List channels) | reads | Lists a team's public channels, or its archived ones, a page at a time. |
 | `list_team_channels` (List channels of every team) | reads | Lists the public channels of every team the account belongs to, all pages. |
+| `list_user_memberships` (List a user's teams) | reads | Lists the teams a user is in and the public and private channels they are in there, without direct messages. can_add is false where the members come from a synced group, and for the channels every new member of a team joins by themselves. |
 | `list_users` (List users) | reads | Lists the users on the server, a page at a time. |
 | `post_message` (Post a message) | changes | Posts a message to a channel, or as a reply in a thread. |
 | `quiet_channels` (Find quiet channels) | reads | Lists public, unarchived channels with no post since a day (UTC), longest silent first, at most 500. Join notices count as posts; unused channels are marked. |
 | `remove_from_channel` (Remove a user from a channel) | changes | Removes a user from a channel. |
+| `remove_from_team` (Remove a user from a team) | changes | Takes a user out of a team and its channels. Nothing changes if they are not in it. |
 | `restore_channel` (Restore an archived channel) | changes | Brings an archived channel back with its messages and members. Needs the right to manage the team; listing archived channels shows which can be. |
 | `set_channel_topic` (Change a channel's header or purpose) | changes | Changes the header of a channel, the line shown at its top, its purpose, or both. What is left empty stays as it is. |
 
@@ -61,7 +65,7 @@ Key `mattermost`, declarative module, version 1.10.0, published by incentru. Cap
 - personal: `display_name`, `email`, `first_name`, `last_name`, `name`
 - identifier: `channel_id`, `id`, `post_id`, `team_id`, `user_id`, `username`
 - text: `header`, `purpose`
-- organisational: `active`, `added`, `archived`, `changed`, `channel_admin`, `checked`, `create_at`, `deactivated`, `delete_at`, `found`, `last_activity`, `more`, `never_used`, `next_page`, `posted`, `removed`, `roles`, `team`, `type`, `update_at`
+- organisational: `active`, `added`, `archived`, `can_add`, `changed`, `channel_admin`, `checked`, `create_at`, `deactivated`, `delete_at`, `found`, `last_activity`, `more`, `never_used`, `next_page`, `posted`, `private`, `removed`, `roles`, `team`, `type`, `update_at`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

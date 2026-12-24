@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
@@ -179,6 +179,54 @@
       "requests": [{"name": "find", "method": "GET", "path": "'/users/email/' + seg(input.email)", "ok_status": [404]}],
       "output": "cel.bind(u, r.find.status == 404.0 ? {} : obj(r.find.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'deactivated': int(get(u, 'delete_at', 0)) > 0})"
     },
+    "find_user_by_username": {
+      "title": "Find a user by username",
+      "description": "Finds the user with the username given, deactivated ones included.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the username, such as ada.example",
+            "x-help": "The name they sign in with, such as ada.example."
+          }
+        },
+        "required": ["username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "email": {"type": "string"},
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "deactivated": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "first_name": "personal",
+        "last_name": "personal",
+        "deactivated": "organisational"
+      },
+      "require": ["username"],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/users/username/' + seg(input.username.lowerAscii())",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(u, r.find.status == 404.0 ? {} : obj(r.find.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'deactivated': int(get(u, 'delete_at', 0)) > 0})"
+    },
     "add_to_channel": {
       "title": "Add a user to a channel",
       "description": "Makes a user a member of a channel.",
@@ -255,6 +303,108 @@
         }
       ],
       "output": "{'channel_id': input.channel_id, 'user_id': input.user_id, 'removed': true}"
+    },
+    "add_to_team": {
+      "title": "Add a user to a team",
+      "description": "Makes a user a member of a team. Nothing changes if they are already in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_user_memberships gives it",
+            "x-help": "The team's ID, as \"List a user's teams\" shows it."
+          }
+        },
+        "required": ["user_id", "team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"team_id": "identifier", "user_id": "identifier", "added": "organisational", "changed": "organisational"},
+      "require": ["user_id", "team_id"],
+      "requests": [
+        {
+          "name": "member",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(input.user_id)",
+          "ok_status": [404]
+        },
+        {
+          "when": "!(r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)",
+          "method": "POST",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "json": "{'team_id': input.team_id, 'user_id': input.user_id}"
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'user_id': input.user_id, 'added': true, 'changed': !(r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)}",
+      "undo": "remove_from_team"
+    },
+    "remove_from_team": {
+      "title": "Remove a user from a team",
+      "description": "Takes a user out of a team and its channels. Nothing changes if they are not in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_user_memberships gives it",
+            "x-help": "The team's ID, as \"List a user's teams\" shows it."
+          }
+        },
+        "required": ["user_id", "team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"team_id": "identifier", "user_id": "identifier", "removed": "organisational", "changed": "organisational"},
+      "require": ["user_id", "team_id"],
+      "requests": [
+        {
+          "name": "member",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(input.user_id)",
+          "ok_status": [404]
+        },
+        {
+          "when": "(r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)",
+          "method": "DELETE",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'user_id': input.user_id, 'removed': true, 'changed': (r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)}",
+      "undo": "add_to_team",
+      "undo_note": "Undoing it puts them back in the team, but not in the channels they were in."
     },
     "list_channels": {
       "title": "List channels",
@@ -503,7 +653,8 @@
         }
       ],
       "output": "{'user_id': get(r.create.body, 'id'), 'username': get(r.create.body, 'username'), 'created': true}",
-      "undo": {"action": "deactivate_user", "input": {"user_id": "out.user_id"}}
+      "undo": {"action": "deactivate_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it turns the account off. Its user name and email address stay taken."
     },
     "deactivate_user": {
       "title": "Deactivate a user",
@@ -926,6 +1077,72 @@
         }
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(x, cel.bind(us, objects(r.users.body).filter(u, get(u, 'id') == get(x, 'user_id')), cel.bind(u, size(us) > 0 ? us[0] : {}, {'user_id': get(x, 'user_id'), 'username': get(u, 'username'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'email': get(u, 'email'), 'channel_admin': get(x, 'scheme_admin', false) == true || text(get(x, 'roles', '')).contains('channel_admin'), 'active': size(us) == 0 ? null : dyn(int(get(u, 'delete_at', 0)) == 0)}))), 'next_page': size(ms) >= 200 ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "list_user_memberships": {
+      "title": "List a user's teams",
+      "description": "Lists the teams a user is in and the public and private channels they are in there, without direct messages. can_add is false where the members come from a synced group, and for the channels every new member of a team joins by themselves.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"name": {"type": "string"}, "can_add": {"type": "boolean"}, "id": {"type": "string"}}
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "team": {"type": "string"},
+                "private": {"type": "boolean"},
+                "can_add": {"type": "boolean"},
+                "id": {"type": "string"},
+                "team_id": {"type": "string"}
+              }
+            }
+          }
+        }
+      },
+      "classes": {
+        "name": "personal",
+        "can_add": "organisational",
+        "id": "identifier",
+        "team": "organisational",
+        "private": "organisational",
+        "team_id": "identifier"
+      },
+      "require": ["user_id"],
+      "requests": [
+        {"name": "teams", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/teams'"},
+        {
+          "name": "channels",
+          "for_each": "objects(r.teams.body).filter(t, int(get(t, 'delete_at', 0)) == 0)",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/teams/' + seg(item.id) + '/channels'"
+        }
+      ],
+      "output": "{'teams': r.channels.map(c, {'name': get(c.item, 'display_name'), 'can_add': get(c.item, 'group_constrained') != true, 'id': c.item.id}), 'channels': r.channels.map(c, objects(c.body).filter(x, get(x, 'type') in ['O', 'P'] && int(get(x, 'delete_at', 0)) == 0).map(x, {'name': get(x, 'display_name'), 'team': get(c.item, 'display_name'), 'private': get(x, 'type') == 'P', 'can_add': get(x, 'group_constrained') != true && get(c.item, 'group_constrained') != true && !(get(x, 'name') in ['town-square', 'off-topic']), 'id': x.id, 'team_id': c.item.id})).flatten()}"
     },
     "list_all_channels": {
       "title": "List all channels",
@@ -1361,6 +1578,76 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Mattermost account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user_by_username",
+          "input": {"username": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user_by_email",
+          "input": {"email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the teams of the colleague",
+          "action": "list_user_memberships",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Channels of the colleague",
+            "rows": "cel.bind(cs, out.channels.filter(c, c.can_add), (size(cs) > 200 ? [{'name': 'There are more, not used here', 'team': '', 'private': false}] : []) + cs)",
+            "columns": [
+              {"label": "Channel", "value": "row.name"},
+              {"label": "Team", "value": "row.team"},
+              {"label": "Private", "value": "row.private ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login.lowerAscii()",
+            "email": "input.email",
+            "password": "input.password",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : null"
+          },
+          "undo": {"action": "deactivate_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "teams",
+          "title": "Add them to the same teams",
+          "action": "add_to_team",
+          "input": {"team_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.teams', []).filter(x, x.can_add)",
+          "optional": true,
+          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "user_id": "input.user_id"}}
+        },
+        {
+          "key": "channels",
+          "title": "Add them to the same channels",
+          "action": "add_to_channel",
+          "input": {"channel_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.channels', []).filter(x, x.can_add)",
+          "optional": true,
+          "undo": {"action": "remove_from_channel", "input": {"channel_id": "input.channel_id", "user_id": "input.user_id"}}
+        }
+      ]
     }
   ],
   "translations": {
@@ -1408,7 +1695,7 @@
       "Remove a user from a channel": "Scoate un utilizator dintr-un canal",
       "People": "Persoane",
       "Channels": "Canale",
-      "Team": "Echipa",
+      "Team": "Echipă",
       "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.": "Publică mesaje în Mattermost, găsește, arhivează și descrie canale, schimbă cine face parte din ele și gestionează conturile utilizatorilor.",
       "For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.": "Pentru acțiuni asupra utilizatorilor și pentru a lista canalele private și arhivate, dă contului rolul System Admin. Pentru postare și citirea canalelor, adaugă-l în acele canale sau dă-i rolul post:channels sau post:all. Pentru a restaura un canal arhivat, contul are nevoie de dreptul de a administra echipa.",
       "Get a channel": "Arată un canal",
@@ -1431,7 +1718,7 @@
       "The id of the channel that Send an announcement posts to. Open the channel, click its name at the top, choose View Info and copy the ID. Leave it empty to keep Mattermost out of announcements.": "ID-ul canalului în care publică sarcina Trimite un anunț. Deschide canalul, apasă pe numele lui de sus, alege View Info și copiază ID-ul. Lasă gol ca Mattermost să nu primească anunțuri.",
       "Paste the channel ID here": "Lipește aici ID-ul canalului",
       "Post a message in one channel.": "Publică un mesaj într-un canal.",
-      "Channel": "Canalul",
+      "Channel": "Canal",
       "Message": "Mesajul",
       "Post the message": "Publică mesajul",
       "Add a person to a channel.": "Adaugă o persoană într-un canal.",
@@ -1496,7 +1783,7 @@
       "Archived only": "Doar cele arhivate",
       "Lists the archived channels instead of the public ones.": "Listează canalele arhivate în locul celor publice.",
       "Users on each page, at most 200; 100 if left empty.": "Utilizatori pe pagină, cel mult 200; 100 dacă lași gol.",
-      "The name they sign in with, such as ada.example.": "Numele cu care se conectează, de exemplu ada.example.",
+      "The name they sign in with, such as ada.example.": "Numele cu care se conectează, cum ar fi ada.example.",
       "The address of the new account, such as ada@example.org.": "Adresa noului cont, de exemplu ada@example.org.",
       "Password": "Parola",
       "The account's first password.": "Prima parolă a contului.",
@@ -1513,7 +1800,27 @@
       "Pick the channel, or type its ID.": "Alege canalul sau scrie ID-ul lui.",
       "Person": "Persoana",
       "Pick the person, or type their user ID.": "Alege persoana sau scrie ID-ul ei de utilizator.",
-      "Lists public, unarchived channels with no post since a day (UTC), longest silent first, at most 500. Join notices count as posts; unused channels are marked.": "Listează canalele publice nearhivate fără postări dintr-o zi (UTC) încoace, întâi cele mai tăcute, cel mult 500. Anunțurile de intrare contează; canalele nefolosite sunt marcate."
+      "Lists public, unarchived channels with no post since a day (UTC), longest silent first, at most 500. Join notices count as posts; unused channels are marked.": "Listează canalele publice nearhivate fără postări dintr-o zi (UTC) încoace, întâi cele mai tăcute, cel mult 500. Anunțurile de intrare contează; canalele nefolosite sunt marcate.",
+      "Undoing it turns the account off. Its user name and email address stay taken.": "Anularea dezactivează contul. Numele de utilizator și adresa de e-mail rămân ocupate.",
+      "Find a user by username": "Găsește un utilizator după nume",
+      "List a user's teams": "Listează echipele unui utilizator",
+      "Add a user to a team": "Adaugă un utilizator într-o echipă",
+      "Remove a user from a team": "Scoate un utilizator dintr-o echipă",
+      "Make their Mattermost account": "Fă-i contul Mattermost",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Team ID": "ID-ul echipei",
+      "The team's ID, as \"List a user's teams\" shows it.": "ID-ul echipei, așa cum îl arată „Listează echipele unui utilizator”.",
+      "Undoing it puts them back in the team, but not in the channels they were in.": "Anularea îl pune înapoi în echipă, dar nu și în canalele în care era.",
+      "Look up the teams of the colleague": "Caută echipele colegului",
+      "Channels of the colleague": "Canalele colegului",
+      "Add them to the same teams": "Adaugă-l în aceleași echipe",
+      "Add them to the same channels": "Adaugă-l în aceleași canale",
+      "Finds the user with the username given, deactivated ones included.": "Găsește utilizatorul cu numele de utilizator dat, inclusiv dacă este dezactivat.",
+      "Makes a user a member of a team. Nothing changes if they are already in it.": "Adaugă un utilizator într-o echipă. Nu se schimbă nimic dacă este deja în ea.",
+      "Takes a user out of a team and its channels. Nothing changes if they are not in it.": "Scoate un utilizator dintr-o echipă și din canalele ei. Nu se schimbă nimic dacă nu este în ea.",
+      "Lists the teams a user is in and the public and private channels they are in there, without direct messages. can_add is false where the members come from a synced group, and for the channels every new member of a team joins by themselves.": "Listează echipele unui utilizator și canalele publice și private în care este, fără mesajele directe. can_add este false când membrii vin dintr-un grup sincronizat și la canalele în care intră singur orice membru nou al echipei."
     }
   },
   "index": {

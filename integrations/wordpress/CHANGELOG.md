@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Joins "Someone is joining": makes the account with a first password and the role of a colleague. The administrator role is a choice of its own, off unless you turn it on. Undoing removes the account and gives what the person wrote to the account incentru uses.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.10.0
 
 - Every form has short labels and plain help, in English and Romanian.

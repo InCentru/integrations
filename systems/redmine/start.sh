@@ -30,8 +30,9 @@ admin = User.find_by_login("admin")
 admin.update!(must_change_passwd: false)
 Project.create!(name: "Example Project", identifier: "example-project", tracker_ids: Tracker.pluck(:id),
                 enabled_module_names: %w[issue_tracking])
-puts admin.api_key
+group = Group.create!(lastname: "Example Support")
+puts "#{admin.api_key} #{group.id}"
 ' | tail -n 1)
 
-printf 'REDMINE_URL=%s\nREDMINE_TOKEN=%s\nREDMINE_PROJECT=example-project\nREDMINE_ROLE=Developer\n' \
-  "$url" "$token" > "$env_out"
+printf 'REDMINE_URL=%s\nREDMINE_TOKEN=%s\nREDMINE_PROJECT=example-project\nREDMINE_ROLE=Developer\nREDMINE_GROUP_ID=%s\n' \
+  "$url" "${token% *}" "${token#* }" > "$env_out"
