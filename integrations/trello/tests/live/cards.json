@@ -1,0 +1,55 @@
+{
+  "description": "Add a list and a card on a test board, change, move, label and archive it, and put it back",
+  "connection": {"app_key": "${TRELLO_KEY}", "board": "${TRELLO_BOARD}"},
+  "secrets": {"token": "${TRELLO_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true}}},
+    {"action": "get_board", "input": {}},
+    {"action": "get_board", "input": {"board": "No such board ${run}"}, "expect": {"error_code": "not_found"}},
+    {"action": "list_boards", "input": {}},
+    {
+      "action": "create_list",
+      "input": {"title": "Test ${run}"},
+      "save": {"l": "list_id"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "create_card",
+      "input": {"title": "Card ${run}", "text": "First line", "list": "${l}", "due": "2026-01-31"},
+      "save": {"c": "card_id"},
+      "expect": {"output": {"created": true}}
+    },
+    {"action": "get_card", "input": {"card": "${c}"}, "expect": {"output": {"title": "Card ${run}", "text": "First line"}}},
+    {
+      "action": "update_card",
+      "input": {"card": "${c}", "title": "Changed ${run}", "due": "none", "complete": "yes"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "get_card",
+      "input": {"card": "${c}"},
+      "expect": {"output": {"title": "Changed ${run}", "due": "", "ticked": true}}
+    },
+    {"action": "put_back_card", "input": {"card": "${c}", "title": "Card ${run}", "due": "2026-01-31", "complete": "no"}},
+    {"action": "list_cards", "input": {"overdue": true, "list": "${l}"}},
+    {"action": "add_label", "input": {"card": "${c}", "label": "red"}, "expect": {"output": {"changed": true}}},
+    {"action": "add_label", "input": {"card": "${c}", "label": "red"}, "expect": {"output": {"changed": false}}},
+    {"action": "remove_label", "input": {"card": "${c}", "label": "red"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "add_checklist",
+      "input": {"card": "${c}", "title": "Steps", "items": ["One", "Two"]},
+      "save": {"k": "checklist_id"},
+      "expect": {"output": {"added": 2}}
+    },
+    {"action": "tick_item", "input": {"card": "${c}", "item": "One"}, "expect": {"output": {"changed": true}}},
+    {"action": "untick_item", "input": {"card": "${c}", "item": "One"}, "expect": {"output": {"changed": true}}},
+    {"action": "delete_checklist", "input": {"checklist_id": "${k}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "add_comment", "input": {"card": "${c}", "text": "Test ${run}"}, "save": {"m": "comment_id"}},
+    {"action": "delete_comment", "input": {"card": "${c}", "comment_id": "${m}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "board_changes", "input": {"limit": 20}},
+    {"action": "archive_cards", "input": {"card_ids": ["${c}"]}, "expect": {"output": {"count": 1}}},
+    {"action": "restore_cards", "input": {"card_ids": ["${c}"]}, "expect": {"output": {"count": 1}}},
+    {"action": "create_card", "input": {"title": "x", "list": "No such list ${run}"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "archive_cards", "input": {"card_ids": ["${c}"]}}, {"action": "archive_list", "input": {"list": "${l}"}}]
+}

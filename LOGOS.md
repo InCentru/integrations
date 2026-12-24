@@ -46,6 +46,7 @@ work with; this implies no endorsement or affiliation.
 | snipe_it | monogram | drawn for this repository | Apache-2.0 | |
 | stripe | brand | Simple Icons 16.40.0, slug `stripe` | CC0-1.0 | https://stripe.com/newsroom/brand-assets |
 | telegram | brand | Simple Icons 16.41.0, slug `telegram` | CC0-1.0 | https://telegram.org/tour/screenshots |
+| trello | brand | Simple Icons 16.41.0, slug `trello` | CC0-1.0 | https://atlassian.design/foundations/logos/ |
 | woocommerce | monogram | drawn for this repository | Apache-2.0 | https://woocommerce.com/trademark-guidelines/ |
 | wordpress | brand | Simple Icons 16.40.0, slug `wordpress` | CC0-1.0 | https://wordpressfoundation.org/trademark-policy/ |
 | xero | brand | Simple Icons 16.40.0, slug `xero` | CC0-1.0 | https://www.xero.com/brand/ |
