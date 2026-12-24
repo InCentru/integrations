@@ -4,22 +4,29 @@ Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared l
 
 This integration is separate from Entra ID, so a connection that only manages people and groups does not need consent for mail, files, sites and devices. Both can use the same app registration.
 
+## Setup
+
+A script does most of the setup. You run it yourself in Azure Cloud Shell, which needs an Azure subscription; the setup steps below give the line to paste. One run covers both Microsoft 365 and Entra ID. [setup/README.md](../../setup/README.md) says what it makes, who can use that, and how to remove it.
+
+The setup script was checked against the documentation and with stand-ins for Microsoft's commands. It has not been run against a real organisation.
+
 ## Permissions
 
 The app signs in with its own Microsoft Graph application permissions, granted with admin consent. Add only the ones for the parts you use: an action whose permission is missing fails on its own and the rest keep working. The connection test shows which parts are allowed.
 
-| For | Application permission |
-|---|---|
-| Looking through people's mailboxes | `User.Read.All` |
-| Mail forwarding rules and out-of-office replies | `MailboxSettings.ReadWrite` |
-| Mailbox, shared mailbox and OneDrive usage | `Reports.Read.All` |
-| Files shared by link | `Files.ReadWrite.All` |
-| SharePoint sites | `Sites.Read.All` |
-| Teams | `Group.Read.All` |
-| Team members and owners | `TeamMember.ReadWrite.All` |
-| Archiving teams | `TeamSettings.ReadWrite.All` |
-| Channels | `Channel.ReadBasic.All` and `ChannelSettings.ReadWrite.All` |
-| Managed devices (needs Intune) | `DeviceManagementManagedDevices.Read.All` |
+| For | To look | To change |
+|---|---|---|
+| People | `User.Read.All` | |
+| Mail forwarding and out-of-office replies | `MailboxSettings.Read` | `MailboxSettings.ReadWrite` |
+| Mailbox, shared mailbox and OneDrive usage | `Reports.Read.All` | |
+| Who can open files | `Files.ReadWrite.All` | `Files.ReadWrite.All` |
+| SharePoint sites | `Sites.Read.All` | |
+| Teams, and archiving them | `GroupMember.Read.All` and `Directory.Read.All` | `TeamSettings.ReadWrite.All` |
+| Team members and owners | `TeamMember.Read.All` | `TeamMember.ReadWrite.All` |
+| Channels | `Channel.ReadBasic.All` | `ChannelSettings.ReadWrite.All` |
+| Managed devices (needs Intune) | `DeviceManagementManagedDevices.Read.All` | |
+
+A permission to change something also allows looking at it. Teams can be listed with `GroupMember.Read.All` alone; `Directory.Read.All` lets incentru look up the name of one team.
 
 ## What it does not see
 
@@ -35,15 +42,18 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
-2. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-3. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.ReadWrite. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: Group.Read.All, TeamMember.ReadWrite.All (owners), TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All and ChannelSettings.ReadWrite.All (channels). Devices: DeviceManagementManagedDevices.Read.All.
-4. Click Grant admin consent for your organisation.
-5. To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off "Display concealed user, group, and site names in all reports".
+1. The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Entra ID, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
+2. Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh
+3. Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.
+4. Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
+5. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
+6. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change owners, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All.
+7. Click Grant admin consent for your organisation.
+8. To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off "Display concealed user, group, and site names in all reports".
 
 **Connection fields**
 

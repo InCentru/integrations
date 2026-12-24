@@ -2,6 +2,29 @@
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
+## Setup
+
+A script does most of the setup. You run it yourself in Azure Cloud Shell, which needs an Azure subscription; the setup steps below give the line to paste. One run covers both Microsoft 365 and Entra ID. [setup/README.md](../../setup/README.md) says what it makes, who can use that, and how to remove it.
+
+The setup script was checked against the documentation and with stand-ins for Microsoft's commands. It has not been run against a real organisation.
+
+## Permissions
+
+The app signs in with its own Microsoft Graph application permissions, granted with admin consent. Add only the ones for the parts you use: an action whose permission is missing fails on its own and the rest keep working. The connection test shows which parts are allowed.
+
+| For | To look | To change |
+|---|---|---|
+| Accounts | `User.Read.All` | `User.ReadWrite.All` |
+| Passwords | | `User-PasswordProfile.ReadWrite.All` |
+| Groups and their members | `GroupMember.Read.All` | `GroupMember.ReadWrite.All` |
+| The groups of a person | `Directory.Read.All` | |
+| Licences | `LicenseAssignment.Read.All` | `User.ReadWrite.All` or `LicenseAssignment.ReadWrite.All` |
+| Apps, and when their secrets end | `Application.Read.All` | |
+
+A permission to change something also allows looking at it. `Directory.Read.All` is also what "Someone is joining" needs to give a new person the groups of a colleague.
+
+Resetting the password of an administrator, or disabling or deleting one, also needs a directory role for the app, such as User Administrator. Adding people to groups that can hold administrator roles needs `RoleManagement.ReadWrite.Directory`, which can make anyone an administrator.
+
 <!-- generated below: do not edit -->
 
 <a id="entra_id"></a>
@@ -10,14 +33,17 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.17.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.18.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. Open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
-2. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-3. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All (people), User-PasswordProfile.ReadWrite.All (passwords), GroupMember.ReadWrite.All (groups and their members) and LicenseAssignment.Read.All (licences). Only if you want them: Application.Read.All (apps, and when their secrets end), Directory.Read.All (to give a new person the groups of a colleague) and RoleManagement.ReadWrite.Directory (to add people to groups that can hold administrator roles).
-4. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
+1. The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Microsoft 365, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
+2. Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh
+3. Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.
+4. Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
+5. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
+6. Open API permissions → Add a permission → Microsoft Graph → Application permissions. To look, add User.Read.All (people), GroupMember.Read.All (groups and their members), Directory.Read.All (the groups of a person, also to give a new person the groups of a colleague), LicenseAssignment.Read.All (licences) and Application.Read.All (apps, and when their secrets end). To change things, also add User.ReadWrite.All (people and their licences), User-PasswordProfile.ReadWrite.All (passwords) and GroupMember.ReadWrite.All (group members). Only to add people to groups that can hold administrator roles: RoleManagement.ReadWrite.Directory.
+7. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
 
 **Connection fields**
 
