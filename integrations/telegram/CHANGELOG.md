@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.0.0
+
+- The first release: messages, files, polls, pinned messages, invite links and group details in
+  Telegram, with a bot of your own.
+- Jobs that run without an AI tool: send a message, send yourself a reminder, ask your team with a
+  poll, see what people wrote, make an invite link for a day, change a group's description and take
+  someone out of a group.
+- Joins "Send an announcement", and has a watch for what people write to the bot.
+- incentru can list the chats of the bot, so you can find them and pick them by name.
