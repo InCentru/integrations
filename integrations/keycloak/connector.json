@@ -775,25 +775,31 @@
       },
       "classes": {"name": "personal", "path": "identifier", "admin": "organisational", "id": "identifier"},
       "require": ["user_id"],
+      "vars": [{"name": "rights", "expr": "conn.realm == 'master' ? '-realm' : 'realm-management'"}],
       "requests": [
         {
           "name": "groups",
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/groups'",
-          "query": {"briefRepresentation": "'true'", "max": "200"}
+          "query": {"briefRepresentation": "'true'", "max": "201"}
         },
         {
           "name": "clients",
           "when": "size(objects(r.groups.body)) > 0",
           "method": "GET",
           "path": "'/clients'",
-          "query": {"clientId": "'realm'", "search": "'true'", "max": "200"},
+          "query": {"clientId": "v.rights", "search": "'true'", "max": "201"},
           "ok_status": [403],
           "after": [
             {
-              "if": "r.clients.status == 403.0 || !objects(r.clients.body).exists(c, get(c, 'clientId') == 'realm-management' || text(get(c, 'clientId')).endsWith('-realm'))",
+              "if": "r.clients.status == 403.0 || !objects(r.clients.body).exists(c, get(c, 'clientId') == (conn.realm == 'master' ? 'master-realm' : 'realm-management'))",
               "error": "'to see which groups give administrator rights, incentru needs the realm-management role view-clients in Keycloak'",
               "code": "permission_denied"
+            },
+            {
+              "if": "size(objects(r.groups.body)) > 200 || size(objects(r.clients.body)) > 200 || cel.bind(above, size(objects(r.groups.body).map(g, cel.bind(ps, g.path.split('/'), lists.range(size(ps)).filter(i, i > 1).map(i, ps.slice(0, i).join('/')))).flatten().distinct()), above > 200 || (size(objects(r.groups.body)) + above) * size(objects(r.clients.body).filter(c, text(get(c, 'clientId')).endsWith(v.rights))) > 1000)",
+              "error": "'there are too many groups to see which of them give administrator rights'",
+              "code": "permanent"
             }
           ]
         },
@@ -816,14 +822,14 @@
         },
         {
           "name": "client",
-          "for_each": "'clients' in r ? (objects(r.groups.body) + r.parents.filter(p, p.status != 404.0).map(p, obj(p.body))).map(g, {'id': g.id, 'path': g.path}).distinct().map(g, objects(r.clients.body).filter(c, get(c, 'clientId') == 'realm-management' || text(get(c, 'clientId')).endsWith('-realm')).map(c, {'id': g.id, 'path': g.path, 'client': c.id})).flatten() : []",
+          "for_each": "'clients' in r ? (objects(r.groups.body) + r.parents.filter(p, p.status != 404.0).map(p, obj(p.body))).map(g, {'id': g.id, 'path': g.path}).distinct().map(g, objects(r.clients.body).filter(c, text(get(c, 'clientId')).endsWith(v.rights)).map(c, {'id': g.id, 'path': g.path, 'client': c.id})).flatten() : []",
           "max_items": 1000,
           "concurrency": 4,
           "method": "GET",
           "path": "'/groups/' + seg(item.id) + '/role-mappings/clients/' + seg(item.client) + '/composite'"
         }
       ],
-      "output": "{'groups': objects(r.groups.body).map(g, {'name': get(g, 'name'), 'path': get(g, 'path'), 'admin': r.realm.exists(x, (g.path + '/').startsWith(x.item.path + '/') && objects(x.body).exists(o, get(o, 'name') in ['admin', 'create-realm'])) || r.client.exists(x, (g.path + '/').startsWith(x.item.path + '/') && size(objects(x.body)) > 0) || r.parents.exists(x, x.status == 404.0 && g.path.startsWith(x.item + '/')) || text(get(g, 'path')).lowerAscii().matches('(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|[a-z0-9]*administrators?|owners?|root|superusers?)($|[^a-z0-9])'), 'id': get(g, 'id')}), 'count': size(objects(r.groups.body))}"
+      "output": "cel.bind(known, r.parents.filter(p, p.status != 404.0).map(p, {'path': text(p.body.path), 'name': text(p.body.name)}), cel.bind(paths, known.map(p, p.path), cel.bind(admin, (r.realm.filter(x, objects(x.body).exists(o, get(o, 'name') in ['admin', 'create-realm'])).map(x, text(x.item.path)) + r.client.filter(x, size(objects(x.body)) > 0).map(x, text(x.item.path)) + (objects(r.groups.body).map(g, {'path': text(g.path), 'name': text(g.name)}) + known).filter(g, cel.bind(end, '/' + (g.path.endsWith('/' + g.name) ? g.name : g.name.replace('/', '~/')), g.path != end && !(g.path.endsWith(end) && g.path.substring(0, size(g.path) - size(end)) in paths))).map(g, g.path)).distinct(), {'groups': objects(r.groups.body).map(g, {'name': get(g, 'name'), 'path': get(g, 'path'), 'admin': admin.exists(a, (g.path + '/').startsWith(a + '/')) || text(get(g, 'path')).matches(r'(?i)(^|[^\\p{L}\\p{N}])([\\p{L}\\p{N}]*admins?\\p{N}*|admin[a-hj-z][\\p{L}\\p{N}]*|[\\p{L}\\p{N}]*administra(t[eo]|do)[\\p{L}\\p{N}]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^\\p{L}\\p{N}])'), 'id': get(g, 'id')}), 'count': size(objects(r.groups.body))})))"
     },
     "group_add_member": {
       "title": "Add a user to a group",
@@ -2525,7 +2531,7 @@
       "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
       "The group to add the person to.": "Grupul în care adaugi persoana.",
       "The group to remove the person from.": "Grupul din care scoți persoana.",
-      "For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).": "Pentru sesiuni, autentificări eșuate și clienți atribuie și view-events și view-clients; doar acele acțiuni le necesită. Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite (Realm settings → Events).",
+      "For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).": "Pentru sesiuni, autentificări eșuate și clienți atribuie și view-events și view-clients. Ca să dea unei persoane noi grupurile unui coleg, incentru are nevoie și de view-clients: cu el vede care grupuri dau drepturi de administrator. Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite (Realm settings → Events).",
       "List a user's groups": "Listează grupurile unui utilizator",
       "The first password; leave empty to set one later.": "Prima parolă; lasă gol ca să o setezi mai târziu.",
       "Ask for new password": "Cere o parolă nouă",
@@ -2538,7 +2544,8 @@
       "Give them administrator rights": "Dă-i drepturi de administrator",
       "Look up the groups of the colleague": "Caută grupurile colegului",
       "Groups of the colleague": "Grupurile colegului",
-      "Administrator rights": "Drepturi de administrator"
+      "Administrator rights": "Drepturi de administrator",
+      "Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name.": "Listează grupurile în care un utilizator este membru direct, inclusiv subgrupuri, și arată dacă fiecare dă drepturi de administrator prin rolurile lui, prin grupurile părinte sau prin nume."
     }
   }
 }
