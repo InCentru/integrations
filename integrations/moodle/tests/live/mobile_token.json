@@ -1,0 +1,40 @@
+{
+  "description": "With a teacher's token for the mobile service, teaching works, and people and cohorts are refused",
+  "connection": {"base_url": "${MOODLE_URL}/"},
+  "secrets": {"token": "${MOODLE_MOBILE_TOKEN}"},
+  "steps": [
+    {
+      "op": "test",
+      "expect": {
+        "output": {
+          "ok": true,
+          "login": "ada.teacher",
+          "/checks/2/ok": true,
+          "/checks/3/ok": true,
+          "/checks/4/ok": false,
+          "/checks/5/ok": false,
+          "/checks/6/ok": false,
+          "/checks/7/ok": false
+        }
+      }
+    },
+    {"action": "list_courses", "input": {}, "expect": {"output": {"count": 2}}},
+    {"action": "course_people", "input": {"course": "BIO1"}, "expect": {"output": {"count": 4}}},
+    {"action": "work_to_grade", "input": {}, "expect": {"output": {"to_grade": 1}}},
+    {
+      "action": "course_grades",
+      "input": {"course": "BIO1", "person": "cleo.student@example.org"},
+      "expect": {"output": {"/people/0/total": 80}}
+    },
+    {
+      "action": "post_announcement",
+      "input": {"course": "BIO1", "subject": "Hello ${run}", "text": "Hello"},
+      "save": {"a": "/announcement_id"},
+      "expect": {"output": {"posted": true}}
+    },
+    {"action": "delete_announcement", "input": {"announcement_id": "${a}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "list_people", "input": {}, "expect": {"error_code": "permission_denied"}},
+    {"action": "list_cohorts", "input": {}, "expect": {"error_code": "permission_denied"}},
+    {"action": "hide_course", "input": {"course": "BIO1"}, "expect": {"error_code": "permission_denied"}}
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "description": "Make a course, copy one, change its dates, show and hide it, and delete what was made",
+  "connection": {"base_url": "${MOODLE_URL}"},
+  "secrets": {"token": "${MOODLE_TOKEN}"},
+  "steps": [
+    {
+      "action": "list_courses",
+      "input": {"query": "BIO1"},
+      "expect": {
+        "output": {
+          "count": 1,
+          "/courses/0/course_id": "${MOODLE_BIO_ID}",
+          "/courses/0/visible": true,
+          "/courses/0/finished": false,
+          "/courses/0/category": "Science"
+        }
+      }
+    },
+    {
+      "action": "list_courses",
+      "input": {"kind": "finished"},
+      "expect": {"output": {"count": 1, "/courses/0/short_name": "CHEM1"}}
+    },
+    {"action": "list_courses", "input": {"query": "nothing like it"}, "expect": {"output": {"count": 0}}},
+    {"action": "get_course", "input": {"course": "${MOODLE_CHEM_ID}"}, "expect": {"output": {"finished": true}}},
+    {"action": "get_course", "input": {"course": "NOPE"}, "expect": {"error_code": "not_found"}},
+    {"action": "get_course", "input": {"course": "99999"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "create_course",
+      "input": {"name": "New ${run}", "short_name": "NEW-${run}", "category": "Science", "start": "2027-01-11", "end": "2027-06-30"},
+      "expect": {"output": {"created": true}}
+    },
+    {"action": "create_course", "input": {"name": "New", "short_name": "NEW-${run}"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "create_course",
+      "input": {"name": "New", "short_name": "X-${run}", "category": "No such category"},
+      "expect": {"error_code": "not_found"}
+    },
+    {
+      "action": "get_course",
+      "input": {"course": "NEW-${run}"},
+      "expect": {"output": {"visible": false, "end": "2027-06-30T12:00:00Z", "category": "Science"}}
+    },
+    {"action": "show_course", "input": {"course": "NEW-${run}"}, "expect": {"output": {"changed": true}}},
+    {"action": "show_course", "input": {"course": "NEW-${run}"}, "expect": {"output": {"changed": false}}},
+    {"action": "hide_course", "input": {"course": "NEW-${run}"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "set_course_end",
+      "input": {"course": "NEW-${run}", "end": "2027-07-15"},
+      "expect": {"output": {"changed": true, "previous_end": "2027-06-30T12:00:00Z"}}
+    },
+    {"action": "set_course_end", "input": {"course": "NEW-${run}", "end": "2027-07-15"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "set_course_end",
+      "input": {"course": "NEW-${run}", "end": "2020-01-01"},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {"action": "set_course_end", "input": {"course": "NEW-${run}"}, "expect": {"output": {"changed": true}}},
+    {"action": "get_course", "input": {"course": "NEW-${run}"}, "expect": {"output": {"end": null}}},
+    {
+      "action": "copy_course",
+      "input": {"course": "BIO1", "name": "Copy ${run}", "short_name": "COPY-${run}", "start": "2027-01-11", "end": "2027-06-30"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "get_course",
+      "input": {"course": "COPY-${run}"},
+      "expect": {"output": {"visible": false, "start": "2027-01-11T12:00:00Z", "end": "2027-06-30T12:00:00Z"}}
+    },
+    {"action": "course_people", "input": {"course": "COPY-${run}"}, "expect": {"output": {"count": 0}}},
+    {
+      "action": "copy_course",
+      "input": {"course": "BIO1", "name": "Copy", "short_name": "COPY-${run}"},
+      "expect": {"error_code": "conflict"}
+    },
+    {"action": "delete_empty_course", "input": {"course": "COPY-${run}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "delete_empty_course", "input": {"course": "BIO1"}, "expect": {"error_code": "conflict"}},
+    {"action": "delete_empty_course", "input": {"course": "NEW-${run}"}, "expect": {"output": {"deleted": true}}},
+    {
+      "action": "hide_finished_courses",
+      "input": {},
+      "expect": {"output": {"count": 1, "course_ids": ["${MOODLE_CHEM_ID}"], "courses": ["Chemistry 1"]}}
+    },
+    {"action": "hide_finished_courses", "input": {}, "expect": {"output": {"changed": false}}},
+    {"action": "show_courses", "input": {"course_ids": ["${MOODLE_CHEM_ID}"]}, "expect": {"output": {"changed": true}}},
+    {"action": "site_totals", "input": {"from": "2020-01-01", "to": "2099-12-31"}, "expect": {"output": {"courses": 2}}}
+  ],
+  "cleanup": [{"action": "show_courses", "input": {"course_ids": ["${MOODLE_CHEM_ID}"]}}]
+}
