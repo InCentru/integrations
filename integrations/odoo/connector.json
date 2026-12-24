@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 13,
   "key": "odoo",
   "name": "Odoo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "crm",
   "description": "Work with contacts, quotations and orders, invoices and payments, opportunities, employees and users in Odoo.",
@@ -84,6 +84,11 @@
         "fix": "Use the address you open Odoo at, such as https://odoo.example.org, without /odoo or /web. If the server has more than one database, give its name too."
       }
     }
+  },
+  "recognise": {
+    "is": "an Odoo server",
+    "path": "/web/version",
+    "if": "cel.bind(v, get(body, 'version_info'), type(v) == list && size(v) > 0 && text(v[0]).matches('^(saas~)?(19|[2-9][0-9])([.][0-9]+)?$'))"
   },
   "capabilities": ["test"],
   "privacy": {
@@ -268,7 +273,13 @@
         "action": "list_groups",
         "input": {},
         "rows": "out.groups",
-        "fields": {"id": "row.group_id", "title": "row.group", "members": "row.members", "updated": "row.updated"}
+        "fields": {
+          "id": "row.group_id",
+          "title": "row.group",
+          "members": "row.members",
+          "updated": "row.updated",
+          "admin": "row.admin"
+        }
       },
       {
         "kind": "other",
@@ -1418,6 +1429,108 @@
       ],
       "output": "cel.bind(xs, has(r.basic) ? objects(r.basic.body) : objects(r.full.body), {'employees': xs.map(e, {'employee_id': text(e.id), 'name': cel.bind(x_, get(e, 'name'), x_ == false || x_ == null ? '' : text(x_)), 'email': cel.bind(x_, get(e, 'work_email'), x_ == false || x_ == null ? '' : text(x_)), 'phone': cel.bind(x_, get(e, 'work_phone'), x_ == false || x_ == null ? '' : text(x_)), 'job': cel.bind(x_, get(e, 'job_title'), x_ == false || x_ == null ? '' : text(x_)), 'department': cel.bind(x_, get(e, 'department_id'), type(x_) == list ? text(x_[1]) : ''), 'manager': cel.bind(x_, get(e, 'parent_id'), type(x_) == list ? text(x_[1]) : ''), 'active': get(e, 'active') == true, 'contract_end': cel.bind(x_, get(e, 'contract_date_end'), x_ == false || x_ == null ? null : dyn(text(x_))), 'created': cel.bind(x_, get(e, 'create_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'updated': cel.bind(x_, get(e, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'link': v.web + '/employees/' + text(e.id)}), 'count': size(xs), 'next_page': size(xs) >= int(input.limit) ? dyn(int(input.page) + 1) : null})"
     },
+    "create_employee": {
+      "title": "Create an employee",
+      "description": "Adds a person to the Employees app, in a department and tied to their user when you give one. Needs rights in the Employees app.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "title": "Name", "description": "the person's name", "x-help": "The person's name."},
+          "email": {
+            "type": "string",
+            "title": "Work email",
+            "description": "the work email address, such as ada@example.org",
+            "x-help": "Their work email address, such as ada@example.org."
+          },
+          "department": {
+            "type": "string",
+            "title": "Department",
+            "description": "the name or id of the department, as list_employees gives it",
+            "x-help": "The name of the department, as in the Employees app."
+          },
+          "job": {
+            "type": "string",
+            "title": "Job title",
+            "description": "the job title, such as Accountant",
+            "x-help": "Such as Accountant."
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User",
+            "description": "the id of their user, as create_user or list_users gives it",
+            "x-help": "Their user in Odoo, if they have one.",
+            "x-kind": "person",
+            "x-field": "id",
+            "x-more": true
+          }
+        },
+        "required": ["name", "email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"employee_id": {"type": "string"}, "name": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "require": ["name", "email"],
+      "defaults": {"department": null, "job": null, "user_id": null},
+      "checks": [
+        {
+          "if": "!text(input.email).trim().matches('^[^ @]+@[^ @]+$')",
+          "error": "'Give an email address such as ada@example.org.'"
+        },
+        {"if": "text(input.name).trim() == ''", "error": "'Give a name.'"},
+        {
+          "if": "present(input.user_id) && !text(input.user_id).trim().matches('^[0-9]+$')",
+          "error": "'Give the user as their number, as List users shows it.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "same",
+          "method": "POST",
+          "path": "'/json/2/hr.employee/search_read'",
+          "json": "{'domain': [dyn(['work_email', '=ilike', dyn(text(input.email).trim().replace('%', '').replace('_', '\\\\_'))])], 'fields': ['name'], 'limit': 1, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "after": [
+            {
+              "if": "size(objects(r.same.body)) > 0",
+              "error": "'There is an employee with the work email ' + text(input.email).trim() + ' already.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "departments",
+          "method": "POST",
+          "path": "'/json/2/hr.department/search_read'",
+          "when": "present(input.department)",
+          "json": "{'domain': [], 'fields': ['name', 'complete_name'], 'limit': 1000, 'offset': 0, 'order': 'id asc'}",
+          "after": [
+            {
+              "if": "size(objects(r.departments.body).filter(d, text(d.id) == text(input.department).trim() || cel.bind(x_, get(d, 'complete_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii() || cel.bind(x_, get(d, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii())) == 0",
+              "error": "'There is no department called ' + text(input.department).trim() + ' in this Odoo.'",
+              "code": "not_found"
+            },
+            {
+              "if": "size(objects(r.departments.body).filter(d, text(d.id) == text(input.department).trim() || cel.bind(x_, get(d, 'complete_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii() || cel.bind(x_, get(d, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii())) > 1",
+              "error": "'More than one department is called ' + text(input.department).trim() + ': give the id, one of ' + objects(r.departments.body).filter(d, text(d.id) == text(input.department).trim() || cel.bind(x_, get(d, 'complete_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii() || cel.bind(x_, get(d, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii()).map(d, text(d.id)).join(', ') + '.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/json/2/hr.employee/create'",
+          "json": "{'vals_list': [compact({'name': text(input.name).trim(), 'work_email': text(input.email).trim(), 'job_title': input.job, 'department_id': present(input.department) ? dyn(objects(r.departments.body).filter(d, text(d.id) == text(input.department).trim() || cel.bind(x_, get(d, 'complete_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii() || cel.bind(x_, get(d, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.department).trim().lowerAscii())[0].id) : null, 'user_id': present(input.user_id) ? dyn(int(text(input.user_id).trim())) : null})]}"
+        }
+      ],
+      "output": "{'employee_id': text(r.create.body[0]), 'name': text(input.name).trim(), 'created': true}",
+      "preview": {
+        "target": "text(input.name)",
+        "rows": "[{'field': 'Work email', 'before': '', 'after': text(input.email)}] + (present(input.department) ? [{'field': 'Department', 'before': '', 'after': text(input.department)}] : []) + (present(input.job) ? [{'field': 'Job title', 'before': '', 'after': text(input.job)}] : [])"
+      },
+      "undo": {"action": "archive_employee", "input": {"employee": "out.employee_id"}},
+      "undo_note": "Undoing it archives the employee."
+    },
     "list_users": {
       "title": "List users",
       "description": "Lists who can sign in to Odoo, with groups, last sign-in and administrator status. Portal customers are left out.",
@@ -1525,7 +1638,7 @@
     },
     "list_groups": {
       "title": "List groups",
-      "description": "Lists the groups that give rights, with their members. If there are over about 30,000 memberships in all, give part of a name.",
+      "description": "Lists the groups that give users their rights, with who is in each, and whether a group gives administrator rights.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -1549,7 +1662,8 @@
                 "group_id": {"type": "string"},
                 "group": {"type": "string"},
                 "members": {"type": "array", "items": {"type": "string"}},
-                "updated": {"type": ["string", "null"]}
+                "updated": {"type": ["string", "null"]},
+                "admin": {"type": "boolean"}
               }
             }
           },
@@ -1562,10 +1676,22 @@
           "name": "list",
           "method": "POST",
           "path": "'/json/2/res.groups/web_search_read'",
-          "json": "{'domain': [], 'specification': {'full_name': {}, 'write_date': {}, 'user_ids': {'fields': {'login': {}}}}, 'limit': 500, 'offset': 0, 'order': 'id asc'}"
+          "json": "{'domain': [], 'specification': {'full_name': {}, 'all_implied_ids': {}, 'write_date': {}, 'user_ids': {'fields': {'login': {}}}}, 'limit': 500, 'offset': 0, 'order': 'id asc'}"
+        },
+        {
+          "name": "names",
+          "method": "POST",
+          "path": "'/json/2/res.groups/get_external_id'",
+          "json": "{'ids': objects(get(r.list.body, 'records', [])).map(g, g.id)}",
+          "after": [
+            {
+              "if": "!obj(r.names.body).exists(k, text(obj(r.names.body)[k]) == 'base.group_system')",
+              "error": "'Odoo did not say which group is for administrators.'"
+            }
+          ]
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'records', [])).filter(g, !present(input.query) || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'groups': xs.map(g, {'group_id': text(g.id), 'group': cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'members': get(g, 'user_ids', []).map(u, u.login).filter(l, l != '__system__'), 'updated': cel.bind(x_, get(g, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z'))}), 'count': size(xs)})"
+      "output": "cel.bind(adm, obj(r.names.body).filter(k, text(obj(r.names.body)[k]) in ['base.group_system', 'base.group_erp_manager']).map(k, text(k)), cel.bind(xs, objects(get(r.list.body, 'records', [])).filter(g, !present(input.query) || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'groups': xs.map(g, {'group_id': text(g.id), 'group': cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'admin': ([g.id] + get(g, 'all_implied_ids', [])).exists(i, text(i) in adm), 'members': get(g, 'user_ids', []).map(u, u.login).filter(l, l != '__system__'), 'updated': cel.bind(x_, get(g, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z'))}), 'count': size(xs)}))"
     },
     "installed_apps": {
       "title": "List installed apps",
@@ -3466,12 +3592,7 @@
             "description": "the email address, which is also the login",
             "x-help": "The person's email address; it is also what they sign in with."
           },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "description": "the person's name",
-            "x-help": "The person's name."
-          },
+          "name": {"type": "string", "title": "Name", "description": "the person's name", "x-help": "The person's name."},
           "group": {
             "type": "string",
             "title": "Group",
@@ -3484,6 +3605,13 @@
             "title": "Send the invitation",
             "description": "email them an invitation",
             "x-help": "Email the person an invitation to choose a password."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "a first password, instead of the invitation",
+            "x-help": "A first password, for when no invitation is sent.",
+            "x-more": true
           }
         },
         "required": ["email", "name"]
@@ -3492,7 +3620,7 @@
         "type": "object",
         "properties": {"user_id": {"type": "string"}, "login": {"type": "string"}, "created": {"type": "boolean"}}
       },
-      "defaults": {"group": null, "invite": true},
+      "defaults": {"group": null, "invite": true, "password": null},
       "require": ["email", "name"],
       "checks": [
         {
@@ -3538,13 +3666,13 @@
           "name": "create",
           "method": "POST",
           "path": "'/json/2/res.users/create'",
-          "json": "merge({'vals_list': [compact({'name': text(input.name).trim(), 'login': text(input.email).trim().lowerAscii(), 'email': text(input.email).trim(), 'group_ids': present(input.group) ? dyn([[dyn(4), dyn(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id)]]) : null})]}, truthy(input.invite) ? {} : {'context': {'no_reset_password': true}})"
+          "json": "merge({'vals_list': [compact({'name': text(input.name).trim(), 'login': text(input.email).trim().lowerAscii(), 'email': text(input.email).trim(), 'password': input.password, 'group_ids': present(input.group) ? dyn([[dyn(4), dyn(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id)]]) : null})]}, truthy(input.invite) ? {} : {'context': {'no_reset_password': true}})"
         }
       ],
       "output": "{'user_id': text(r.create.body[0]), 'login': text(input.email).trim().lowerAscii(), 'created': true}",
       "preview": {
         "target": "text(input.email)",
-        "rows": "[{'field': 'Name', 'before': '', 'after': text(input.name)}, {'field': 'Invitation by email', 'before': '', 'after': truthy(input.invite) ? 'yes' : 'no'}] + (present(input.group) ? [{'field': 'Groups', 'before': '', 'after': text(input.group)}] : [])"
+        "rows": "[{'field': 'Name', 'before': '', 'after': text(input.name)}, {'field': 'Invitation by email', 'before': '', 'after': truthy(input.invite) ? 'yes' : 'no'}] + (present(input.group) ? [{'field': 'Groups', 'before': '', 'after': text(input.group)}] : []) + (present(input.password) ? [{'field': 'Password', 'before': '', 'after': 'set'}] : [])"
       },
       "undo": {"action": "turn_off_user", "input": {"person": "out.login"}},
       "undo_note": "Undoing it turns the account off."
@@ -4143,6 +4271,94 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Odoo user and employee record",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/') + '/web/login'",
+      "steps": [
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {"person": "input.email"},
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "rights",
+          "title": "See which groups give administrator rights",
+          "action": "list_groups",
+          "input": {},
+          "when": "input.colleague.found"
+        },
+        {
+          "key": "there",
+          "title": "Look for an employee record of theirs",
+          "action": "list_employees",
+          "input": {"employee": "input.email"},
+          "optional": true
+        },
+        {
+          "key": "staff",
+          "title": "Look up the department of the colleague",
+          "action": "list_employees",
+          "input": {
+            "employee": "input.colleague.found && present(input.colleague.email) ? input.colleague.email : input.email"
+          },
+          "optional": true,
+          "show": {
+            "label": "Department of the colleague",
+            "rows": "input.colleague.found ? out.employees : []",
+            "columns": [{"label": "Name", "value": "row.name"}, {"label": "Department", "value": "row.department"}]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "email": "input.email",
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "password": "input.password",
+            "invite": "false"
+          },
+          "undo": {"action": "turn_off_user", "input": {"person": "out.login"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_group",
+          "input": {"person": "steps.create.out.user_id", "group": "item"},
+          "when": "input.colleague.found && steps.rights.ok",
+          "each": "input.colleague.groups.filter(g, !(g in steps.rights.out.groups.filter(g, g.admin).map(g, g.group_id)))",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "input": {"person": "steps.create.out.user_id", "group": "item"},
+          "when": "input.colleague.found && steps.rights.ok",
+          "each": "input.colleague.groups.filter(g, g in steps.rights.out.groups.filter(g, g.admin).map(g, g.group_id)) + input.colleague.admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true
+        },
+        {
+          "key": "employee",
+          "title": "Add their employee record",
+          "action": "create_employee",
+          "input": {
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "email": "input.email",
+            "user_id": "steps.create.out.user_id",
+            "department": "steps.staff.ok && size(steps.staff.out.employees) == 1 && steps.staff.out.employees[0].department != '' ? steps.staff.out.employees[0].department : null"
+          },
+          "when": "steps.there.ok && size(steps.there.out.employees) == 0 && steps.staff.ok && (!input.colleague.found || size(steps.staff.out.employees) == 1)",
+          "optional": true
+        }
+      ]
     }
   ],
   "watches": [
@@ -4571,7 +4787,6 @@
       "Lists the stages an opportunity goes through.": "Listează etapele prin care trece o oportunitate.",
       "Lists employees with their job, department and manager, or those whose contract ends by a day.": "Listează angajații cu funcția, departamentul și managerul sau pe cei cu contractul care se încheie până la o zi.",
       "Lists who can sign in to Odoo, with groups, last sign-in and administrator status. Portal customers are left out.": "Listează cine se poate autentifica în Odoo, cu grupurile, ultima autentificare și dacă e administrator. Clienții de portal nu apar.",
-      "Lists the groups that give rights, with their members. If there are over about 30,000 memberships in all, give part of a name.": "Listează grupurile care dau drepturi, cu membrii lor. Dacă sunt în total peste vreo 30.000 de apartenențe, dă o parte din nume.",
       "Lists the apps this Odoo has, such as CRM, Sales or Invoicing.": "Listează aplicațiile pe care le are acest Odoo, cum ar fi CRM, Vânzări sau Facturare.",
       "Lists products with their sales price, and their stock when the Inventory app is installed.": "Listează produsele cu prețul de vânzare și stocul, când e instalată aplicația Inventar.",
       "Adds a person or a company to the contacts.": "Adaugă o persoană sau o firmă în contacte.",
@@ -4604,7 +4819,30 @@
       "Archived employees": "Angajați arhivați",
       "Current salesperson": "Agentul actual",
       "The new name. Left empty, it stays as it is.": "Numele nou. Dacă lași gol, rămâne cel actual.",
-      "The ones to move. Leave both lists empty to move every open one.": "Cele de mutat. Dacă lași ambele liste goale, se mută toate cele deschise."
+      "The ones to move. Leave both lists empty to move every open one.": "Cele de mutat. Dacă lași ambele liste goale, se mută toate cele deschise.",
+      "an Odoo server": "un server Odoo",
+      "Lists the groups that give users their rights, with who is in each, and whether a group gives administrator rights.": "Listează grupurile care le dau utilizatorilor drepturi, cu cine e în fiecare, și dacă un grup dă drepturi de administrator.",
+      "Create an employee": "Creează un angajat",
+      "Make their Odoo user and employee record": "Fă-i utilizatorul Odoo și fișa de angajat",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Password": "Parola",
+      "set": "setată",
+      "A first password, for when no invitation is sent.": "O primă parolă, pentru când nu se trimite invitația.",
+      "Work email": "E-mail de serviciu",
+      "Job title": "Funcție",
+      "Their work email address, such as ada@example.org.": "Adresa lor de e-mail de serviciu, de exemplu ada@example.org.",
+      "The name of the department, as in the Employees app.": "Numele departamentului, ca în aplicația Employees.",
+      "Such as Accountant.": "De exemplu Contabil.",
+      "Their user in Odoo, if they have one.": "Utilizatorul lor din Odoo, dacă au unul.",
+      "Undoing it archives the employee.": "Anularea arhivează angajatul.",
+      "See which groups give administrator rights": "Vezi ce grupuri dau drepturi de administrator",
+      "Look for an employee record of theirs": "Caută o fișă de angajat a persoanei",
+      "Look up the department of the colleague": "Caută departamentul colegului",
+      "Department of the colleague": "Departamentul colegului",
+      "Add their employee record": "Adaugă-i fișa de angajat"
     }
   }
 }

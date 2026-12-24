@@ -12,6 +12,18 @@ It uses the JSON-2 API, which Odoo has since version 19.
 - **Payments** are written in the books. No money moves.
 - **Reminders** go through Odoo's own email, which queues them. Odoo doesn't say whether one arrived.
 
+## Someone is joining
+
+The new user gets the groups of the colleague you pick, except those that give administrator rights, which are added only when you
+tick that step. Those are the groups that hold Odoo's own Access Rights or Settings rights, and the groups whose name says
+administrator, such as Sales / Administrator. The key has to belong to an administrator, because only administrators manage users.
+
+When the Employees app is installed, the person also gets an employee record tied to their user, in the department of the
+colleague, unless they have a record already.
+
+People sign in with their email address. Undoing it archives the employee record and turns the user off; Odoo keeps both, so the
+address stays in use.
+
 <!-- generated below: do not edit -->
 
 <a id="odoo"></a>
@@ -20,7 +32,7 @@ It uses the JSON-2 API, which Odoo has since version 19.
 
 Work with contacts, quotations and orders, invoices and payments, opportunities, employees and users in Odoo.
 
-Key `odoo`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `odoo`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -53,6 +65,7 @@ Key `odoo`, declarative module, version 1.1.0, published by incentru. Capabiliti
 | `cancel_payment` (Cancel a payment) | changes | Takes a recorded payment out of the books, so the invoice is owed again. It moves no money. |
 | `confirm_order` (Confirm a quotation) | changes | Turns a quotation into a sales order. |
 | `create_contact` (Create a contact) | changes | Adds a person or a company to the contacts. |
+| `create_employee` (Create an employee) | changes | Adds a person to the Employees app, in a department and tied to their user when you give one. Needs rights in the Employees app. |
 | `create_user` (Create a user) | changes | Adds a person who can sign in, and emails them an invitation unless told not to. On Odoo Online and Enterprise every user is paid for. |
 | `find_contacts` (Find contacts) | reads | Lists companies and people in the contacts, or finds them by name, email address or phone number. |
 | `get_contact` (Read a contact) | reads | Shows one contact with the address, the tax number, and what they owe and are owed when the account may see it. |
@@ -60,7 +73,7 @@ Key `odoo`, declarative module, version 1.1.0, published by incentru. Capabiliti
 | `installed_apps` (List installed apps) | reads | Lists the apps this Odoo has, such as CRM, Sales or Invoicing. |
 | `invoice_totals` (Add up invoices) | reads | Adds up posted invoices and supplier bills dated in a period, in company currency: invoiced and still owed. Credit notes count as minus. |
 | `list_employees` (List employees) | reads | Lists employees with their job, department and manager, or those whose contract ends by a day. |
-| `list_groups` (List groups) | reads | Lists the groups that give rights, with their members. If there are over about 30,000 memberships in all, give part of a name. |
+| `list_groups` (List groups) | reads | Lists the groups that give users their rights, with who is in each, and whether a group gives administrator rights. |
 | `list_invoices` (List invoices and bills) | reads | Lists customer invoices or supplier bills, newest first, by state, contact or dates. Credit notes are marked, and what is still to give back counts as minus. |
 | `list_opportunities` (List opportunities) | reads | Lists CRM opportunities, soonest closing first: open, won or lost, by salesperson, stage, contact, closing period or days without change. |
 | `list_orders` (List quotations and orders) | reads | Lists quotations and sales orders, the newest first: by state, customer or salesperson, or the quotations that expire by a day. |
