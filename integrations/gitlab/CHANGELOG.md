@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+
+- The link opens GitLab's token page with the name and the api scope already filled in.
+- The connection check says when the token can only read, when it ends, and whether the account can block users.
+- incentru recognises a GitLab server from its address.
+- Shorter setup steps.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.12.0
 
 - Undoing "Take someone out of a group", or "Someone is leaving", gives people back their groups with the role and the end date they had.

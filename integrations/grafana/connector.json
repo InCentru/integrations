@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 13,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -28,12 +28,12 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A token of a Grafana service account with the Admin role. incentru uses it when it is set.",
+        "help": "A token of a Grafana service account. incentru uses it when it is set, and the username and password only when it is empty.",
         "placeholder": "glsa_example",
         "where": "Administration → Users and access → Service accounts → Add service account (role Admin) → Add service account token → Generate token.",
         "link": {
-          "label": "Open service accounts in Grafana",
-          "url": "{base_url}/org/serviceaccounts"
+          "label": "Add a service account in Grafana",
+          "url": "{base_url}/org/serviceaccounts/create"
         }
       },
       {
@@ -79,11 +79,9 @@
       }
     ],
     "setup": [
-      "Sign in to Grafana as an administrator.",
-      "Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.",
+      "Sign in to Grafana as an administrator and open the page with the link by the token field. Type incentru as the display name, choose the role Admin and click Create. Admin is needed for people and teams; Editor is enough for alerts, silences and dashboards.",
       "Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.",
-      "Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.",
-      "Paste the token (or the administrator's username and password) here with your server's address."
+      "Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password."
     ],
     "problems": {
       "denied": {
@@ -95,6 +93,12 @@
         "fix": "Use the address you open Grafana at, such as https://grafana.example.org, without /api. If Grafana lives in a sub-folder, include it in the address."
       }
     }
+  },
+  "recognise": {
+    "is": "a Grafana server",
+    "home": "text.contains('grafanaBootData')",
+    "path": "/api/health",
+    "if": "get(body, 'database') == 'ok' && present(get(body, 'version')) && present(get(body, 'commit'))"
   },
   "capabilities": ["test"],
   "privacy": {"preset": "hide-personal"},
@@ -1271,8 +1275,20 @@
   ],
   "error_message": "type(get(body, 'message')) == string ? body.message : ''",
   "test": {
-    "requests": [{"name": "org", "method": "GET", "path": "'/org'"}],
-    "output": "{'ok': true, 'organisation': get(r.org.body, 'name')}"
+    "requests": [
+      {
+        "name": "org",
+        "method": "GET",
+        "path": "'/org'"
+      },
+      {
+        "name": "can",
+        "method": "GET",
+        "path": "'/access-control/user/permissions'",
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(p, has(r.can) && r.can.status == 200 ? obj(r.can.body) : {}, {'ok': true, 'organisation': get(r.org.body, 'name'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Grafana', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in to ' + text(get(r.org.body, 'name'))}] + (size(p) == 0 ? [] : [probe('allow.accounts', 'users:create' in p && 'users:disable' in p, 'Can create, disable and delete users', present(conn.token) ? \"Can't create, disable or delete users: a service account can't\" : \"Can't create, disable or delete users: the account is not a server administrator\", 'Leave the token empty and enter the username and password of a Grafana server administrator.', ['create_user', 'delete_user', 'disable_user', 'enable_user']), probe('allow.members', 'org.users:write' in p, 'Can change the roles of people', \"Can't change the roles of people: the role Admin is missing\", 'Give the account the role Admin in this organisation: Administration → Users and access → '+(present(conn.token) ? 'Service accounts.' : 'Users.'), ['set_role', 'remove_from_org']), probe('allow.groups', 'teams.permissions:write' in p, 'Can change team members', \"Can't change team members: the role Admin is missing\", 'Give the account the role Admin in this organisation: Administration → Users and access → '+(present(conn.token) ? 'Service accounts.' : 'Users.'), ['add_to_team', 'remove_from_team']), probe('allow.silences', 'alert.silences:create' in p || 'alert.instances:create' in p, 'Can silence alerts', \"Can't silence alerts: the role Editor or Admin is missing\", 'Give the account the role Editor or Admin in this organisation: Administration → Users and access → '+(present(conn.token) ? 'Service accounts.' : 'Users.'), ['silence_alert', 'remove_silence'])])})"
   },
   "tasks": [
     {
@@ -1638,10 +1654,8 @@
       "The address you open Grafana at in your browser, without /api.": "Adresa la care deschizi Grafana în browser, fără /api.",
       "https://grafana.example.org": "https://grafana.example.org",
       "Service account token": "Token de cont de serviciu",
-      "A token of a Grafana service account with the Admin role. incentru uses it when it is set.": "Un token al unui cont de serviciu Grafana cu rolul Admin. incentru îl folosește când este setat.",
       "Administration → Users and access → Service accounts → Add service account (role Admin) → Add service account token → Generate token.": "Administration → Users and access → Service accounts → Add service account (role Admin) → Add service account token → Generate token.",
       "glsa_example": "glsa_example",
-      "Open service accounts in Grafana": "Deschide service accounts în Grafana",
       "Admin username": "Numele de utilizator al administratorului",
       "Only when no token is given: the username of a Grafana server administrator.": "Doar când nu se dă un token: numele de utilizator al unui administrator de server Grafana.",
       "admin": "admin",
@@ -1653,11 +1667,7 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Sign in to Grafana as an administrator.": "Conectează-te în Grafana ca administrator.",
-      "Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.": "Deschide Administration → Users and access → Service accounts și apasă Add service account. Scrie incentru ca nume afișat, alege rolul Admin și apasă Create.",
       "Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.": "Apasă Add service account token, apoi Generate token, și copiază tokenul: Grafana îl arată o singură dată.",
-      "Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.": "Pentru crearea, dezactivarea și activarea utilizatorilor ai nevoie de un administrator de server Grafana, iar un token de cont de serviciu nu poate fi unul. Pentru aceste acțiuni scrie în schimb numele de utilizator și parola unui administrator de server.",
-      "Paste the token (or the administrator's username and password) here with your server's address.": "Lipește aici tokenul (sau numele de utilizator și parola administratorului) împreună cu adresa serverului tău.",
       "Grafana did not accept the token or password, or the account may not do this.": "Grafana nu a acceptat tokenul sau parola, sau contul nu are voie să facă asta.",
       "Make a new token under Administration → Users and access → Service accounts, and check that the service account has the Admin role and has not been disabled. If you use a username and password, check they belong to a Grafana server administrator.": "Creează un token nou în Administration → Users and access → Service accounts și verifică dacă contul de serviciu are rolul Admin și nu a fost dezactivat. Dacă folosești nume de utilizator și parolă, verifică dacă aparțin unui administrator de server Grafana.",
       "This address doesn't answer as a Grafana server.": "Această adresă nu răspunde ca un server Grafana.",
@@ -1822,7 +1832,12 @@
       "A team administrator can change the team and who is in it.": "Un administrator al echipei poate schimba echipa și membrii ei.",
       "Team administrator": "Administrator al echipei",
       "Member": "Membru",
-      "Set the role they had before to undo it.": "Ca să anulezi, pune rolul pe care îl avea înainte."
+      "Set the role they had before to undo it.": "Ca să anulezi, pune rolul pe care îl avea înainte.",
+      "Add a service account in Grafana": "Adaugă un cont de serviciu în Grafana",
+      "a Grafana server": "un server Grafana",
+      "A token of a Grafana service account. incentru uses it when it is set, and the username and password only when it is empty.": "Un token al unui cont de serviciu Grafana. incentru îl folosește când este setat, iar numele de utilizator și parola doar când este gol.",
+      "Sign in to Grafana as an administrator and open the page with the link by the token field. Type incentru as the display name, choose the role Admin and click Create. Admin is needed for people and teams; Editor is enough for alerts, silences and dashboards.": "Conectează-te în Grafana ca administrator și deschide pagina cu linkul de lângă câmpul tokenului. Scrie incentru ca nume afișat, alege rolul Admin și apasă Create. Admin este necesar pentru persoane și echipe; Editor este de ajuns pentru alerte, opriri de alerte și tablouri de bord.",
+      "Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password.": "Pentru crearea, dezactivarea și ștergerea utilizatorilor ai nevoie de un administrator de server Grafana, iar un cont de serviciu nu poate fi unul. Pentru acestea, lasă tokenul gol și scrie numele de utilizator și parola unui administrator de server."
     }
   },
   "watches": [

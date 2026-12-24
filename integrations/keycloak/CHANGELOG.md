@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0
+
+- The link opens Keycloak's page for a new client in your realm.
+- The connection check names each missing role, also for realm roles, clients and failed sign-ins.
+- The setup says what each role is for.
+- incentru recognises a Keycloak server from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.14.0
 
 - Giving someone a realm role they already have, or taking away one they were not given, changes nothing, and so does undoing it.

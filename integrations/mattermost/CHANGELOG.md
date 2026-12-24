@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+
+- A link opens Mattermost's bot accounts. A bot account is now the main way to connect. A user's token keeps working.
+- The connection check says whether the account can manage users.
+- incentru recognises a Mattermost server from its address.
+- Shorter setup steps.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.12.0
 
 - Deactivating an account that already is off changes nothing, and says so. Undoing "Someone is leaving" no longer turns on an account that was off before.

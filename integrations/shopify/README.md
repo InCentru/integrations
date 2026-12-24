@@ -37,18 +37,16 @@ incentru connector test --live --env-file <file> integrations/shopify
 
 Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.
 
-Key `shopify`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `shopify`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Open the Shopify Dev Dashboard and sign in with the account that owns your store.
-2. Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.
-3. On the app's Versions page, under Scopes, add: read_orders, write_orders, read_customers, read_products, write_products, read_inventory, write_inventory, read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. Add read_all_orders too to see orders older than 60 days. Then click Release.
-4. Click Install app, choose your store and click Install.
-5. In the app's Settings → Access requests, open Protected customer data access, click Manage, choose the customer details (name, email, phone and address) and click Request access.
-6. In the app's Settings, copy the Client ID and the Client secret and paste them here with your store's .myshopify.com address.
-7. The app and the store must belong to the same organization in the Dev Dashboard.
-8. Already have an app made in the Shopify admin under Settings → Apps → Develop apps? Paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret.
+1. Open the Shopify Dev Dashboard with the link by the Client ID field, signed in with the account that owns your store. Click Apps → Create app, choose Start from Dev Dashboard, type incentru as the name and click Create.
+2. On the app's Versions page, under Scopes, add these and click Release. Orders and refunds: read_orders, write_orders. Customers: read_customers. Products and prices: read_products, write_products. Stock: read_inventory, write_inventory. Shipping: read_merchant_managed_fulfillment_orders, write_merchant_managed_fulfillment_orders. To see orders older than 60 days: read_all_orders.
+3. Click Install app, choose your store and click Install. The app and the store must belong to the same organization in the Dev Dashboard.
+4. In the app's Settings → Access requests, open Protected customer data access, click Manage, choose the customer details (name, email, phone and address) and click Request access.
+5. In the app's Settings, copy the Client ID and the Client secret.
+6. An app made in the Shopify admin before 2026 still works: paste its Admin API access token (it starts with shpat_) instead of the Client ID and secret. New apps can't be made there any more.
 
 **Connection fields**
 

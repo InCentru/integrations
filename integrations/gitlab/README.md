@@ -12,23 +12,20 @@ Security alerts are not covered: GitLab reports vulnerabilities only in its Ulti
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.
-2. Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.
-3. Type incentru as the name, tick the api scope and click Generate token.
-4. Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.
-5. Blocking users and changing group members need an account that is an administrator or an owner of the group.
-6. Making a project public or private needs an owner of the project, and protecting branches a maintainer.
+2. Open the page with the link by the token field. The name and the api scope are filled in: choose an expiry date, click Generate token and copy the token. GitLab shows it only once.
+3. What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (GitLab address) | url | required | The address of your GitLab server, as you open it in your browser. |
-| `access_token` (Access token) | string | required, secret | A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page. |
+| `access_token` (Access token) | string | required, secret | A personal access token of the account incentru acts as. The api scope lets it read and make changes; read_api is enough to only read. You can revoke it at any time on the same page. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate is signed by a private authority. |

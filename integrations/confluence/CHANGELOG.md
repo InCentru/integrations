@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- Shorter setup steps, which say which kind of API token to choose: one with scopes doesn't work.
+
 ## 1.6.0
 
 - Every form has short labels and plain help, in English and Romanian.

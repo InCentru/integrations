@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- The setup says where Freshdesk shows the key now, and that it asks for a captcha.
+- incentru recognises a Freshdesk account from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.12.0
 
 - Joins "Someone is leaving": hands the unsolved tickets of an agent, up to 100 at a time, to the agent who takes over. It can be undone. Tickets with a status of your own are not included.

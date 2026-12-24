@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 13,
   "key": "jira",
   "name": "Jira",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions.",
@@ -55,11 +55,9 @@
       }
     ],
     "setup": [
-      "Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.",
-      "To move issues to another project, also give the account the global permission Make bulk changes (Jira settings → System → Global permissions). To create or release versions, it needs the permission Administer projects in the project.",
-      "Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).",
-      "Click Create API token, type incentru as the name, choose when it expires and click Create.",
-      "Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site."
+      "Use an Atlassian account for incentru and give it access to the projects it should work with. In them it needs the permissions to browse, create, edit, assign and transition issues and to add comments, and Administer projects to create or release versions.",
+      "To move issues to another project it also needs the global permission Make bulk changes (Jira settings → System → Global permissions).",
+      "Open the page with the link by the API token field, signed in as that account. Click Create API token, not the one with scopes, which does not work here. Type incentru as the name, choose when it expires, click Create and copy the token: Atlassian shows it only once."
     ],
     "problems": {
       "denied": {
@@ -75,6 +73,11 @@
         "fix": "The site address must start with https:// and look like https://example.atlassian.net. Give the account email and an API token too."
       }
     }
+  },
+  "recognise": {
+    "is": "a Jira site",
+    "path": "/rest/api/2/serverInfo",
+    "if": "type(get(body, 'versionNumbers')) == list && get(body, 'deploymentType') == 'Cloud'"
   },
   "capabilities": ["test"],
   "privacy": {"classes": {"summary": "text"}, "outside_content": true, "preset": "hide-personal"},
@@ -1492,8 +1495,23 @@
   "auth": [{"type": "basic", "username": "text(conn.email)", "password": "text(conn.api_token)"}],
   "error_message": "cel.bind(a, joinPresent(get(body, 'errorMessages', []), '; '), cel.bind(b, size(obj(get(body, 'errors'))) > 0 ? toJSON(body.errors) : '', joinPresent([a, b], '; ')))",
   "test": {
-    "requests": [{"name": "me", "method": "GET", "path": "'/myself'"}],
-    "output": "{'ok': true, 'display_name': get(r.me.body, 'displayName'), 'account_id': get(r.me.body, 'accountId')}"
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/myself'"
+      },
+      {
+        "name": "can",
+        "method": "GET",
+        "path": "'/mypermissions'",
+        "query": {
+          "permissions": "'CREATE_ISSUES,EDIT_ISSUES,ADD_COMMENTS,ASSIGN_ISSUES,TRANSITION_ISSUES,ADMINISTER_PROJECTS,BULK_CHANGE'"
+        },
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(p, has(r.can) && r.can.status == 200 ? obj(get(r.can.body, 'permissions')) : {}, cel.bind(lacks, ['CREATE_ISSUES', 'EDIT_ISSUES', 'ADD_COMMENTS', 'ASSIGN_ISSUES', 'TRANSITION_ISSUES'].filter(k, k in p && get(p[k], 'havePermission') == false).map(k, text(first([get(p[k], 'name'), k]))), {'ok': true, 'display_name': get(r.me.body, 'displayName'), 'account_id': get(r.me.body, 'accountId'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Jira', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(get(r.me.body, 'displayName'))}] + ('CREATE_ISSUES' in p ? [probe('allow.issues', size(lacks) == 0, 'Can create and change issues', \"Can't fully create and change issues. Missing in every project: \" + lacks.join(', '), 'Give the account these permissions in the projects incentru should work with: ' + lacks.join(', ') + '.', ['create_issue', 'add_comment', 'transition_issue', 'assign_issue', 'assign_issues', 'transition_issues', 'set_fix_version'])] : []) + ('ADMINISTER_PROJECTS' in p ? [probe('allow.versions', get(p['ADMINISTER_PROJECTS'], 'havePermission') == true, 'Can create and release versions', \"Can't create or release versions: the permission Administer projects is missing\", 'Give the account the permission Administer projects in the project.', ['create_version', 'release_version'])] : []) + ('BULK_CHANGE' in p ? [probe('allow.moves', get(p['BULK_CHANGE'], 'havePermission') == true, 'Can move issues to another project', \"Can't move issues to another project: the permission Make bulk changes is missing\", 'Give the account the global permission Make bulk changes under Jira settings → System → Global permissions.', ['move_issues'])] : [])}))"
   },
   "tasks": [
     {
@@ -2087,10 +2105,6 @@
       "Open API tokens in Atlassian": "Deschide API tokens în Atlassian",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.": "Folosește un cont Atlassian pentru incentru sau creează unul și dă-i acces la proiectele cu care trebuie să lucreze incentru, cu drept de a răsfoi, crea și edita tichete, de a adăuga comentarii, de a atribui tichete și de a le muta între stări.",
-      "Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).": "Conectat cu acel cont, deschide https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).",
-      "Click Create API token, type incentru as the name, choose when it expires and click Create.": "Apasă Create API token, scrie incentru ca nume, alege când expiră și apasă Create.",
-      "Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site.": "Copiază tokenul: Atlassian îl arată o singură dată. Lipește-l aici, împreună cu adresa de e-mail a contului și adresa site-ului tău Jira.",
       "Jira did not accept the email and token, or the account lacks the rights.": "Jira nu a acceptat adresa de e-mail și tokenul sau contul nu are drepturile necesare.",
       "Check that the email is the one of the Atlassian account that made the token, and that the token has not expired or been revoked under Security → Create and manage API tokens. Make a new one if needed. In Jira, the account also needs access to the projects incentru works with.": "Verifică dacă adresa de e-mail este cea a contului Atlassian care a creat tokenul și dacă tokenul nu a expirat și nu a fost revocat, la Security → Create and manage API tokens. Dacă e nevoie, creează unul nou. În Jira, contul are nevoie și de acces la proiectele cu care lucrează incentru.",
       "A setting is missing or not in the right form.": "O setare lipsește sau nu are forma corectă.",
@@ -2128,7 +2142,6 @@
       "Reporter": "Raportor",
       "Project": "Proiect",
       "List projects": "Listează proiectele",
-      "To move issues to another project, also give the account the global permission Make bulk changes (Jira settings → System → Global permissions). To create or release versions, it needs the permission Administer projects in the project.": "Ca să muți tichete în alt proiect, dă-i contului și permisiunea globală Make bulk changes (Jira settings → System → Global permissions). Ca să creeze sau să lanseze versiuni, are nevoie în proiect de permisiunea Administer projects.",
       "Assign several issues": "Atribuie mai multe tichete",
       "Assign the issues back to undo it. Each issue's history in Jira shows who had it before.": "Atribuie tichetele înapoi ca să anulezi acțiunea. Istoricul fiecărui tichet din Jira arată cine îl avea înainte.",
       "Move several issues to another status": "Mută mai multe tichete în altă stare",
@@ -2299,7 +2312,11 @@
       "Creates an unreleased version (release) in a project, which issues can then have as fix version.": "Creează într-un proiect o versiune nelansată, pe care tichetele o pot avea apoi ca versiune de remediere.",
       "Starts moving up to 100 issues and subtasks to a project as one type: keys change, unknown statuses reset, issues missing required fields stay. Check it after.": "Începe mutarea a până la 100 de tichete, cu subtichete, în alt proiect, cu un singur tip: cheile se schimbă, stările necunoscute revin la prima, câmpurile lipsă opresc mutarea.",
       "Shows a move's status, done and failed issues, kept 14 days. COMPLETE only means finished: check for failed and inaccessible issues too.": "Arată stadiul unei mutări, tichetele mutate și cele eșuate, păstrate 14 zile. „COMPLETE” înseamnă doar că s-a terminat: verifică și eșecurile și tichetele inaccesibile.",
-      "Marks a version released, or not released if \"Mark as released\" is off. Its issues stay as they are; \"Get a version\" counts the unresolved ones.": "Marchează o versiune ca lansată sau, dacă alegi așa, ca nelansată. Tichetele ei rămân neschimbate; „Obține o versiune” arată câte sunt nerezolvate."
+      "Marks a version released, or not released if \"Mark as released\" is off. Its issues stay as they are; \"Get a version\" counts the unresolved ones.": "Marchează o versiune ca lansată sau, dacă alegi așa, ca nelansată. Tichetele ei rămân neschimbate; „Obține o versiune” arată câte sunt nerezolvate.",
+      "a Jira site": "un site Jira",
+      "Open the page with the link by the API token field, signed in as that account. Click Create API token, not the one with scopes, which does not work here. Type incentru as the name, choose when it expires, click Create and copy the token: Atlassian shows it only once.": "Deschide pagina cu linkul de lângă câmpul tokenului API, conectat cu acel cont. Apasă Create API token, nu varianta cu scopes, care nu merge aici. Scrie incentru ca nume, alege când expiră, apasă Create și copiază tokenul: Atlassian îl arată o singură dată.",
+      "Use an Atlassian account for incentru and give it access to the projects it should work with. In them it needs the permissions to browse, create, edit, assign and transition issues and to add comments, and Administer projects to create or release versions.": "Folosește un cont Atlassian pentru incentru și dă-i acces la proiectele cu care trebuie să lucreze. În ele are nevoie de drept de a răsfoi, crea, edita, atribui și muta tichete între stări și de a adăuga comentarii, precum și de Administer projects ca să creeze sau să lanseze versiuni.",
+      "To move issues to another project it also needs the global permission Make bulk changes (Jira settings → System → Global permissions).": "Ca să mute tichete în alt proiect, are nevoie și de permisiunea globală Make bulk changes (Jira settings → System → Global permissions)."
     }
   }
 }

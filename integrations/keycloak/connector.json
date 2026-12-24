@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 13,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -43,7 +43,11 @@
         "type": "string",
         "group": "simple",
         "help": "The client incentru signs in with. Use the client you made for incentru when you give a client secret; otherwise a public client such as admin-cli. Empty means admin-cli.",
-        "placeholder": "incentru"
+        "placeholder": "incentru",
+        "link": {
+          "label": "Create a client in Keycloak",
+          "url": "{server_url}/admin/master/console/#/{realm}/clients/add-client"
+        }
       },
       {
         "key": "client_secret",
@@ -98,12 +102,12 @@
       }
     ],
     "setup": [
-      "Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.",
-      "For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.",
-      "Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.",
-      "For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).",
+      "Fill in the server address and the realm, sign in to Keycloak as an administrator and open the page with the link by the Client ID field.",
+      "Type incentru as the Client ID and click Next. Turn on Client authentication and Service accounts roles, turn the other flows off, then click Next and Save.",
+      "Open the client's Service accounts roles tab and assign these realm-management roles: manage-users (accounts, passwords and groups), view-users, query-groups and view-realm (groups and roles), view-clients (clients, and which groups give administrator rights), view-events (failed sign-ins). Add manage-realm only to sync user federations.",
       "Open the client's Credentials tab and copy the Client Secret.",
-      "Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty."
+      "Failed sign-ins are recorded only from the moment user events are on: Realm settings → Events.",
+      "Instead of a client you can give an admin user's username and password; then leave the client secret empty."
     ],
     "problems": {
       "denied": {
@@ -118,6 +122,15 @@
         "title": "A setting is missing.",
         "fix": "Give the server address and the realm, and either a client ID with its client secret or an admin username with its password."
       }
+    }
+  },
+  "recognise": {
+    "is": "a Keycloak server",
+    "home": "text.contains('Keycloak Administration Console')",
+    "path": "/realms/master",
+    "if": "get(body, 'realm') == 'master' && present(get(body, 'public_key'))",
+    "set": {
+      "server_url": "address"
     }
   },
   "capabilities": ["test", "discover", "classify", "search"],
@@ -1863,7 +1876,7 @@
         "optional": true
       }
     ],
-    "output": "cel.bind(who, text(first([conn.username, conn.client_id, 'admin-cli'])), cel.bind(ra, 'resource_access' in token ? token.resource_access : {}, cel.bind(roles, (text(conn.realm) + '-realm') in ra && 'roles' in ra[text(conn.realm) + '-realm'] ? ra[text(conn.realm) + '-realm'].roles : ('realm-management' in ra && 'roles' in ra['realm-management'] ? ra['realm-management'].roles : null), cel.bind(admin, text(first([conn.auth_realm, conn.realm])) == 'master' && 'realm_access' in token && 'roles' in token.realm_access && 'admin' in token.realm_access.roles, cel.bind(acc, roles == null && !admin && has(r.access) && r.access.status == 200.0 && size(objects(r.access.body)) > 0 ? obj(get(objects(r.access.body)[0], 'access')) : {}, cel.bind(can, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : get(acc, 'manage') == true), cel.bind(groups, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : ('manageGroupMembership' in acc ? acc.manageGroupMembership == true : get(acc, 'manage') == true)), {'ok': true, 'realm': 'realm' in obj(r.realm.body) ? r.realm.body.realm : conn.realm, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the ' + text(conn.realm) + ' realm', 'detail': host(text(conn.server_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + who}] + (admin || roles != null || size(acc) > 0 ? [probe('allow.accounts', can, 'Can create, change and disable accounts', \"Can't create, change or disable accounts\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user']), probe('allow.password', can, 'Can reset passwords', \"Can't reset passwords\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['set_password']), probe('allow.groups', groups, 'Can change group members', \"Can't change group members\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['group_add_member', 'group_remove_member'])] : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body.count) : optional.none()}})))))))"
+    "output": "cel.bind(who, text(first([conn.username, conn.client_id, 'admin-cli'])), cel.bind(ra, 'resource_access' in token ? token.resource_access : {}, cel.bind(roles, (text(conn.realm) + '-realm') in ra && 'roles' in ra[text(conn.realm) + '-realm'] ? ra[text(conn.realm) + '-realm'].roles : ('realm-management' in ra && 'roles' in ra['realm-management'] ? ra['realm-management'].roles : null), cel.bind(admin, text(first([conn.auth_realm, conn.realm])) == 'master' && 'realm_access' in token && 'roles' in token.realm_access && 'admin' in token.realm_access.roles, cel.bind(acc, roles == null && !admin && has(r.access) && r.access.status == 200.0 && size(objects(r.access.body)) > 0 ? obj(get(objects(r.access.body)[0], 'access')) : {}, cel.bind(can, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : get(acc, 'manage') == true), cel.bind(groups, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : ('manageGroupMembership' in acc ? acc.manageGroupMembership == true : get(acc, 'manage') == true)), {'ok': true, 'realm': 'realm' in obj(r.realm.body) ? r.realm.body.realm : conn.realm, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the ' + text(conn.realm) + ' realm', 'detail': host(text(conn.server_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + who}] + (admin || roles != null || size(acc) > 0 ? [probe('allow.accounts', can, 'Can create, change and disable accounts', \"Can't create, change or disable accounts: the role manage-users is missing\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user']), probe('allow.password', can, 'Can reset passwords', \"Can't reset passwords: the role manage-users is missing\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['set_password']), probe('allow.groups', groups, 'Can change group members', \"Can't change group members: the role manage-users is missing\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['group_add_member', 'group_remove_member'])] : []) + (admin || roles != null ? cel.bind(roles, roles == null ? [] : roles, [probe('allow.roles', admin || roles.exists(x, x in ['view-realm', 'manage-realm', 'realm-admin']), 'Can see realm roles', \"Can't see realm roles: the role view-realm is missing\", 'Give ' + who + ' the \"view-realm\" role of realm-management in ' + text(conn.realm) + '.', ['list_realm_roles', 'get_user_realm_role', 'assign_realm_role', 'remove_realm_role']), probe('allow.clients', admin || roles.exists(x, x in ['view-clients', 'manage-clients', 'realm-admin']), 'Can see clients', \"Can't see clients: the role view-clients is missing\", 'Give ' + who + ' the \"view-clients\" role of realm-management in ' + text(conn.realm) + '.', ['list_clients', 'client_users']), probe('allow.events', admin || roles.exists(x, x in ['view-events', 'manage-events', 'realm-admin']), 'Can see failed sign-ins', \"Can't see failed sign-ins: the role view-events is missing\", 'Give ' + who + ' the \"view-events\" role of realm-management in ' + text(conn.realm) + '.', ['failed_sign_ins'])]) : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body.count) : optional.none()}})))))))"
   },
   "discover": {
     "requests": [
@@ -2493,11 +2506,7 @@
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.": "Conectează-te la consola de administrare Keycloak. Alege fie un client cu secret (recomandat), fie un utilizator admin; completează una dintre cele două, nu ambele.",
-      "For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.": "Pentru un client: deschide Clients în realm-ul pe care vrei să-l gestionezi și creează un client pentru incentru. Pornește Client authentication și Service accounts roles.",
-      "Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.": "Deschide fila Service accounts roles a clientului și atribuie rolurile realm-management manage-users și view-users. Adaugă și query-groups și view-realm dacă acțiunile trebuie să listeze grupuri și roluri.",
       "Open the client's Credentials tab and copy the Client Secret.": "Deschide fila Credentials a clientului și copiază Client Secret.",
-      "Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.": "Lipește aici adresa serverului, numele realm-ului, ID-ul clientului și secretul clientului. Dacă folosești în schimb un utilizator admin, scrie numele de utilizator și parola lui și lasă secretul clientului gol.",
       "Keycloak did not accept the sign-in, or the account may not manage this realm.": "Keycloak nu a acceptat autentificarea sau contul nu are voie să gestioneze acest realm.",
       "Check the client ID and secret (or the admin username and password). Then open Clients → your client → Service accounts roles and make sure it has the realm-management role manage-users. If the realm has a client scope called kc-admin-api, add it to the client as a default scope.": "Verifică ID-ul și secretul clientului (sau numele de utilizator și parola adminului). Apoi deschide Clients → clientul tău → Service accounts roles și asigură-te că are rolul realm-management manage-users. Dacă realm-ul are un client scope numit kc-admin-api, adaugă-l la client ca default scope.",
       "A setting is missing.": "Lipsește o setare.",
@@ -2695,7 +2704,6 @@
       "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
       "The group to add the person to.": "Grupul în care adaugi persoana.",
       "The group to remove the person from.": "Grupul din care scoți persoana.",
-      "For sessions, failed sign-ins and clients also assign view-events and view-clients. To give a new person the groups of a colleague, incentru needs view-clients too: with it, it sees which groups give administrator rights. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).": "Pentru sesiuni, autentificări eșuate și clienți atribuie și view-events și view-clients. Ca să dea unei persoane noi grupurile unui coleg, incentru are nevoie și de view-clients: cu el vede care grupuri dau drepturi de administrator. Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite (Realm settings → Events).",
       "List a user's groups": "Listează grupurile unui utilizator",
       "The first password; leave empty to set one later.": "Prima parolă; lasă gol ca să o setezi mai târziu.",
       "Ask for new password": "Cere o parolă nouă",
@@ -2721,7 +2729,14 @@
       "given directly": "dat direct",
       "not given directly": "nu este dat direct",
       "through another role or a group": "prin alt rol sau printr-un grup",
-      "no": "nu"
+      "no": "nu",
+      "a Keycloak server": "un server Keycloak",
+      "Create a client in Keycloak": "Creează un client în Keycloak",
+      "Fill in the server address and the realm, sign in to Keycloak as an administrator and open the page with the link by the Client ID field.": "Completează adresa serverului și realm-ul, conectează-te în Keycloak ca administrator și deschide pagina cu linkul de lângă câmpul Client ID.",
+      "Type incentru as the Client ID and click Next. Turn on Client authentication and Service accounts roles, turn the other flows off, then click Next and Save.": "Scrie incentru la Client ID și apasă Next. Pornește Client authentication și Service accounts roles, oprește celelalte fluxuri, apoi apasă Next și Save.",
+      "Open the client's Service accounts roles tab and assign these realm-management roles: manage-users (accounts, passwords and groups), view-users, query-groups and view-realm (groups and roles), view-clients (clients, and which groups give administrator rights), view-events (failed sign-ins). Add manage-realm only to sync user federations.": "Deschide fila Service accounts roles a clientului și atribuie aceste roluri realm-management: manage-users (conturi, parole și grupuri), view-users, query-groups și view-realm (grupuri și roluri), view-clients (clienți și care grupuri dau drepturi de administrator), view-events (autentificări eșuate). Adaugă manage-realm doar ca să sincronizezi federații de utilizatori.",
+      "Failed sign-ins are recorded only from the moment user events are on: Realm settings → Events.": "Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite: Realm settings → Events.",
+      "Instead of a client you can give an admin user's username and password; then leave the client secret empty.": "În locul unui client poți da numele de utilizator și parola unui utilizator admin; atunci lasă secretul clientului gol."
     }
   }
 }

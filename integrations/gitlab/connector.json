@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 13,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -29,11 +29,11 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page.",
-        "where": "Your avatar → Edit profile → Access → Personal access tokens → Generate token → Legacy token: type incentru as the name, tick api and click Generate token.",
+        "help": "A personal access token of the account incentru acts as. The api scope lets it read and make changes; read_api is enough to only read. You can revoke it at any time on the same page.",
+        "where": "Your avatar → Edit profile → Access → Personal access tokens. The link opens the page with the name and the api scope filled in.",
         "link": {
-          "label": "Open access tokens in GitLab",
-          "url": "{base_url}/-/user_settings/personal_access_tokens"
+          "label": "Make a token in GitLab",
+          "url": "{base_url}/-/user_settings/personal_access_tokens?name=incentru&description=Used+by+incentru&scopes=api"
         }
       },
       {
@@ -64,11 +64,8 @@
     ],
     "setup": [
       "Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.",
-      "Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.",
-      "Type incentru as the name, tick the api scope and click Generate token.",
-      "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.",
-      "Blocking users and changing group members need an account that is an administrator or an owner of the group.",
-      "Making a project public or private needs an owner of the project, and protecting branches a maintainer."
+      "Open the page with the link by the token field. The name and the api scope are filled in: choose an expiry date, click Generate token and copy the token. GitLab shows it only once.",
+      "What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server."
     ],
     "problems": {
       "denied": {
@@ -83,6 +80,15 @@
         "title": "A setting is missing.",
         "fix": "Give the address of your GitLab server and an access token."
       }
+    }
+  },
+  "recognise": {
+    "is": "a GitLab server",
+    "home": "host == 'about.gitlab.com' || text.contains('content=\"GitLab\"')",
+    "path": "/api/v4/version",
+    "if": "'x-gitlab-meta' in headers",
+    "set": {
+      "base_url": "host == 'about.gitlab.com' ? 'https://gitlab.com' : address"
     }
   },
   "capabilities": ["test"],
@@ -2121,8 +2127,20 @@
   "auth": [{"type": "header", "header": "PRIVATE-TOKEN", "value": "text(conn.access_token)"}],
   "error_message": "type(get(body, 'message')) == string ? body.message : (type(get(body, 'message')) == map ? toJSON(body.message) : (type(get(body, 'error')) == string ? body.error : ''))",
   "test": {
-    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/user'"
+      },
+      {
+        "name": "token",
+        "method": "GET",
+        "path": "'/personal_access_tokens/self'",
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(sc, has(r.token) && r.token.status == 200 ? asList(get(r.token.body, 'scopes', [])) : [], cel.bind(ends, has(r.token) && r.token.status == 200 ? text(get(r.token.body, 'expires_at')) : '', cel.bind(own, host(text(conn.base_url)) != 'gitlab.com', {'ok': true, 'username': get(r.me.body, 'username'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached GitLab', 'detail': host(text(conn.base_url))}, merge({'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(get(r.me.body, 'username'))}, ends != '' ? {'detail': 'The token lasts until ' + ends} : {})] + (size(sc) > 0 && ('api' in sc || 'read_api' in sc) ? [probe('allow.changes', 'api' in sc, 'The token can make changes', 'The token can only read: it lacks the api scope', 'Make a new token with the api scope under Edit profile → Access → Personal access tokens.', ['add_to_group', 'remove_from_group', 'create_issue', 'add_issue_comment', 'block_user', 'unblock_user', 'make_project_public', 'make_project_private', 'protect_branch', 'unprotect_branch', 'create_release'])] : []) + (own && (size(sc) == 0 || 'api' in sc) ? [probe('allow.accounts', get(r.me.body, 'is_admin') == true, 'Can block and unblock users', \"Can't block or unblock users: the account is not an administrator\", 'Make the account an administrator of the GitLab server, or leave it if incentru should not block users.', ['block_user', 'unblock_user'])] : [])})))"
   },
   "tasks": [
     {
@@ -2607,9 +2625,6 @@
       "The address of your GitLab server, as you open it in your browser.": "Adresa serverului tău GitLab, așa cum o deschizi în browser.",
       "https://gitlab.example.org": "https://gitlab.example.org",
       "Access token": "Token de acces",
-      "A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page.": "Un token personal de acces pentru contul în numele căruia acționează incentru, cu scope-ul api. Îl poți revoca oricând, pe aceeași pagină.",
-      "Your avatar → Edit profile → Access → Personal access tokens → Generate token → Legacy token: type incentru as the name, tick api and click Generate token.": "Avatarul tău → Edit profile → Access → Personal access tokens → Generate token → Legacy token: scrie incentru ca nume, bifează api și apasă Generate token.",
-      "Open access tokens in GitLab": "Deschide access tokens în GitLab",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Verify the TLS certificate": "Verifică certificatul TLS",
@@ -2617,10 +2632,6 @@
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat este semnat de o autoritate privată.",
       "Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.": "Conectează-te în GitLab ca utilizatorul în numele căruia acționează incentru: un cont creat pentru incentru sau un cont de serviciu.",
-      "Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.": "Deschide avatarul tău → Edit profile → Access → Personal access tokens, apoi Generate token → Legacy token.",
-      "Type incentru as the name, tick the api scope and click Generate token.": "Scrie incentru ca nume, bifează scope-ul api și apasă Generate token.",
-      "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.": "Copiază tokenul: GitLab îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău GitLab.",
-      "Blocking users and changing group members need an account that is an administrator or an owner of the group.": "Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie de un cont care este administrator sau proprietar al grupului.",
       "GitLab did not accept the token, or the account lacks the rights.": "GitLab nu a acceptat tokenul sau contul nu are drepturile necesare.",
       "A setting is missing.": "Lipsește o setare.",
       "Give the address of your GitLab server and an access token.": "Scrie adresa serverului tău GitLab și un token de acces.",
@@ -2655,7 +2666,6 @@
       "Assignees": "Persoane asignate",
       "Archived": "Arhivat",
       "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.": "Gestionează utilizatorii GitLab, membrii grupurilor, proiectele, ramurile protejate și versiunile și urmărește problemele, merge requesturile și pipeline-urile.",
-      "Making a project public or private needs an owner of the project, and protecting branches a maintainer.": "Pentru a face un proiect public sau privat ai nevoie de un proprietar al proiectului, iar pentru protejarea ramurilor de un maintainer.",
       "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group. Making a project public or private needs an owner of the project, and protecting branches a maintainer.": "Verifică dacă tokenul nu a expirat și nu a fost revocat în Edit profile → Access → Personal access tokens și dacă are scope-ul api. Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie și de un administrator sau de un proprietar al grupului. Pentru a face un proiect public sau privat ai nevoie de un proprietar al proiectului, iar pentru protejarea ramurilor de un maintainer.",
       "Get a project": "Arată un proiect",
       "List open merge requests": "Listează merge requesturile deschise",
@@ -2854,7 +2864,13 @@
       "Block the account of someone who left and, if you want, take them out of their groups. Undoing does not give back single projects.": "Blochează contul cuiva care a plecat și, dacă vrei, scoate persoana din grupuri. Anularea nu dă înapoi proiectele în care era adăugată separat.",
       "Removes a user from a group, and from its subgroups and projects they were added to, unless you keep those; it is not an error when they are not in it.": "Scoate un utilizator dintr-un grup și din subgrupurile și proiectele lui în care a fost adăugat, dacă nu alegi să le păstrezi; nu e o eroare când nu e în grup.",
       "Keep subgroups and projects": "Păstrează subgrupurile și proiectele",
-      "Turn on to leave them in the subgroups and projects they were added to on their own.": "Pornește ca să rămână în subgrupurile și proiectele în care a fost adăugată separat."
+      "Turn on to leave them in the subgroups and projects they were added to on their own.": "Pornește ca să rămână în subgrupurile și proiectele în care a fost adăugată separat.",
+      "Make a token in GitLab": "Creează un token în GitLab",
+      "a GitLab server": "un server GitLab",
+      "A personal access token of the account incentru acts as. The api scope lets it read and make changes; read_api is enough to only read. You can revoke it at any time on the same page.": "Un token personal de acces al contului în numele căruia acționează incentru. Scope-ul api îi permite să citească și să facă modificări; read_api este de ajuns doar pentru citire. Îl poți revoca oricând, pe aceeași pagină.",
+      "Your avatar → Edit profile → Access → Personal access tokens. The link opens the page with the name and the api scope filled in.": "Avatarul tău → Edit profile → Access → Personal access tokens. Linkul deschide pagina cu numele și scope-ul api deja completate.",
+      "Open the page with the link by the token field. The name and the api scope are filled in: choose an expiry date, click Generate token and copy the token. GitLab shows it only once.": "Deschide pagina cu linkul de lângă câmpul tokenului. Numele și scope-ul api sunt deja completate: alege o dată de expirare, apasă Generate token și copiază tokenul. GitLab îl arată o singură dată.",
+      "What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server.": "Restul depinde de ce are voie contul. Pentru schimbarea membrilor unui grup și pentru a face un proiect public sau privat este nevoie de un proprietar, pentru protejarea ramurilor de un maintainer, iar pentru blocarea utilizatorilor de un administrator al serverului."
     }
   },
   "watches": [
