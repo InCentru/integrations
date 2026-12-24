@@ -10,7 +10,7 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.15.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -43,6 +43,7 @@ Key `entra_id`, declarative module, version 1.14.0, published by incentru. Capab
 | `disable_user` (Disable a user) | changes | Stops a user from signing in. An account that is already turned off is left as it is. |
 | `enable_user` (Enable a user) | changes | Lets a user sign in. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user was added to a group directly, with the names of both. |
 | `get_user` (Get a user) | reads | Reads one user's record, with whether they can sign in and the licence plans they have. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
@@ -59,9 +60,9 @@ Key `entra_id`, declarative module, version 1.14.0, published by incentru. Capab
 **Privacy defaults** on this connector's connections
 
 - credential: `next_link`
-- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `name`, `user`, `userprincipalname`, `users`
+- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `name`, `user`, `username`, `userprincipalname`, `users`
 - identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `admin`, `app`, `assigned`, `assignment_required`, `can_add`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `isassignabletorole`, `kind`, `label`, `licences`, `more`, `must_change`, `plan`, `publisher`, `removed`, `securityenabled`
+- organisational: `accountenabled`, `admin`, `app`, `assigned`, `assignment_required`, `can_add`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `isassignabletorole`, `kind`, `label`, `licences`, `member`, `more`, `must_change`, `plan`, `publisher`, `removed`, `securityenabled`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

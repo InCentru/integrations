@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- Suspending or unsuspending someone changes nothing when they already are so. Undoing "Someone is leaving" no longer lets in someone who was suspended before.
+
 ## 1.15.0
 
 - Joins "Someone is joining": makes the account, as an agent when the colleague is an agent or an administrator, and adds it to their groups. Zendesk emails the person how to sign in. Administrator rights are not copied.
