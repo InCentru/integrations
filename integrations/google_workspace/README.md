@@ -32,7 +32,7 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.17.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.18.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -61,7 +61,7 @@ Key `google_workspace`, declarative module, version 1.17.0, published by incentr
 | Action | | What it does |
 |---|---|---|
 | `add_mail_delegate` (Give someone access to a person's mailbox) | changes | Lets one person read, send and delete mail in another's Gmail mailbox. Both must be in the organisation. |
-| `add_shared_drive_member` (Add someone to a shared drive) | changes | Adds a person or group to a shared drive with a role. Sends no email. |
+| `add_shared_drive_member` (Add someone to a shared drive) | changes | Adds a person or group to a shared drive with a role, or changes the role of someone already in it. Sends no email. |
 | `change_file_share` (Change what someone can do with a file) | changes | Changes one share of a Drive file to view, comment or edit. With “Organisation only”, a link anyone can open becomes a domain-only one with the same role. |
 | `create_room` (Add a room) | changes | Adds a room people can book in Google Calendar. |
 | `create_user` (Create a user) | changes | Creates a user with a name and an optional initial password. |
@@ -92,6 +92,7 @@ Key `google_workspace`, declarative module, version 1.17.0, published by incentr
 | `restore_out_of_office` (Put back a person's out-of-office reply) | changes | Puts a person's out-of-office reply back as it was: its text, days, who gets it and whether it was on. |
 | `set_out_of_office` (Turn a person's out-of-office reply on or off) | changes | Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
+| `set_shared_drive_role` (Set a role in a shared drive) | changes | Gives a member of a shared drive exactly this role and end date, or takes them out of it. Sends no email. |
 | `storage_per_person` (Show how much storage each person uses) | reads | Shows storage per person (total, Drive, Gmail; MB) on a day. Figures come 2-3 days late; if empty with a warning, try an earlier day. Needs the usage scope. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user so they can no longer sign in. |
 | `transfer_files` (Give a person's files to someone else) | changes | Gives all of one person's Drive files to another, e.g. when they leave. Runs in background; see “Check a file transfer”. Needs the admin.datatransfer scope. |
@@ -107,7 +108,7 @@ Key `google_workspace`, declarative module, version 1.17.0, published by incentr
 - personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
 - identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
 - text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

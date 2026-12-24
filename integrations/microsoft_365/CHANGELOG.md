@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.0
+
+- Making someone an owner of a team who already is one, or taking the role from someone who is not an owner, changes nothing and is no longer an error.
+- Undoing "Give a team an owner" takes someone who was not in the team out of it again.
+- People are found by their sign-in address also when their email address is a different one.
+- Archiving a team that already is archived, or bringing back one that is not, leaves it as it is when you undo it.
+- Before a change to a team's owners, incentru shows the role the person has now, also for a guest.
+- See someone's role in a team, and set it.
+
 ## 1.8.0
 
 - Joins "Someone is leaving": sets an automatic reply that names who takes over, and lets them open the files in the person's OneDrive. Both can be undone. The files still go when the account is deleted: copy what has to stay. Write the reply's text in the connection's advanced settings.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0
+
+- Undoing leaves an account that already was on turned on, also after "Turn an account back on".
+- Adding someone who is already in a shared drive changes their role, or nothing when they already have it. You can also give an end date.
+- Undoing a change in a shared drive gives people and groups back the role and end date they had. Before, everyone came back as a contributor.
+- Set a role in a shared drive.
+
 ## 1.17.0
 
 - Joins "Someone is joining": makes the account with a first password, which Google asks the person to change, in the organisational unit of a colleague, and adds it to their groups. Groups that give administrator rights are a choice of their own, off unless you turn it on. incentru knows them by their name only, so check the list of groups before you agree.
