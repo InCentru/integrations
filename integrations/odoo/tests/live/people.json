@@ -74,10 +74,32 @@
     {"action": "turn_off_user", "input": {"person": "user.${run}@example.org"}, "expect": {"output": {"changed": false}}},
     {"action": "list_users", "input": {"person": "user.${run}@example.org", "kind": "off"}, "expect": {"output": {"count": 1}}},
     {"action": "turn_on_user", "input": {"person": "user.${run}@example.org"}, "expect": {"output": {"changed": true}}},
-    {"action": "list_users", "input": {"person": "ada.admin@example.org"}, "expect": {"output": {"/users/0/admin": true}}}
+    {"action": "list_users", "input": {"person": "ada.admin@example.org"}, "expect": {"output": {"/users/0/admin": true}}},
+    {"action": "list_groups", "input": {"query": "role / administrator"}, "expect": {"output": {"count": 1, "/groups/0/admin": true}}},
+    {"action": "list_groups", "input": {"query": "own documents only"}, "expect": {"output": {"count": 1, "/groups/0/admin": false}}},
+    {
+      "action": "create_user",
+      "input": {"email": "hire.${run}@example.org", "name": "Hire ${run}", "invite": false, "password": "Example-pass-1234"},
+      "save": {"u": "/user_id"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "create_employee",
+      "input": {"name": "Hire ${run}", "email": "hire.${run}@example.org", "department": "Operations", "job": "Accountant", "user_id": "${u}"},
+      "expect": {"output": {"created": true}}
+    },
+    {"action": "create_employee", "input": {"name": "Hire ${run}", "email": "hire.${run}@example.org"}, "expect": {"error_code": "conflict"}},
+    {"action": "create_employee", "input": {"name": "Else ${run}", "email": "else.${run}@example.org", "department": "Nowhere"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "list_employees",
+      "input": {"employee": "hire.${run}@example.org"},
+      "expect": {"output": {"count": 1, "/employees/0/department": "Operations", "/employees/0/job": "Accountant"}}
+    }
   ],
   "cleanup": [
     {"action": "turn_off_user", "input": {"person": "user.${run}@example.org"}},
+    {"action": "turn_off_user", "input": {"person": "hire.${run}@example.org"}},
+    {"action": "archive_employee", "input": {"employee": "hire.${run}@example.org"}},
     {"action": "restore_employee", "input": {"employee": "ben.sample@example.org"}}
   ]
 }

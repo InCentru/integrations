@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Joins "Someone is joining": makes the user with a first password, adds it to the groups of a colleague, and adds an employee record in the same department when the Employees app is there. Groups that give administrator rights are added only when ticked.
+- Add an employee.
+- Create a user with a first password.
+- The list of groups says which ones give administrator rights.
+- incentru recognises an Odoo server, version 19 or later, from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.
