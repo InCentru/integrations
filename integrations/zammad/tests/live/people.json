@@ -71,10 +71,26 @@
       "action": "find_person",
       "input": {"person": "customer.${run}@example.org"},
       "expect": {"output": {"organisation": "Example Org", "roles": ["Customer"]}}
-    }
+    },
+    {"action": "list_roles", "input": {}, "expect": {"output": {"/roles/0/role": "Admin", "/roles/0/admin": true, "/roles/1/role": "Agent", "/roles/1/admin": false, "/roles/1/agent": true}}},
+    {"action": "add_to_group", "input": {"person": "customer.${run}@example.org", "group": "Users"}, "expect": {"error_code": "conflict"}},
+    {"action": "add_role", "input": {"person": "customer.${run}@example.org", "role": "Agent"}, "expect": {"output": {"changed": true}}},
+    {"action": "add_role", "input": {"person": "customer.${run}@example.org", "role": "Agent"}, "expect": {"output": {"changed": false}}},
+    {"action": "add_role", "input": {"person": "customer.${run}@example.org", "role": "Nothing"}, "expect": {"error_code": "not_found"}},
+    {"action": "remove_role", "input": {"person": "customer.${run}@example.org", "role": "Agent"}, "expect": {"output": {"changed": true, "roles": ["Customer"]}}},
+    {"action": "remove_role", "input": {"person": "customer.${run}@example.org", "role": "Agent"}, "expect": {"output": {"changed": false}}},
+    {"action": "remove_role", "input": {"person": "ada.admin@example.org", "role": "Agent"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "create_person",
+      "input": {"email": "roles.${run}@example.org", "last_name": "${run}", "password": "Example-pass-1234", "roles": ["Agent", "Customer"]},
+      "expect": {"output": {"created": true, "login": "roles.${run}@example.org"}}
+    },
+    {"action": "add_to_group", "input": {"person": "roles.${run}@example.org", "group": "Users", "access": "read"}, "expect": {"output": {"changed": true}}},
+    {"action": "find_person", "input": {"person": "roles.${run}@example.org"}, "expect": {"output": {"group_access": [{"group": "Users", "access": "read"}]}}}
   ],
   "cleanup": [
     {"action": "turn_off_person", "input": {"person": "agent.${run}@example.org"}},
-    {"action": "turn_off_person", "input": {"person": "customer.${run}@example.org"}}
+    {"action": "turn_off_person", "input": {"person": "customer.${run}@example.org"}},
+    {"action": "turn_off_person", "input": {"person": "roles.${run}@example.org"}}
   ]
 }

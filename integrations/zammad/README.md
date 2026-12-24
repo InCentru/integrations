@@ -2,6 +2,15 @@
 
 Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.
 
+## Someone is joining
+
+The new account gets the colleague's roles, except those that give administrator rights, and the same access (full, or only read,
+create, change or overview) to the same groups. A role gives administrator rights when it has the permission `admin` or one that
+starts with `admin.`; such roles are given only when you tick that step. Without a colleague the new person is a customer.
+
+It needs a token with `admin.user`. People sign in with their email address. Undoing it turns the account off; Zammad keeps it,
+so the address stays in use.
+
 <!-- generated below: do not edit -->
 
 <a id="zammad"></a>
@@ -10,7 +19,7 @@ Work on your Zammad tickets: find who waits, answer, assign, hand over and close
 
 Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.
 
-Key `zammad`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `zammad`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -34,6 +43,7 @@ Key `zammad`, declarative module, version 1.1.0, published by incentru. Capabili
 | Action | | What it does |
 |---|---|---|
 | `add_note` (Add a note) | changes | Writes a note on a ticket that only agents see, or that the customer may see too. A note is not emailed. |
+| `add_role` (Give a person a role) | changes | Gives a person a role besides the ones they have. Nothing changes when they have it already. Needs a token with the admin.user permission. |
 | `add_to_group` (Add an agent to a group) | changes | Sets what an agent may do with the tickets of a group: everything, unless an access is given. The token needs the admin.user permission. |
 | `assign_ticket` (Give a ticket to an agent) | changes | Makes an agent the owner of a ticket, in place of the one it has. |
 | `close_ticket` (Close a ticket) | changes | Closes a ticket, with a note only agents see when one is given. A ticket that is already closed only gets the note. |
@@ -47,12 +57,14 @@ Key `zammad`, declarative module, version 1.1.0, published by incentru. Capabili
 | `list_groups` (List groups) | reads | Lists the groups tickets belong to, with the agents in each. |
 | `list_organisations` (List organisations) | reads | Lists the organisations customers belong to. |
 | `list_people` (List people) | reads | Lists people in Zammad: everyone, or only customers, agents or administrators, with their roles, groups and last sign-in. |
+| `list_roles` (List roles) | reads | Lists the roles a person can have, and which of them give administrator rights or let someone work on tickets. Needs a token with the admin.user or admin.role permission. |
 | `list_ticket_tags` (List ticket tags) | reads | Lists the tags tickets can have, or those that contain a text. |
 | `list_tickets` (List tickets) | reads | Lists tickets, last changed first, filtered by state, owner, customer, group, text or dates. With waiting hours, the longest waiting come first. |
 | `log_time` (Log time on a ticket) | changes | Adds the time spent on a ticket, in the unit your Zammad counts in, usually minutes. Time accounting must be on in Zammad. |
 | `merge_tickets` (Merge two tickets) | changes | Moves everything on one ticket to another and closes the first as merged. It can't be undone. |
 | `move_ticket` (Move a ticket to a group) | changes | Moves a ticket to another group. When its owner has no access to that group, Zammad leaves it without an owner. |
 | `remove_from_group` (Remove an agent from a group) | changes | Takes away the access an agent has to the tickets of a group, or all but the access to keep. The token needs the admin.user permission. |
+| `remove_role` (Take a role from a person) | changes | Takes one role from a person and leaves the others. Nothing changes when they do not have it. Needs a token with the admin.user permission. |
 | `reopen_ticket` (Reopen a ticket) | changes | Opens a closed ticket again. |
 | `reply_to_customer` (Reply to the customer) | changes | Emails an answer to the customer of a ticket, from the group's address. It can't be taken back. |
 | `restore_ticket` (Put a ticket back) | changes | Gives a ticket the owner, group, state and priority it had before a change. |
@@ -67,9 +79,9 @@ Key `zammad`, declarative module, version 1.1.0, published by incentru. Capabili
 **Privacy defaults** on this connector's connections
 
 - personal: `author`, `customer`, `email`, `last_sign_in`, `members`, `name`, `owner`, `to`
-- identifier: `entry_id`, `group_id`, `into_ticket_id`, `link`, `login`, `message_id`, `number`, `organisation_id`, `person_id`, `refused_ids`, `ticket_id`, `ticket_ids`
+- identifier: `entry_id`, `group_id`, `into_ticket_id`, `link`, `login`, `message_id`, `number`, `organisation_id`, `person_id`, `refused_ids`, `role_id`, `ticket_id`, `ticket_ids`
 - text: `excerpt`, `subject`, `text`
-- organisational: `access_before`, `access`, `active`, `admin`, `answer`, `attachments`, `by_group`, `changed`, `closed`, `count`, `created`, `date`, `deleted`, `first_answer_hours`, `found`, `from_customer`, `group`, `groups`, `how`, `internal`, `last_from_agent`, `last_from_customer`, `left`, `merged`, `more`, `next_page`, `open_now`, `open`, `organisation`, `organisations`, `pending_until`, `priority`, `roles`, `sent`, `state`, `tag`, `tags`, `time`, `unassigned_now`, `updated`, `waiting`
+- organisational: `access_before`, `access`, `active`, `admin`, `agent`, `answer`, `attachments`, `by_group`, `changed`, `closed`, `count`, `created`, `date`, `deleted`, `first_answer_hours`, `found`, `from_customer`, `group_access`, `group`, `groups`, `how`, `internal`, `last_from_agent`, `last_from_customer`, `left`, `merged`, `more`, `next_page`, `open_now`, `open`, `organisation`, `organisations`, `pending_until`, `priority`, `role`, `roles`, `sent`, `state`, `tag`, `tags`, `time`, `unassigned_now`, `updated`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `text` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`
