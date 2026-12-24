@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1
+
+- "Archive a team" no longer offers to make the team's SharePoint site read-only: Microsoft does not support that option for apps, so it had no effect. The form now says that the site stays open to changes.
+
 ## 1.9.0
 
 - Making someone an owner of a team who already is one, or taking the role from someone who is not an owner, changes nothing and is no longer an error.

@@ -35,7 +35,7 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.9.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -64,7 +64,7 @@ Key `microsoft_365`, declarative module, version 1.9.0, published by incentru. C
 | Action | | What it does |
 |---|---|---|
 | `add_team_owner` (Make someone an owner of a team) | changes | Makes a person an owner of a team. A member becomes an owner; a person not in the team is added as an owner. |
-| `archive_team` (Archive a team) | changes | Archives a team: channels become read-only and it moves to the archived teams list. Nothing is deleted; "Bring back an archived team" undoes it. |
+| `archive_team` (Archive a team) | changes | Archives a team: channels become read-only, but its SharePoint site stays open to changes. Nothing is deleted; "Bring back an archived team" undoes it. |
 | `find_forwarding` (Find mail forwarded outside the organisation) | reads | Finds inbox rules in everyone's mailboxes that forward mail, marking outside addresses; people without a mailbox are skipped. Admin-set forwarding isn't shown. |
 | `get_out_of_office` (Show a person's out-of-office reply) | reads | Reads a person's automatic replies: off, on, or on between two times, with the messages for people inside and outside the organisation. |
 | `get_team_member` (See someone's role in a team) | reads | Says whether a person is in a team and as what: owner, member or guest. |
