@@ -4,7 +4,7 @@
   "language": 11,
   "key": "github",
   "name": "GitHub",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
@@ -13,20 +13,6 @@
   "connection": {
     "fields": [
       {
-        "key": "token",
-        "label": "Access token (classic)",
-        "type": "string",
-        "required": true,
-        "group": "simple",
-        "secret": true,
-        "help": "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members, teams and repositories and work with issues. You can delete it at any time on the same page.",
-        "where": "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.",
-        "link": {
-          "label": "Make one in GitHub",
-          "url": "https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru"
-        }
-      },
-      {
         "key": "organisation",
         "label": "Organisation",
         "type": "string",
@@ -34,6 +20,20 @@
         "group": "simple",
         "help": "The name of your organisation, as it appears in its address: github.com/<name>.",
         "placeholder": "example-org"
+      },
+      {
+        "key": "token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A token GitHub makes for the account incentru acts as, limited to one organisation and to the permissions you see on its page. A classic token with the scopes admin:org and repo works too. You can delete it at any time on the same page.",
+        "where": "Your profile picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. The link opens that page with the organisation and the permissions filled in.",
+        "link": {
+          "label": "Make one in GitHub",
+          "url": "https://github.com/settings/personal-access-tokens/new?name=incentru&description=Used+by+incentru&target_name={organisation}&expires_in=366&members=write&organization_custom_org_roles=read&administration=write&contents=write&issues=write&pull_requests=read&actions=read&vulnerability_alerts=read&security_events=read&secret_scanning_alerts=read"
+        }
       },
       {
         "key": "base_url",
@@ -57,16 +57,16 @@
       }
     ],
     "setup": [
-      "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.",
-      "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).",
-      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to work with issues, repositories, releases and security alerts).",
-      "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.",
-      "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation."
+      "Type the organisation's name, sign in to GitHub as an owner of the organisation and open the page with the link by the token field.",
+      "The organisation and the permissions are filled in. Under Repository access choose All repositories, then click Generate token and copy it: GitHub shows it only once. It lasts 366 days.",
+      "What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues, Pull requests and Actions show and change those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.",
+      "A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.",
+      "If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO."
     ],
     "problems": {
       "denied": {
         "title": "GitHub did not accept the token, or it lacks a permission.",
-        "fix": "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens, and that it has the admin:org and repo scopes. The account must be an owner of the organisation. If the organisation uses SAML single sign-on, authorise the token for it with Configure SSO."
+        "fix": "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens. A fine-grained token must belong to this organisation, have the permission this needs, and be approved by an owner if the organisation asks for that. A classic token needs the scopes admin:org and repo, and Configure SSO if the organisation uses SAML single sign-on. The account must be an owner of the organisation."
       },
       "not_found": {
         "title": "GitHub cannot find this organisation.",
@@ -2103,7 +2103,7 @@
   "base_url": "trimRight(text(first([conn.base_url, 'https://api.github.com'])), '/')",
   "timeout_s": "first([conn.timeout_s, 30])",
   "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.token)"}],
-  "error_message": "type(get(body, 'message')) == string ? body.message : ''",
+  "error_message": "cel.bind(m, type(get(body, 'message')) == string ? body.message : '', m.contains('not accessible by personal access token') ? 'The GitHub token lacks the permission for this, or an owner of the organisation has not approved it yet. Edit the token under Settings → Developer settings → Fine-grained tokens and add the permission.' : m)",
   "headers": {"Accept": "'application/vnd.github+json'", "X-GitHub-Api-Version": "'2022-11-28'"},
   "test": {
     "requests": [
@@ -2111,10 +2111,52 @@
         "name": "members",
         "method": "GET",
         "path": "'/orgs/' + seg(conn.organisation) + '/members'",
-        "query": {"per_page": "1"}
+        "query": {
+          "per_page": "1"
+        }
+      },
+      {
+        "name": "teams",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/teams'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
+      },
+      {
+        "name": "dependabot",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/dependabot/alerts'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
+      },
+      {
+        "name": "code",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/code-scanning/alerts'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
+      },
+      {
+        "name": "secrets",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/secret-scanning/alerts'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
       }
     ],
-    "output": "{'ok': true, 'organisation': text(conn.organisation)}"
+    "output": "cel.bind(classic, 'x-oauth-scopes' in r.members.headers, cel.bind(sc, classic ? text(r.members.headers['x-oauth-scopes']).split(',').map(x, x.trim()) : [], cel.bind(lacks, ((has(r.dependabot) && r.dependabot.status == 403 && text(get(r.dependabot.body, 'message')).contains('not accessible by personal access token')) ? ['Dependabot alerts'] : []) + ((has(r.code) && r.code.status == 403 && text(get(r.code.body, 'message')).contains('not accessible by personal access token')) ? ['Code scanning alerts'] : []) + ((has(r.secrets) && r.secrets.status == 403 && text(get(r.secrets.body, 'message')).contains('not accessible by personal access token')) ? ['Secret scanning alerts'] : []), {'ok': true, 'organisation': text(conn.organisation), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the organisation ' + text(conn.organisation), 'detail': host(text(first([conn.base_url, 'https://api.github.com'])))}] + (classic ? [probe('allow.members', 'admin:org' in sc, 'Can manage people and teams', \"Can't manage people and teams: the scope admin:org is missing\", 'Make a new token with the scopes admin:org and repo.', ['invite_member', 'cancel_invitation', 'remove_member', 'add_to_team', 'remove_from_team', 'set_team_role']), probe('allow.repositories', 'repo' in sc, 'Can work with repositories and issues', \"Can't fully work with repositories and issues: the scope repo is missing\", 'Make a new token with the scopes admin:org and repo.', ['create_issue', 'comment_on_issue', 'make_repository_public', 'make_repository_private', 'protect_branch', 'unprotect_branch', 'create_release', 'security_alerts'])] : ((has(r.teams) && r.teams.status == 200) || (has(r.teams) && r.teams.status == 403 && text(get(r.teams.body, 'message')).contains('not accessible by personal access token')) ? [probe('allow.teams', (has(r.teams) && r.teams.status == 200), 'Can see teams', \"Can't see teams: the token lacks the permission Members, or an owner has not approved it yet\", 'Edit the token under Settings → Developer settings → Fine-grained tokens and add Members under Organization permissions, or ask an owner to approve it under the organisation → Settings → Personal access tokens → Pending requests.', ['list_teams', 'check_teams', 'list_team_members', 'get_team_member', 'invite_member', 'cancel_invitation', 'remove_member', 'add_to_team', 'remove_from_team', 'set_team_role'])] : []) + (size(lacks) > 0 || ((has(r.dependabot) && r.dependabot.status == 200) && (has(r.code) && r.code.status == 200) && (has(r.secrets) && r.secrets.status == 200)) ? [probe('allow.security', size(lacks) == 0, 'Can see security alerts', \"Can't see all security alerts. Missing permissions: \" + lacks.join(', '), 'Edit the token under Settings → Developer settings → Fine-grained tokens and add these with Read-only access: ' + lacks.join(', ') + '.', ['security_alerts'])] : []))})))"
   },
   "tasks": [
     {
@@ -2620,9 +2662,6 @@
       "Security alerts in code": "Alerte de securitate în cod",
       "Open security alerts in {system}: {count}": "Alerte de securitate deschise în {system}: {count}",
       "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.": "Gestionează persoanele, echipele, depozitele și lansările organizației tale GitHub, precum și problemele, cererile de îmbinare și alertele ei de securitate.",
-      "Access token (classic)": "Token de acces (classic)",
-      "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members, teams and repositories and work with issues. You can delete it at any time on the same page.": "Un token personal de acces creat pentru contul în numele căruia acționează incentru. Lasă incentru să gestioneze membrii, echipele și depozitele organizației și să lucreze cu probleme. Îl poți șterge oricând, pe aceeași pagină.",
-      "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.": "Poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): scrie incentru ca notă, bifează admin:org și repo, apoi apasă Generate token.",
       "Make one in GitHub": "Creează unul în GitHub",
       "Organisation": "Organizația",
       "The name of your organisation, as it appears in its address: github.com/<name>.": "Numele organizației tale, așa cum apare în adresa ei: github.com/<name>.",
@@ -2632,13 +2671,7 @@
       "https://github.example.org/api/v3": "https://github.example.org/api/v3",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.": "Conectează-te în GitHub cu un cont care este proprietar al organizației sau creează un cont separat pentru incentru și roagă un proprietar să-l facă proprietar.",
-      "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).": "Deschide poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) și apasă Generate new token (classic).",
-      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to work with issues, repositories, releases and security alerts).": "Scrie incentru ca notă și bifează admin:org (pentru gestionarea membrilor și echipelor) și repo (pentru probleme, depozite, lansări și alerte de securitate).",
-      "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.": "Apasă Generate token și copiază tokenul: GitHub îl arată o singură dată. Lipește-l aici împreună cu numele organizației.",
-      "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.": "Dacă organizația folosește SAML single sign-on, deschide tokenul în lista ta de tokenuri și apasă Configure SSO, apoi Authorize lângă organizație.",
       "GitHub did not accept the token, or it lacks a permission.": "GitHub nu a acceptat tokenul sau îi lipsește o permisiune.",
-      "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens, and that it has the admin:org and repo scopes. The account must be an owner of the organisation. If the organisation uses SAML single sign-on, authorise the token for it with Configure SSO.": "Verifică dacă tokenul nu a expirat și nu a fost șters în Settings → Developer settings → Personal access tokens și dacă are scope-urile admin:org și repo. Contul trebuie să fie proprietar al organizației. Dacă organizația folosește SAML single sign-on, autorizează tokenul pentru ea cu Configure SSO.",
       "A setting is missing.": "Lipsește o setare.",
       "Give an access token and the name of your organisation.": "Scrie un token de acces și numele organizației tale.",
       "GitHub cannot find this organisation.": "GitHub nu găsește această organizație.",
@@ -2890,7 +2923,16 @@
       "Not in the team": "Nu este în echipă",
       "maintainer": "administrator al echipei",
       "invited": "invitat",
-      "To undo it, set the role back to the one they had before.": "Ca să anulezi, setează din nou rolul avut înainte."
+      "To undo it, set the role back to the one they had before.": "Ca să anulezi, setează din nou rolul avut înainte.",
+      "Access token": "Token de acces",
+      "A token GitHub makes for the account incentru acts as, limited to one organisation and to the permissions you see on its page. A classic token with the scopes admin:org and repo works too. You can delete it at any time on the same page.": "Un token pe care GitHub îl creează pentru contul în numele căruia acționează incentru, limitat la o singură organizație și la permisiunile pe care le vezi pe pagina lui. Merge și un token clasic cu scope-urile admin:org și repo. Îl poți șterge oricând, pe aceeași pagină.",
+      "Your profile picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. The link opens that page with the organisation and the permissions filled in.": "Poza ta de profil → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Linkul deschide pagina cu organizația și permisiunile completate.",
+      "Type the organisation's name, sign in to GitHub as an owner of the organisation and open the page with the link by the token field.": "Scrie numele organizației, conectează-te în GitHub ca proprietar al organizației și deschide pagina cu linkul de lângă câmpul tokenului.",
+      "The organisation and the permissions are filled in. Under Repository access choose All repositories, then click Generate token and copy it: GitHub shows it only once. It lasts 366 days.": "Organizația și permisiunile sunt completate. La Repository access alege All repositories, apoi apasă Generate token și copiază tokenul: GitHub îl arată o singură dată. Este valabil 366 de zile.",
+      "What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues, Pull requests and Actions show and change those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.": "La ce folosește fiecare permisiune: Members gestionează persoane și echipe, Custom organization roles arată cine ce rol are, Administration schimbă cine poate vedea un depozit și protejează ramuri, Contents creează lansări, Issues, Pull requests și Actions le arată și le modifică pe acestea, iar cele trei permisiuni pentru alerte arată alertele de securitate. Scoate-le pe cele pe care nu vrei să le folosească incentru.",
+      "A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.": "Tokenul cuiva care nu este proprietar poate aștepta aprobarea unui proprietar: organizație → Settings → Personal access tokens → Pending requests.",
+      "If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO.": "Dacă organizația nu permite tokenuri fine-grained, creează unul clasic la https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. Cu SAML single sign-on, autorizează-l și pentru organizație cu Configure SSO.",
+      "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens. A fine-grained token must belong to this organisation, have the permission this needs, and be approved by an owner if the organisation asks for that. A classic token needs the scopes admin:org and repo, and Configure SSO if the organisation uses SAML single sign-on. The account must be an owner of the organisation.": "Verifică dacă tokenul nu a expirat și nu a fost șters în Settings → Developer settings → Personal access tokens. Un token fine-grained trebuie să aparțină acestei organizații, să aibă permisiunea necesară și să fie aprobat de un proprietar dacă organizația cere asta. Un token clasic are nevoie de scope-urile admin:org și repo și de Configure SSO dacă organizația folosește SAML single sign-on. Contul trebuie să fie proprietar al organizației."
     }
   },
   "watches": [

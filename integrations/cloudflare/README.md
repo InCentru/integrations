@@ -12,15 +12,14 @@ To connect, create a Cloudflare API token with only the permissions you want you
 
 See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.
 
-Key `cloudflare`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `cloudflare`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Cloudflare, click your profile icon at the top right, then Settings → API tokens.
-2. Click Create token. Type incentru as the token name, then under Policies choose Start from scratch and Start with a Zone policy.
-3. Under Permissions add these, one row each: Zone → Zone → Read, Zone → DNS → Edit, Zone → SSL and Certificates → Read, Zone → Cache Purge → Purge, Zone → Analytics → Read and Zone → Zone Settings → Edit. Leave out the ones you do not want your AI to use: DNS → Edit lets it change DNS records, Zone Settings → Edit lets it change the security level.
-4. Choose which domains the token covers: all zones, or only the domains your AI may work with.
-5. Click Continue to summary, then Create token, copy the token and paste it here. Cloudflare shows it only once.
+1. Sign in to Cloudflare and open the page with the link by the token field. The name and the permissions are filled in.
+2. Check that all six are there, and add any that is missing: Zone → Read (your domains), DNS → Edit (DNS records), SSL and Certificates → Read (certificates), Cache Purge → Purge (clearing the cache), Analytics → Read (firewall events) and Zone Settings → Edit (the security level). Remove the ones you do not want your AI to use.
+3. The token covers all your domains, unless you choose only some of them.
+4. Click Continue to summary, then Create token and copy the token. Cloudflare shows it only once.
 
 **Connection fields**
 
