@@ -12,7 +12,7 @@ incentru can archive a channel but not unarchive it: Slack allows that only to p
 
 Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -43,6 +43,7 @@ Key `slack`, declarative module, version 1.8.0, published by incentru. Capabilit
 | `invite_to_channel` (Invite to a channel) | changes | Adds a user to a channel. |
 | `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel, 100 a page. Without the users:read scope it gives only IDs and marks the list incomplete. |
 | `list_channels` (List channels) | reads | Lists channels of the workspace, a page at a time. |
+| `list_person_channels` (List a person's channels) | reads | Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of. |
 | `list_scheduled_messages` (List scheduled messages) | reads | Lists messages this app scheduled that are not sent yet, a page at a time. Not those people scheduled in Slack themselves. |
 | `list_users` (List people) | reads | Lists the workspace's people, a page at a time. Needs the users:read scope; email addresses come only with users:read.email. |
 | `quiet_channels` (Find quiet channels) | reads | Shows when someone last wrote in each channel the bot is in (invite it to others first), longest silent first, 50 a page. Thread replies and join notices do not count. No last message means only notices, or none; a new channel can look quiet. |
@@ -57,7 +58,7 @@ Key `slack`, declarative module, version 1.8.0, published by incentru. Capabilit
 - personal: `email`, `name`, `real_name`
 - identifier: `channel_id`, `channel`, `id`, `scheduled_message_id`, `ts`, `user_id`
 - text: `description`, `error`, `text`, `topic`
-- organisational: `archived`, `changed`, `checked`, `created`, `deleted`, `description_changed`, `failed`, `found`, `has_2fa`, `incomplete`, `is_admin`, `is_archived`, `is_bot`, `is_member`, `is_owner`, `is_private`, `last_activity`, `last_message`, `num_members`, `scheduled`, `send_at`, `sent`, `topic_changed`, `updated`
+- organisational: `archived`, `changed`, `checked`, `count`, `created`, `deleted`, `description_changed`, `failed`, `found`, `has_2fa`, `incomplete`, `is_admin`, `is_archived`, `is_bot`, `is_member`, `is_owner`, `is_private`, `last_activity`, `last_message`, `more`, `num_members`, `private_hidden`, `scheduled`, `send_at`, `sent`, `topic_changed`, `updated`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

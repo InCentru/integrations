@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "slack",
   "name": "Slack",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
@@ -1191,6 +1191,91 @@
       ],
       "output": "cel.bind(ids, asList(get(r.list.body, 'members')), {'members': ids.map(id, cel.bind(us, r.people.filter(p, p.item == id && get(p.body, 'ok') == true).map(p, obj(get(p.body, 'user'))), cel.bind(u, size(us) > 0 ? us[0] : {}, {'user_id': id, 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'is_bot': get(u, 'is_bot'), 'deleted': get(u, 'deleted')}))), 'incomplete': ids.exists(id, !r.people.exists(p, p.item == id && get(p.body, 'ok') == true)), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(ids)})"
     },
+    "list_person_channels": {
+      "title": "List a person's channels",
+      "description": "Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user ID, such as U0123456789; find_user_by_email gives it",
+            "x-help": "Whose channels to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "is_private": {"type": "boolean"}}
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "private_hidden": {
+            "type": "boolean",
+            "description": "true when the app may not see private channels: it lacks the groups:read scope"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "is_private": "organisational",
+        "count": "organisational",
+        "more": "organisational",
+        "private_hidden": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "list",
+          "for_each": "[{'who': 'bot', 'type': 'public_channel'}, {'who': 'bot', 'type': 'private_channel'}, {'who': 'person', 'type': 'public_channel'}, {'who': 'person', 'type': 'private_channel'}]",
+          "method": "GET",
+          "path": "'/users.conversations'",
+          "query": {
+            "types": "item.type",
+            "exclude_archived": "'true'",
+            "limit": "page.size",
+            "cursor": "page.cursor",
+            "user": "item.who == 'person' ? input.user_id : null"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'channels', []))",
+            "next": "get(resp.body, 'response_metadata.next_cursor')",
+            "size": "200",
+            "limit": "2000"
+          },
+          "after": [
+            {
+              "if": "r.list.exists(x, get(x.body, 'ok') != true && get(x.body, 'error') == 'user_not_found')",
+              "code": "not_found",
+              "error": "'There is no one with the id ' + text(input.user_id) + ' in Slack.'"
+            },
+            {
+              "if": "r.list.exists(x, x.item.type == 'public_channel' && get(x.body, 'ok') != true && get(x.body, 'error') in ['missing_scope', 'not_allowed_token_type'])",
+              "code": "permission_denied",
+              "error": "'Slack would not list the channels: the app needs the channels:read scope'"
+            },
+            {
+              "if": "r.list.exists(x, get(x.body, 'ok') != true && !(x.item.type == 'private_channel' && get(x.body, 'error') in ['missing_scope', 'not_allowed_token_type']))",
+              "error": "'Slack would not list the channels: ' + text(get(r.list.filter(x, get(x.body, 'ok') != true)[0].body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(bot, uniqueBy(r.list.filter(x, x.item.who == 'bot').map(x, x.items).flatten(), 'id'), cel.bind(mine, r.list.filter(x, x.item.who == 'person').map(x, x.items.filter(c, get(c, 'is_general', false) != true)).flatten(), cel.bind(all, uniqueBy(bot + mine, 'id'), cel.bind(alone, all.slice(size(bot), size(all)), cel.bind(both, uniqueBy(alone + mine, 'id'), cel.bind(cs, both.slice(size(alone), size(both)), {'channels': cs.slice(0, size(cs) > 200 ? 200 : size(cs)).map(c, {'id': text(get(c, 'id', '')), 'name': text(get(c, 'name', '')), 'is_private': get(c, 'is_private', false) == true}), 'count': size(cs), 'more': size(cs) > 200 || r.list.exists(x, x.more), 'private_hidden': r.list.exists(x, get(x.body, 'ok') != true)}))))))"
+    },
     "list_users": {
       "title": "List people",
       "description": "Lists the workspace's people, a page at a time. Needs the users:read scope; email addresses come only with users:read.email.",
@@ -1312,6 +1397,7 @@
   ],
   "base_url": "trimRight(text(first([conn.base_url, 'https://slack.com/api'])), '/')",
   "timeout_s": "first([conn.timeout_s, 30])",
+  "retry": {"status": [429], "max_retries": 3, "max_wait_s": 60},
   "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.bot_token)"}],
   "error_message": "type(get(body, 'error')) == string ? body.error : ''",
   "test": {
@@ -1583,6 +1669,80 @@
           "input": {"channel": "input.channel.id"}
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Add them to the same Slack channels",
+      "recipe": "someone_joining",
+      "sign_in": "'https://slack.com/signin'",
+      "steps": [
+        {
+          "key": "access",
+          "title": "Look up the channels of the colleague",
+          "action": "list_person_channels",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Channels of the colleague that the bot is in",
+            "rows": "out.channels + (out.more ? [{'id': '', 'name': 'There are more channels, not listed', 'is_private': false}] : []) + (out.private_hidden ? [{'id': '', 'name': 'Private channels: the app may not see them (groups:read)', 'is_private': true}] : [])",
+            "columns": [
+              {"label": "Channel", "value": "row.id == '' ? row.name : '#' + row.name"},
+              {"label": "Private", "value": "row.is_private ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "find",
+          "title": "Look for them in Slack the next day",
+          "action": "find_user_by_email",
+          "input": {"email": "input.email"},
+          "when": "size(get(steps.access, 'out.channels', [])) > 0",
+          "wait_days": 1,
+          "show": {"label": "They are in Slack", "value": "out.found ? 'yes' : 'no, invite them first'"}
+        },
+        {
+          "key": "channels",
+          "title": "Add them to the same channels",
+          "action": "invite_to_channel",
+          "input": {"channel": "item.id", "user_id": "steps.find.out.user_id"},
+          "when": "steps.find.ok && steps.find.out.found",
+          "each": "get(steps.access, 'out.channels', [])",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Take them out of the Slack channels",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look up their channels",
+          "action": "list_person_channels",
+          "input": {"user_id": "input.person.id"},
+          "when": "input.person.found",
+          "show": {
+            "label": "Their channels that the bot is in",
+            "rows": "out.channels + (out.more ? [{'id': '', 'name': 'There are more channels, not listed', 'is_private': false}] : []) + (out.private_hidden ? [{'id': '', 'name': 'Private channels: the app may not see them (groups:read)', 'is_private': true}] : [])",
+            "columns": [
+              {"label": "Channel", "value": "row.id == '' ? row.name : '#' + row.name"},
+              {"label": "Private", "value": "row.is_private ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "channels",
+          "title": "Take them out of each channel",
+          "action": "remove_from_channel",
+          "input": {"channel": "item.id", "user_id": "input.person.id"},
+          "when": "input.person.found && steps.find.ok",
+          "each": "get(steps.find, 'out.channels', [])",
+          "optional": true,
+          "after_failure": true
+        }
+      ]
     }
   ],
   "index": {
@@ -1811,7 +1971,20 @@
       "New description": "Descrierea nouă",
       "The most people to show at once; 200 if left empty.": "Numărul maxim de persoane arătate odată; 200 dacă lași gol.",
       "Lists the people and bots in a channel, 100 a page. Without the users:read scope it gives only IDs and marks the list incomplete.": "Listează persoanele și boții dintr-un canal, câte 100. Fără permisiunea users:read apar doar ID-urile, iar lista e marcată ca incompletă.",
-      "Shows when someone last wrote in each channel the bot is in (invite it to others first), longest silent first, 50 a page. Thread replies and join notices do not count. No last message means only notices, or none; a new channel can look quiet.": "Arată când s-a scris ultima oară în fiecare canal în care e botul (invită-l întâi în celelalte), cele mai tăcute întâi, câte 50 pe pagină. Răspunsurile din fire și anunțurile de intrare nu contează. Un canal nou poate părea tăcut."
+      "Shows when someone last wrote in each channel the bot is in (invite it to others first), longest silent first, 50 a page. Thread replies and join notices do not count. No last message means only notices, or none; a new channel can look quiet.": "Arată când s-a scris ultima oară în fiecare canal în care e botul (invită-l întâi în celelalte), cele mai tăcute întâi, câte 50 pe pagină. Răspunsurile din fire și anunțurile de intrare nu contează. Un canal nou poate părea tăcut.",
+      "List a person's channels": "Listează canalele unei persoane",
+      "Add them to the same Slack channels": "Adaugă-l în aceleași canale Slack",
+      "Whose channels to list.": "Canalele cui să fie listate.",
+      "Look up the channels of the colleague": "Caută canalele colegului",
+      "Channels of the colleague that the bot is in": "Canalele colegului în care este și botul",
+      "Look for them in Slack the next day": "Caută-l în Slack a doua zi",
+      "They are in Slack": "Este în Slack",
+      "Add them to the same channels": "Adaugă-l în aceleași canale",
+      "Take them out of the Slack channels": "Scoate-l din canalele Slack",
+      "Look up their channels": "Caută-i canalele",
+      "Their channels that the bot is in": "Canalele lui în care este și botul",
+      "Take them out of each channel": "Scoate-l din fiecare canal",
+      "Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of.": "Listează canalele în care sunt atât persoana, cât și botul, cel mult 200, fără canalul general: cele în care botul poate adăuga pe cineva sau din care poate scoate pe cineva."
     }
   },
   "watches": [

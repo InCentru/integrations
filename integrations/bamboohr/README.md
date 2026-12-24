@@ -10,7 +10,7 @@ Look up employees, see who joined, left or changed since a date, and see who is 
 
 Look up employees, see who joined, left or changed since a date, and see who is out.
 
-Key `bamboohr`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -39,11 +39,12 @@ Key `bamboohr`, declarative module, version 1.9.0, published by incentru. Capabi
 | `list_people` (List people) | reads | Lists everyone, leavers included, with status (Active or Inactive), work email, job title, department and any leaving date. |
 | `list_time_off` (List time off) | reads | Lists the time off requests that fall between two dates, with who asked, the kind of leave, the dates and whether it is approved. |
 | `starters_and_leavers` (List starters and leavers) | reads | Lists who is hired or leaves between two days. Reads up to 10000 employees and says if some were left out; counts the dates the key can't see. |
+| `upcoming_starters` (List people about to start) | reads | Lists who starts today or later, with their first day, job title and department. Counts the people whose first day the key can't see. |
 | `whos_out` (See who is out) | reads | Lists approved time off and company holidays between two days, ignoring saved calendar filters. Requests not yet approved are in the time off list. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `amount`, `created`, `date`, `display_name`, `employee_name`, `employment_status`, `end`, `first_name`, `hire_date`, `job_title`, `last_name`, `leaving_on`, `location`, `mobile_phone`, `name`, `preferred_name`, `start`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
+- personal: `amount`, `created`, `date`, `display_name`, `employee_name`, `employment_status`, `end`, `first_day`, `first_name`, `hire_date`, `job_title`, `last_name`, `leaving_on`, `location`, `mobile_phone`, `name`, `preferred_name`, `start`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
 - identifier: `employee_id`, `employee_number`, `request_id`, `supervisor_id`
 - organisational: `action`, `count`, `department`, `found`, `hidden`, `holiday`, `last_changed`, `latest`, `more`, `status`, `type`, `unit`
 - recommended preset for new connections: `hide-people`
