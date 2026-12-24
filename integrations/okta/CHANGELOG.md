@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0
+
+- Suspending someone who already is suspended is no longer an error, so "Someone is leaving" goes on.
+- Taking someone out of a group first looks whether they are in it, so undoing never adds a person who was not.
+- Before a group change, incentru shows the name of the person instead of an id, and whether they are in the group.
+- Taking out someone a group rule added tells you that the rule leaves them out from then on, also after an undo.
+- See if someone is in a group.
+
 ## 1.14.0
 
 - Joins "Someone is joining": makes the account with a first password, which Okta asks the person to change, and adds it to the groups of a colleague. Groups with administrator roles are a choice of their own, off unless you turn it on. Seeing them needs the scope okta.roles.read.
