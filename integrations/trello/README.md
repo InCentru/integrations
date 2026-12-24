@@ -11,11 +11,12 @@ incentru sees every board that person sees, and what it does shows under their n
 ## Good to know
 
 - Trello shows nobody else's email address. People are found by their Trello username, or by their name as it shows on a board.
-- A card counts as done when it is ticked as complete, or when it is on a list whose name starts with Done, Completed, Finished, Closed or Shipped.
+- A card counts as done when it is ticked as complete, or when it is on a list whose name starts with Done, Completed, Finished, Closed or Shipped, or with Gata, Terminat, Finalizat or Rezolvat.
 - Archived cards are left out of lists and counts. Nothing here deletes a card for good.
 - A due date without a time means noon UTC, so it is the same day nearly everywhere.
+- A card moved to another board may lose the people and labels that board doesn't have. Undoing the move gives them back.
 - Handing over cards leaves a card as it is when the new person is not on its board, and says which ones.
-- Up to 100 boards, and up to 1000 cards of each, are read at once. An answer says when there are more.
+- Up to 100 boards, up to 1000 cards of each and about 8,000 cards in all are read at once. An answer says when there are more.
 - What changed on a board leaves out label changes and edited comments, because Trello leaves them out.
 - The private Inbox and Planner, and custom fields, aren't covered.
 - Somebody new to a paid workspace may use a paid seat when you add them to a board.
@@ -51,7 +52,7 @@ Key `trello`, declarative module, version 1.0.0, published by incentru. Capabili
 **Setup**
 
 1. Sign in to Trello as the person incentru works as. What it does shows under their name, and it sees every board they see.
-2. Open https://trello.com/apps/admin and click New. Choose that the app doesn't use Power-Up capabilities, type incentru as the name, choose a workspace, fill in your email address, and click Create.
+2. Open https://trello.com/apps/admin, accept the agreement if Trello shows one, and click New. Choose that the app doesn't use Power-Up capabilities, type incentru as the name, choose a workspace, fill in your name and email address, and click Create.
 3. Open the tab Trello Auth, click Generate a new API Key, and paste the key here.
 4. Open the link next to Token, click Allow, copy the token Trello shows and paste it here. It works until you take it back.
 5. To stop incentru, open your Trello account settings, find incentru under Applications and click Revoke.
@@ -92,7 +93,7 @@ Key `trello`, declarative module, version 1.0.0, published by incentru. Capabili
 | `list_people` (List people) | reads | Lists the people on your boards and in your workspaces, with their boards, and who is a workspace admin. Trello shows nobody else's email address. |
 | `list_workspaces` (List workspaces) | reads | Lists the workspaces of this account with how many people are in each and who the admins are. |
 | `move_card` (Move a card) | changes | Moves a card to the end of another list, on the same board or on another one. On another board it may lose people and labels that board does not have. |
-| `put_back_card` (Put a card back) | changes | Gives a card the title, text, due time and list it had before a change. |
+| `put_back_card` (Put a card back) | changes | Gives a card the title, text, due time, list, people and labels it had before a change. |
 | `remove_from_board` (Take somebody off a board) | changes | Takes a person off a board. A board keeps at least one admin. |
 | `remove_label` (Take a label off a card) | changes | Takes a label off a card. The board keeps the label. |
 | `restore_cards` (Take cards out of the archive) | changes | Puts up to 50 archived cards back on their lists. |
@@ -105,9 +106,9 @@ Key `trello`, declarative module, version 1.0.0, published by incentru. Capabili
 **Privacy defaults** on this connector's connections
 
 - personal: `admins`, `members`, `name`, `people`, `person`
-- identifier: `board_id`, `board_ids`, `both_ids`, `card_id`, `card_ids`, `checklist_id`, `comment_id`, `item_id`, `label_id`, `link`, `list_id`, `login`, `logins`, `person_id`, `refused_ids`, `workspace_id`
+- identifier: `board_id`, `board_ids`, `both_ids`, `card_id`, `card_ids`, `checklist_id`, `comment_id`, `item_id`, `label_id`, `label_ids`, `link`, `list_id`, `login`, `logins`, `person_id`, `person_ids`, `refused_ids`, `workspace_id`
 - text: `attachments`, `checklist`, `comment`, `item`, `text`, `title`
-- organisational: `active`, `added`, `admin`, `archived`, `board`, `boards_read`, `boards`, `by_board`, `cards`, `changed`, `changes`, `checklists`, `colour`, `count`, `created`, `date`, `deleted`, `done`, `due`, `finished`, `from_list`, `from`, `items`, `label`, `labels`, `list`, `lists`, `more_comments`, `more`, `next`, `open_now`, `overdue_now`, `people_count`, `role`, `roles`, `ticked`, `unassigned_now`, `updated`, `what`, `workspace`, `workspaces`
+- organisational: `active`, `added`, `admin`, `archived`, `board`, `boards_read`, `boards`, `by_board`, `card_archived`, `cards`, `changed`, `changes`, `checklists`, `colour`, `count`, `created`, `date`, `deleted`, `done`, `due`, `finished`, `from_list`, `from`, `items`, `label`, `labels`, `list`, `lists`, `more_comments`, `more`, `next`, `open_now`, `overdue_now`, `people_count`, `role`, `roles`, `ticked`, `unassigned_now`, `updated`, `what`, `workspace`, `workspaces`
 - holds text people outside an AI session can write
 - privacy control **What people type** (`text`): sets `title`, `text`, `comment`, `item` to one of standin, summary, record, real; recommended: record
 - recommended preset for new connections: `hide-personal`

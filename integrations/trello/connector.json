@@ -69,7 +69,7 @@
     ],
     "setup": [
       "Sign in to Trello as the person incentru works as. What it does shows under their name, and it sees every board they see.",
-      "Open https://trello.com/apps/admin and click New. Choose that the app doesn't use Power-Up capabilities, type incentru as the name, choose a workspace, fill in your email address, and click Create.",
+      "Open https://trello.com/apps/admin, accept the agreement if Trello shows one, and click New. Choose that the app doesn't use Power-Up capabilities, type incentru as the name, choose a workspace, fill in your name and email address, and click Create.",
       "Open the tab Trello Auth, click Generate a new API Key, and paste the key here.",
       "Open the link next to Token, click Allow, copy the token Trello shows and paste it here. It works until you take it back.",
       "To stop incentru, open your Trello account settings, find incentru under Applications and click Revoke."
@@ -128,6 +128,7 @@
       "active": "organisational",
       "admin": "organisational",
       "archived": "organisational",
+      "card_archived": "organisational",
       "ticked": "organisational",
       "date": "organisational",
       "what": "organisational",
@@ -147,7 +148,9 @@
       "board_id": "identifier",
       "list_id": "identifier",
       "label_id": "identifier",
+      "label_ids": "identifier",
       "person_id": "identifier",
+      "person_ids": "identifier",
       "item_id": "identifier",
       "checklist_id": "identifier",
       "comment_id": "identifier",
@@ -186,7 +189,7 @@
       "value": "'OAuth oauth_consumer_key=\"' + text(conn.app_key) + '\", oauth_token=\"' + text(conn.token) + '\"'"
     }
   ],
-  "error_message": "cel.bind(m, type(body) == map ? text(get(body, 'message')) : text(body).trim(), m.contains('<') || size(m) > 300 ? '' : (m.contains('unauthorized') ? 'the person this token belongs to may not do this there. Trello says: ' + m : m))",
+  "error_message": "cel.bind(m, type(body) == map ? text(get(body, 'message')) : text(body).trim(), m.contains('<') || size(m) > 300 ? '' : (m.contains('unauthorized') ? 'the person this token belongs to may not do this there. Trello says: ' + m : (m.lowerAscii().matches('^(invalid|expired) (token|key)$') ? 'the key or the token is wrong, or the token was taken back. Open the link next to Token in the connection and paste a new one. Trello says: ' + m : m)))",
   "test": {
     "requests": [
       {"name": "me", "method": "GET", "path": "'/members/me'", "query": {"fields": "'username,fullName'"}},
@@ -314,8 +317,8 @@
           "name": "full",
           "method": "GET",
           "path": "'/boards/' + seg(item.id)",
-          "for_each": "cel.bind(l, cel.bind(at, text(input.next), objects(r.boards.body).filter(b, text(b.id) >= at).sortBy(b, text(b.id))), l.slice(0, size(l) < 100 ? size(l) : 100))",
-          "max_items": 100,
+          "for_each": "cel.bind(l, cel.bind(at, text(input.next), objects(r.boards.body).filter(b, text(b.id) >= at).sortBy(b, text(b.id))), cel.bind(n, v.q == '' ? 100 : 300, l.slice(0, size(l) < n ? size(l) : n)))",
+          "max_items": 300,
           "concurrency": 4,
           "query": {
             "fields": "'name,url,shortLink,idOrganization,dateLastActivity,closed'",
@@ -327,10 +330,17 @@
             "labels": "'all'",
             "label_fields": "'name,color'",
             "labels_limit": "'1000'"
-          }
+          },
+          "after": [
+            {
+              "if": "size((v.q == '' ? [] : uniqueBy(cel.bind(ms, r.full.map(x, objects(get(x.body, 'members'))).flatten(), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.q || m.id == v.q), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.q))), 'id'))) > 1",
+              "error": "'More than one person is called ' + text(input.person) + '. Give the username of one: ' + (v.q == '' ? [] : uniqueBy(cel.bind(ms, r.full.map(x, objects(get(x.body, 'members'))).flatten(), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.q || m.id == v.q), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.q))), 'id')).map(m, text(m.username)).join(', ')",
+              "code": "conflict"
+            }
+          ]
         }
       ],
-      "output": "{'boards': r.full.filter(x, (v.q == '' || objects(get(x.body, 'members')).exists(m, text(m.username).lowerAscii() == v.q || m.id == v.q || text(m.fullName).lowerAscii() == v.q))).map(x, {'board_id': text(x.body.id), 'board': text(x.body.name), 'lists': objects(get(x.body, 'lists')).filter(l, l.closed != true).map(l, text(l.name)), 'members': objects(get(x.body, 'members')).map(m, text(m.username)), 'role': v.q == '' ? '' : cel.bind(p, cel.bind(ms, objects(get(x.body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.q || m.id == v.q), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.q))), size(p) == 0 ? '' : cel.bind(ms, objects(get(x.body, 'memberships')).filter(m, m.idMember == p[0].id), size(ms) == 0 ? '' : text(ms[0].memberType))), 'updated': text(get(x.body, 'dateLastActivity')), 'created': string(timestamp('0123456789abcdef'.indexOf(x.body.id.substring(0, 1)) * 268435456 + '0123456789abcdef'.indexOf(x.body.id.substring(1, 2)) * 16777216 + '0123456789abcdef'.indexOf(x.body.id.substring(2, 3)) * 1048576 + '0123456789abcdef'.indexOf(x.body.id.substring(3, 4)) * 65536 + '0123456789abcdef'.indexOf(x.body.id.substring(4, 5)) * 4096 + '0123456789abcdef'.indexOf(x.body.id.substring(5, 6)) * 256 + '0123456789abcdef'.indexOf(x.body.id.substring(6, 7)) * 16 + '0123456789abcdef'.indexOf(x.body.id.substring(7, 8)) * 1)), 'link': text(x.body.url)}), 'count': size(r.full.filter(x, (v.q == '' || objects(get(x.body, 'members')).exists(m, text(m.username).lowerAscii() == v.q || m.id == v.q || text(m.fullName).lowerAscii() == v.q)))), 'next': cel.bind(l, cel.bind(at, text(input.next), objects(r.boards.body).filter(b, text(b.id) >= at).sortBy(b, text(b.id))), size(l) > 100 ? dyn(text(l[100].id)) : null)}"
+      "output": "{'boards': r.full.filter(x, (v.q == '' || objects(get(x.body, 'members')).exists(m, text(m.username).lowerAscii() == v.q || m.id == v.q || text(m.fullName).lowerAscii() == v.q))).map(x, {'board_id': text(x.body.id), 'board': text(x.body.name), 'lists': objects(get(x.body, 'lists')).filter(l, l.closed != true).map(l, text(l.name)), 'members': objects(get(x.body, 'members')).map(m, text(m.username)), 'role': v.q == '' ? '' : cel.bind(p, cel.bind(ms, objects(get(x.body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.q || m.id == v.q), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.q))), size(p) == 0 ? '' : cel.bind(ms, objects(get(x.body, 'memberships')).filter(m, m.idMember == p[0].id), size(ms) == 0 ? '' : text(ms[0].memberType))), 'updated': text(get(x.body, 'dateLastActivity')), 'created': string(timestamp('0123456789abcdef'.indexOf(x.body.id.substring(0, 1)) * 268435456 + '0123456789abcdef'.indexOf(x.body.id.substring(1, 2)) * 16777216 + '0123456789abcdef'.indexOf(x.body.id.substring(2, 3)) * 1048576 + '0123456789abcdef'.indexOf(x.body.id.substring(3, 4)) * 65536 + '0123456789abcdef'.indexOf(x.body.id.substring(4, 5)) * 4096 + '0123456789abcdef'.indexOf(x.body.id.substring(5, 6)) * 256 + '0123456789abcdef'.indexOf(x.body.id.substring(6, 7)) * 16 + '0123456789abcdef'.indexOf(x.body.id.substring(7, 8)) * 1)), 'link': text(x.body.url)}), 'count': size(r.full.filter(x, (v.q == '' || objects(get(x.body, 'members')).exists(m, text(m.username).lowerAscii() == v.q || m.id == v.q || text(m.fullName).lowerAscii() == v.q)))), 'next': cel.bind(l, cel.bind(at, text(input.next), objects(r.boards.body).filter(b, text(b.id) >= at).sortBy(b, text(b.id))), cel.bind(n, v.q == '' ? 100 : 300, size(l) > n ? dyn(text(l[n].id)) : null))}"
     },
     "get_board": {
       "title": "Read a board",
@@ -496,7 +506,8 @@
               }
             }
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more than 100 boards, and the others were not read"}
         }
       },
       "defaults": {"query": null},
@@ -538,7 +549,7 @@
           "ok_status": [401, 403]
         }
       ],
-      "output": "cel.bind(bs, r.full.map(x, {'id': text(x.body.id), 'name': text(x.body.name), 'who': objects(get(x.body, 'memberships')).map(m, m.idMember)}), cel.bind(ws, r.staff.filter(s, s.status == 200.0).map(s, {'name': text(s.item.displayName), 'admins': objects(s.body).filter(m, m.memberType == 'admin').map(m, m.idMember), 'all': objects(s.body).map(m, m.idMember), 'off': objects(s.body).filter(m, get(m, 'deactivated') == true).map(m, m.idMember)}), cel.bind(ps, uniqueBy(r.full.map(x, objects(get(x.body, 'members'))).flatten() + r.staff.filter(s, s.status == 200.0).map(s, objects(s.body).map(m, merge({'id': m.idMember}, obj(get(m, 'member'))))).flatten(), 'id').filter(p, text(input.query) == '' || (text(get(p, 'fullName')) + ' ' + text(get(p, 'username'))).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'people': ps.map(p, cel.bind(on, bs.filter(b, p.id in b.who), {'person_id': text(p.id), 'name': text(get(p, 'fullName')), 'login': text(get(p, 'username')), 'active': !ws.exists(w, p.id in w.off), 'admin': ws.exists(w, p.id in w.admins), 'roles': ws.filter(w, p.id in w.all).map(w, w.name + ': ' + (p.id in w.admins ? 'admin' : 'member')), 'boards': on.map(b, b.name), 'board_ids': on.map(b, b.id), 'link': 'https://trello.com/' + text(get(p, 'username'))})), 'count': size(ps)})))"
+      "output": "cel.bind(bs, r.full.map(x, {'id': text(x.body.id), 'name': text(x.body.name), 'who': objects(get(x.body, 'memberships')).map(m, m.idMember)}), cel.bind(ws, r.staff.filter(s, s.status == 200.0).map(s, {'name': text(s.item.displayName), 'admins': objects(s.body).filter(m, m.memberType == 'admin').map(m, m.idMember), 'all': objects(s.body).map(m, m.idMember), 'off': objects(s.body).filter(m, get(m, 'deactivated') == true).map(m, m.idMember)}), cel.bind(ps, uniqueBy(r.full.map(x, objects(get(x.body, 'members'))).flatten() + r.staff.filter(s, s.status == 200.0).map(s, objects(s.body).map(m, merge({'id': m.idMember}, obj(get(m, 'member'))))).flatten(), 'id').filter(p, text(input.query) == '' || (text(get(p, 'fullName')) + ' ' + text(get(p, 'username'))).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'people': ps.map(p, cel.bind(on, bs.filter(b, p.id in b.who), {'person_id': text(p.id), 'name': text(get(p, 'fullName')), 'login': text(get(p, 'username')), 'active': !ws.exists(w, p.id in w.off), 'admin': ws.exists(w, p.id in w.admins), 'roles': ws.filter(w, p.id in w.all).map(w, w.name + ': ' + (p.id in w.admins ? 'admin' : 'member')), 'boards': on.map(b, b.name), 'board_ids': on.map(b, b.id), 'link': 'https://trello.com/' + text(get(p, 'username'))})), 'count': size(ps), 'more': size(objects(r.boards.body)) > 100})))"
     },
     "list_cards": {
       "title": "List cards",
@@ -572,7 +583,12 @@
             "description": "only cards nobody changed for this many days",
             "minimum": 1
           },
-          "state": {"type": "string", "title": "State", "description": "open, done or all", "enum": ["open", "done", "all"]},
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "open, done or all; cards on a list named like Done count as done",
+            "enum": ["open", "done", "all"]
+          },
           "limit": {"type": "integer", "title": "At most", "description": "how many to return, 1 to 500", "minimum": 1, "maximum": 500}
         }
       },
@@ -683,7 +699,19 @@
             "labels": "'all'",
             "label_fields": "'name,color'",
             "labels_limit": "'1000'"
-          }
+          },
+          "after": [
+            {
+              "if": "size((v.q == '' ? [] : uniqueBy(cel.bind(ms, r.full.map(x, objects(get(x.body, 'members'))).flatten(), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.q || m.id == v.q), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.q))), 'id'))) > 1",
+              "error": "'More than one person is called ' + text(input.person) + '. Give the username of one: ' + (v.q == '' ? [] : uniqueBy(cel.bind(ms, r.full.map(x, objects(get(x.body, 'members'))).flatten(), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.q || m.id == v.q), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.q))), 'id')).map(m, text(m.username)).join(', ')",
+              "code": "conflict"
+            },
+            {
+              "if": "v.list != '' && size(r.full) > 0 && !r.full.exists(x, objects(get(x.body, 'lists')).exists(l, l.closed != true && (l.id == v.list || text(l.name).lowerAscii() == v.list.lowerAscii())))",
+              "error": "'No board read has a list ' + v.list + '. Read a board shows its lists.'",
+              "code": "not_found"
+            }
+          ]
         },
         {
           "name": "cards",
@@ -700,7 +728,7 @@
           }
         }
       ],
-      "output": "cel.bind(hs, cel.bind(now, string(cel.bind(d, text(get(r.boards.headers, 'date', '')).split(' '), timestamp(d[3] + '-' + {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}[d[2]] + '-' + d[1] + 'T' + d[4] + 'Z'))), cel.bind(old, present(input.untouched_days) ? string(cel.bind(d, text(get(r.boards.headers, 'date', '')).split(' '), timestamp(d[3] + '-' + {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}[d[2]] + '-' + d[1] + 'T' + d[4] + 'Z')) - duration(string(int(input.untouched_days) * 24) + 'h')) : '', r.cards.map(x, cel.bind(k, objects(x.body).filter(c, (v.q == '' || objects(get(c, 'members')).exists(m, m.id == v.q || text(m.username).lowerAscii() == v.q || text(m.fullName).lowerAscii() == v.q)) && (!truthy(input.nobody) || size(asList(get(c, 'members'))) == 0) && (v.label == '' || objects(get(c, 'labels')).exists(l, (text(get(l, 'name')) != '' ? text(l.name) : text(get(l, 'color'))).lowerAscii() == v.label || text(get(l, 'color')) == v.label)) && (v.text == '' || text(c.name).lowerAscii().contains(v.text)) && (v.due == '' || (text(get(c, 'due')) != '' && text(c.due) < v.due)) && (!truthy(input.overdue) || (text(get(c, 'due')) != '' && text(c.due) < now)) && (old == '' || text(get(c, 'dateLastActivity')) < old)), objects(get(x.item.body, 'lists')).filter(l, l.closed != true && (v.list == '' || l.id == v.list || text(l.name).lowerAscii() == v.list.lowerAscii())).map(l, cel.bind(dl, text(l.name).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)'), v.state == 'open' && dl ? [] : k.filter(c, c.idList == l.id && (v.state == 'all' || (get(c, 'dueComplete') == true || dl) == (v.state == 'done'))).map(c, {'c': c, 'b': x.item.body.name, 'l': text(l.name)}))).flatten())).flatten())), cel.bind(o, size(hs) > 500 ? hs : (truthy(input.overdue) || present(input.due_by) ? hs.sortBy(h, text(get(h.c, 'due'))) : hs.sortBy(h, text(get(h.c, 'dateLastActivity')))), {'cards': o.slice(0, size(o) < int(input.limit) ? size(o) : int(input.limit)).map(h, {'card_id': text(h.c.id), 'title': text(h.c.name), 'board': text(h.b), 'list': h.l, 'people': objects(get(h.c, 'members')).map(m, text(get(m, 'fullName'))), 'logins': objects(get(h.c, 'members')).map(m, text(get(m, 'username'))), 'labels': objects(get(h.c, 'labels')).map(l, (text(get(l, 'name')) != '' ? text(l.name) : text(get(l, 'color')))), 'due': text(get(h.c, 'due')), 'done': get(h.c, 'dueComplete') == true || h.l.matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)'), 'updated': text(get(h.c, 'dateLastActivity')), 'created': string(timestamp('0123456789abcdef'.indexOf(h.c.id.substring(0, 1)) * 268435456 + '0123456789abcdef'.indexOf(h.c.id.substring(1, 2)) * 16777216 + '0123456789abcdef'.indexOf(h.c.id.substring(2, 3)) * 1048576 + '0123456789abcdef'.indexOf(h.c.id.substring(3, 4)) * 65536 + '0123456789abcdef'.indexOf(h.c.id.substring(4, 5)) * 4096 + '0123456789abcdef'.indexOf(h.c.id.substring(5, 6)) * 256 + '0123456789abcdef'.indexOf(h.c.id.substring(6, 7)) * 16 + '0123456789abcdef'.indexOf(h.c.id.substring(7, 8)) * 1)), 'link': text(h.c.url)}), 'count': size(o), 'more': size(o) > int(input.limit) || size(objects(r.boards.body)) > 100 || r.cards.exists(x, size(asList(x.body)) >= 1000), 'boards_read': size(r.cards)}))"
+      "output": "cel.bind(most, (size(r.cards.map(x, asList(x.body)).flatten()) > 8000 ? 8000 / size(r.cards) : 1000), cel.bind(gs, cel.bind(now, string(cel.bind(d, text(get(r.boards.headers, 'date', '')).split(' '), timestamp(d[3] + '-' + {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}[d[2]] + '-' + d[1] + 'T' + d[4] + 'Z'))), cel.bind(old, present(input.untouched_days) ? string(cel.bind(d, text(get(r.boards.headers, 'date', '')).split(' '), timestamp(d[3] + '-' + {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}[d[2]] + '-' + d[1] + 'T' + d[4] + 'Z')) - duration(string(int(input.untouched_days) * 24) + 'h')) : '', cel.bind(who, (v.q == '' ? [] : uniqueBy(cel.bind(ms, r.full.map(x, objects(get(x.body, 'members'))).flatten(), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.q || m.id == v.q), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.q))), 'id')).map(m, m.id), cel.bind(ov, truthy(input.overdue), cel.bind(by, v.due != '', cel.bind(un, old != '', cel.bind(nb, truthy(input.nobody), cel.bind(pe, v.q != '', cel.bind(la, v.label != '', cel.bind(tx, v.text != '', r.cards.map(x, {'x': x.item.body, 'k': cel.bind(ls, objects(get(x.item.body, 'lists')).filter(l, l.closed != true && (v.list == '' || l.id == v.list || text(l.name).lowerAscii() == v.list.lowerAscii())), cel.bind(all, ls.map(l, l.id), cel.bind(dn, ls.filter(l, text(l.name).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)')).map(l, l.id), cel.bind(op, all.filter(i, !(i in dn)), cel.bind(a, objects(x.body), size(a) > most ? a.slice(0, most) : a).filter(c, (!ov || (get(c, 'due') != null && text(c.due) < now)) && (!by || (get(c, 'due') != null && text(c.due) < v.due)) && (!un || text(get(c, 'dateLastActivity')) < old) && (!nb || size(asList(get(c, 'members'))) == 0) && (!pe || (size(who) > 0 ? objects(get(c, 'members')).exists(m, m.id in who) : objects(get(c, 'members')).exists(m, text(m.username).lowerAscii() == v.q || m.id == v.q || text(m.fullName).lowerAscii() == v.q))) && (!la || objects(get(c, 'labels')).exists(l, (text(get(l, 'name')) != '' ? text(l.name) : text(get(l, 'color'))).lowerAscii() == v.label || text(get(l, 'color')) == v.label)) && (!tx || text(c.name).lowerAscii().contains(v.text)) && (v.state == 'all' ? c.idList in all : (v.state == 'done' ? c.idList in dn || (get(c, 'dueComplete') == true && c.idList in all) : get(c, 'dueComplete') != true && c.idList in op)))))))}).filter(g, size(g.k) > 0))))))))))), cel.bind(hs, gs.map(g, g.k).flatten(), cel.bind(o, size(hs) > 500 ? hs : (truthy(input.overdue) || present(input.due_by) ? hs.sortBy(c, text(get(c, 'due'))) : hs.sortBy(c, text(get(c, 'dateLastActivity')))), cel.bind(top, o.slice(0, size(o) < int(input.limit) ? size(o) : int(input.limit)), cel.bind(near, cel.bind(ids, uniqueBy(top, 'idBoard').map(c, c.idBoard), gs.filter(g, g.x.id in ids)), {'cards': top.map(c, cel.bind(b, near.filter(g, g.x.id == c.idBoard)[0].x, cel.bind(ln, text(objects(b.lists).filter(l, l.id == c.idList)[0].name), {'card_id': text(c.id), 'title': text(c.name), 'board': text(b.name), 'list': ln, 'people': objects(get(c, 'members')).map(m, text(get(m, 'fullName'))), 'logins': objects(get(c, 'members')).map(m, text(get(m, 'username'))), 'labels': objects(get(c, 'labels')).map(l, (text(get(l, 'name')) != '' ? text(l.name) : text(get(l, 'color')))), 'due': text(get(c, 'due')), 'done': get(c, 'dueComplete') == true || ln.matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)'), 'updated': text(get(c, 'dateLastActivity')), 'created': string(timestamp('0123456789abcdef'.indexOf(c.id.substring(0, 1)) * 268435456 + '0123456789abcdef'.indexOf(c.id.substring(1, 2)) * 16777216 + '0123456789abcdef'.indexOf(c.id.substring(2, 3)) * 1048576 + '0123456789abcdef'.indexOf(c.id.substring(3, 4)) * 65536 + '0123456789abcdef'.indexOf(c.id.substring(4, 5)) * 4096 + '0123456789abcdef'.indexOf(c.id.substring(5, 6)) * 256 + '0123456789abcdef'.indexOf(c.id.substring(6, 7)) * 16 + '0123456789abcdef'.indexOf(c.id.substring(7, 8)) * 1)), 'link': text(c.url)}))), 'count': size(o), 'more': size(o) > int(input.limit) || size(objects(r.boards.body)) > 100 || r.cards.exists(x, size(asList(x.body)) >= most), 'boards_read': size(r.cards)}))))))"
     },
     "cards_by_board": {
       "title": "Read cards board by board",
@@ -844,7 +872,10 @@
             }
           },
           "more_comments": {"type": "boolean"},
-          "ticked": {"type": "boolean", "description": "ticked as complete"}
+          "ticked": {"type": "boolean", "description": "ticked as complete"},
+          "person_ids": {"type": "array", "items": {"type": "string"}},
+          "label_ids": {"type": "array", "items": {"type": "string"}},
+          "card_archived": {"type": "boolean", "description": "the card itself is in the archive, not only its list"}
         }
       },
       "require": ["card"],
@@ -880,7 +911,7 @@
           }
         }
       ],
-      "output": "merge({'card_id': text(r.card.body.id), 'title': text(r.card.body.name), 'board': text(get(r.card.body, 'board.name')), 'list': text(get(r.card.body, 'list.name')), 'people': objects(get(r.card.body, 'members')).map(m, text(get(m, 'fullName'))), 'logins': objects(get(r.card.body, 'members')).map(m, text(get(m, 'username'))), 'labels': objects(get(r.card.body, 'labels')).map(l, (text(get(l, 'name')) != '' ? text(l.name) : text(get(l, 'color')))), 'due': text(get(r.card.body, 'due')), 'done': get(r.card.body, 'dueComplete') == true || text(get(r.card.body, 'list.name')).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)'), 'updated': text(get(r.card.body, 'dateLastActivity')), 'created': string(timestamp('0123456789abcdef'.indexOf(r.card.body.id.substring(0, 1)) * 268435456 + '0123456789abcdef'.indexOf(r.card.body.id.substring(1, 2)) * 16777216 + '0123456789abcdef'.indexOf(r.card.body.id.substring(2, 3)) * 1048576 + '0123456789abcdef'.indexOf(r.card.body.id.substring(3, 4)) * 65536 + '0123456789abcdef'.indexOf(r.card.body.id.substring(4, 5)) * 4096 + '0123456789abcdef'.indexOf(r.card.body.id.substring(5, 6)) * 256 + '0123456789abcdef'.indexOf(r.card.body.id.substring(6, 7)) * 16 + '0123456789abcdef'.indexOf(r.card.body.id.substring(7, 8)) * 1)), 'link': text(r.card.body.url)}, {'text': text(get(r.card.body, 'desc')), 'board_id': text(r.card.body.idBoard), 'list_id': text(r.card.body.idList), 'archived': get(r.card.body, 'closed') == true || get(r.card.body, 'list.closed') == true, 'checklists': objects(get(r.card.body, 'checklists')).map(k, {'checklist_id': text(k.id), 'checklist': text(k.name), 'items': objects(get(k, 'checkItems')).sortBy(i, double(get(i, 'pos', 0))).map(i, {'item_id': text(i.id), 'item': text(i.name), 'ticked': i.state == 'complete'})}), 'attachments': objects(get(r.card.body, 'attachments')).map(a, text(get(a, 'name'))), 'comments': objects(get(r.card.body, 'actions')).filter(a, a.type == 'commentCard').map(a, {'comment_id': text(a.id), 'person': text(first([get(a, 'memberCreator.fullName'), get(a, 'idMemberCreator')])), 'date': text(a.date), 'comment': text(get(a, 'data.text'))}), 'more_comments': size(objects(get(r.card.body, 'actions')).filter(a, a.type == 'commentCard')) >= 50, 'ticked': get(r.card.body, 'dueComplete') == true})"
+      "output": "merge({'card_id': text(r.card.body.id), 'title': text(r.card.body.name), 'board': text(get(r.card.body, 'board.name')), 'list': text(get(r.card.body, 'list.name')), 'people': objects(get(r.card.body, 'members')).map(m, text(get(m, 'fullName'))), 'logins': objects(get(r.card.body, 'members')).map(m, text(get(m, 'username'))), 'labels': objects(get(r.card.body, 'labels')).map(l, (text(get(l, 'name')) != '' ? text(l.name) : text(get(l, 'color')))), 'due': text(get(r.card.body, 'due')), 'done': get(r.card.body, 'dueComplete') == true || text(get(r.card.body, 'list.name')).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)'), 'updated': text(get(r.card.body, 'dateLastActivity')), 'created': string(timestamp('0123456789abcdef'.indexOf(r.card.body.id.substring(0, 1)) * 268435456 + '0123456789abcdef'.indexOf(r.card.body.id.substring(1, 2)) * 16777216 + '0123456789abcdef'.indexOf(r.card.body.id.substring(2, 3)) * 1048576 + '0123456789abcdef'.indexOf(r.card.body.id.substring(3, 4)) * 65536 + '0123456789abcdef'.indexOf(r.card.body.id.substring(4, 5)) * 4096 + '0123456789abcdef'.indexOf(r.card.body.id.substring(5, 6)) * 256 + '0123456789abcdef'.indexOf(r.card.body.id.substring(6, 7)) * 16 + '0123456789abcdef'.indexOf(r.card.body.id.substring(7, 8)) * 1)), 'link': text(r.card.body.url)}, {'text': text(get(r.card.body, 'desc')), 'board_id': text(r.card.body.idBoard), 'list_id': text(r.card.body.idList), 'person_ids': objects(get(r.card.body, 'members')).map(m, text(m.id)), 'label_ids': objects(get(r.card.body, 'labels')).map(l, text(l.id)), 'card_archived': get(r.card.body, 'closed') == true, 'archived': get(r.card.body, 'closed') == true || get(r.card.body, 'list.closed') == true, 'checklists': objects(get(r.card.body, 'checklists')).map(k, {'checklist_id': text(k.id), 'checklist': text(k.name), 'items': objects(get(k, 'checkItems')).sortBy(i, double(get(i, 'pos', 0))).map(i, {'item_id': text(i.id), 'item': text(i.name), 'ticked': i.state == 'complete'})}), 'attachments': objects(get(r.card.body, 'attachments')).map(a, text(get(a, 'name'))), 'comments': objects(get(r.card.body, 'actions')).filter(a, a.type == 'commentCard').map(a, {'comment_id': text(a.id), 'person': text(first([get(a, 'memberCreator.fullName'), get(a, 'idMemberCreator')])), 'date': text(a.date), 'comment': text(get(a, 'data.text'))}), 'more_comments': size(objects(get(r.card.body, 'actions')).filter(a, a.type == 'commentCard')) >= 50, 'ticked': get(r.card.body, 'dueComplete') == true})"
     },
     "board_changes": {
       "title": "See what changed on a board",
@@ -1084,7 +1115,7 @@
           }
         }
       ],
-      "output": "cel.bind(now, string(cel.bind(d, text(get(r.boards.headers, 'date', '')).split(' '), timestamp(d[3] + '-' + {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}[d[2]] + '-' + d[1] + 'T' + d[4] + 'Z'))), cel.bind(rows, r.cards.map(x, cel.bind(o, cel.bind(ds, objects(get(x.item.body, 'lists')).filter(l, text(l.name).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)')).map(l, l.id), objects(x.body).filter(c, get(c, 'dueComplete') != true && !(c.idList in ds))), cel.bind(f, cel.bind(f, r.feed.filter(y, y.item.body.id == x.item.body.id), size(f) == 0 ? [] : objects(f[0].body)), {'board': text(x.item.body.name), 'added': size(f.filter(a, a.type != 'updateCard')), 'finished': size(f.filter(a, a.type == 'updateCard' && text(get(a, 'data.listAfter.name')).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)') && !text(get(a, 'data.listBefore.name')).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)')).map(a, text(get(a, 'data.card.id'))).distinct()), 'open_now': size(o), 'overdue_now': size(o.filter(c, text(get(c, 'due')) != '' && text(c.due) < now)), 'nobody': size(o.filter(c, size(asList(get(c, 'members'))) == 0))}))), {'added': size(rows.map(b, lists.range(int(b.added))).flatten()), 'finished': size(rows.map(b, lists.range(int(b.finished))).flatten()), 'open_now': size(rows.map(b, lists.range(int(b.open_now))).flatten()), 'overdue_now': size(rows.map(b, lists.range(int(b.overdue_now))).flatten()), 'unassigned_now': size(rows.map(b, lists.range(int(b.nobody))).flatten()), 'by_board': rows.map(b, {'board': b.board, 'added': b.added, 'finished': b.finished, 'open_now': b.open_now, 'overdue_now': b.overdue_now}), 'more': size(objects(r.boards.body)) > 100 || r.cards.exists(x, size(asList(x.body)) >= 1000) || r.feed.exists(x, size(asList(x.body)) >= 1000)}))"
+      "output": "cel.bind(most, (size(r.cards.map(x, asList(x.body)).flatten()) > 8000 ? 8000 / size(r.cards) : 1000), cel.bind(now, string(cel.bind(d, text(get(r.boards.headers, 'date', '')).split(' '), timestamp(d[3] + '-' + {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}[d[2]] + '-' + d[1] + 'T' + d[4] + 'Z'))), cel.bind(rows, r.cards.map(x, cel.bind(o, cel.bind(ds, objects(get(x.item.body, 'lists')).filter(l, text(l.name).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)')).map(l, l.id), cel.bind(a, objects(x.body), size(a) > most ? a.slice(0, most) : a).filter(c, get(c, 'dueComplete') != true && !(c.idList in ds))), cel.bind(f, cel.bind(f, r.feed.filter(y, y.item.body.id == x.item.body.id), size(f) == 0 ? [] : objects(f[0].body)), {'board': text(x.item.body.name), 'added': size(f.filter(a, a.type != 'updateCard')), 'finished': size(f.filter(a, a.type == 'updateCard' && text(get(a, 'data.listAfter.name')).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)') && !text(get(a, 'data.listBefore.name')).matches('(?i)^[^a-z]*(done|completed?|finished|closed|shipped|gata|terminate?|finalizate?|rezolvate?)([^a-z]|$)')).map(a, text(get(a, 'data.card.id'))).distinct()), 'open_now': size(o), 'overdue_now': size(o.filter(c, text(get(c, 'due')) != '' && text(c.due) < now)), 'nobody': size(o.filter(c, size(asList(get(c, 'members'))) == 0))}))), {'added': size(rows.map(b, lists.range(int(b.added))).flatten()), 'finished': size(rows.map(b, lists.range(int(b.finished))).flatten()), 'open_now': size(rows.map(b, lists.range(int(b.open_now))).flatten()), 'overdue_now': size(rows.map(b, lists.range(int(b.overdue_now))).flatten()), 'unassigned_now': size(rows.map(b, lists.range(int(b.nobody))).flatten()), 'by_board': rows.map(b, {'board': b.board, 'added': b.added, 'finished': b.finished, 'open_now': b.open_now, 'overdue_now': b.overdue_now}), 'more': size(objects(r.boards.body)) > 100 || r.cards.exists(x, size(asList(x.body)) >= most) || r.feed.exists(x, size(asList(x.body)) >= 1000)})))"
     },
     "create_card": {
       "title": "Add a card",
@@ -1341,7 +1372,8 @@
           "title": {"type": "string"},
           "changed": {"type": "boolean"},
           "board": {"type": "string"},
-          "list": {"type": "string"}
+          "list": {"type": "string"},
+          "board_id": {"type": "string"}
         }
       },
       "defaults": {"board": null},
@@ -1433,7 +1465,7 @@
           "json": "compact({'idList': objects(get(r.board.body, 'lists')).filter(l, l.closed != true && (l.id == v.list || text(l.name).lowerAscii() == v.list.lowerAscii()))[0].id, 'idBoard': r.board.body.id == r.card.body.idBoard ? null : dyn(r.board.body.id), 'pos': 'bottom', 'closed': get(r.card.body, 'closed') == true ? dyn(false) : null})"
         }
       ],
-      "output": "{'card_id': text(r.card.body.id), 'title': text(r.card.body.name), 'board': text(r.board.body.name), 'list': text(objects(get(r.board.body, 'lists')).filter(l, l.closed != true && (l.id == v.list || text(l.name).lowerAscii() == v.list.lowerAscii()))[0].name), 'changed': has(r.set)}",
+      "output": "{'card_id': text(r.card.body.id), 'title': text(r.card.body.name), 'board_id': text(r.board.body.id), 'board': text(r.board.body.name), 'list': text(objects(get(r.board.body, 'lists')).filter(l, l.closed != true && (l.id == v.list || text(l.name).lowerAscii() == v.list.lowerAscii()))[0].name), 'changed': has(r.set)}",
       "preview": {
         "read": "get_card",
         "input": "{'card': input.card}",
@@ -1445,14 +1477,17 @@
         "input": {
           "card": "out.card_id",
           "list_id": "before == null ? null : dyn(before.list_id)",
-          "board_id": "before == null ? null : dyn(before.board_id)"
+          "board_id": "before == null ? null : dyn(before.board_id)",
+          "person_ids": "before != null && before.board_id != out.board_id ? dyn(before.person_ids) : null",
+          "label_ids": "before != null && before.board_id != out.board_id ? dyn(before.label_ids) : null",
+          "archived": "before != null && before.card_archived ? dyn('yes') : null"
         }
       },
-      "undo_note": "Undoing it puts the card at the end of the list it was in."
+      "undo_note": "Undoing it puts the card at the end of the list it was in, with the people and labels it had."
     },
     "put_back_card": {
       "title": "Put a card back",
-      "description": "Gives a card the title, text, due time and list it had before a change.",
+      "description": "Gives a card the title, text, due time, list, people and labels it had before a change.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1462,7 +1497,22 @@
           "due": {"type": "string", "title": "Due", "description": "the due time it had; none for none"},
           "complete": {"type": "string", "title": "Complete", "description": "yes or no, as it was", "enum": ["yes", "no"]},
           "list_id": {"type": "string", "title": "List", "description": "the id of the list it was in"},
-          "board_id": {"type": "string", "title": "Board", "description": "the id of the board it was on"}
+          "board_id": {"type": "string", "title": "Board", "description": "the id of the board it was on"},
+          "person_ids": {
+            "type": "array",
+            "title": "People",
+            "description": "the ids of the people who were on it",
+            "items": {"type": "string"},
+            "maxItems": 50
+          },
+          "label_ids": {
+            "type": "array",
+            "title": "Labels",
+            "description": "the ids of the labels it had",
+            "items": {"type": "string"},
+            "maxItems": 50
+          },
+          "archived": {"type": "string", "title": "Archived", "description": "yes puts it back in the archive", "enum": ["yes", "no"]}
         },
         "required": ["card"]
       },
@@ -1470,7 +1520,17 @@
         "type": "object",
         "properties": {"card_id": {"type": "string"}, "title": {"type": "string"}, "changed": {"type": "boolean"}}
       },
-      "defaults": {"title": null, "text": null, "due": null, "complete": null, "list_id": null, "board_id": null},
+      "defaults": {
+        "title": null,
+        "text": null,
+        "due": null,
+        "complete": null,
+        "list_id": null,
+        "board_id": null,
+        "person_ids": null,
+        "label_ids": null,
+        "archived": null
+      },
       "require": ["card"],
       "checks": [
         {
@@ -1510,7 +1570,27 @@
           "name": "set",
           "method": "PUT",
           "path": "'/cards/' + seg(r.card.body.id)",
-          "json": "merge(merge(compact({'name': present(input.title) ? dyn(text(input.title)) : null, 'desc': type(input.text) == string ? dyn(input.text) : null, 'dueComplete': present(input.complete) ? dyn(text(input.complete) == 'yes') : null}), (type(get(input, 'due')) == string ? dyn({'due': cel.bind(d, text(input.due).trim(), d == '' || d.lowerAscii() == 'none' ? null : (d.contains('T') ? dyn(d) : dyn(d + 'T12:00:00.000Z')))}) : dyn({}))), compact({'idList': input.list_id, 'idBoard': present(input.board_id) && text(input.board_id) != r.card.body.idBoard ? dyn(input.board_id) : null}))"
+          "json": "merge(merge(compact({'name': present(input.title) ? dyn(text(input.title)) : null, 'desc': type(input.text) == string ? dyn(input.text) : null, 'dueComplete': present(input.complete) ? dyn(text(input.complete) == 'yes') : null}), (type(get(input, 'due')) == string ? dyn({'due': cel.bind(d, text(input.due).trim(), d == '' || d.lowerAscii() == 'none' ? null : (d.contains('T') ? dyn(d) : dyn(d + 'T12:00:00.000Z')))}) : dyn({}))), compact({'idList': input.list_id, 'pos': present(input.list_id) ? dyn('bottom') : null, 'closed': text(input.archived) == 'yes' ? dyn(true) : null, 'idBoard': present(input.board_id) && text(input.board_id) != r.card.body.idBoard ? dyn(input.board_id) : null}))"
+        },
+        {
+          "name": "people",
+          "method": "POST",
+          "path": "'/cards/' + seg(r.card.body.id) + '/idMembers'",
+          "for_each": "asList(input.person_ids).map(i, text(i)).filter(i, !(i in asList(get(r.set.body, 'idMembers')).map(x, text(x))))",
+          "max_items": 50,
+          "concurrency": 1,
+          "query": {"value": "item"},
+          "ok_status": [400, 401, 403, 404, 409, 429, 500, 502, 503, 504]
+        },
+        {
+          "name": "labels",
+          "method": "POST",
+          "path": "'/cards/' + seg(r.card.body.id) + '/idLabels'",
+          "for_each": "asList(input.label_ids).map(i, text(i)).filter(i, !(i in asList(get(r.set.body, 'idLabels')).map(x, text(x))))",
+          "max_items": 50,
+          "concurrency": 1,
+          "query": {"value": "item"},
+          "ok_status": [400, 401, 403, 404, 409, 429, 500, 502, 503, 504]
         }
       ],
       "output": "{'card_id': text(r.card.body.id), 'title': text(r.set.body.name), 'changed': true}",
@@ -1518,7 +1598,7 @@
         "read": "get_card",
         "input": "{'card': input.card}",
         "target": "before == null ? 'Card' : before.title",
-        "rows": "(present(input.title) ? [{'field': 'Title', 'before': (before == null ? '' : before.title), 'after': text(input.title)}] : []) + (type(get(input, 'text')) == string ? [{'field': 'Text', 'before': (before == null ? '' : before.text), 'after': text(input.text)}] : []) + (type(get(input, 'due')) == string ? [{'field': 'Due', 'before': (before == null ? '' : before.due), 'after': text(input.due)}] : []) + (present(input.list_id) ? [{'field': 'List', 'before': (before == null ? '' : before.list_id), 'after': text(input.list_id)}] : [])"
+        "rows": "(present(input.title) ? [{'field': 'Title', 'before': (before == null ? '' : before.title), 'after': text(input.title)}] : []) + (type(get(input, 'text')) == string ? [{'field': 'Text', 'before': (before == null ? '' : before.text), 'after': text(input.text)}] : []) + (type(get(input, 'due')) == string ? [{'field': 'Due', 'before': (before == null ? '' : before.due), 'after': text(input.due)}] : []) + (present(input.list_id) ? [{'field': 'List', 'before': (before == null ? '' : before.list_id), 'after': text(input.list_id)}] : []) + (size(asList(get(input, 'person_ids'))) > 0 ? [{'field': 'People', 'before': (before == null ? '' : before.person_ids.join(', ')), 'after': asList(input.person_ids).map(i, text(i)).join(', ')}] : []) + (size(asList(get(input, 'label_ids'))) > 0 ? [{'field': 'Labels', 'before': (before == null ? '' : before.label_ids.join(', ')), 'after': asList(input.label_ids).map(i, text(i)).join(', ')}] : []) + (text(get(input, 'archived')) == 'yes' ? [{'field': 'Archived', 'before': (before == null ? '' : (before.card_archived ? 'yes' : 'no')), 'after': 'yes'}] : [])"
       },
       "undo": false,
       "undo_note": "Change the card again to undo it."
@@ -1805,21 +1885,30 @@
           "name": "add",
           "method": "POST",
           "path": "'/cards/' + seg(item.id) + '/idMembers'",
-          "for_each": "r.each.map(e, {'id': text(e.body.id), 'title': text(e.body.name), 'f': objects(get(e.body, 'members')).filter(m, text(m.username).lowerAscii() == v.from || m.id == v.from).map(m, m.id), 't': cel.bind(b, r.full.filter(f, f.body.id == e.body.idBoard), size(b) == 0 ? [] : cel.bind(ms, objects(get(b[0].body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.to || m.id == v.to), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.to)))).map(m, m.id), 'has': objects(get(e.body, 'members')).map(m, m.id)}).filter(p, size(p.f) == 1 && size(p.t) == 1 && !(p.t[0] in p.has))",
+          "for_each": "r.each.map(e, {'id': text(e.body.id), 'title': text(e.body.name), 'f': objects(get(e.body, 'members')).filter(m, text(m.username).lowerAscii() == v.from || m.id == v.from).map(m, m.id), 't': cel.bind(b, r.full.filter(f, f.body.id == e.body.idBoard), size(b) == 0 ? [] : cel.bind(ms, objects(get(b[0].body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.to || m.id == v.to), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.to)))).map(m, m.id), 'has': objects(get(e.body, 'members')).map(m, m.id)}).filter(p, size(p.f) == 1 && size(p.t) == 1 && p.f[0] != p.t[0] && !(p.t[0] in p.has))",
           "max_items": 50,
           "concurrency": 2,
-          "query": {"value": "item.t[0]"}
+          "query": {"value": "item.t[0]"},
+          "ok_status": [400, 401, 403, 404, 409, 429, 500, 502, 503, 504]
         },
         {
           "name": "remove",
           "method": "DELETE",
           "path": "'/cards/' + seg(item.id) + '/idMembers/' + seg(item.f[0])",
-          "for_each": "r.each.map(e, {'id': text(e.body.id), 'title': text(e.body.name), 'f': objects(get(e.body, 'members')).filter(m, text(m.username).lowerAscii() == v.from || m.id == v.from).map(m, m.id), 't': cel.bind(b, r.full.filter(f, f.body.id == e.body.idBoard), size(b) == 0 ? [] : cel.bind(ms, objects(get(b[0].body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.to || m.id == v.to), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.to)))).map(m, m.id), 'has': objects(get(e.body, 'members')).map(m, m.id)}).filter(p, size(p.f) == 1 && size(p.t) == 1 && !(p.id in asList(input.keep_ids).map(k, text(k))))",
+          "for_each": "r.each.map(e, {'id': text(e.body.id), 'title': text(e.body.name), 'f': objects(get(e.body, 'members')).filter(m, text(m.username).lowerAscii() == v.from || m.id == v.from).map(m, m.id), 't': cel.bind(b, r.full.filter(f, f.body.id == e.body.idBoard), size(b) == 0 ? [] : cel.bind(ms, objects(get(b[0].body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.to || m.id == v.to), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.to)))).map(m, m.id), 'has': objects(get(e.body, 'members')).map(m, m.id)}).filter(p, size(p.f) == 1 && size(p.t) == 1 && p.f[0] != p.t[0] && !(p.id in asList(input.keep_ids).map(k, text(k))) && !r.add.exists(a, a.item.id == p.id && a.status >= 300.0))",
           "max_items": 50,
-          "concurrency": 2
+          "concurrency": 2,
+          "ok_status": [400, 401, 403, 404, 409, 429, 500, 502, 503, 504],
+          "after": [
+            {
+              "if": "(r.add + r.remove).exists(a, a.status >= 300.0) && !(r.add + r.remove).exists(a, a.status < 300.0)",
+              "error": "'No card was handed over.' + cel.bind(b, (r.add + r.remove)[0].body, cel.bind(m, type(b) == map ? text(get(b, 'message')) : text(b).trim(), m == '' || m.contains('<') || size(m) > 300 ? '' : ' Trello says: ' + m))",
+              "code": "permission_denied"
+            }
+          ]
         }
       ],
-      "output": "cel.bind(ps, r.each.map(e, {'id': text(e.body.id), 'title': text(e.body.name), 'f': objects(get(e.body, 'members')).filter(m, text(m.username).lowerAscii() == v.from || m.id == v.from).map(m, m.id), 't': cel.bind(b, r.full.filter(f, f.body.id == e.body.idBoard), size(b) == 0 ? [] : cel.bind(ms, objects(get(b[0].body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.to || m.id == v.to), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.to)))).map(m, m.id), 'has': objects(get(e.body, 'members')).map(m, m.id)}), {'card_ids': ps.filter(p, size(p.f) == 1 && size(p.t) == 1).map(p, p.id), 'both_ids': ps.filter(p, size(p.f) == 1 && size(p.t) == 1 && p.t[0] in p.has).map(p, p.id), 'refused_ids': ps.filter(p, !(size(p.f) == 1 && size(p.t) == 1)).map(p, p.id), 'count': size(ps.filter(p, size(p.f) == 1 && size(p.t) == 1)), 'changed': ps.exists(p, size(p.f) == 1 && size(p.t) == 1)})",
+      "output": "cel.bind(ps, r.each.map(e, {'id': text(e.body.id), 'title': text(e.body.name), 'f': objects(get(e.body, 'members')).filter(m, text(m.username).lowerAscii() == v.from || m.id == v.from).map(m, m.id), 't': cel.bind(b, r.full.filter(f, f.body.id == e.body.idBoard), size(b) == 0 ? [] : cel.bind(ms, objects(get(b[0].body, 'members')), cel.bind(u, ms.filter(m, text(m.username).lowerAscii() == v.to || m.id == v.to), size(u) > 0 ? u : ms.filter(m, text(m.fullName).lowerAscii() == v.to)))).map(m, m.id), 'has': objects(get(e.body, 'members')).map(m, m.id)}), {'card_ids': ps.filter(p, (size(p.f) == 1 && size(p.t) == 1 && p.f[0] != p.t[0] && (p.t[0] in p.has ? !r.remove.exists(a, a.item.id == p.id && a.status >= 300.0) : !r.add.exists(a, a.item.id == p.id && a.status >= 300.0)))).map(p, p.id), 'both_ids': ps.filter(p, (size(p.f) == 1 && size(p.t) == 1 && p.f[0] != p.t[0] && (p.t[0] in p.has ? !r.remove.exists(a, a.item.id == p.id && a.status >= 300.0) : !r.add.exists(a, a.item.id == p.id && a.status >= 300.0))) && p.t[0] in p.has).map(p, p.id), 'refused_ids': ps.filter(p, !(size(p.f) == 1 && size(p.t) == 1 && p.f[0] != p.t[0] && (p.t[0] in p.has ? !r.remove.exists(a, a.item.id == p.id && a.status >= 300.0) : !r.add.exists(a, a.item.id == p.id && a.status >= 300.0)))).map(p, p.id), 'count': size(ps.filter(p, (size(p.f) == 1 && size(p.t) == 1 && p.f[0] != p.t[0] && (p.t[0] in p.has ? !r.remove.exists(a, a.item.id == p.id && a.status >= 300.0) : !r.add.exists(a, a.item.id == p.id && a.status >= 300.0))))), 'changed': ps.exists(p, (size(p.f) == 1 && size(p.t) == 1 && p.f[0] != p.t[0] && (p.t[0] in p.has ? !r.remove.exists(a, a.item.id == p.id && a.status >= 300.0) : !r.add.exists(a, a.item.id == p.id && a.status >= 300.0))))})",
       "preview": {
         "target": "string(size(asList(input.card_ids))) + (size(asList(input.card_ids)) == 1 ? ' card' : ' cards')",
         "rows": "[{'field': 'Person', 'before': text(input.from_person), 'after': text(input.to_person)}]"
@@ -2302,7 +2391,11 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"checklist_id": {"type": "string"}, "card_id": {"type": "string"}, "added": {"type": "integer"}}
+        "properties": {
+          "checklist_id": {"type": "string"},
+          "card_id": {"type": "string"},
+          "added": {"type": "integer", "description": "how many items were added"}
+        }
       },
       "defaults": {"items": null},
       "require": ["card", "title"],
@@ -2350,10 +2443,11 @@
           "for_each": "asList(input.items).map(i, text(i).trim()).filter(i, i != '')",
           "max_items": 50,
           "concurrency": 1,
-          "query": {"name": "item", "pos": "'bottom'"}
+          "query": {"name": "item", "pos": "'bottom'"},
+          "ok_status": [400, 401, 403, 404, 409, 429, 500, 502, 503, 504]
         }
       ],
-      "output": "{'checklist_id': text(r.list.body.id), 'card_id': text(r.card.body.id), 'added': size(r.items)}",
+      "output": "{'checklist_id': text(r.list.body.id), 'card_id': text(r.card.body.id), 'added': size(r.items.filter(i, i.status < 300.0))}",
       "preview": {
         "read": "get_card",
         "input": "{'card': input.card}",
@@ -2403,6 +2497,7 @@
         "type": "object",
         "properties": {
           "card_ids": {"type": "array", "items": {"type": "string", "description": "the cards that changed"}},
+          "refused_ids": {"type": "array", "items": {"type": "string", "description": "those Trello left as they were"}},
           "count": {"type": "integer"},
           "changed": {"type": "boolean"}
         }
@@ -2431,10 +2526,18 @@
           "for_each": "r.each.filter(e, (get(e.body, 'closed') == true) != true)",
           "max_items": 50,
           "concurrency": 2,
-          "json": "{'closed': true}"
+          "json": "{'closed': true}",
+          "ok_status": [400, 401, 403, 404, 409, 429, 500, 502, 503, 504],
+          "after": [
+            {
+              "if": "size(r.set) > 0 && !r.set.exists(a, a.status < 300.0)",
+              "error": "'No card was archived.' + cel.bind(b, r.set[0].body, cel.bind(m, type(b) == map ? text(get(b, 'message')) : text(b).trim(), m == '' || m.contains('<') || size(m) > 300 ? '' : ' Trello says: ' + m))",
+              "code": "permission_denied"
+            }
+          ]
         }
       ],
-      "output": "{'card_ids': r.set.map(s, text(s.item.body.id)), 'count': size(r.set), 'changed': size(r.set) > 0}",
+      "output": "cel.bind(ok, r.set.filter(s, s.status < 300.0), {'card_ids': ok.map(s, text(s.item.body.id)), 'refused_ids': r.set.filter(s, s.status >= 300.0).map(s, text(s.item.body.id)), 'count': size(ok), 'changed': size(ok) > 0})",
       "preview": {
         "target": "string(size(asList(input.card_ids))) + (size(asList(input.card_ids)) == 1 ? ' card' : ' cards')",
         "rows": "[{'field': 'Archived', 'before': 'no', 'after': 'yes'}]"
@@ -2460,6 +2563,7 @@
         "type": "object",
         "properties": {
           "card_ids": {"type": "array", "items": {"type": "string", "description": "the cards that changed"}},
+          "refused_ids": {"type": "array", "items": {"type": "string", "description": "those Trello left as they were"}},
           "count": {"type": "integer"},
           "changed": {"type": "boolean"}
         }
@@ -2488,10 +2592,18 @@
           "for_each": "r.each.filter(e, (get(e.body, 'closed') == true) != false)",
           "max_items": 50,
           "concurrency": 2,
-          "json": "{'closed': false}"
+          "json": "{'closed': false}",
+          "ok_status": [400, 401, 403, 404, 409, 429, 500, 502, 503, 504],
+          "after": [
+            {
+              "if": "size(r.set) > 0 && !r.set.exists(a, a.status < 300.0)",
+              "error": "'No card was taken out of the archive.' + cel.bind(b, r.set[0].body, cel.bind(m, type(b) == map ? text(get(b, 'message')) : text(b).trim(), m == '' || m.contains('<') || size(m) > 300 ? '' : ' Trello says: ' + m))",
+              "code": "permission_denied"
+            }
+          ]
         }
       ],
-      "output": "{'card_ids': r.set.map(s, text(s.item.body.id)), 'count': size(r.set), 'changed': size(r.set) > 0}",
+      "output": "cel.bind(ok, r.set.filter(s, s.status < 300.0), {'card_ids': ok.map(s, text(s.item.body.id)), 'refused_ids': r.set.filter(s, s.status >= 300.0).map(s, text(s.item.body.id)), 'count': size(ok), 'changed': size(ok) > 0})",
       "preview": {
         "target": "string(size(asList(input.card_ids))) + (size(asList(input.card_ids)) == 1 ? ' card' : ' cards')",
         "rows": "[{'field': 'Archived', 'before': 'yes', 'after': 'no'}]"
@@ -3033,6 +3145,14 @@
               {"label": "Due", "value": "row.due"}
             ]
           }
+        },
+        {
+          "key": "cut",
+          "title": "See whether the list is complete",
+          "action": "list_workspaces",
+          "input": {},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {"label": "Not every card is listed. Choose one board to see more. Cards that match", "value": "steps.find.out.count"}
         }
       ]
     },
@@ -3049,7 +3169,7 @@
           "key": "find",
           "title": "Find the cards nobody took",
           "action": "list_cards",
-          "input": {"nobody": "true", "board": "input.board.id != '' ? dyn(input.board.id) : null", "limit": "500"},
+          "input": {"nobody": "true", "board": "input.board.id != '' ? dyn(input.board.id) : null", "limit": "200"},
           "show": {
             "label": "Nobody took these",
             "rows": "out.cards",
@@ -3059,6 +3179,17 @@
               {"label": "List", "value": "row.list"},
               {"label": "Added", "value": "row.created"}
             ]
+          }
+        },
+        {
+          "key": "cut",
+          "title": "See whether the list is complete",
+          "action": "list_workspaces",
+          "input": {},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {
+            "label": "Not every card is listed. Run this again, one board at a time. Cards that match",
+            "value": "steps.find.out.count"
           }
         },
         {
@@ -3097,6 +3228,14 @@
               {"label": "Last changed", "value": "row.updated"}
             ]
           }
+        },
+        {
+          "key": "cut",
+          "title": "See whether the list is complete",
+          "action": "list_workspaces",
+          "input": {},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {"label": "Not every card is listed. Choose one board to see more. Cards that match", "value": "steps.find.out.count"}
         }
       ]
     },
@@ -3213,6 +3352,14 @@
           "when": "input.from.found"
         },
         {
+          "key": "cut",
+          "title": "See whether the list is complete",
+          "action": "list_workspaces",
+          "input": {},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {"label": "Not every card was read. Look at the boards yourself too. Cards found", "value": "steps.find.out.count"}
+        },
+        {
           "key": "move",
           "title": "Put the colleague on the cards",
           "action": "hand_over_cards",
@@ -3236,7 +3383,7 @@
           "input": {"person": "input.from.login", "limit": "500"},
           "when": "input.from.found && input.to.found",
           "show": {
-            "label": "Still theirs, because the colleague is not on the board",
+            "label": "Still theirs. The colleague may not be on these boards",
             "rows": "out.cards",
             "columns": [
               {"label": "Card", "value": "row.title"},
@@ -3277,6 +3424,17 @@
               {"label": "List", "value": "row.list"},
               {"label": "Last changed", "value": "row.updated"}
             ]
+          }
+        },
+        {
+          "key": "cut",
+          "title": "See whether the list is complete",
+          "action": "list_workspaces",
+          "input": {},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {
+            "label": "Not every card is listed. Run this again, one board at a time. Cards that match",
+            "value": "steps.find.out.count"
           }
         },
         {
@@ -3383,6 +3541,14 @@
           "when": "input.person.found"
         },
         {
+          "key": "cut",
+          "title": "See whether the list is complete",
+          "action": "list_workspaces",
+          "input": {},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {"label": "Not every card was read. Look at the boards yourself too. Cards found", "value": "steps.find.out.count"}
+        },
+        {
           "key": "boards",
           "title": "Find the boards they are on",
           "action": "list_boards",
@@ -3419,7 +3585,7 @@
           "input": {"person": "input.person.login", "limit": "500"},
           "when": "input.person.found && input.successor.found",
           "show": {
-            "label": "Still theirs, because the colleague is not on the board",
+            "label": "Still theirs. The colleague may not be on these boards",
             "rows": "out.cards",
             "columns": [
               {"label": "Card", "value": "row.title"},
@@ -3537,7 +3703,7 @@
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Wait a minute and try again.": "Așteaptă un minut și încearcă din nou.",
       "What people type": "Ce scriu oamenii",
-      "Overdue": "Restant",
+      "Overdue": "Întârziate",
       "People": "Persoane",
       "Due": "Termen",
       "Give them to": "Dă-le lui",
@@ -3552,11 +3718,11 @@
       "Who takes them over": "Cine le preia",
       "Role": "Rol",
       "Who": "Cine",
-      "Finished": "Terminat",
+      "Finished": "Terminate",
       "Open now": "Deschise acum",
-      "Overdue now": "Restante acum",
+      "Overdue now": "Întârziate acum",
       "Nobody took": "Neluate de nimeni",
-      "Items": "Produse",
+      "Items": "Elemente",
       "Person": "Persoană",
       "Archived": "Arhivat",
       "no": "nu",
@@ -3568,9 +3734,9 @@
       "To": "Până la",
       "Name": "Nume",
       "Delete a comment": "Șterge un comentariu",
-      "Due by": "Termen",
+      "Due by": "Cu termen până la",
       "State": "Stare",
-      "Untouched for days": "Neatinse de zile",
+      "Untouched for days": "Zile fără schimbări",
       "List people": "Listează persoanele",
       "Search": "Caută",
       "New text": "Textul nou",
@@ -3588,7 +3754,7 @@
       "Trello API address": "Adresa API Trello",
       "Leave as it is. Trello always answers at this address.": "Las-o cum este. Trello răspunde mereu la această adresă.",
       "Sign in to Trello as the person incentru works as. What it does shows under their name, and it sees every board they see.": "Intră în Trello ca persoana în numele căreia lucrează incentru. Ce face apare sub numele ei și vede toate tablele pe care le vede ea.",
-      "Open https://trello.com/apps/admin and click New. Choose that the app doesn't use Power-Up capabilities, type incentru as the name, choose a workspace, fill in your email address, and click Create.": "Deschide https://trello.com/apps/admin și apasă New. Alege că aplicația nu folosește capabilități Power-Up, scrie incentru ca nume, alege un spațiu de lucru, completează adresa ta de email și apasă Create.",
+      "Open https://trello.com/apps/admin, accept the agreement if Trello shows one, and click New. Choose that the app doesn't use Power-Up capabilities, type incentru as the name, choose a workspace, fill in your name and email address, and click Create.": "Deschide https://trello.com/apps/admin, acceptă acordul dacă Trello îți arată unul și apasă New. Alege că aplicația nu folosește capabilități Power-Up, scrie incentru ca nume, alege un spațiu de lucru, completează numele și adresa ta de email și apasă Create.",
       "Open the tab Trello Auth, click Generate a new API Key, and paste the key here.": "Deschide fila Trello Auth, apasă Generate a new API Key și lipește cheia aici.",
       "Open the link next to Token, click Allow, copy the token Trello shows and paste it here. It works until you take it back.": "Deschide linkul de lângă Token, apasă Allow, copiază tokenul pe care îl arată Trello și lipește-l aici. Merge până îl retragi.",
       "To stop incentru, open your Trello account settings, find incentru under Applications and click Revoke.": "Ca să oprești incentru, deschide setările contului tău Trello, găsește incentru la Applications și apasă Revoke.",
@@ -3638,7 +3804,7 @@
       "In {system}, put benexample in place of adaexample on every open card.": "În {system}, pune benexample în locul lui adaexample pe fiecare card deschis.",
       "Put the colleague on the cards": "Pune colegul pe carduri",
       "Look for cards that stayed with them": "Caută cardurile care i-au rămas",
-      "Still theirs, because the colleague is not on the board": "Încă ale persoanei, pentru că acel coleg nu este pe tablă",
+      "Still theirs. The colleague may not be on these boards": "Rămase persoanei. Poate că acel coleg nu este pe aceste table",
       "Archive cards that are done": "Arhivează cardurile gata",
       "Archive the cards that are done and that nobody changed for some time. Trello keeps them.": "Arhivează cardurile care sunt gata și pe care nu le-a schimbat nimeni de ceva timp. Trello le păstrează.",
       "In {system}, archive the cards that have been done for two weeks.": "În {system}, arhivează cardurile care sunt gata de două săptămâni.",
@@ -3690,12 +3856,12 @@
       "Nobody on it": "Fără oameni",
       "Words": "Cuvinte",
       "List workspaces": "Listează spațiile de lucru",
-      "Undoing it puts the card at the end of the list it was in.": "Anularea pune cardul la sfârșitul listei în care era.",
+      "Undoing it puts the card at the end of the list it was in, with the people and labels it had.": "Anularea pune cardul la sfârșitul listei în care era, cu oamenii și etichetele pe care le avea.",
       "Put a card back": "Pune un card la loc",
       "Change the card again to undo it.": "Schimbă din nou cardul ca să anulezi.",
-      "Complete": "Complet",
+      "Complete": "Finalizat",
       "Take somebody off a board": "Scoate pe cineva de pe o tablă",
-      "Undoing it gives back the board, but not the cards they may have lost with it.": "Anularea dă înapoi tabla, dar nu și cardurile pierdute odată cu ea.",
+      "Undoing it gives back the board, but not the cards they may have lost with it.": "Anularea readuce persoana pe tablă, dar nu și pe cardurile de pe care a fost scoasă odată cu ea.",
       "Taken off": "Persoana scoasă",
       "Take a label off a card": "Scoate o etichetă de pe un card",
       "Take cards out of the archive": "Scoate carduri din arhivă",
@@ -3713,7 +3879,12 @@
       "Cards in {system} whose due time has passed: {count}": "Carduri din {system} cu termenul depășit: {count}",
       "Cards nobody took": "Carduri pe care nu le-a luat nimeni",
       "Cards in {system} that nobody has taken for over a day: {count}": "Carduri din {system} pe care nu le-a luat nimeni de peste o zi: {count}",
-      "People made admins of a workspace in {system}: {count}": "Persoane devenite administratori ai unui spațiu de lucru în {system}: {count}"
+      "People made admins of a workspace in {system}: {count}": "Persoane devenite administratori ai unui spațiu de lucru în {system}: {count}",
+      "See whether the list is complete": "Vezi dacă lista este completă",
+      "Not every card is listed. Choose one board to see more. Cards that match": "Nu apar toate cardurile. Alege o singură tablă ca să vezi mai multe. Carduri care se potrivesc",
+      "Not every card is listed. Run this again, one board at a time. Cards that match": "Nu apar toate cardurile. Rulează din nou, câte o tablă pe rând. Carduri care se potrivesc",
+      "Not every card was read. Look at the boards yourself too. Cards found": "Nu au fost citite toate cardurile. Uită-te și tu pe table. Carduri găsite",
+      "Labels": "Etichete"
     }
   }
 }
