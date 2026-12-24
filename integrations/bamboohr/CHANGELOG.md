@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person in a form from a list instead of typing their id or email.
+
 ## 1.8.0
 
 - Every task now runs without an AI tool: see who joined or left since a day, list the people in a department, look up a colleague, and see who is out.

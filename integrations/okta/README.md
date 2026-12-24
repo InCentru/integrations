@@ -10,7 +10,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.12.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.13.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -36,25 +36,25 @@ Key `okta`, declarative module, version 1.12.0, published by incentru. Capabilit
 | Action | | What it does |
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Activates a user without sending an email. |
-| `app_users` (List who has an app) | reads | Lists the people who have access to an Okta app, and whether each has it directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
-| `assign_to_app` (Give someone an app) | changes | Gives a person direct access to an Okta app. Nothing changes when they already have it, directly or through a group. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab. |
+| `app_users` (List who has an app) | reads | Lists the people who have access to an app, and whether each has it directly or through a group. Needs okta.apps.read. |
+| `assign_to_app` (Give someone an app) | changes | Gives a person direct access to an app. Nothing changes when they already have it, directly or through a group. Needs okta.apps.manage. |
 | `create_user` (Create a user) | changes | Creates a user, optionally with a password, and activates it unless told not to. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user without sending an email. |
 | `delete_user` (Delete a user) | changes | Deactivates a user if needed and deletes it permanently. |
-| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed Okta sign-ins, from wrong passwords and failed MFA, newest first, from the System Log. Without since, Okta covers the 7 days before until, or before now; the System Log keeps 90 days. Dates are UTC and both bounds are included. An app signs in with the okta.logs.read scope, which must be granted on its Okta API Scopes tab. |
-| `get_app` (Get an app) | reads | Reads an Okta app and, given a person, whether they have access to it, directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
+| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed sign-ins (wrong password or MFA), newest first, from Okta's 90-day log. Dates are UTC. Needs okta.logs.read. |
+| `get_app` (Get an app) | reads | Reads an app and, given a person, whether they have access to it, directly or through a group. Needs okta.apps.read. |
 | `get_group` (Get a group) | reads | Reads one group's full Okta record. |
 | `get_user` (Get a user) | reads | Reads one user's full Okta record. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. Does nothing when the user already is a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. |
-| `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
+| `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. Needs okta.apps.read. |
 | `list_group_members` (List the members of a group) | reads | Lists the people in one Okta group. Returns a page and a cursor for the next one. |
 | `list_groups` (List groups) | reads | Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one. |
-| `list_users` (List users) | reads | Lists Okta users, optionally filtered by an Okta expression or a search text, fetching as many pages as the limit needs, optionally with each user's groups. Returns the users and a cursor to continue from. |
+| `list_users` (List users) | reads | Lists users, found by search text or an Okta filter, optionally with their groups. Returns the users and a cursor to continue from. |
 | `person_apps` (List a person's apps) | reads | Lists the apps on a person's Okta dashboard, including those given through a group. Apps hidden from the dashboard are not listed. |
-| `remove_from_app` (Take away someone's app) | changes | Takes away a person's direct access to an Okta app. Okta deletes their profile in the app for good; when the app has provisioning on, it may also deactivate or delete their account there. Giving the app again starts a new profile. It is not an error when they have no access; access through a group is not changed. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab. |
+| `remove_from_app` (Take away someone's app) | changes | Removes direct access to an app and deletes the person's profile in it for good (with provisioning, maybe the account too). Needs okta.apps.manage. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
-| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's Okta sessions, revokes the OAuth tokens Okta issued for them and forgets their remembered devices, so Okta asks for MFA again at the next sign-in. An app that checks its own access tokens accepts them until they expire. |
+| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user, who then cannot sign in until unsuspended. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
 | `update_user` (Update a user) | changes | Changes profile attributes of a user. |

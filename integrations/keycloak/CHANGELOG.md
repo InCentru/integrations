@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person or the group in a form from a list instead of typing its id.
+
 ## 1.10.0
 
 - Every task now runs without an AI tool. New steps: list the accounts that are turned off, turn off someone who left, list failed sign-ins and sign someone out everywhere.

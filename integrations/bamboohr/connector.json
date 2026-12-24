@@ -4,7 +4,7 @@
   "language": 7,
   "key": "bamboohr",
   "name": "BambooHR",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "hr",
   "description": "Look up employees, see who joined, left or changed since a date, and see who is out.",
@@ -125,7 +125,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"email": {"type": "string", "description": "the work email address, such as ada@example.org"}},
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the work email address, such as ada@example.org",
+            "x-help": "The person's work email address.",
+            "x-kind": "person"
+          }
+        },
         "required": ["email"]
       },
       "output_schema": {
@@ -156,7 +164,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"employee_id": {"type": "string", "description": "the employee id, as list_employees gives it"}},
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the employee id, as list_employees gives it",
+            "x-help": "The employee whose record to read.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["employee_id"]
       },
       "output_schema": {
@@ -217,11 +234,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "since": {"type": "string", "description": "an ISO 8601 time, such as 2026-01-31T00:00:00Z"},
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "an ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "The date and time to look from, for example 2026-01-31T00:00:00Z."
+          },
           "type": {
             "type": "string",
+            "title": "Kind of change",
+            "description": "only changes of this type",
+            "x-help": "Leave empty to see every kind of change.",
             "enum": ["inserted", "updated", "deleted"],
-            "description": "only changes of this type"
+            "x-options": {"inserted": "Added", "updated": "Changed", "deleted": "Deleted"}
           }
         },
         "required": ["since"]
@@ -269,8 +294,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "start": {"type": "string", "description": "the first day to look at, as YYYY-MM-DD, such as 2026-01-01; defaults to 2015-01-01"},
-          "end": {"type": "string", "description": "the last day to look at, as YYYY-MM-DD, such as 2026-12-31; defaults to 2099-12-31"}
+          "start": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day to look at; defaults to 2015-01-01",
+            "x-help": "The first day to look at; 1 January 2015 if left empty.",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day to look at; defaults to 2099-12-31",
+            "x-help": "The last day to look at; the end of 2099 if left empty.",
+            "format": "date"
+          }
         }
       },
       "output_schema": {
@@ -322,19 +359,30 @@
     },
     "whos_out": {
       "title": "See who is out",
-      "description": "Lists who is out between two days and the company holidays then. It shows only approved time off, for everyone the key may see, whatever calendar filter the key's user has saved. Without start it begins today; it ends at end, or covers days when given, or 14 days from the start. list_time_off also lists requests that are not approved yet.",
+      "description": "Lists approved time off and company holidays between two days, ignoring saved calendar filters. Requests not yet approved are in the time off list.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "start": {"type": "string", "description": "the first day, such as 2026-12-21; today when empty"},
+          "start": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day; today when empty",
+            "x-help": "The first day; today if left empty.",
+            "format": "date"
+          },
           "end": {
             "type": "string",
-            "description": "the last day, such as 2027-01-03; 14 days after the start when empty"
+            "title": "To",
+            "description": "the last day; 14 days after the start when empty",
+            "x-help": "The last day; 14 days after the first if left empty.",
+            "format": "date"
           },
           "days": {
             "type": "integer",
-            "description": "how many days to cover from the start, 1 to 366; instead of end"
+            "title": "Days",
+            "description": "how many days to cover from the start, 1 to 366; instead of end",
+            "x-help": "How many days to show from the first one, up to 366, instead of choosing a last day."
           }
         }
       },
@@ -411,7 +459,7 @@
     },
     "list_people": {
       "title": "List people",
-      "description": "Lists everyone in BambooHR, those who left included, with their status (Active or Inactive), work email, job title, department and the day they leave or left, when one is set.",
+      "description": "Lists everyone, leavers included, with status (Active or Inactive), work email, job title, department and any leaving date.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -500,13 +548,25 @@
     },
     "starters_and_leavers": {
       "title": "List starters and leavers",
-      "description": "Lists the people whose hire date, and those whose termination date, falls between two days (both included), sorted by date. It reads up to 10000 employees; more says that some were left out. A hire or termination date the key may not see counts as hidden: hidden says how many people had one, so the lists can be incomplete. changed_employees shows other changes.",
+      "description": "Lists who is hired or leaves between two days. Reads up to 10000 employees and says if some were left out; counts the dates the key can't see.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "start": {"type": "string", "description": "the first day, such as 2026-10-01"},
-          "end": {"type": "string", "description": "the last day, such as 2026-12-31"}
+          "start": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day",
+            "x-help": "The last day of the period.",
+            "format": "date"
+          }
         },
         "required": ["start", "end"]
       },
@@ -890,7 +950,32 @@
       "Out": "Lipsesc",
       "Find the company holidays": "Găsește zilele libere ale companiei",
       "Company holidays": "Zile libere ale companiei",
-      "Holiday": "Zi liberă"
+      "Holiday": "Zi liberă",
+      "Lists the employees in the company directory, with their job title, department and supervisor.": "Listează angajații din directorul companiei, cu postul, departamentul și șeful direct.",
+      "Finds the employee whose work email is the one given.": "Găsește angajatul cu adresa de e-mail de serviciu dată.",
+      "Reads one employee's record: names, contact, job, status and dates.": "Citește fișa unui angajat: nume, date de contact, post, stare și date importante.",
+      "Lists the employees added, changed or deleted since a time.": "Listează angajații adăugați, modificați sau șterși de la un moment încoace.",
+      "Lists the time off requests that fall between two dates, with who asked, the kind of leave, the dates and whether it is approved.": "Listează cererile de concediu dintre două date: cine a cerut, tipul de concediu, zilele și dacă e aprobată.",
+      "The first day; today if left empty.": "Prima zi; azi, dacă lași gol.",
+      "The last day; 14 days after the first if left empty.": "Ultima zi; la 14 zile după prima, dacă lași gol.",
+      "Days": "Zile",
+      "How many days to show from the first one, up to 366, instead of choosing a last day.": "Câte zile să arate de la prima, cel mult 366, în loc să alegi ultima zi.",
+      "Lists approved time off and company holidays between two days, ignoring saved calendar filters. Requests not yet approved are in the time off list.": "Listează concediile aprobate și sărbătorile companiei dintre două zile, indiferent de filtrele salvate în calendar. Cererile neaprobate sunt în lista de concedii.",
+      "Lists everyone, leavers included, with status (Active or Inactive), work email, job title, department and any leaving date.": "Listează toată lumea, inclusiv pe cei plecați, cu starea (Active sau Inactive), e-mailul de serviciu, postul, departamentul și data plecării, dacă există.",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "The last day of the period.": "Ultima zi a perioadei.",
+      "The person's work email address.": "Adresa de e-mail de serviciu a persoanei.",
+      "Person": "Persoana",
+      "The employee whose record to read.": "Angajatul a cărui fișă o citești.",
+      "The date and time to look from, for example 2026-01-31T00:00:00Z.": "Data și ora de la care să caute, de exemplu 2026-01-31T00:00:00Z.",
+      "Kind of change": "Tipul schimbării",
+      "Leave empty to see every kind of change.": "Lasă gol ca să vezi toate schimbările.",
+      "Added": "Adăugați",
+      "Changed": "Modificați",
+      "Deleted": "Șterși",
+      "The first day to look at; 1 January 2015 if left empty.": "Prima zi din perioadă; 1 ianuarie 2015, dacă lași gol.",
+      "The last day to look at; the end of 2099 if left empty.": "Ultima zi din perioadă; sfârșitul anului 2099, dacă lași gol.",
+      "Lists who is hired or leaves between two days. Reads up to 10000 employees and says if some were left out; counts the dates the key can't see.": "Listează cine se angajează sau pleacă între două zile. Citește cel mult 10000 de angajați și spune dacă au rămas unii; numără datele pe care cheia nu le vede."
     }
   },
   "index": {
