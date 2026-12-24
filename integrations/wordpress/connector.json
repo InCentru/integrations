@@ -4,7 +4,7 @@
   "language": 11,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -592,9 +592,12 @@
             "items": {
               "type": "string"
             }
-          }
+          },
+          "previous_roles": {"type": "array", "items": {"type": "string"}, "description": "the roles they had before"},
+          "changed": {"type": "boolean", "description": "false when this already was their only role"}
         }
       },
+      "classes": {"previous_roles": "organisational"},
       "require": [
         "user_id",
         "role"
@@ -604,9 +607,7 @@
           "name": "me",
           "method": "GET",
           "path": "'/wp/v2/users/me'",
-          "query": {
-            "context": "'edit'"
-          },
+          "query": {"context": "'edit'"},
           "after": [
             {
               "if": "int(r.me.body.id) == int(input.user_id) && text(input.role) != 'administrator'",
@@ -616,23 +617,107 @@
           ]
         },
         {
+          "name": "person",
+          "method": "GET",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {"context": "'edit'"}
+        },
+        {
           "name": "set",
+          "when": "get(r.person.body, 'roles', []) != [text(input.role)]",
           "method": "POST",
           "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
-          "query": {
-            "context": "'edit'"
-          },
+          "query": {"context": "'edit'"},
           "json": "{'roles': [text(input.role)]}"
         }
       ],
-      "output": "{'user_id': r.set.body.id, 'roles': get(r.set.body, 'roles', [])}",
+      "output": "{'user_id': int(input.user_id), 'roles': get(('set' in r ? r.set : r.person).body, 'roles', []), 'previous_roles': get(r.person.body, 'roles', []), 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? string(input.user_id) : text(before.name)",
         "rows": "[{'field': 'Role', 'before': before == null ? '' : before.roles, 'after': text(input.role)}]"
       },
-      "undo_note": "Change the role back to undo it."
+      "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
+    },
+    "set_roles": {
+      "title": "Set someone's roles",
+      "description": "Gives a person exactly these roles, in place of the ones they have. An empty list leaves them with no role, so they can only sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "Person",
+            "description": "the person's user id, from Find people",
+            "x-help": "The person whose role changes.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "roles": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Roles",
+            "description": "role names, such as editor or shop_manager; an empty list for no role",
+            "x-help": "All the roles they should have, such as editor."
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "integer"},
+          "roles": {"type": "array", "items": {"type": "string"}},
+          "previous_roles": {"type": "array", "items": {"type": "string"}, "description": "the roles they had before"},
+          "changed": {"type": "boolean", "description": "false when they already had exactly these roles"}
+        }
+      },
+      "classes": {"previous_roles": "organisational"},
+      "require": ["user_id"],
+      "checks": [
+        {
+          "if": "type(get(input, 'roles')) != list",
+          "error": "\"give 'roles' as a list of role names, or an empty list for no role\""
+        }
+      ],
+      "requests": [
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/wp/v2/users/me'",
+          "query": {"context": "'edit'"},
+          "after": [
+            {
+              "if": "int(r.me.body.id) == int(input.user_id) && !input.roles.exists(x, text(x) == 'administrator')",
+              "code": "invalid_input",
+              "error": "'This would take the administrator role away from the account this connection signs in with.'"
+            }
+          ]
+        },
+        {
+          "name": "person",
+          "method": "GET",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {"context": "'edit'"}
+        },
+        {
+          "name": "set",
+          "when": "cel.bind(old, get(r.person.body, 'roles', []), size(old) != size(input.roles) || !input.roles.all(x, text(x) in old))",
+          "method": "POST",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {"context": "'edit'"},
+          "json": "{'roles': input.roles.map(x, text(x))}"
+        }
+      ],
+      "output": "{'user_id': int(input.user_id), 'roles': get(('set' in r ? r.set : r.person).body, 'roles', []), 'previous_roles': get(r.person.body, 'roles', []), 'changed': 'set' in r}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? string(input.user_id) : text(before.name)",
+        "rows": "[{'field': 'Role', 'before': before == null ? '' : before.roles, 'after': input.roles}]"
+      },
+      "undo_note": "Set the roles they had before to undo it."
     },
     "reset_password": {
       "title": "Set a new password",
@@ -2621,13 +2706,7 @@
             "user_id": "int(input.person.id)",
             "role": "input.role"
           },
-          "undo": {
-            "action": "change_role",
-            "input": {
-              "user_id": "input.user_id",
-              "role": "size(before.roles) > 0 ? before.roles[0] : 'subscriber'"
-            }
-          }
+          "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
         }
       ]
     },
@@ -2740,13 +2819,7 @@
             "user_id": "int(input.person.id)",
             "role": "'subscriber'"
           },
-          "undo": {
-            "action": "change_role",
-            "input": {
-              "user_id": "input.user_id",
-              "role": "size(before.roles) > 0 ? before.roles[0] : 'subscriber'"
-            }
-          }
+          "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
         },
         {
           "key": "remove",
@@ -2999,13 +3072,7 @@
           "optional": true,
           "off": true,
           "admin": true,
-          "undo": {
-            "action": "change_role",
-            "input": {
-              "user_id": "input.user_id",
-              "role": "size(get(before, 'roles', [])) > 0 ? before.roles[0] : 'subscriber'"
-            }
-          }
+          "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
         }
       ]
     }
@@ -3067,7 +3134,6 @@
       "Approve a comment": "Aprobă un comentariu",
       "Move it back to Pending under Comments in WordPress to undo it.": "Mută-l înapoi la Pending în Comments din WordPress ca să anulezi modificarea.",
       "Change someone's role": "Schimbă rolul cuiva",
-      "Change the role back to undo it.": "Schimbă rolul înapoi ca să anulezi modificarea.",
       "Write a draft": "Scrie o ciornă",
       "Move the draft to the trash in WordPress to undo it.": "Mută ciorna în coșul de gunoi din WordPress ca să anulezi modificarea.",
       "Add a person": "Adaugă o persoană",
@@ -3344,7 +3410,11 @@
       "Check that the login is free": "Verifică dacă numele de utilizator este liber",
       "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
       "Make the account": "Fă contul",
-      "Give them administrator rights": "Dă-i drepturi de administrator"
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Set someone's roles": "Stabilește rolurile cuiva",
+      "Gives a person exactly these roles, in place of the ones they have. An empty list leaves them with no role, so they can only sign in.": "Dă unei persoane exact aceste roluri, în locul celor pe care le are. O listă goală o lasă fără rol, deci doar se poate conecta.",
+      "Set the roles they had before to undo it.": "Ca să anulezi, pune rolurile pe care le avea înainte.",
+      "All the roles they should have, such as editor.": "Toate rolurile pe care trebuie să le aibă, de exemplu editor."
     }
   },
   "index": {

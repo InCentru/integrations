@@ -10,7 +10,7 @@ Find assets in Snipe-IT, check them out to people and back in, and manage people
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -58,7 +58,7 @@ Key `snipe_it`, declarative module, version 1.12.0, published by incentru. Capab
 - personal: `assigned_to`, `assigned_username`, `device`, `email`, `from`, `handed_out`, `last_login`, `name`, `returned`, `to`
 - identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `consumable_id`, `licence_id`, `model_id`, `model_number`, `serial`, `status_id`, `user_id`, `username`
 - text: `reason`
-- organisational: `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `deleted`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
+- organisational: `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `changed`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `deleted`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
 - recommended preset for new connections: `hide-personal`
 
 ## Tested with

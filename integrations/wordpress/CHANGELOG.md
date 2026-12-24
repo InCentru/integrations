@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Undoing a role change, or "Someone is leaving", gives back all the roles the person had, also when they had several or none.
+- Giving someone the role they already have changes nothing and says so.
+- Set someone's roles: several at once, a role another plugin added, or none.
+
 ## 1.11.0
 
 - Joins "Someone is joining": makes the account with a first password and the role of a colleague. The administrator role is a choice of its own, off unless you turn it on. Undoing removes the account and gives what the person wrote to the account incentru uses.

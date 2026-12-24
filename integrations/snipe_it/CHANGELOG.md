@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0
+
+- Allowing or blocking sign-in changes nothing when it already is so. Undoing "Someone is leaving" no longer lets someone sign in who could not before.
+
 ## 1.12.0
 
 - Joins "Someone is joining": adds the person and checks the chosen device out to them. They can sign in to Snipe-IT if the colleague can.

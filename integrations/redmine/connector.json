@@ -4,7 +4,7 @@
   "language": 11,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.",
@@ -393,7 +393,8 @@
           "name": {"type": "string"},
           "login": {"type": "string"},
           "email": {"type": "string"},
-          "locked": {"type": "boolean"}
+          "locked": {"type": "boolean"},
+          "status": {"type": "string", "description": "active, registered (waiting for approval) or locked"}
         }
       },
       "classes": {
@@ -401,11 +402,12 @@
         "name": "personal",
         "login": "identifier",
         "email": "personal",
-        "locked": "organisational"
+        "locked": "organisational",
+        "status": "organisational"
       },
       "require": ["user_id"],
       "requests": [{"name": "user", "method": "GET", "path": "'/users/' + seg(text(input.user_id)) + '.json'"}],
-      "output": "{'user_id': text(get(r.user.body, 'user.id')), 'name': joinPresent([get(r.user.body, 'user.firstname'), get(r.user.body, 'user.lastname')], ' '), 'login': get(r.user.body, 'user.login'), 'email': get(r.user.body, 'user.mail'), 'locked': text(get(r.user.body, 'user.status')) == '3'}"
+      "output": "{'user_id': text(get(r.user.body, 'user.id')), 'name': joinPresent([get(r.user.body, 'user.firstname'), get(r.user.body, 'user.lastname')], ' '), 'login': get(r.user.body, 'user.login'), 'email': get(r.user.body, 'user.mail'), 'locked': text(get(r.user.body, 'user.status')) == '3', 'status': cel.bind(s, text(get(r.user.body, 'user.status')), s in {'1': 'active', '2': 'registered', '3': 'locked'} ? {'1': 'active', '2': 'registered', '3': 'locked'}[s] : '')}"
     },
     "user_access": {
       "title": "See a user's access",
@@ -571,21 +573,41 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "locked": {"type": "boolean"},
+          "previous_status": {
+            "type": "string",
+            "description": "what the account was: active, registered (waiting for approval) or locked"
+          },
+          "changed": {"type": "boolean", "description": "false when the account already was locked"}
+        }
       },
-      "classes": {"user_id": "identifier"},
+      "classes": {
+        "user_id": "identifier",
+        "locked": "organisational",
+        "previous_status": "organisational",
+        "changed": "organisational"
+      },
       "require": ["user_id"],
       "requests": [
-        {"method": "PUT", "path": "'/users/' + seg(input.user_id) + '.json'", "json": "{'user': {'status': 3}}"}
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '.json'"},
+        {
+          "name": "set",
+          "when": "text(get(r.now.body, 'user.status')) != '3'",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "json": "{'user': {'status': 3}}"
+        }
       ],
-      "output": "{'user_id': input.user_id, 'locked': true}",
+      "output": "{'user_id': input.user_id, 'locked': true, 'previous_status': cel.bind(s, text(get(r.now.body, 'user.status')), s in {'1': 'active', '2': 'registered', '3': 'locked'} ? {'1': 'active', '2': 'registered', '3': 'locked'}[s] : ''), 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : text(before.name)",
-        "rows": "[{'field': 'Account', 'before': before == null ? '' : before.locked ? 'locked' : 'active', 'after': 'locked'}]"
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : before.locked ? 'locked' : text(before.status) == 'registered' ? 'waiting for approval' : 'active', 'after': 'locked'}]"
       },
-      "undo": "unlock_user"
+      "undo": {"action": "set_user_status", "input": {"user_id": "input.user_id", "status": "out.previous_status"}}
     },
     "unlock_user": {
       "title": "Unlock a user",
@@ -606,21 +628,110 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "locked": {"type": "boolean"},
+          "previous_status": {
+            "type": "string",
+            "description": "what the account was: active, registered (waiting for approval) or locked"
+          },
+          "changed": {"type": "boolean", "description": "false when the account already was active"}
+        }
       },
-      "classes": {"user_id": "identifier"},
+      "classes": {
+        "user_id": "identifier",
+        "locked": "organisational",
+        "previous_status": "organisational",
+        "changed": "organisational"
+      },
       "require": ["user_id"],
       "requests": [
-        {"method": "PUT", "path": "'/users/' + seg(input.user_id) + '.json'", "json": "{'user': {'status': 1}}"}
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '.json'"},
+        {
+          "name": "set",
+          "when": "text(get(r.now.body, 'user.status')) != '1'",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "json": "{'user': {'status': 1}}"
+        }
       ],
-      "output": "{'user_id': input.user_id, 'locked': false}",
+      "output": "{'user_id': input.user_id, 'locked': false, 'previous_status': cel.bind(s, text(get(r.now.body, 'user.status')), s in {'1': 'active', '2': 'registered', '3': 'locked'} ? {'1': 'active', '2': 'registered', '3': 'locked'}[s] : ''), 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : text(before.name)",
-        "rows": "[{'field': 'Account', 'before': before == null ? '' : before.locked ? 'locked' : 'active', 'after': 'active'}]"
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : before.locked ? 'locked' : text(before.status) == 'registered' ? 'waiting for approval' : 'active', 'after': 'active'}]"
       },
-      "undo": "lock_user"
+      "undo": {"action": "set_user_status", "input": {"user_id": "input.user_id", "status": "out.previous_status"}}
+    },
+    "set_user_status": {
+      "title": "Set an account's status",
+      "description": "Makes an account active, locked, or waiting for an administrator's approval. Only an active account can sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Whose account to change.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "active, registered (waiting for approval) or locked",
+            "x-help": "Only an active account can sign in.",
+            "enum": ["active", "registered", "locked"],
+            "x-options": {"active": "Active", "registered": "Waiting for approval", "locked": "Locked"}
+          }
+        },
+        "required": ["user_id", "status"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "status": {"type": "string"},
+          "previous_status": {
+            "type": "string",
+            "description": "what the account was: active, registered (waiting for approval) or locked"
+          },
+          "changed": {"type": "boolean", "description": "false when the account already had this status"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "status": "organisational",
+        "previous_status": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user_id", "status"],
+      "checks": [
+        {
+          "if": "!(text(input.status) in ['active', 'registered', 'locked'])",
+          "error": "\"'status' must be active, registered or locked\""
+        }
+      ],
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '.json'"},
+        {
+          "name": "set",
+          "when": "text(get(r.now.body, 'user.status')) != {'active': '1', 'registered': '2', 'locked': '3'}[text(input.status)]",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "json": "{'user': {'status': {'active': 1, 'registered': 2, 'locked': 3}[text(input.status)]}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'status': input.status, 'previous_status': cel.bind(s, text(get(r.now.body, 'user.status')), s in {'1': 'active', '2': 'registered', '3': 'locked'} ? {'1': 'active', '2': 'registered', '3': 'locked'}[s] : ''), 'changed': 'set' in r}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : text(before.name)",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : before.locked ? 'locked' : text(before.status) == 'registered' ? 'waiting for approval' : 'active', 'after': input.status == 'locked' ? 'locked' : input.status == 'registered' ? 'waiting for approval' : 'active'}]"
+      },
+      "undo_note": "Set the status it had before to undo it."
     },
     "delete_user": {
       "title": "Delete a user",
@@ -2982,7 +3093,15 @@
       "Deletes a user. Their issues, comments and time stay, and Redmine shows them as made by Anonymous. Needs an administrator.": "Șterge un utilizator. Tichetele, comentariile și timpul lui rămân, iar Redmine le arată ca fiind ale lui Anonymous. Necesită un administrator.",
       "Adds a user to a project with one or more roles. Nothing changes if they already are a member.": "Adaugă un utilizator într-un proiect, cu unul sau mai multe roluri. Dacă e deja membru, nu se schimbă nimic.",
       "Adds a user to a group. Nothing changes if they are already in it. Needs an administrator.": "Adaugă un utilizator într-un grup. Dacă e deja în el, nu se schimbă nimic. Necesită un administrator.",
-      "Removes a user from a group. Nothing changes if they are not in it. Needs an administrator.": "Scoate un utilizator dintr-un grup. Dacă nu e în el, nu se schimbă nimic. Necesită un administrator."
+      "Removes a user from a group. Nothing changes if they are not in it. Needs an administrator.": "Scoate un utilizator dintr-un grup. Dacă nu e în el, nu se schimbă nimic. Necesită un administrator.",
+      "Set an account's status": "Schimbă starea unui cont",
+      "Makes an account active, locked, or waiting for an administrator's approval. Only an active account can sign in.": "Face un cont activ, blocat sau în așteptarea aprobării unui administrator. Doar un cont activ se poate conecta.",
+      "Set the status it had before to undo it.": "Ca să anulezi, pune starea pe care o avea înainte.",
+      "Whose account to change.": "Contul cui îl schimbi.",
+      "Only an active account can sign in.": "Doar un cont activ se poate conecta.",
+      "waiting for approval": "așteaptă aprobarea",
+      "Waiting for approval": "Așteaptă aprobarea",
+      "Active": "Activ"
     }
   }
 }

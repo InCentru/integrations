@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+- Undoing a lock gives the account the status it had before. An account waiting for approval goes back to waiting, not to active.
+- Locking an account that is locked already, or unlocking an active one, changes nothing and says so.
+- Set an account's status: active, locked or waiting for approval.
+- Looking up a person, and the preview of a change, tell an account that waits for approval from an active one.
+
 ## 1.8.0
 
 - Joins "Someone is joining": makes the account with a first password, which Redmine asks the person to change, and adds it to the groups and projects of a colleague, with the same roles. The password is never emailed.
