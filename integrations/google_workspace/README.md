@@ -32,17 +32,15 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.18.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.19.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. In the Google Cloud console, choose or create a project, then open IAM & Admin → Service Accounts → Create service account.
-2. Open the service account, go to Keys → Add key → Create new key → JSON, and save the file. Turn on the Admin SDK API for the project.
-3. On the service account, find its client ID (under Show advanced settings, Domain-wide delegation) and note it.
-4. Sign in to the Google Admin console as a super administrator. Open Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Paste the client ID and the Directory API scopes for users, groups, group members and organisational units.
-5. For files, mail settings, rooms and group settings, add these scopes to the same client ID, only those you need: https://www.googleapis.com/auth/drive (files and shared drives), https://www.googleapis.com/auth/admin.reports.audit.readonly (files shared outside), https://www.googleapis.com/auth/admin.reports.usage.readonly (storage), https://www.googleapis.com/auth/admin.datatransfer (giving files to someone), https://www.googleapis.com/auth/gmail.settings.basic and https://www.googleapis.com/auth/gmail.settings.sharing (forwarding, delegates, out-of-office), https://www.googleapis.com/auth/admin.directory.resource.calendar (rooms) and https://www.googleapis.com/auth/apps.groups.settings (group settings). Turn on the Drive, Gmail, Admin SDK and Groups Settings APIs for the project.
-6. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
-7. Paste the key and the administrator's email address here.
+1. Choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com
+2. Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.
+3. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings
+4. What the scopes are for, so you can leave some out: the first four are people, groups, their members and organisational units, which incentru always needs. Then come files and shared drives, files shared outside, storage, giving files to someone, mail forwarding, delegates and out-of-office (two), rooms, and group settings.
+5. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
 
 **Connection fields**
 

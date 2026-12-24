@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0
+
+- One address turns on the four Google APIs, and one line holds every scope to paste.
+- A link opens the domain-wide delegation page.
+- The connection check says that the administrator privileges are missing in its title.
+- Shorter setup steps, which say what each scope is for.
+
 ## 1.18.0
 
 - Undoing leaves an account that already was on turned on, also after "Turn an account back on".

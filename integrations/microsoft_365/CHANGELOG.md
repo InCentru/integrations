@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0
+
+- The connection check names the missing permission in its title.
+- A link opens App registrations.
+- The setup says what each permission is for.
+
 ## 1.9.1
 
 - "Archive a team" no longer offers to make the team's SharePoint site read-only: Microsoft does not support that option for apps, so it had no effect. The form now says that the site stays open to changes.

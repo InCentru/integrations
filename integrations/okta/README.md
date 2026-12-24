@@ -10,15 +10,14 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.16.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.17.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. Sign in to the Okta Admin Console as an administrator.
-2. Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.
-3. Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
-4. Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps. To give a new person the groups of a colleague, also grant okta.roles.read: with it, incentru sees which groups give administrator rights.
-5. Paste your Okta address and either the token or the app's client ID and client secret here.
+1. Sign in to the Okta Admin Console as an administrator, and choose one of the two ways below. An app is safer: it gets only what you grant.
+2. An app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups. On the Okta API Scopes tab a super administrator grants okta.users.read and okta.users.manage (people), okta.groups.read and okta.groups.manage (groups).
+3. Only if you want them, also grant okta.logs.read (failed sign-ins), okta.apps.read and okta.apps.manage (apps and who may use them), and okta.roles.read (to see which groups give administrator rights when a new person gets the groups of a colleague). Then copy the Client ID and secret from the General tab.
+4. Or an API token: Security → API → Tokens → Create token. It needs no scopes, but it can do everything the administrator who made it can, so make it as an administrator with only the roles incentru needs.
 
 **Connection fields**
 

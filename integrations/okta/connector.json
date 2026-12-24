@@ -4,7 +4,7 @@
   "language": 11,
   "key": "okta",
   "name": "Okta",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -69,11 +69,10 @@
       }
     ],
     "setup": [
-      "Sign in to the Okta Admin Console as an administrator.",
-      "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.",
-      "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
-      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps. To give a new person the groups of a colleague, also grant okta.roles.read: with it, incentru sees which groups give administrator rights.",
-      "Paste your Okta address and either the token or the app's client ID and client secret here."
+      "Sign in to the Okta Admin Console as an administrator, and choose one of the two ways below. An app is safer: it gets only what you grant.",
+      "An app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups. On the Okta API Scopes tab a super administrator grants okta.users.read and okta.users.manage (people), okta.groups.read and okta.groups.manage (groups).",
+      "Only if you want them, also grant okta.logs.read (failed sign-ins), okta.apps.read and okta.apps.manage (apps and who may use them), and okta.roles.read (to see which groups give administrator rights when a new person gets the groups of a colleague). Then copy the Client ID and secret from the General tab.",
+      "Or an API token: Security → API → Tokens → Create token. It needs no scopes, but it can do everything the administrator who made it can, so make it as an administrator with only the roles incentru needs."
     ],
     "problems": {
       "denied": {
@@ -1680,7 +1679,7 @@
   "error_message": "type(get(body, 'errorSummary')) == string && body.errorSummary != '' ? body.errorSummary + cel.bind(c, objects(get(body, 'errorCauses', [])).filter(x, type(get(x, 'errorSummary')) == string).map(x, x.errorSummary), size(c) > 0 ? ': ' + c.join('; ') : '') : ''",
   "test": {
     "requests": [{"method": "GET", "path": "'/users'", "query": {"limit": "1"}}],
-    "output": "cel.bind(scp, 'scp' in token ? token.scp : [], {'ok': true, 'org': trimRight(text(conn.org_url), '/'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached ' + host(trimRight(text(conn.org_url), '/'))}, {'key': 'sign_in', 'ok': true, 'title': present(conn.api_token) ? 'Signed in with an API token' : 'Signed in as the app ' + text(conn.client_id)}] + ('scp' in token ? [probe('allow.accounts', 'okta.users.manage' in scp, 'Can create, change and deactivate accounts', \"Can't create, change or deactivate accounts\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['create_user', 'update_user', 'activate_user', 'deactivate_user', 'suspend_user', 'unsuspend_user', 'delete_user']), probe('allow.password', 'okta.users.manage' in scp, 'Can reset passwords', \"Can't reset passwords\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['set_password']), probe('allow.groups', 'okta.groups.manage' in scp, 'Can change group members', \"Can't change group members\", 'Grant the \"okta.groups.manage\" scope to the app in Okta.', ['group_add_member', 'group_remove_member'])] : [])})"
+    "output": "cel.bind(scp, 'scp' in token ? token.scp : [], {'ok': true, 'org': trimRight(text(conn.org_url), '/'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached ' + host(trimRight(text(conn.org_url), '/'))}, {'key': 'sign_in', 'ok': true, 'title': present(conn.api_token) ? 'Signed in with an API token' : 'Signed in as the app ' + text(conn.client_id)}] + ('scp' in token ? [probe('allow.accounts', 'okta.users.manage' in scp, 'Can create, change and deactivate accounts', \"Can't create, change or deactivate accounts: the scope okta.users.manage is missing\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['create_user', 'update_user', 'activate_user', 'deactivate_user', 'suspend_user', 'unsuspend_user', 'delete_user']), probe('allow.password', 'okta.users.manage' in scp, 'Can reset passwords', \"Can't reset passwords: the scope okta.users.manage is missing\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['set_password']), probe('allow.groups', 'okta.groups.manage' in scp, 'Can change group members', \"Can't change group members: the scope okta.groups.manage is missing\", 'Grant the \"okta.groups.manage\" scope to the app in Okta.', ['group_add_member', 'group_remove_member'])] : [])})"
   },
   "discover": {
     "requests": [{"name": "groups", "method": "GET", "path": "'/groups'", "query": {"limit": "200"}, "optional": true}],
@@ -2223,10 +2222,6 @@
       "okta.users.manage okta.groups.manage okta.users.read okta.groups.read": "okta.users.manage okta.groups.manage okta.users.read okta.groups.read",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to the Okta Admin Console as an administrator.": "Conectează-te la Okta Admin Console ca administrator.",
-      "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.": "Fie creează un token API: Security → API → Tokens → Create token. Tokenul acționează cu drepturile administratorului care l-a creat, așa că acel administrator are nevoie de un rol care poate gestiona utilizatori și grupuri, cum ar fi administrator de grup pentru grupurile în cauză.",
-      "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.": "Fie creează o aplicație: Applications → Applications → Create App Integration → API Services. La Admin Roles dă-i un rol care poate gestiona utilizatori și grupuri, apoi deschide fila Okta API Scopes și acordă okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage.",
-      "Paste your Okta address and either the token or the app's client ID and client secret here.": "Lipește aici adresa ta Okta și fie tokenul, fie ID-ul și secretul clientului aplicației.",
       "Okta did not accept the token or the app, or it may not do this.": "Okta nu a acceptat tokenul sau aplicația, sau nu are voie să facă asta.",
       "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted, and for failed sign-ins and app access also okta.logs.read, okta.apps.read and okta.apps.manage. Only a super administrator can grant scopes.": "Pentru un token: creează unul nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri. Pentru o aplicație: verifică ID-ul și secretul clientului și dacă fila Okta API Scopes listează okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage ca acordate, iar pentru autentificările eșuate și accesul la aplicații și okta.logs.read, okta.apps.read și okta.apps.manage. Doar un super administrator poate acorda scope-uri.",
       "A setting is missing.": "Lipsește o setare.",
@@ -2420,7 +2415,6 @@
       "Look up the groups of the colleague": "Caută grupurile colegului",
       "Groups of the colleague": "Grupurile colegului",
       "Administrator rights": "Drepturi de administrator",
-      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps. To give a new person the groups of a colleague, also grant okta.roles.read: with it, incentru sees which groups give administrator rights.": "Opțional, doar pentru autentificările eșuate, accesul la aplicații și lista aplicațiilor: în fila Okta API Scopes a aplicației acordă și okta.logs.read, okta.apps.read și okta.apps.manage. Celelalte acțiuni nu le cer. Un token API nu are nevoie de scope-uri, dar administratorul lui are nevoie de un rol care poate citi System Log și gestiona aplicații. Ca să dea unei persoane noi grupurile unui coleg, acordă și okta.roles.read: cu el, incentru vede care grupuri dau drepturi de administrator.",
       "Whose groups to list.": "Grupurile cui să fie listate.",
       "incentru can add people": "incentru poate adăuga persoane",
       "Ask for new password": "Cere o parolă nouă",
@@ -2442,7 +2436,11 @@
       "Status before": "Starea dinainte",
       "Suspended also suspends them again.": "Suspendat îl și suspendă din nou.",
       "Active": "Activ",
-      "Suspended": "Suspendat"
+      "Suspended": "Suspendat",
+      "Sign in to the Okta Admin Console as an administrator, and choose one of the two ways below. An app is safer: it gets only what you grant.": "Conectează-te la Okta Admin Console ca administrator și alege una dintre cele două căi de mai jos. O aplicație este mai sigură: primește doar ce îi acorzi.",
+      "An app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups. On the Okta API Scopes tab a super administrator grants okta.users.read and okta.users.manage (people), okta.groups.read and okta.groups.manage (groups).": "O aplicație: Applications → Applications → Create App Integration → API Services. La Admin Roles dă-i un rol care poate gestiona utilizatori și grupuri. În fila Okta API Scopes, un super administrator acordă okta.users.read și okta.users.manage (persoane), okta.groups.read și okta.groups.manage (grupuri).",
+      "Only if you want them, also grant okta.logs.read (failed sign-ins), okta.apps.read and okta.apps.manage (apps and who may use them), and okta.roles.read (to see which groups give administrator rights when a new person gets the groups of a colleague). Then copy the Client ID and secret from the General tab.": "Doar dacă le vrei, acordă și okta.logs.read (autentificări eșuate), okta.apps.read și okta.apps.manage (aplicații și cine le poate folosi) și okta.roles.read (ca să vadă care grupuri dau drepturi de administrator când o persoană nouă primește grupurile unui coleg). Apoi copiază Client ID și secretul din fila General.",
+      "Or an API token: Security → API → Tokens → Create token. It needs no scopes, but it can do everything the administrator who made it can, so make it as an administrator with only the roles incentru needs.": "Sau un token API: Security → API → Tokens → Create token. Nu are nevoie de scope-uri, dar poate face tot ce poate administratorul care l-a creat, așa că fă-l ca administrator doar cu rolurile de care are nevoie incentru."
     }
   },
   "index": {

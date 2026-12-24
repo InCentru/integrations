@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The connection check names the missing scope in its title.
+- Shorter setup steps, which say what each scope is for.
+
 ## 1.16.0
 
 - Activating, unsuspending or deactivating someone who already is so changes nothing, and so does undoing it.

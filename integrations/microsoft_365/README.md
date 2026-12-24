@@ -35,17 +35,15 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.9.1, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
-2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
-3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.Read.All, MailboxSettings.ReadWrite, Reports.Read.All, Files.ReadWrite.All, Sites.Read.All, Group.Read.All, TeamMember.ReadWrite.All, TeamSettings.ReadWrite.All, Channel.ReadBasic.All, ChannelSettings.ReadWrite.All and DeviceManagementManagedDevices.Read.All. Leave out the ones for parts you do not want an AI to reach.
-5. Click Grant admin consent for your organisation.
-6. To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off "Display concealed user, group, and site names in all reports".
-7. Paste the tenant ID, the client ID and the secret value here.
+1. Open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
+2. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
+3. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.ReadWrite. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: Group.Read.All, TeamMember.ReadWrite.All (owners), TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All and ChannelSettings.ReadWrite.All (channels). Devices: DeviceManagementManagedDevices.Read.All.
+4. Click Grant admin consent for your organisation.
+5. To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off "Display concealed user, group, and site names in all reports".
 
 **Connection fields**
 
