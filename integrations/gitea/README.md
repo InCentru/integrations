@@ -12,7 +12,7 @@ Security alerts are not covered: Gitea does not have them.
 
 Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -65,9 +65,9 @@ Key `gitea`, declarative module, version 1.11.0, published by incentru. Capabili
 **Privacy defaults** on this connector's connections
 
 - personal: `email`, `full_name`, `name`
-- identifier: `assignees`, `author`, `branch`, `default_branch`, `id`, `next_page`, `number`, `release_id`, `repository`, `rule`, `run_id`, `started_by`, `tag`, `team`, `url`, `username`
+- identifier: `assignees`, `author`, `branch`, `default_branch`, `id`, `next_page`, `number`, `release_id`, `repository`, `rule`, `run_id`, `started_by`, `tag`, `team_id`, `team`, `url`, `username`
 - text: `description`, `title`
-- organisational: `added`, `admins_included`, `archived`, `by_wildcard`, `created`, `deleted`, `draft`, `event`, `force_pushes_allowed`, `forks`, `found`, `is_admin`, `organisation_private`, `permission`, `prerelease`, `protected`, `published`, `push_limited`, `pushes_allowed`, `removed`, `required_checks`, `required_reviews`, `rule_removed`, `runs`, `stars`, `started`, `state`, `suspended`, `type`, `updated`, `visibility`, `workflow`
+- organisational: `added`, `admins_included`, `archived`, `by_wildcard`, `created`, `deleted`, `draft`, `event`, `force_pushes_allowed`, `forks`, `found`, `is_admin`, `must_change`, `organisation_private`, `permission`, `prerelease`, `protected`, `published`, `push_limited`, `pushes_allowed`, `removed`, `required_checks`, `required_reviews`, `rule_removed`, `runs`, `stars`, `started`, `state`, `suspended`, `type`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

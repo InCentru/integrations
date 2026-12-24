@@ -10,7 +10,7 @@ Manage Grafana people, roles and teams, see firing alerts and silence them, list
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -58,7 +58,7 @@ Key `grafana`, declarative module, version 1.10.0, published by incentru. Capabi
 **Privacy defaults** on this connector's connections
 
 - personal: `created_by`, `email`, `name`, `team`
-- identifier: `fingerprint`, `id`, `login`, `rule_uid`, `silence_id`, `uid`, `url`, `user_id`
+- identifier: `fingerprint`, `id`, `login`, `rule_uid`, `silence_id`, `team_id`, `uid`, `url`, `user_id`
 - text: `comment`, `message`, `summary`
 - organisational: `added`, `alert`, `count`, `deleted`, `folder`, `found`, `health`, `labels`, `last_seen`, `matchers`, `member_count`, `more`, `next_page`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `tags`, `title`, `type`, `until`
 - recommended preset for new connections: `hide-personal`

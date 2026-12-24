@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0
+
+- Joins "Someone is joining": makes the account with a first password, which Gitea asks the person to change, and adds it to the teams of a colleague. Owner and administrator teams are a choice of their own, off unless you turn it on.
+- Add someone to a team, or take them out, by picking the team. The team's name still works, but is no longer required: give one of the two.
+- Creating a user can be undone.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.11.0
 
 - Every form has short labels and plain help, in English and Romanian.

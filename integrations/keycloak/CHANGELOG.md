@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0
+
+- Joins "Someone is joining": makes the account with a first password, which Keycloak asks the person to change, and adds it to the groups of a colleague, subgroups included. Groups that give administrator rights are a choice of their own, off unless you turn it on.
+- List a user's groups, and see which of them give administrator rights: through their own roles, a parent group or their name. The client needs the role view-clients for it.
+- Create a user with a first password.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.11.0
 
 - Every form has short labels and plain help, in English and Romanian.
