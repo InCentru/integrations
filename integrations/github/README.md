@@ -16,7 +16,7 @@ Key `github`, declarative module, version 1.14.0, published by incentru. Capabil
 
 1. Type the organisation's name, sign in to GitHub as an owner of the organisation and open the page with the link by the token field.
 2. The organisation and the permissions are filled in. Under Repository access choose All repositories, then click Generate token and copy it: GitHub shows it only once. It lasts 366 days.
-3. What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues, Pull requests and Actions show and change those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.
+3. What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues shows and changes issues, Pull requests and Actions only show those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.
 4. A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.
 5. If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO.
 
