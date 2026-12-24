@@ -30,7 +30,7 @@
         "secret": true,
         "help": "A personal access token of a Zammad agent. incentru sees and changes only what that agent may.",
         "placeholder": "Paste the token here",
-        "where": "Your avatar (bottom left) → Profile → Token Access → Add a Personal Access Token: tick ticket.agent.",
+        "where": "Your avatar (bottom left) → Profile → Token Access → Add a Personal Access Token: tick ticket.agent, and admin.time_accounting to delete logged time.",
         "link": {"label": "Make one in Zammad", "url": "{base_url}/#profile/token_access"}
       },
       {
@@ -62,7 +62,7 @@
     "setup": [
       "Sign in to Zammad as the agent incentru works as. It sees the tickets of the groups that agent may see.",
       "Click your avatar at the bottom left, choose Profile and then Token Access, and click Add a Personal Access Token.",
-      "Type incentru as the name and tick ticket.agent. To add agents, turn agent accounts off or change their groups, sign in as an administrator and tick admin.user too.",
+      "Type incentru as the name and tick ticket.agent. To add agents, turn agent accounts off or change their groups, sign in as an administrator and tick admin.user too. To delete logged time, tick admin.time_accounting.",
       "Copy the token straight away, because Zammad shows it only once. Paste it here with the address of your Zammad."
     ],
     "problems": {
@@ -152,7 +152,9 @@
       "to": "personal",
       "subject": "text",
       "text": "text",
-      "excerpt": "text"
+      "excerpt": "text",
+      "access_before": "organisational",
+      "left": "organisational"
     }
   },
   "base_url": "trimRight(text(conn.base_url), '/') + '/api/v1'",
@@ -271,7 +273,7 @@
   "actions": {
     "list_tickets": {
       "title": "List tickets",
-      "description": "Lists tickets, the last changed first: open ones or those in another state, those nobody took, that wait for an answer, of a customer, an agent or a group, or with a text in them.",
+      "description": "Lists tickets, the last changed first: open ones or those in another state, those nobody took, that wait for an answer, of a customer, an agent or a group, or with a text in them. With waiting hours, those who wrote longest ago come first.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -329,7 +331,7 @@
             "title": "How many",
             "description": "how many to return; 50 when empty",
             "minimum": 1,
-            "maximum": 200
+            "maximum": 1000
           },
           "page": {"type": "integer", "title": "Page", "description": "which page; next_page of the page before", "minimum": 1}
         }
@@ -364,7 +366,8 @@
             }
           },
           "count": {"type": "integer"},
-          "next_page": {"type": ["integer", "null"]}
+          "next_page": {"type": ["integer", "null"]},
+          "more": {"type": "boolean"}
         }
       },
       "defaults": {
@@ -460,10 +463,26 @@
             "sort_by": "truthy(input.oldest_first) ? 'created_at' : 'updated_at'",
             "order_by": "truthy(input.oldest_first) ? 'asc' : 'desc'"
           },
-          "json": "merge({'condition': {'operator': 'AND', 'conditions': (text(input.state) == 'open' ? [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}] : []) + (text(input.state) in ['new', 'closed'] ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in [text(input.state)])).map(s, s.id)}] : []) + (text(input.state) == 'pending' || truthy(input.reminder_due) ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['pending reminder', 'pending action'])).map(s, s.id)}] : []) + (truthy(input.reminder_due) ? [{'name': 'ticket.pending_time', 'operator': 'before (relative)', 'value': '1', 'range': 'minute'}] : []) + (truthy(input.unassigned) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [], 'pre_condition': 'not_set'}] : []) + (present(input.waiting_hours) && int(input.waiting_hours) > 0 ? [{'name': 'ticket.last_contact_customer_at', 'operator': 'before (relative)', 'value': string(int(input.waiting_hours)), 'range': 'hour'}] : []) + (present(input.customer) ? [{'name': 'ticket.customer_id', 'operator': 'is', 'value': [objects(r.customer.body)[0].id]}] : []) + (present(input.agent) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.agent.body)[0].id]}] : []) + (present(input.group) ? [{'name': 'ticket.group_id', 'operator': 'is', 'value': [objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id]}] : []) + (present(input.number) ? [{'name': 'ticket.number', 'operator': 'is', 'value': text(input.number).trim()}] : []) + (present(input.created_from) ? [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': string(timestamp(text(input.created_from) + 'T00:00:00Z'))}] : []) + (present(input.created_to) ? [{'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': string(timestamp(text(input.created_to) + 'T00:00:00Z') + duration('24h'))}] : []) + (present(input.changed_since) ? [{'name': 'ticket.updated_at', 'operator': 'after (absolute)', 'value': text(input.changed_since)}] : [])}}, present(input.query) ? {'query': text(input.query)} : {})"
+          "json": "merge({'condition': {'operator': 'AND', 'conditions': (text(input.state) == 'open' ? [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}] : []) + (text(input.state) in ['new', 'closed'] ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in [text(input.state)])).map(s, s.id)}] : []) + (text(input.state) == 'pending' || truthy(input.reminder_due) ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['pending reminder', 'pending action'])).map(s, s.id)}] : []) + (truthy(input.reminder_due) ? [{'name': 'ticket.pending_time', 'operator': 'before (relative)', 'value': '1', 'range': 'minute'}] : []) + (truthy(input.unassigned) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [], 'pre_condition': 'not_set'}] : []) + (present(input.waiting_hours) && int(input.waiting_hours) > 0 ? [{'name': 'ticket.last_contact_customer_at', 'operator': 'before (relative)', 'value': string(int(input.waiting_hours)), 'range': 'hour'}] : []) + (present(input.customer) ? [{'name': 'ticket.customer_id', 'operator': 'is', 'value': [objects(r.customer.body)[0].id]}] : []) + (present(input.agent) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.agent.body)[0].id]}] : []) + (present(input.group) ? [{'name': 'ticket.group_id', 'operator': 'is', 'value': [objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id]}] : []) + (present(input.number) ? [{'name': 'ticket.number', 'operator': 'is', 'value': text(input.number).trim()}] : []) + (present(input.created_from) ? [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': string(timestamp(text(input.created_from) + 'T00:00:00Z'))}] : []) + (present(input.created_to) ? [{'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': string(timestamp(text(input.created_to) + 'T00:00:00Z') + duration('24h'))}] : []) + (present(input.changed_since) ? [{'name': 'ticket.updated_at', 'operator': 'after (absolute)', 'value': text(input.changed_since)}] : [])}}, present(input.query) ? {'query': text(input.query)} : {})",
+          "when": "!(present(input.waiting_hours) || int(input.limit) > 200)"
+        },
+        {
+          "name": "all",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {
+            "expand": "'true'",
+            "per_page": "page.size",
+            "page": "page.number",
+            "sort_by": "present(input.waiting_hours) ? 'last_contact_customer_at' : (truthy(input.oldest_first) ? 'created_at' : 'updated_at')",
+            "order_by": "present(input.waiting_hours) || truthy(input.oldest_first) ? 'asc' : 'desc'"
+          },
+          "json": "merge({'condition': {'operator': 'AND', 'conditions': (text(input.state) == 'open' ? [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}] : []) + (text(input.state) in ['new', 'closed'] ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in [text(input.state)])).map(s, s.id)}] : []) + (text(input.state) == 'pending' || truthy(input.reminder_due) ? [{'name': 'ticket.state_id', 'operator': 'is', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['pending reminder', 'pending action'])).map(s, s.id)}] : []) + (truthy(input.reminder_due) ? [{'name': 'ticket.pending_time', 'operator': 'before (relative)', 'value': '1', 'range': 'minute'}] : []) + (truthy(input.unassigned) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [], 'pre_condition': 'not_set'}] : []) + (present(input.waiting_hours) && int(input.waiting_hours) > 0 ? [{'name': 'ticket.last_contact_customer_at', 'operator': 'before (relative)', 'value': string(int(input.waiting_hours)), 'range': 'hour'}] : []) + (present(input.customer) ? [{'name': 'ticket.customer_id', 'operator': 'is', 'value': [objects(r.customer.body)[0].id]}] : []) + (present(input.agent) ? [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.agent.body)[0].id]}] : []) + (present(input.group) ? [{'name': 'ticket.group_id', 'operator': 'is', 'value': [objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id]}] : []) + (present(input.number) ? [{'name': 'ticket.number', 'operator': 'is', 'value': text(input.number).trim()}] : []) + (present(input.created_from) ? [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': string(timestamp(text(input.created_from) + 'T00:00:00Z'))}] : []) + (present(input.created_to) ? [{'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': string(timestamp(text(input.created_to) + 'T00:00:00Z') + duration('24h'))}] : []) + (present(input.changed_since) ? [{'name': 'ticket.updated_at', 'operator': 'after (absolute)', 'value': text(input.changed_since)}] : [])}}, present(input.query) ? {'query': text(input.query)} : {})",
+          "when": "present(input.waiting_hours) || int(input.limit) > 200",
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "200", "limit": "1000"}
         }
       ],
-      "output": "cel.bind(done, objects(r.states.body).filter(s, text(get(s, 'state_type')) in ['closed', 'merged', 'removed']).map(s, text(get(s, 'name'))), cel.bind(xs, objects(r.list.body).filter(t, !present(input.waiting_hours) || (!(text(get(t, 'state')) in done) && get(t, 'last_contact_customer_at') != null && (get(t, 'last_contact_agent_at') == null || text(get(t, 'last_contact_agent_at')) < text(get(t, 'last_contact_customer_at'))))), {'tickets': xs.map(t, {'ticket_id': text(get(t, 'id')), 'number': text(get(t, 'number')), 'subject': text(get(t, 'title')), 'state': text(get(t, 'state')), 'open': !(text(get(t, 'state')) in done), 'priority': text(get(t, 'priority')), 'group': text(get(t, 'group')), 'owner': text(get(t, 'owner')) == '-' ? '' : text(get(t, 'owner')), 'customer': text(get(t, 'customer')), 'organisation': get(t, 'organization'), 'waiting': !(text(get(t, 'state')) in done) && get(t, 'last_contact_customer_at') != null && (get(t, 'last_contact_agent_at') == null || text(get(t, 'last_contact_agent_at')) < text(get(t, 'last_contact_customer_at'))), 'pending_until': get(t, 'pending_time'), 'created': get(t, 'created_at'), 'updated': get(t, 'updated_at'), 'closed': get(t, 'close_at'), 'last_from_customer': get(t, 'last_contact_customer_at'), 'last_from_agent': get(t, 'last_contact_agent_at'), 'link': v.web + 'ticket/zoom/' + text(get(t, 'id'))}), 'count': size(xs), 'next_page': size(objects(r.list.body)) >= int(input.limit) ? dyn(int(input.page) + 1) : null}))"
+      "output": "cel.bind(done, objects(r.states.body).filter(s, text(get(s, 'state_type')) in ['closed', 'merged', 'removed']).map(s, text(get(s, 'name'))), cel.bind(wt, present(input.waiting_hours), cel.bind(wide, wt || int(input.limit) > 200, cel.bind(all, (wide ? r.all.items : objects(r.list.body)).filter(t, !wt || (!(text(get(t, 'state')) in done) && get(t, 'last_contact_customer_at') != null && (get(t, 'last_contact_agent_at') == null || text(get(t, 'last_contact_agent_at')) < text(get(t, 'last_contact_customer_at'))))), cel.bind(from, (int(input.page) - 1) * int(input.limit), cel.bind(xs, wide ? all.slice(math.least(from, size(all)), math.least(from + int(input.limit), size(all))) : all, cel.bind(next, (wide ? size(all) > from + int(input.limit) : size(objects(r.list.body)) >= int(input.limit)), {'tickets': xs.map(t, {'ticket_id': text(get(t, 'id')), 'number': text(get(t, 'number')), 'subject': text(get(t, 'title')), 'state': text(get(t, 'state')), 'open': !(text(get(t, 'state')) in done), 'priority': text(get(t, 'priority')), 'group': text(get(t, 'group')), 'owner': text(get(t, 'owner')) == '-' ? '' : text(get(t, 'owner')), 'customer': text(get(t, 'customer')), 'organisation': get(t, 'organization'), 'waiting': !(text(get(t, 'state')) in done) && get(t, 'last_contact_customer_at') != null && (get(t, 'last_contact_agent_at') == null || text(get(t, 'last_contact_agent_at')) < text(get(t, 'last_contact_customer_at'))), 'pending_until': get(t, 'pending_time'), 'created': get(t, 'created_at'), 'updated': get(t, 'updated_at'), 'closed': get(t, 'close_at'), 'last_from_customer': get(t, 'last_contact_customer_at'), 'last_from_agent': get(t, 'last_contact_agent_at'), 'link': v.web + 'ticket/zoom/' + text(get(t, 'id'))}), 'count': size(xs), 'next_page': next ? dyn(int(input.page) + 1) : null, 'more': next || (wide && size(r.all.items) >= 1000)})))))))"
     },
     "get_ticket": {
       "title": "Read a ticket",
@@ -552,7 +571,7 @@
     },
     "ticket_counts": {
       "title": "Count tickets",
-      "description": "Counts the tickets created and closed in a period, in all and by group, those open and without an owner now, and how long customers waited for the first answer: the middle value over at most 1000 tickets created in the period.",
+      "description": "Counts the tickets created and closed in a period, in all and by group, those open and without an owner now, and how long customers waited for the first answer: the middle value over at most 500 tickets created in the period.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -636,7 +655,7 @@
           "path": "'/tickets/search'",
           "query": {"expand": "'true'", "per_page": "page.size", "page": "page.number", "sort_by": "'created_at'", "order_by": "'asc'"},
           "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.created_at', 'operator': 'after (absolute)', 'value': v.from}, {'name': 'ticket.created_at', 'operator': 'before (absolute)', 'value': v.to}]}}",
-          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "200", "limit": "1000"}
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "200", "limit": "500"}
         },
         {
           "name": "g_created",
@@ -908,7 +927,7 @@
       "input_schema": {"type": "object", "properties": {"query": {"type": "string", "title": "Search", "description": "part of the tag"}}},
       "output_schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "count": {"type": "integer"}}},
       "defaults": {"query": null},
-      "requests": [{"name": "list", "method": "GET", "path": "'/tag_search'", "query": {"term": "text(input.query)"}}],
+      "requests": [{"name": "list", "method": "GET", "path": "'/tag_search'", "query": {"term": "text(input.query)", "limit": "'1000'"}}],
       "output": "{'tags': objects(r.list.body).map(t, text(get(t, 'value'))), 'count': size(objects(r.list.body))}"
     },
     "search_answers": {
@@ -1207,7 +1226,8 @@
       ],
       "output": "{'message_id': text(input.message_id), 'deleted': true}",
       "preview": {"target": "'Note ' + text(input.message_id)"},
-      "undo": false
+      "undo": false,
+      "undo_note": "A deleted note can't be brought back."
     },
     "assign_ticket": {
       "title": "Give a ticket to an agent",
@@ -1308,7 +1328,7 @@
     },
     "hand_over_tickets": {
       "title": "Hand over tickets",
-      "description": "Makes one agent the owner of the tickets of another: the ones given, or up to 200 open ones. Tickets of a group the new owner has no access to stay as they are, and are listed.",
+      "description": "Makes one agent the owner of the tickets of another: the ones given, or up to 500 open ones. Tickets of a group the new owner has no access to stay as they are, and are listed. It also says how many open tickets the first agent still has.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1331,7 +1351,7 @@
             "title": "Tickets",
             "description": "the ticket ids; every open ticket of the first agent when empty",
             "items": {"type": "string"},
-            "maxItems": 200
+            "maxItems": 500
           }
         },
         "required": ["from_agent", "to_agent"]
@@ -1343,7 +1363,8 @@
           "refused_ids": {"type": "array", "items": {"type": "string"}},
           "count": {"type": "integer"},
           "more": {"type": "boolean"},
-          "changed": {"type": "boolean"}
+          "changed": {"type": "boolean"},
+          "left": {"type": "integer"}
         }
       },
       "defaults": {"ticket_ids": null},
@@ -1356,8 +1377,8 @@
           "error": "'Give two different people.'"
         },
         {
-          "if": "size(asList(input.ticket_ids)) > 200 || asList(input.ticket_ids).exists(t, !text(t).matches('^[0-9]+$'))",
-          "error": "'Give at most 200 ticket ids.'"
+          "if": "size(asList(input.ticket_ids)) > 500 || asList(input.ticket_ids).exists(t, !text(t).matches('^[0-9]+$'))",
+          "error": "'Give at most 500 ticket ids.'"
         }
       ],
       "requests": [
@@ -1399,29 +1420,39 @@
           "name": "find",
           "method": "POST",
           "path": "'/tickets/search'",
-          "query": {"expand": "'true'", "per_page": "'200'", "page": "1", "sort_by": "'created_at'", "order_by": "'asc'"},
-          "json": "{'condition': {'operator': 'AND', 'conditions': (size(asList(input.ticket_ids)) > 0 ? [{'name': 'ticket.id', 'operator': 'is', 'value': asList(input.ticket_ids).map(t, text(t))}] : [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}]) + [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.from.body)[0].id]}]}}"
+          "query": {"expand": "'true'", "per_page": "page.size", "page": "page.number", "sort_by": "'created_at'", "order_by": "'asc'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': (size(asList(input.ticket_ids)) > 0 ? [{'name': 'ticket.id', 'operator': 'is', 'value': asList(input.ticket_ids).map(t, text(t))}] : [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}]) + [{'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.from.body)[0].id]}]}}",
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "200", "limit": "500"}
         },
         {
           "name": "move",
           "method": "POST",
           "path": "'/tickets/mass_update'",
-          "when": "size(objects(r.find.body)) > 0",
-          "json": "{'ticket_ids': objects(r.find.body).map(t, t.id), 'attributes': {'owner_id': objects(r.to.body)[0].id}}"
+          "json": "{'ticket_ids': r.find.items.slice(int(item) * 100, math.least((int(item) + 1) * 100, size(r.find.items))).map(t, t.id), 'attributes': {'owner_id': objects(r.to.body)[0].id}}",
+          "for_each": "[0, 1, 2, 3, 4].filter(i, i * 100 < size(r.find.items))",
+          "concurrency": 2
         },
         {
           "name": "back",
           "method": "POST",
           "path": "'/tickets/mass_update'",
-          "when": "has(r.move) && size(objects(r.find.body).filter(t, text(get(r.move.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) != text(objects(r.to.body)[0].id))) > 0",
-          "json": "{'ticket_ids': objects(r.find.body).filter(t, text(get(r.move.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) != text(objects(r.to.body)[0].id)).map(t, t.id), 'attributes': {'owner_id': objects(r.from.body)[0].id}}"
+          "json": "cel.bind(k, r.find.items.filter(t, !r.move.exists(x, text(get(x.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) == text(objects(r.to.body)[0].id))), {'ticket_ids': k.slice(int(item) * 100, math.least((int(item) + 1) * 100, size(k))).map(t, t.id), 'attributes': {'owner_id': objects(r.from.body)[0].id}})",
+          "for_each": "cel.bind(k, r.find.items.filter(t, !r.move.exists(x, text(get(x.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) == text(objects(r.to.body)[0].id))), [0, 1, 2, 3, 4].filter(i, i * 100 < size(k)))",
+          "concurrency": 1
+        },
+        {
+          "name": "left",
+          "method": "POST",
+          "path": "'/tickets/search'",
+          "query": {"only_total_count": "'true'", "per_page": "'8'"},
+          "json": "{'condition': {'operator': 'AND', 'conditions': [{'name': 'ticket.state_id', 'operator': 'is not', 'value': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed', 'merged', 'removed'])).map(s, s.id)}, {'name': 'ticket.owner_id', 'operator': 'is', 'value': [objects(r.from.body)[0].id]}]}}"
         }
       ],
-      "output": "{'ticket_ids': has(r.move) ? objects(r.find.body).filter(t, !(objects(r.find.body).filter(t, text(get(r.move.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) != text(objects(r.to.body)[0].id)).exists(x, x.id == t.id))).map(t, text(t.id)) : [], 'refused_ids': has(r.move) ? objects(r.find.body).filter(t, text(get(r.move.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) != text(objects(r.to.body)[0].id)).map(t, text(t.id)) : [], 'count': has(r.move) ? size(objects(r.find.body)) - size(objects(r.find.body).filter(t, text(get(r.move.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) != text(objects(r.to.body)[0].id))) : 0, 'more': size(asList(input.ticket_ids)) == 0 && size(objects(r.find.body)) >= 200, 'changed': has(r.move) && size(objects(r.find.body)) > size(objects(r.find.body).filter(t, text(get(r.move.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) != text(objects(r.to.body)[0].id)))}",
+      "output": "cel.bind(moved, r.find.items.filter(t, r.move.exists(x, text(get(x.body, 'assets.Ticket.' + text(t.id) + '.owner_id')) == text(objects(r.to.body)[0].id))).map(t, text(t.id)), {'ticket_ids': moved, 'refused_ids': r.find.items.map(t, text(t.id)).filter(t, !(t in moved)), 'count': size(moved), 'left': int(get(r.left.body, 'total_count', 0)), 'more': size(asList(input.ticket_ids)) == 0 && size(r.find.items) >= 500, 'changed': size(moved) > 0})",
       "preview": {
         "read": "list_tickets",
-        "input": "{'agent': input.from_agent, 'limit': 200}",
-        "target": "size(asList(input.ticket_ids)) > 0 ? string(size(input.ticket_ids)) + (size(input.ticket_ids) == 1 ? ' ticket' : ' tickets') : (before == null ? 'Open tickets' : string(before.count) + (before.count == 1 ? ' open ticket' : ' open tickets'))",
+        "input": "{'agent': input.from_agent, 'limit': 500}",
+        "target": "size(asList(input.ticket_ids)) > 0 ? string(size(input.ticket_ids)) + (size(input.ticket_ids) == 1 ? ' ticket' : ' tickets') : (before == null ? 'Open tickets' : string(before.count) + (before.more ? ' or more open tickets' : (before.count == 1 ? ' open ticket' : ' open tickets')))",
         "rows": "[{'field': 'Owner', 'before': text(input.from_agent), 'after': text(input.to_agent)}]"
       },
       "undo_note": "To undo it, hand the same tickets back: give their ids and the two people the other way round."
@@ -1625,7 +1656,7 @@
     },
     "close_ticket": {
       "title": "Close a ticket",
-      "description": "Closes a ticket, with a note only agents see when one is given.",
+      "description": "Closes a ticket, with a note only agents see when one is given. A ticket that is already closed only gets the note.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1661,7 +1692,19 @@
             }
           ]
         },
-        {"name": "states", "method": "GET", "path": "'/ticket_states'", "query": {"expand": "'true'"}},
+        {
+          "name": "states",
+          "method": "GET",
+          "path": "'/ticket_states'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "objects(r.states.body).exists(s, text(get(s, 'name')) == text(get(r.ticket.body, 'state')) && text(get(s, 'state_type')) in ['merged', 'removed'])",
+              "error": "'This ticket was merged into another one or removed, so it is not closed again. Close the other ticket instead.'",
+              "code": "conflict"
+            }
+          ]
+        },
         {
           "name": "set",
           "method": "PUT",
@@ -1669,9 +1712,16 @@
           "query": {"expand": "'true'"},
           "json": "compact({'state_id': objects(r.states.body).filter(s, (text(get(s, 'state_type')) in ['closed'])).map(s, s.id)[0], 'article': present(input.note) ? dyn({'type': 'note', 'body': input.note, 'content_type': 'text/plain', 'internal': true}) : null})",
           "when": "!objects(r.states.body).exists(s, text(get(s, 'name')) == text(get(r.ticket.body, 'state')) && text(get(s, 'state_type')) == 'closed')"
+        },
+        {
+          "name": "note",
+          "method": "POST",
+          "path": "'/ticket_articles'",
+          "when": "present(input.note) && objects(r.states.body).exists(s, text(get(s, 'name')) == text(get(r.ticket.body, 'state')) && text(get(s, 'state_type')) == 'closed')",
+          "json": "{'ticket_id': int(input.ticket_id), 'type': 'note', 'body': input.note, 'content_type': 'text/plain', 'internal': true}"
         }
       ],
-      "output": "{'ticket_id': text(input.ticket_id), 'state': text(get(has(r.set) ? r.set.body : r.ticket.body, 'state')), 'changed': has(r.set)}",
+      "output": "{'ticket_id': text(input.ticket_id), 'state': text(get(has(r.set) ? r.set.body : r.ticket.body, 'state')), 'changed': has(r.set) || has(r.note)}",
       "preview": {
         "read": "get_ticket",
         "input": "{'ticket_id': input.ticket_id}",
@@ -1682,10 +1732,11 @@
         "action": "restore_ticket",
         "input": {
           "ticket_id": "input.ticket_id",
-          "state": "before == null ? null : before.state",
-          "pending_until": "before == null ? null : before.pending_until"
+          "state": "before == null || !before.open ? null : before.state",
+          "pending_until": "before == null || !before.open ? null : before.pending_until"
         }
-      }
+      },
+      "undo_note": "Undoing it gives the ticket the state it had. The note stays: \"Delete a note\" takes it away within ten minutes."
     },
     "reopen_ticket": {
       "title": "Reopen a ticket",
@@ -1807,11 +1858,45 @@
           ]
         },
         {
+          "name": "owner",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'5'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.owner).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.owner).trim().lowerAscii()})] + (text(input.owner).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.owner).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.owner.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.owner).trim() + '.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "present(input.owner)"
+        },
+        {
           "name": "set",
           "method": "PUT",
           "path": "'/tickets/' + text(input.ticket_id)",
           "query": {"expand": "'true'"},
-          "json": "merge(compact({'owner_id': type(input.owner) == string && text(input.owner) == '' ? dyn(1) : null, 'owner': present(input.owner) ? dyn(text(input.owner)) : null, 'group': present(input.group) ? dyn(text(input.group)) : null}), compact({'state': present(input.state) ? dyn(text(input.state).trim()) : null, 'priority': present(input.priority) ? dyn(text(input.priority).trim()) : null, 'pending_time': present(input.pending_until) ? dyn(text(input.pending_until)) : null}))"
+          "json": "merge(compact({'owner_id': type(input.owner) == string && text(input.owner) == '' ? dyn(1) : (present(input.owner) ? dyn(objects(r.owner.body)[0].id) : null), 'group': present(input.group) ? dyn(text(input.group)) : null}), compact({'state': present(input.state) ? dyn(text(input.state).trim()) : null, 'priority': present(input.priority) ? dyn(text(input.priority).trim()) : null, 'pending_time': present(input.pending_until) ? dyn(text(input.pending_until)) : null}))"
+        },
+        {
+          "name": "back",
+          "method": "PUT",
+          "path": "'/tickets/' + text(input.ticket_id)",
+          "json": "compact({'owner_id': r.ticket.body.owner_id, 'group_id': get(r.ticket.body, 'group_id'), 'state_id': get(r.ticket.body, 'state_id'), 'priority_id': get(r.ticket.body, 'priority_id'), 'pending_time': get(r.ticket.body, 'pending_time')})",
+          "when": "has(r.set) && r.set.status == 200.0 && present(input.owner) && text(get(r.set.body, 'owner_id')) != text(objects(r.owner.body)[0].id)",
+          "after": [
+            {
+              "if": "text(get(r.back.body, 'owner_id')) != text(r.ticket.body.owner_id)",
+              "error": "text(input.owner).trim() + ' may not own tickets of the group ' + text(get(r.set.body, 'group')) + ', so the ticket now has no owner.'",
+              "code": "conflict"
+            },
+            {
+              "if": "true",
+              "error": "text(input.owner).trim() + ' may not own tickets of the group ' + text(get(r.set.body, 'group')) + ', so the ticket was left as it was.'",
+              "code": "conflict"
+            }
+          ]
         }
       ],
       "output": "{'ticket_id': text(input.ticket_id), 'owner': text(get(r.set.body, 'owner')) == '-' ? '' : text(get(r.set.body, 'owner')), 'group': text(get(r.set.body, 'group')), 'state': text(get(r.set.body, 'state')), 'priority': text(get(r.set.body, 'priority'))}",
@@ -1955,7 +2040,7 @@
           "json": "{'object': 'Ticket', 'o_id': int(input.ticket_id), 'item': text(input.tag).trim()}"
         }
       ],
-      "output": "{'ticket_id': text(input.ticket_id), 'tag': text(input.tag).trim(), 'changed': !asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())}",
+      "output": "{'ticket_id': text(input.ticket_id), 'tag': cel.bind(hs, asList(get(r.tags.body, 'tags')).map(t, text(t)).filter(t, t.lowerAscii() == text(input.tag).trim().lowerAscii()), text(input.tag).trim() in hs ? text(input.tag).trim() : (size(hs) > 0 ? hs[0] : text(input.tag).trim())), 'changed': !asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())}",
       "preview": {
         "read": "get_ticket",
         "input": "{'ticket_id': input.ticket_id}",
@@ -2010,17 +2095,21 @@
           "method": "DELETE",
           "path": "'/tags/remove'",
           "when": "asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())",
-          "query": {"object": "'Ticket'", "o_id": "text(input.ticket_id)", "item": "text(input.tag).trim()"}
+          "query": {
+            "object": "'Ticket'",
+            "o_id": "text(input.ticket_id)",
+            "item": "cel.bind(hs, asList(get(r.tags.body, 'tags')).map(t, text(t)).filter(t, t.lowerAscii() == text(input.tag).trim().lowerAscii()), text(input.tag).trim() in hs ? text(input.tag).trim() : (size(hs) > 0 ? hs[0] : text(input.tag).trim()))"
+          }
         }
       ],
-      "output": "{'ticket_id': text(input.ticket_id), 'tag': text(input.tag).trim(), 'changed': asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())}",
+      "output": "{'ticket_id': text(input.ticket_id), 'tag': cel.bind(hs, asList(get(r.tags.body, 'tags')).map(t, text(t)).filter(t, t.lowerAscii() == text(input.tag).trim().lowerAscii()), text(input.tag).trim() in hs ? text(input.tag).trim() : (size(hs) > 0 ? hs[0] : text(input.tag).trim())), 'changed': asList(get(r.tags.body, 'tags')).exists(t, text(t).lowerAscii() == text(input.tag).trim().lowerAscii())}",
       "preview": {
         "read": "get_ticket",
         "input": "{'ticket_id': input.ticket_id}",
         "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
         "rows": "[{'field': 'Tags', 'before': before == null ? '' : before.tags.join(', '), 'after': before == null ? '' : before.tags.filter(t, t.lowerAscii() != text(input.tag).trim().lowerAscii()).join(', ')}]"
       },
-      "undo": "tag_ticket"
+      "undo": {"action": "tag_ticket", "input": {"ticket_id": "input.ticket_id", "tag": "out.tag"}}
     },
     "log_time": {
       "title": "Log time on a ticket",
@@ -2116,6 +2205,20 @@
             }
           ]
         },
+        {
+          "name": "entry",
+          "method": "GET",
+          "path": "'/time_accountings/' + text(input.entry_id)",
+          "query": {"ticket_id": "text(input.ticket_id)"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.entry.status == 404.0 || text(get(r.entry.body, 'ticket_id')) != text(input.ticket_id)",
+              "error": "'There is no time entry ' + text(input.entry_id) + ' on this ticket.'",
+              "code": "not_found"
+            }
+          ]
+        },
         {"name": "delete", "method": "DELETE", "path": "'/time_accountings/' + text(input.entry_id)"}
       ],
       "output": "{'entry_id': text(input.entry_id), 'deleted': true}",
@@ -2125,7 +2228,8 @@
         "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + before.number + ': ' + before.subject",
         "rows": "[{'field': 'Time spent', 'before': '', 'after': 'removed'}]"
       },
-      "undo": false
+      "undo": false,
+      "undo_note": "A deleted time entry can't be brought back."
     },
     "create_person": {
       "title": "Create a person",
@@ -2350,7 +2454,7 @@
     },
     "add_to_group": {
       "title": "Add an agent to a group",
-      "description": "Lets an agent work on the tickets of a group. The token needs the admin.user permission.",
+      "description": "Sets what an agent may do with the tickets of a group: everything, unless an access is given. The token needs the admin.user permission.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2372,7 +2476,8 @@
           "person_id": {"type": "string"},
           "group": {"type": "string"},
           "access": {"type": "string"},
-          "changed": {"type": "boolean"}
+          "changed": {"type": "boolean"},
+          "access_before": {"type": "string"}
         }
       },
       "defaults": {"access": "full"},
@@ -2422,22 +2527,22 @@
           "name": "set",
           "method": "PUT",
           "path": "'/users/' + text(objects(r.who.body)[0].id)",
-          "when": "(text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') == ''",
-          "json": "{'group_ids': merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): text(input.access).split(',').map(a, a.trim())})}"
+          "when": "(text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', ')",
+          "json": "{'group_ids': merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort()})}"
         }
       ],
-      "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') == '' ? text(input.access) : (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') == ''}",
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', '), 'access_before': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', ')}",
       "preview": {
         "read": "find_person",
         "input": "{'person': input.person}",
         "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
-        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (before.groups + [text(input.group)]).join(', ')}]"
+        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (before.groups.exists(g, g.lowerAscii() == text(input.group).trim().lowerAscii()) ? before.groups : before.groups + [text(input.group)]).join(', ')}, {'field': 'Access', 'before': '', 'after': text(input.access)}]"
       },
-      "undo": "remove_from_group"
+      "undo": {"action": "remove_from_group", "input": {"person": "input.person", "group": "input.group", "keep": "out.access_before"}}
     },
     "remove_from_group": {
       "title": "Remove an agent from a group",
-      "description": "Takes away the access an agent has to the tickets of a group. The token needs the admin.user permission.",
+      "description": "Takes away the access an agent has to the tickets of a group, or all but the access to keep. The token needs the admin.user permission.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2448,7 +2553,8 @@
             "x-kind": "person",
             "x-field": "login"
           },
-          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"}
+          "group": {"type": "string", "title": "Group", "description": "the group's name, from List groups", "x-kind": "group"},
+          "keep": {"type": "string", "title": "Access to keep", "description": "what stays, such as read; nothing when empty"}
         },
         "required": ["person", "group"]
       },
@@ -2464,7 +2570,11 @@
       "require": ["person", "group"],
       "checks": [
         {"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"},
-        {"if": "text(input.group).trim() == ''", "error": "'Give a group.'"}
+        {"if": "text(input.group).trim() == ''", "error": "'Give a group.'"},
+        {
+          "if": "present(input.keep) && !text(input.keep).split(',').all(x, x.trim() in ['', 'full', 'read', 'create', 'change', 'overview'])",
+          "error": "'Give the access to keep as full, or a list of read, create, change and overview.'"
+        }
       ],
       "requests": [
         {
@@ -2498,18 +2608,19 @@
           "name": "set",
           "method": "PUT",
           "path": "'/users/' + text(objects(r.who.body)[0].id)",
-          "when": "(text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != ''",
-          "json": "{'group_ids': compact(merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): null}))}"
+          "when": "(text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != (present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : []).join(', ')",
+          "json": "{'group_ids': size((present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : [])) > 0 ? dyn(merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): (present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : [])})) : dyn(compact(merge(obj(get(objects(r.who.body)[0], 'group_ids')), {text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id): null})))}"
         }
       ],
-      "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != ''}",
+      "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != (present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : []).join(', ')}",
       "preview": {
         "read": "find_person",
         "input": "{'person': input.person}",
         "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
-        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : before.groups.filter(g, g.lowerAscii() != text(input.group).trim().lowerAscii()).join(', ')}]"
+        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (present(input.keep) && text(input.keep) != '' ? before.groups : before.groups.filter(g, g.lowerAscii() != text(input.group).trim().lowerAscii())).join(', ')}] + (present(input.keep) && text(input.keep) != '' ? [{'field': 'Access', 'before': '', 'after': text(input.keep)}] : [])"
       },
-      "undo": {"action": "add_to_group", "input": {"person": "input.person", "group": "input.group", "access": "out.access"}}
+      "undo": {"action": "add_to_group", "input": {"person": "input.person", "group": "input.group", "access": "out.access"}},
+      "defaults": {"keep": null}
     }
   },
   "tasks": [
@@ -2526,7 +2637,7 @@
           "key": "find",
           "title": "Find the tickets",
           "action": "list_tickets",
-          "input": {"waiting_hours": "int(input.hours)", "oldest_first": "true", "limit": "200"},
+          "input": {"waiting_hours": "int(input.hours)", "limit": "1000"},
           "show": {
             "label": "Waiting for an answer",
             "rows": "out.tickets",
@@ -2537,6 +2648,18 @@
               {"label": "Owner", "value": "row.owner"},
               {"label": "Waiting since", "value": "row.last_from_customer"}
             ]
+          }
+        },
+        {
+          "key": "rest",
+          "title": "Say when not all are listed",
+          "action": "list_tickets",
+          "input": {"waiting_hours": "int(input.hours)", "limit": "1000"},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {
+            "label": "Not all who wait are listed",
+            "rows": "[out]",
+            "columns": [{"label": "Listed", "value": "row.count"}, {"label": "There may be more", "value": "row.more ? 'yes' : 'no'"}]
           }
         }
       ]
@@ -2695,7 +2818,7 @@
           "key": "find",
           "title": "Find the tickets they own",
           "action": "list_tickets",
-          "input": {"agent": "input.from.login", "limit": "200"},
+          "input": {"agent": "input.from.login", "limit": "1000"},
           "when": "input.from.found",
           "show": {
             "label": "Their open tickets",
@@ -2712,15 +2835,27 @@
           "key": "move",
           "title": "Move the tickets to who takes over",
           "action": "hand_over_tickets",
-          "input": {
-            "from_agent": "input.from.login",
-            "to_agent": "input.to.login",
-            "ticket_ids": "steps.find.out.tickets.map(t, t.ticket_id)"
-          },
+          "input": {"from_agent": "input.from.login", "to_agent": "input.to.login"},
           "when": "input.from.found && input.to.found && steps.find.ok && size(steps.find.out.tickets) > 0",
           "undo": {
             "action": "hand_over_tickets",
             "input": {"from_agent": "input.to_agent", "to_agent": "input.from_agent", "ticket_ids": "out.ticket_ids"}
+          }
+        },
+        {
+          "key": "left",
+          "title": "See what is still with them",
+          "action": "list_tickets",
+          "input": {"agent": "input.from.login", "limit": "1000"},
+          "when": "input.from.found && input.to.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "show": {
+            "label": "Open tickets still with them",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Group", "value": "row.group"}
+            ]
           }
         }
       ]
@@ -2757,7 +2892,7 @@
           "key": "find",
           "title": "Find the tickets they own",
           "action": "list_tickets",
-          "input": {"agent": "input.person.login", "limit": "200"},
+          "input": {"agent": "input.person.login", "limit": "1000"},
           "when": "input.person.found",
           "show": {
             "label": "Their open tickets",
@@ -2774,17 +2909,31 @@
           "key": "move",
           "title": "Move the tickets to who takes over",
           "action": "hand_over_tickets",
-          "input": {
-            "from_agent": "input.person.login",
-            "to_agent": "input.successor.login",
-            "ticket_ids": "steps.find.out.tickets.map(t, t.ticket_id)"
-          },
+          "input": {"from_agent": "input.person.login", "to_agent": "input.successor.login"},
           "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.tickets) > 0",
           "undo": {
             "action": "hand_over_tickets",
             "input": {"from_agent": "input.to_agent", "to_agent": "input.from_agent", "ticket_ids": "out.ticket_ids"}
           },
           "optional": true
+        },
+        {
+          "key": "left",
+          "title": "See what is still with them",
+          "action": "list_tickets",
+          "input": {"agent": "input.person.login", "limit": "1000"},
+          "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "show": {
+            "label": "Open tickets still with them",
+            "rows": "out.tickets",
+            "columns": [
+              {"label": "Ticket", "value": "row.number"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Group", "value": "row.group"}
+            ]
+          },
+          "optional": true,
+          "after_failure": true
         },
         {
           "key": "off",
@@ -2861,7 +3010,7 @@
       "topic": "tickets_waiting",
       "read": {
         "action": "list_tickets",
-        "input": {"waiting_hours": "24", "limit": "200"},
+        "input": {"waiting_hours": "24", "limit": "1000"},
         "items": "out.tickets.map(t, {'id': t.ticket_id, 'title': t.number + ' ' + t.subject})"
       },
       "says": "Customers in {system} who have waited over a day for an answer: {count}",
@@ -3013,11 +3162,9 @@
       "The address you open Zammad at.": "Adresa la care deschizi Zammad.",
       "https://help.example.org": "https://help.example.org",
       "A personal access token of a Zammad agent. incentru sees and changes only what that agent may.": "Un token de acces personal al unui agent Zammad. incentru vede și schimbă doar ce are voie acel agent.",
-      "Your avatar (bottom left) \u2192 Profile \u2192 Token Access \u2192 Add a Personal Access Token: tick ticket.agent.": "Avatarul tău (stânga jos) → Profile → Token Access → Add a Personal Access Token: bifează ticket.agent.",
       "Make one in Zammad": "Creează unul în Zammad",
       "Sign in to Zammad as the agent incentru works as. It sees the tickets of the groups that agent may see.": "Autentifică-te în Zammad cu agentul cu care lucrează incentru. El vede tichetele grupurilor pe care le poate vedea acel agent.",
       "Click your avatar at the bottom left, choose Profile and then Token Access, and click Add a Personal Access Token.": "Apasă avatarul tău din stânga jos, alege Profile, apoi Token Access, și apasă Add a Personal Access Token.",
-      "Type incentru as the name and tick ticket.agent. To add agents, turn agent accounts off or change their groups, sign in as an administrator and tick admin.user too.": "Scrie incentru ca nume și bifează ticket.agent. Ca să adaugi agenți, să le oprești conturile sau să le schimbi grupurile, autentifică-te ca administrator și bifează și admin.user.",
       "Copy the token straight away, because Zammad shows it only once. Paste it here with the address of your Zammad.": "Copiază tokenul imediat, pentru că Zammad îl arată o singură dată. Lipește-l aici împreună cu adresa Zammad-ului tău.",
       "Zammad did not accept the token, or the token may not do this.": "Zammad nu a acceptat tokenul sau tokenul nu are voie să facă asta.",
       "Make a new token under Profile \u2192 Token Access with the ticket.agent permission, and paste it here. If Token Access is missing, an administrator turns it on under System \u2192 API.": "Creează un token nou în Profile → Token Access cu permisiunea ticket.agent și lipește-l aici. Dacă Token Access lipsește, un administrator îl pornește în System → API.",
@@ -3101,7 +3248,19 @@
       "Organisations": "Organizații",
       "Customers in {system} who have waited over a day for an answer: {count}": "Clienți din {system} care așteaptă un răspuns de peste o zi: {count}",
       "Tickets in {system} whose reminder is due: {count}": "Tichete din {system} al căror memento a ajuns la termen: {count}",
-      "Agent accounts in {system} that haven't been used for 90 days: {count}": "Conturi de agent din {system} care nu au fost folosite de 90 de zile: {count}"
+      "Agent accounts in {system} that haven't been used for 90 days: {count}": "Conturi de agent din {system} care nu au fost folosite de 90 de zile: {count}",
+      "Your avatar (bottom left) \u2192 Profile \u2192 Token Access \u2192 Add a Personal Access Token: tick ticket.agent, and admin.time_accounting to delete logged time.": "Avatarul tău (stânga jos) → Profile → Token Access → Add a Personal Access Token: bifează ticket.agent, iar pentru a șterge timp înregistrat și admin.time_accounting.",
+      "Type incentru as the name and tick ticket.agent. To add agents, turn agent accounts off or change their groups, sign in as an administrator and tick admin.user too. To delete logged time, tick admin.time_accounting.": "Scrie incentru ca nume și bifează ticket.agent. Ca să adaugi agenți, să le oprești conturile sau să le schimbi grupurile, autentifică-te ca administrator și bifează și admin.user. Pentru a șterge timp înregistrat, bifează admin.time_accounting.",
+      "Say when not all are listed": "Spune când nu sunt afișate toate",
+      "Not all who wait are listed": "Nu sunt afișați toți cei care așteaptă",
+      "Listed": "Afișate",
+      "There may be more": "Pot exista și altele",
+      "See what is still with them": "Vezi ce a mai rămas la ei",
+      "Open tickets still with them": "Tichete deschise rămase la ei",
+      "Undoing it gives the ticket the state it had. The note stays: \"Delete a note\" takes it away within ten minutes.": "Anularea readuce tichetul la starea avută. Nota rămâne: „Șterge o notă” o elimină în cel mult zece minute.",
+      "A deleted note can't be brought back.": "O notă ștearsă nu mai poate fi recuperată.",
+      "A deleted time entry can't be brought back.": "O înregistrare de timp ștearsă nu mai poate fi recuperată.",
+      "Access to keep": "Accesul păstrat"
     }
   }
 }

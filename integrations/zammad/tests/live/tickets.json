@@ -89,10 +89,31 @@
     {"action": "untag_ticket", "input": {"ticket_id": "${t}", "tag": "hardware"}, "expect": {"output": {"changed": true}}},
     {"action": "untag_ticket", "input": {"ticket_id": "${t}", "tag": "hardware"}, "expect": {"output": {"changed": false}}},
     {
+      "action": "tag_ticket",
+      "input": {"ticket_id": "${t}", "tag": "Printer"},
+      "expect": {"output": {"changed": true, "tag": "Printer"}}
+    },
+    {
+      "action": "tag_ticket",
+      "input": {"ticket_id": "${t}", "tag": "printer"},
+      "expect": {"output": {"changed": false, "tag": "Printer"}}
+    },
+    {
+      "action": "untag_ticket",
+      "input": {"ticket_id": "${t}", "tag": "PRINTER"},
+      "expect": {"output": {"changed": true, "tag": "Printer"}}
+    },
+    {"action": "get_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"tags": []}}},
+    {
       "action": "log_time",
       "input": {"ticket_id": "${t}", "time": 15},
       "save": {"e": "/entry_id"},
       "expect": {"output": {"time": 15}}
+    },
+    {
+      "action": "delete_time",
+      "input": {"ticket_id": "${ZAMMAD_OLD_TICKET}", "entry_id": "${e}"},
+      "expect": {"error_code": "not_found"}
     },
     {"action": "delete_time", "input": {"ticket_id": "${t}", "entry_id": "${e}"}, "expect": {"output": {"deleted": true}}},
     {
@@ -101,6 +122,11 @@
       "expect": {"output": {"state": "closed", "changed": true}}
     },
     {"action": "close_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "close_ticket",
+      "input": {"ticket_id": "${t}", "note": "Toner replaced"},
+      "expect": {"output": {"changed": true, "state": "closed"}}
+    },
     {"action": "reopen_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"state": "open", "changed": true}}},
     {"action": "reopen_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"changed": false}}},
     {
@@ -127,6 +153,7 @@
     },
     {"action": "merge_tickets", "input": {"ticket_id": "${t2}", "into_ticket_id": "${t}"}, "expect": {"output": {"merged": true}}},
     {"action": "get_ticket", "input": {"ticket_id": "${t2}"}, "expect": {"output": {"state": "merged", "open": false}}},
+    {"action": "close_ticket", "input": {"ticket_id": "${t2}"}, "expect": {"error_code": "conflict"}},
     {
       "action": "create_person",
       "input": {"email": "billing.${run}@example.org", "last_name": "${run}", "kind": "agent", "group": "Example Billing"},
@@ -136,6 +163,16 @@
       "action": "assign_ticket",
       "input": {"ticket_id": "${t}", "agent": "billing.${run}@example.org"},
       "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "restore_ticket",
+      "input": {"ticket_id": "${t}", "owner": "billing.${run}@example.org"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "get_ticket",
+      "input": {"ticket_id": "${t}"},
+      "expect": {"output": {"owner": "cleo.sample@example.org", "group": "Users"}}
     },
     {
       "action": "hand_over_tickets",
