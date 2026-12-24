@@ -12,9 +12,10 @@ There are two kinds of token, and either works:
 ## Good to know
 
 - Databases differ, so you name the column and the value. incentru reads the database first and refuses an unknown column, a choice that isn't there, or a number or a day it can't read. New choices are added only when you ask for it, and never to a status.
-- Columns Notion works out (formulas, rollups, ids, times) and columns with files can be read but not changed.
+- Columns Notion works out (formulas, rollups, ids, times) and columns with files can be read but not changed. A rollup that shows a list isn't read.
 - "Done" is the last group of a status column, which Notion calls Complete.
 - Notion's search looks at titles only and can be a few minutes behind.
+- When you ask what changed since a day, or count the pages of a period, days begin at midnight UTC.
 - A cell with 25 or more people or linked pages isn't changed, because Notion shows only the first 25.
 - Guests of the workspace aren't listed.
 
@@ -50,7 +51,7 @@ Key `notion`, declarative module, version 1.0.0, published by incentru. Capabili
 
 1. The short way: open https://www.notion.so/developers/tokens, click New token, name it incentru, choose the capability Notion API and your workspace, and click Create token. It sees every page you see.
 2. Copy the token straight away, because Notion shows it only once, and paste it here. It works for a year at most, so note the day it ends.
-3. The way for a team, as a workspace owner: open https://app.notion.com/developers/connections, click New connection, choose API token, and copy the token under Configuration. It doesn't end unless you choose a date.
+3. The way for a team, as a workspace owner: open https://app.notion.com/developers/connections, click New connection, name it incentru, choose API token and click Create connection, then copy the token under Configuration. It doesn't end unless you choose a date.
 4. For a team connection, tick these under Configuration: read, update and insert content, read and insert comments, and user information with email addresses. Only this way can incentru list the people of the workspace.
 5. A team connection sees nothing until you share pages with it: under Content access, click Edit access and choose the pages and databases. The pages under them are included.
 6. To stop incentru, revoke the token on the same page.
