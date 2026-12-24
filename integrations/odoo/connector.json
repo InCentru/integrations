@@ -142,7 +142,6 @@
       "price": "organisational",
       "in_stock": "organisational",
       "changed": "organisational",
-      "more": "organisational",
       "previous_state": "organisational",
       "amount": "organisational",
       "queued": "organisational",
@@ -176,7 +175,11 @@
       "login": "personal",
       "last_sign_in": "personal",
       "members": "personal",
-      "to": "personal"
+      "to": "personal",
+      "left": "organisational",
+      "orders_left_out": "organisational",
+      "previous_stage_id": "identifier",
+      "previous_reason": "organisational"
     }
   },
   "base_url": "trimRight(text(conn.base_url), '/')",
@@ -667,12 +670,17 @@
           "name": "user",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
             }
           ],
           "when": "present(input.person)"
@@ -681,14 +689,14 @@
           "name": "list",
           "method": "POST",
           "path": "'/json/2/sale.order/search_read'",
-          "json": "{'domain': (text(input.state) != 'all' ? [dyn(['state', 'in', dyn({'quotations': ['draft', 'sent'], 'orders': ['sale'], 'canceled': ['cancel']}[text(input.state)])])] : []) + (present(input.order_id) ? (text(input.order_id).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.order_id).trim()))])] : [dyn(['name', '=', dyn(text(input.order_id).trim().upperAscii())])]) : []) + (present(input.contact) ? [dyn(['partner_id', 'child_of', dyn(objects(r.contact.body)[0].id)])] : []) + (present(input.person) ? [dyn(['user_id', '=', dyn(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id)])] : []) + (present(input.expires_by) ? [dyn(['validity_date', '!=', dyn(false)]), dyn(['validity_date', '<=', dyn(text(input.expires_by))])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'fields': ['name', 'state', 'partner_id', 'user_id', 'amount_total', 'currency_id', 'date_order', 'validity_date', 'create_date', 'write_date', 'locked'], 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'id desc'}"
+          "json": "{'domain': (text(input.state) != 'all' ? [dyn(['state', 'in', dyn({'quotations': ['draft', 'sent'], 'orders': ['sale'], 'canceled': ['cancel']}[text(input.state)])])] : []) + (present(input.order_id) ? (text(input.order_id).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.order_id).trim()))])] : [dyn(['name', '=', dyn(text(input.order_id).trim().upperAscii())])]) : []) + (present(input.contact) ? [dyn(['partner_id', 'child_of', dyn(objects(r.contact.body)[0].id)])] : []) + (present(input.person) ? [dyn(['user_id', '=', dyn((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id)])] : []) + (present(input.expires_by) ? [dyn(['validity_date', '!=', dyn(false)]), dyn(['validity_date', '<=', dyn(text(input.expires_by))])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'fields': ['name', 'state', 'partner_id', 'user_id', 'amount_total', 'currency_id', 'date_order', 'validity_date', 'create_date', 'write_date', 'locked'], 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'id desc'}"
         }
       ],
       "output": "{'orders': objects(r.list.body).map(o, {'order_id': text(o.id), 'number': cel.bind(x_, get(o, 'name'), x_ == false || x_ == null ? '' : text(x_)), 'state': {'draft': 'quotation', 'sent': 'quotation sent', 'sale': 'order', 'cancel': 'canceled'}[text(get(o, 'state'))], 'customer': cel.bind(x_, get(o, 'partner_id'), type(x_) == list ? text(x_[1]) : ''), 'contact_id': cel.bind(x_, get(o, 'partner_id'), type(x_) == list ? text(x_[0]) : ''), 'salesperson': cel.bind(x_, get(o, 'user_id'), type(x_) == list ? text(x_[1]) : ''), 'total': cel.bind(x_, get(o, 'amount_total'), x_ == false || x_ == null ? 0.0 : double(x_)), 'currency': cel.bind(x_, get(o, 'currency_id'), type(x_) == list ? text(x_[1]) : ''), 'date': cel.bind(x_, get(o, 'date_order'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'valid_until': cel.bind(x_, get(o, 'validity_date'), x_ == false || x_ == null ? null : dyn(text(x_))), 'created': cel.bind(x_, get(o, 'create_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'updated': cel.bind(x_, get(o, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'link': v.web + '/orders/' + text(o.id)}), 'count': size(objects(r.list.body)), 'next_page': size(objects(r.list.body)) >= int(input.limit) ? dyn(int(input.page) + 1) : null}"
     },
     "list_invoices": {
       "title": "List invoices and bills",
-      "description": "Lists invoices to customers or bills from suppliers, the newest first: those still owed, overdue, draft or paid, of one contact, or dated in a period.",
+      "description": "Lists invoices to customers or bills from suppliers, the newest first: those still owed, overdue, draft or paid, of one contact, or dated in a period. A credit note is named as one, and what is still to be given back on it counts as minus.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -810,10 +818,10 @@
           "name": "list",
           "method": "POST",
           "path": "'/json/2/account.move/search_read'",
-          "json": "{'domain': [dyn(['move_type', 'in', dyn({'customers': ['out_invoice', 'out_refund'], 'suppliers': ['in_invoice', 'in_refund'], 'all': ['out_invoice', 'out_refund', 'in_invoice', 'in_refund']}[text(input.side)])])] + (text(input.state) in ['open', 'overdue'] ? [dyn(['state', '=', dyn('posted')]), dyn(['payment_state', 'in', dyn(['not_paid', 'partial'])])] : []) + (text(input.state) == 'overdue' ? [dyn(['invoice_date_due', '<', dyn('today')])] : []) + (text(input.state) == 'draft' ? [dyn(['state', '=', dyn('draft')])] : []) + (text(input.state) == 'paid' ? [dyn(['state', '=', dyn('posted')]), dyn(['payment_state', 'in', dyn(['paid', 'in_payment'])])] : []) + (present(input.invoice) ? (text(input.invoice).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.invoice).trim()))])] : [dyn(['name', '=', dyn(text(input.invoice).trim().upperAscii())])]) : []) + (present(input.contact) ? [dyn(['partner_id', 'child_of', dyn(objects(r.contact.body)[0].id)])] : []) + (present(input.from) ? [dyn(['invoice_date', '>=', dyn(text(input.from))])] : []) + (present(input.to) ? [dyn(['invoice_date', '<=', dyn(text(input.to))])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'fields': ['name', 'move_type', 'state', 'payment_state', 'partner_id', 'amount_total', 'amount_residual', 'currency_id', 'invoice_date', 'invoice_date_due', 'ref', 'create_date', 'write_date'], 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'id desc'}"
+          "json": "{'domain': [dyn(['move_type', 'in', dyn((text(input.state) == 'overdue' ? {'customers': ['out_invoice'], 'suppliers': ['in_invoice'], 'all': ['out_invoice', 'in_invoice']}[text(input.side)] : {'customers': ['out_invoice', 'out_refund'], 'suppliers': ['in_invoice', 'in_refund'], 'all': ['out_invoice', 'out_refund', 'in_invoice', 'in_refund']}[text(input.side)]))])] + (text(input.state) in ['open', 'overdue'] ? [dyn(['state', '=', dyn('posted')]), dyn(['payment_state', 'in', dyn(['not_paid', 'partial'])])] : []) + (text(input.state) == 'overdue' ? [dyn(['invoice_date_due', '<', dyn('today')])] : []) + (text(input.state) == 'draft' ? [dyn(['state', '=', dyn('draft')])] : []) + (text(input.state) == 'paid' ? [dyn(['state', '=', dyn('posted')]), dyn(['payment_state', 'in', dyn(['paid', 'in_payment'])])] : []) + (present(input.invoice) ? (text(input.invoice).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.invoice).trim()))])] : [dyn(['name', '=', dyn(text(input.invoice).trim().upperAscii())])]) : []) + (present(input.contact) ? [dyn(['partner_id', 'child_of', dyn(objects(r.contact.body)[0].id)])] : []) + (present(input.from) ? [dyn(['invoice_date', '>=', dyn(text(input.from))])] : []) + (present(input.to) ? [dyn(['invoice_date', '<=', dyn(text(input.to))])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'fields': ['name', 'move_type', 'state', 'payment_state', 'partner_id', 'amount_total', 'amount_residual', 'currency_id', 'invoice_date', 'invoice_date_due', 'ref', 'create_date', 'write_date'], 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'id desc'}"
         }
       ],
-      "output": "cel.bind(today, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : '')), {'invoices': objects(r.list.body).map(i, {'invoice_id': text(i.id), 'number': cel.bind(x_, get(i, 'name'), x_ == false || x_ == null ? '' : text(x_)) == '/' ? '' : cel.bind(x_, get(i, 'name'), x_ == false || x_ == null ? '' : text(x_)), 'type': {'out_invoice': 'invoice', 'out_refund': 'credit note', 'in_invoice': 'bill', 'in_refund': 'supplier credit note'}[text(get(i, 'move_type'))], 'state': (text(get(i, 'state')) == 'draft' ? 'draft' : text(get(i, 'state')) == 'cancel' ? 'canceled' : text(get(i, 'payment_state')) in ['paid', 'in_payment'] ? 'paid' : text(get(i, 'payment_state')) == 'partial' ? 'partly paid' : text(get(i, 'payment_state')) == 'reversed' ? 'reversed' : 'open'), 'contact': cel.bind(x_, get(i, 'partner_id'), type(x_) == list ? text(x_[1]) : ''), 'contact_id': cel.bind(x_, get(i, 'partner_id'), type(x_) == list ? text(x_[0]) : ''), 'total': cel.bind(x_, get(i, 'amount_total'), x_ == false || x_ == null ? 0.0 : double(x_)), 'owed': cel.bind(x_, get(i, 'amount_residual'), x_ == false || x_ == null ? 0.0 : double(x_)), 'currency': cel.bind(x_, get(i, 'currency_id'), type(x_) == list ? text(x_[1]) : ''), 'date': cel.bind(x_, get(i, 'invoice_date'), x_ == false || x_ == null ? null : dyn(text(x_))), 'due': cel.bind(x_, get(i, 'invoice_date_due'), x_ == false || x_ == null ? null : dyn(text(x_))), 'overdue': (text(get(i, 'state')) == 'draft' ? 'draft' : text(get(i, 'state')) == 'cancel' ? 'canceled' : text(get(i, 'payment_state')) in ['paid', 'in_payment'] ? 'paid' : text(get(i, 'payment_state')) == 'partial' ? 'partly paid' : text(get(i, 'payment_state')) == 'reversed' ? 'reversed' : 'open') in ['open', 'partly paid'] && cel.bind(x_, get(i, 'invoice_date_due'), x_ == false || x_ == null ? '' : text(x_)) != '' && cel.bind(x_, get(i, 'invoice_date_due'), x_ == false || x_ == null ? '' : text(x_)) < today, 'reference': cel.bind(x_, get(i, 'ref'), x_ == false || x_ == null ? '' : text(x_)), 'created': cel.bind(x_, get(i, 'create_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'updated': cel.bind(x_, get(i, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'link': v.web + (text(get(i, 'move_type')).startsWith('in_') ? '/vendor-bills/' : '/customer-invoices/') + text(i.id)}), 'count': size(objects(r.list.body)), 'next_page': size(objects(r.list.body)) >= int(input.limit) ? dyn(int(input.page) + 1) : null})"
+      "output": "cel.bind(today, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : '')), {'invoices': objects(r.list.body).map(i, {'invoice_id': text(i.id), 'number': cel.bind(x_, get(i, 'name'), x_ == false || x_ == null ? '' : text(x_)) == '/' ? '' : cel.bind(x_, get(i, 'name'), x_ == false || x_ == null ? '' : text(x_)), 'type': {'out_invoice': 'invoice', 'out_refund': 'credit note', 'in_invoice': 'bill', 'in_refund': 'supplier credit note'}[text(get(i, 'move_type'))], 'state': (text(get(i, 'state')) == 'draft' ? 'draft' : text(get(i, 'state')) == 'cancel' ? 'canceled' : text(get(i, 'payment_state')) in ['paid', 'in_payment'] ? 'paid' : text(get(i, 'payment_state')) == 'partial' ? 'partly paid' : text(get(i, 'payment_state')) == 'reversed' ? 'reversed' : 'open'), 'contact': cel.bind(x_, get(i, 'partner_id'), type(x_) == list ? text(x_[1]) : ''), 'contact_id': cel.bind(x_, get(i, 'partner_id'), type(x_) == list ? text(x_[0]) : ''), 'total': cel.bind(x_, get(i, 'amount_total'), x_ == false || x_ == null ? 0.0 : double(x_)), 'owed': text(get(i, 'move_type')).endsWith('_refund') ? 0.0 - cel.bind(x_, get(i, 'amount_residual'), x_ == false || x_ == null ? 0.0 : double(x_)) : cel.bind(x_, get(i, 'amount_residual'), x_ == false || x_ == null ? 0.0 : double(x_)), 'currency': cel.bind(x_, get(i, 'currency_id'), type(x_) == list ? text(x_[1]) : ''), 'date': cel.bind(x_, get(i, 'invoice_date'), x_ == false || x_ == null ? null : dyn(text(x_))), 'due': cel.bind(x_, get(i, 'invoice_date_due'), x_ == false || x_ == null ? null : dyn(text(x_))), 'overdue': !text(get(i, 'move_type')).endsWith('_refund') && (text(get(i, 'state')) == 'draft' ? 'draft' : text(get(i, 'state')) == 'cancel' ? 'canceled' : text(get(i, 'payment_state')) in ['paid', 'in_payment'] ? 'paid' : text(get(i, 'payment_state')) == 'partial' ? 'partly paid' : text(get(i, 'payment_state')) == 'reversed' ? 'reversed' : 'open') in ['open', 'partly paid'] && cel.bind(x_, get(i, 'invoice_date_due'), x_ == false || x_ == null ? '' : text(x_)) != '' && cel.bind(x_, get(i, 'invoice_date_due'), x_ == false || x_ == null ? '' : text(x_)) < today, 'reference': cel.bind(x_, get(i, 'ref'), x_ == false || x_ == null ? '' : text(x_)), 'created': cel.bind(x_, get(i, 'create_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'updated': cel.bind(x_, get(i, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'link': v.web + (text(get(i, 'move_type')).startsWith('in_') ? '/vendor-bills/' : '/customer-invoices/') + text(i.id)}), 'count': size(objects(r.list.body)), 'next_page': size(objects(r.list.body)) >= int(input.limit) ? dyn(int(input.page) + 1) : null})"
     },
     "invoice_totals": {
       "title": "Add up invoices",
@@ -868,7 +876,7 @@
     },
     "sales_totals": {
       "title": "Add up sales",
-      "description": "Counts the quotations made and the orders confirmed in a period, with their value in the company's own currency, and the opportunities won and lost in it.",
+      "description": "Counts the quotations made and the orders confirmed in a period, and the opportunities won and lost in it. The value of the orders adds up those in the company's own currency only, and says how many orders in other currencies are left out of it.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -887,7 +895,8 @@
           "won": {"type": "integer"},
           "won_value": {"type": "number"},
           "lost": {"type": "integer"},
-          "currency": {"type": "string"}
+          "currency": {"type": "string"},
+          "orders_left_out": {"type": "integer"}
         }
       },
       "require": ["from", "to"],
@@ -930,7 +939,7 @@
           "json": "{'domain': [], 'fields': ['name', 'currency_id'], 'limit': 1, 'offset': 0, 'order': 'id asc'}"
         }
       ],
-      "output": "{'quotations': r.made.status == 200.0 ? int(r.made.body) : 0, 'orders': int(cel.bind(g_, objects(r.orders.body).filter(g, true).map(g, double(first([get(g, '__count'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0]))))))), 'ordered': math.round(cel.bind(g_, objects(r.orders.body).filter(g, cel.bind(x_, get(g, 'currency_id'), type(x_) == list ? text(x_[0]) : '') == cel.bind(x_, get(objects(r.company.body)[0], 'currency_id'), type(x_) == list ? text(x_[0]) : '')).map(g, double(first([get(g, 'amount_total:sum'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0])))))) * 100.0) / 100.0, 'won': int(cel.bind(g_, objects(r.leads.body).filter(g, text(g.won_status) == 'won').map(g, double(first([get(g, '__count'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0]))))))), 'won_value': math.round(cel.bind(g_, objects(r.leads.body).filter(g, text(g.won_status) == 'won').map(g, double(first([get(g, 'expected_revenue:sum'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0])))))) * 100.0) / 100.0, 'lost': int(cel.bind(g_, objects(r.leads.body).filter(g, text(g.won_status) == 'lost').map(g, double(first([get(g, '__count'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0]))))))), 'currency': cel.bind(x_, get(objects(r.company.body)[0], 'currency_id'), type(x_) == list ? text(x_[1]) : '')}"
+      "output": "{'quotations': r.made.status == 200.0 ? int(r.made.body) : 0, 'orders': int(cel.bind(g_, objects(r.orders.body).filter(g, true).map(g, double(first([get(g, '__count'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0]))))))), 'orders_left_out': int(cel.bind(g_, objects(r.orders.body).filter(g, cel.bind(x_, get(g, 'currency_id'), type(x_) == list ? text(x_[0]) : '') != cel.bind(x_, get(objects(r.company.body)[0], 'currency_id'), type(x_) == list ? text(x_[0]) : '')).map(g, double(first([get(g, '__count'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0]))))))), 'ordered': math.round(cel.bind(g_, objects(r.orders.body).filter(g, cel.bind(x_, get(g, 'currency_id'), type(x_) == list ? text(x_[0]) : '') == cel.bind(x_, get(objects(r.company.body)[0], 'currency_id'), type(x_) == list ? text(x_[0]) : '')).map(g, double(first([get(g, 'amount_total:sum'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0])))))) * 100.0) / 100.0, 'won': int(cel.bind(g_, objects(r.leads.body).filter(g, text(g.won_status) == 'won').map(g, double(first([get(g, '__count'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0]))))))), 'won_value': math.round(cel.bind(g_, objects(r.leads.body).filter(g, text(g.won_status) == 'won').map(g, double(first([get(g, 'expected_revenue:sum'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0])))))) * 100.0) / 100.0, 'lost': int(cel.bind(g_, objects(r.leads.body).filter(g, text(g.won_status) == 'lost').map(g, double(first([get(g, '__count'), 0]))), cel.bind(f0, g_, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), size(f4) == 0 ? 0.0 : f4[0]))))))), 'currency': cel.bind(x_, get(objects(r.company.body)[0], 'currency_id'), type(x_) == list ? text(x_[1]) : '')}"
     },
     "list_opportunities": {
       "title": "List opportunities",
@@ -1067,12 +1076,17 @@
           "name": "user",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
             }
           ],
           "when": "present(input.person)"
@@ -1081,7 +1095,7 @@
           "name": "list",
           "method": "POST",
           "path": "'/json/2/crm.lead/search_read'",
-          "json": "{'domain': [dyn(['type', '=', dyn('opportunity')])] + (text(input.state) != 'all' ? [dyn(['won_status', '=', dyn({'open': 'pending', 'won': 'won', 'lost': 'lost'}[text(input.state)])])] : []) + (present(input.opportunity) ? (text(input.opportunity).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.opportunity).trim()))])] : [dyn(['name', '=ilike', dyn(text(input.opportunity).trim().replace('%', '').replace('_', '\\\\_'))])]) : []) + (present(input.stage) ? [dyn(['stage_id.name', '=ilike', dyn(text(input.stage).trim().replace('%', '').replace('_', '\\\\_'))])] : []) + (present(input.person) ? [dyn(['user_id', '=', dyn(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id)])] : []) + (present(input.contact) ? [dyn(['partner_id', 'child_of', dyn(objects(r.contact.body)[0].id)])] : []) + (present(input.closing_from) ? [dyn(['date_deadline', '>=', dyn(text(input.closing_from))])] : []) + (present(input.closing_by) ? [dyn(['date_deadline', '<=', dyn(text(input.closing_by))])] : []) + (present(input.untouched_days) ? [dyn(['write_date', '<', dyn('now -' + string(int(input.untouched_days)) + 'd')])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'fields': ['name', 'won_status', 'stage_id', 'partner_id', 'user_id', 'expected_revenue', 'probability', 'date_deadline', 'create_date', 'write_date', 'active'], 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'date_deadline asc, id asc', 'context': {'active_test': false}}"
+          "json": "{'domain': [dyn(['type', '=', dyn('opportunity')])] + (text(input.state) != 'all' ? [dyn(['won_status', '=', dyn({'open': 'pending', 'won': 'won', 'lost': 'lost'}[text(input.state)])])] : []) + (present(input.opportunity) ? (text(input.opportunity).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.opportunity).trim()))])] : [dyn(['name', '=ilike', dyn(text(input.opportunity).trim().replace('%', '').replace('_', '\\\\_'))])]) : []) + (present(input.stage) ? [dyn(['stage_id.name', '=ilike', dyn(text(input.stage).trim().replace('%', '').replace('_', '\\\\_'))])] : []) + (present(input.person) ? [dyn(['user_id', '=', dyn((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id)])] : []) + (present(input.contact) ? [dyn(['partner_id', 'child_of', dyn(objects(r.contact.body)[0].id)])] : []) + (present(input.closing_from) ? [dyn(['date_deadline', '>=', dyn(text(input.closing_from))])] : []) + (present(input.closing_by) ? [dyn(['date_deadline', '<=', dyn(text(input.closing_by))])] : []) + (present(input.untouched_days) ? [dyn(['write_date', '<', dyn('now -' + string(int(input.untouched_days)) + 'd')])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'fields': ['name', 'won_status', 'stage_id', 'partner_id', 'user_id', 'expected_revenue', 'probability', 'date_deadline', 'create_date', 'write_date', 'active'], 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'date_deadline asc, id asc', 'context': {'active_test': false}}"
         }
       ],
       "output": "{'opportunities': objects(r.list.body).map(l, {'opportunity_id': text(l.id), 'opportunity': cel.bind(x_, get(l, 'name'), x_ == false || x_ == null ? '' : text(x_)), 'state': {'pending': 'open', 'won': 'won', 'lost': 'lost'}[text(get(l, 'won_status'))], 'stage': cel.bind(x_, get(l, 'stage_id'), type(x_) == list ? text(x_[1]) : ''), 'contact': cel.bind(x_, get(l, 'partner_id'), type(x_) == list ? text(x_[1]) : ''), 'salesperson': cel.bind(x_, get(l, 'user_id'), type(x_) == list ? text(x_[1]) : ''), 'expected': cel.bind(x_, get(l, 'expected_revenue'), x_ == false || x_ == null ? 0.0 : double(x_)), 'probability': cel.bind(x_, get(l, 'probability'), x_ == false || x_ == null ? 0.0 : double(x_)), 'closing': cel.bind(x_, get(l, 'date_deadline'), x_ == false || x_ == null ? null : dyn(text(x_))), 'created': cel.bind(x_, get(l, 'create_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'updated': cel.bind(x_, get(l, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'link': v.web + '/crm/' + text(l.id)}), 'count': size(objects(r.list.body)), 'next_page': size(objects(r.list.body)) >= int(input.limit) ? dyn(int(input.page) + 1) : null}"
@@ -1293,14 +1307,21 @@
           "name": "list",
           "method": "POST",
           "path": "'/json/2/res.users/web_search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.kind) != 'all' ? [dyn(['active', '=', dyn(text(input.kind) == 'on')])] : []) + (present(input.person) ? (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]) : []) + (present(input.query) ? [dyn('|'), dyn(['name', 'ilike', dyn(text(input.query).trim())]), dyn(['login', 'ilike', dyn(text(input.query).trim())])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'specification': {'name': {}, 'login': {}, 'email': {}, 'active': {}, 'role': {}, 'login_date': {}, 'create_date': {}, 'write_date': {}, 'group_ids': {'fields': {'full_name': {}}}}, 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'id asc', 'context': {'active_test': false}}"
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.kind) != 'all' ? [dyn(['active', '=', dyn(text(input.kind) == 'on')])] : []) + (present(input.person) ? (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]) : []) + (present(input.query) ? [dyn('|'), dyn(['name', 'ilike', dyn(text(input.query).trim())]), dyn(['login', 'ilike', dyn(text(input.query).trim())])] : []) + (present(input.changed_since) ? [dyn(['write_date', '>=', dyn(string(timestamp(text(input.changed_since))).substring(0, 19).replace('T', ' '))])] : []), 'specification': {'name': {}, 'login': {}, 'email': {}, 'active': {}, 'role': {}, 'login_date': {}, 'create_date': {}, 'write_date': {}, 'group_ids': {'fields': {'full_name': {}}}}, 'limit': int(input.limit), 'offset': (int(input.page) - 1) * int(input.limit), 'order': 'id asc', 'context': {'active_test': false}}",
+          "after": [
+            {
+              "if": "present(input.person) && size((size(objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(get(r.list.body, 'records', [])).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(get(r.list.body, 'records', [])).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
+            }
+          ]
         }
       ],
-      "output": "{'users': objects(get(r.list.body, 'records', [])).map(u, {'user_id': text(u.id), 'name': cel.bind(x_, get(u, 'name'), x_ == false || x_ == null ? '' : text(x_)), 'login': cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)), 'email': cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)), 'active': get(u, 'active') == true, 'admin': text(get(u, 'role')) == 'group_system', 'groups': objects(get(u, 'group_ids', [])).map(g, cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_))).sort(), 'last_sign_in': cel.bind(x_, get(u, 'login_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'created': cel.bind(x_, get(u, 'create_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'updated': cel.bind(x_, get(u, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'link': v.web + '/users/' + text(u.id)}), 'count': size(objects(get(r.list.body, 'records', []))), 'next_page': size(objects(get(r.list.body, 'records', []))) >= int(input.limit) ? dyn(int(input.page) + 1) : null}"
+      "output": "{'users': (present(input.person) ? (size(objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(get(r.list.body, 'records', [])).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) : objects(get(r.list.body, 'records', []))).map(u, {'user_id': text(u.id), 'name': cel.bind(x_, get(u, 'name'), x_ == false || x_ == null ? '' : text(x_)), 'login': cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)), 'email': cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)), 'active': get(u, 'active') == true, 'admin': text(get(u, 'role')) == 'group_system', 'groups': get(u, 'group_ids', []).map(g, g.full_name).sort(), 'last_sign_in': cel.bind(x_, get(u, 'login_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'created': cel.bind(x_, get(u, 'create_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'updated': cel.bind(x_, get(u, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z')), 'link': v.web + '/users/' + text(u.id)}), 'count': size((present(input.person) ? (size(objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(get(r.list.body, 'records', [])).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) : objects(get(r.list.body, 'records', [])))), 'next_page': size((present(input.person) ? (size(objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(get(r.list.body, 'records', [])).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(get(r.list.body, 'records', [])).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) : objects(get(r.list.body, 'records', [])))) >= int(input.limit) ? dyn(int(input.page) + 1) : null}"
     },
     "list_groups": {
       "title": "List groups",
-      "description": "Lists the groups that give people their rights, with who is in each.",
+      "description": "Lists the groups that give people their rights, with who is in each. When the groups have more than about 30,000 memberships in all, give a part of the name.",
       "read_only": true,
       "input_schema": {"type": "object", "properties": {"query": {"type": "string", "title": "Search", "description": "part of the name"}}},
       "output_schema": {
@@ -1330,7 +1351,7 @@
           "json": "{'domain': [], 'specification': {'full_name': {}, 'write_date': {}, 'user_ids': {'fields': {'login': {}}}}, 'limit': 500, 'offset': 0, 'order': 'id asc'}"
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'records', [])).filter(g, !present(input.query) || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'groups': xs.map(g, {'group_id': text(g.id), 'group': cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'members': objects(get(g, 'user_ids', [])).map(u, cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_))).filter(l, !(l in ['', '__system__'])), 'updated': cel.bind(x_, get(g, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z'))}), 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'records', [])).filter(g, !present(input.query) || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'groups': xs.map(g, {'group_id': text(g.id), 'group': cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'members': get(g, 'user_ids', []).map(u, u.login).filter(l, l != '__system__'), 'updated': cel.bind(x_, get(g, 'write_date'), x_ == false || x_ == null ? null : dyn(text(x_).replace(' ', 'T') + 'Z'))}), 'count': size(xs)})"
     },
     "installed_apps": {
       "title": "List installed apps",
@@ -1502,7 +1523,7 @@
       "output": "{'contact_id': text(r.create.body[0]), 'link': v.web + '/contacts/' + text(r.create.body[0]), 'created': true}",
       "preview": {
         "target": "text(input.name)",
-        "rows": "(present(input.company) ? [{'field': 'Company', 'before': '', 'after': text(input.company).trim()}] : []) + (present(input.email) ? [{'field': 'Email', 'before': '', 'after': text(input.email).trim()}] : []) + (present(input.phone) ? [{'field': 'Phone', 'before': '', 'after': text(input.phone).trim()}] : []) + (present(input.job) ? [{'field': 'Job', 'before': '', 'after': text(input.job).trim()}] : []) + (present(input.city) ? [{'field': 'City', 'before': '', 'after': text(input.city).trim()}] : [])"
+        "rows": "(present(input.company) ? [{'field': 'Company', 'before': '', 'after': text(input.company).trim()}] : []) + (present(input.email) ? [{'field': 'Email', 'before': '', 'after': text(input.email).trim()}] : []) + (present(input.phone) ? [{'field': 'Phone', 'before': '', 'after': text(input.phone).trim()}] : []) + (present(input.job) ? [{'field': 'Job', 'before': '', 'after': text(input.job).trim()}] : []) + (present(input.street) ? [{'field': 'Street', 'before': '', 'after': text(input.street).trim()}] : []) + (present(input.zip) ? [{'field': 'Postcode', 'before': '', 'after': text(input.zip).trim()}] : []) + (present(input.city) ? [{'field': 'City', 'before': '', 'after': text(input.city).trim()}] : []) + (truthy(input.is_company) ? [{'field': 'Is a company', 'before': '', 'after': 'yes'}] : [])"
       },
       "undo": {"action": "archive_contact", "input": {"contact": "out.contact_id"}},
       "undo_note": "Undoing it archives the contact."
@@ -1969,6 +1990,11 @@
               "code": "conflict"
             },
             {
+              "if": "text(get(objects(r.invoice.body)[0], 'state')) == 'cancel'",
+              "error": "'This invoice is canceled.'",
+              "code": "conflict"
+            },
+            {
               "if": "text(get(objects(r.invoice.body)[0], 'state')) == 'posted' && !(text(get(objects(r.invoice.body)[0], 'payment_state')) in ['not_paid'])",
               "error": "'This invoice has a payment: cancel the payment first.'",
               "code": "conflict"
@@ -2092,7 +2118,7 @@
         "read": "list_invoices",
         "input": "{'invoice': input.invoice, 'side': 'all', 'state': 'all'}",
         "target": "before == null || size(before.invoices) == 0 ? 'Invoice ' + text(input.invoice) : (before.invoices[0].number != '' ? before.invoices[0].number : 'Draft ' + before.invoices[0].invoice_id) + ' of ' + before.invoices[0].contact",
-        "rows": "(before == null || size(before.invoices) == 0 ? [] : [{'field': 'Owed', 'before': '', 'after': string(before.invoices[0].owed) + ' ' + before.invoices[0].currency}]) + [{'field': 'Payment', 'before': '', 'after': input.amount != null ? string(input.amount) : (before == null || size(before.invoices) == 0 ? 'all that is owed' : string(before.invoices[0].owed))}] + (present(input.date) ? [{'field': 'Date', 'before': '', 'after': text(input.date)}] : [])"
+        "rows": "(before == null || size(before.invoices) == 0 ? [] : [{'field': 'Owed', 'before': '', 'after': string(before.invoices[0].owed) + ' ' + before.invoices[0].currency}]) + [{'field': 'Payment', 'before': '', 'after': input.amount != null ? string(input.amount) : (before == null || size(before.invoices) == 0 ? 'all that is owed' : string(before.invoices[0].owed < 0.0 ? 0.0 - before.invoices[0].owed : before.invoices[0].owed))}] + (present(input.date) ? [{'field': 'Date', 'before': '', 'after': text(input.date)}] : [])"
       },
       "undo": {"action": "cancel_payment", "input": {"payment_id": "out.payment_id"}}
     },
@@ -2140,7 +2166,7 @@
     },
     "send_invoice_reminder": {
       "title": "Send a payment reminder",
-      "description": "Writes to the customer about an invoice, through Odoo's own email. Odoo queues the email: it doesn't say whether it arrived.",
+      "description": "Writes to the customer about an unpaid invoice, through Odoo's own email. Odoo queues the email: it doesn't say whether it arrived.",
       "always_approve": true,
       "input_schema": {
         "type": "object",
@@ -2184,8 +2210,8 @@
               "code": "conflict"
             },
             {
-              "if": "text(get(objects(r.invoice.body)[0], 'state')) != 'posted' || !text(get(objects(r.invoice.body)[0], 'move_type')).startsWith('out_')",
-              "error": "'This is not a posted invoice to a customer.'",
+              "if": "text(get(objects(r.invoice.body)[0], 'state')) != 'posted' || text(get(objects(r.invoice.body)[0], 'move_type')) != 'out_invoice' || !(text(get(objects(r.invoice.body)[0], 'payment_state')) in ['not_paid', 'partial'])",
+              "error": "'A reminder goes only for a posted invoice to a customer that is not paid, or paid in part.'",
               "code": "conflict"
             }
           ]
@@ -2227,7 +2253,7 @@
         "type": "object",
         "properties": {
           "opportunity": {"type": "string", "title": "Opportunity", "description": "the opportunity's id or its exact name", "x-kind": "task"},
-          "stage": {"type": "string", "title": "Stage", "description": "the stage's name, from List stages"}
+          "stage": {"type": "string", "title": "Stage", "description": "the stage's name or its id, from List stages"}
         },
         "required": ["opportunity", "stage"]
       },
@@ -2237,7 +2263,9 @@
           "opportunity_id": {"type": "string"},
           "stage": {"type": "string"},
           "previous_stage": {"type": "string"},
-          "changed": {"type": "boolean"}
+          "changed": {"type": "boolean"},
+          "previous_stage_id": {"type": "string"},
+          "stage_id": {"type": "string"}
         }
       },
       "require": ["opportunity", "stage"],
@@ -2276,9 +2304,14 @@
           "json": "{'domain': [], 'fields': ['name'], 'limit': 200, 'offset': 0, 'order': 'id asc'}",
           "after": [
             {
-              "if": "size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim() || cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii()))) == 0",
               "error": "'There is no stage called ' + text(input.stage).trim() + ': give one of ' + objects(r.stages.body).map(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_))).join(', ') + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii()))) > 1",
+              "error": "'More than one stage is called ' + text(input.stage).trim() + ': give the number of the stage, one of ' + (size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii())).map(s, text(s.id)).join(', ') + '.'",
+              "code": "conflict"
             }
           ]
         },
@@ -2286,18 +2319,18 @@
           "name": "write",
           "method": "POST",
           "path": "'/json/2/crm.lead/write'",
-          "json": "{'ids': [objects(r.lead.body)[0].id], 'vals': {'stage_id': objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim() || cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii())[0].id}}",
-          "when": "cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[0]) : '') != text(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim() || cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii())[0].id)"
+          "json": "{'ids': [objects(r.lead.body)[0].id], 'vals': {'stage_id': (size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii()))[0].id}}",
+          "when": "cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[0]) : '') != text((size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii()))[0].id)"
         }
       ],
-      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'stage': cel.bind(x_, get(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim() || cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii())[0], 'name'), x_ == false || x_ == null ? '' : text(x_)), 'previous_stage': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[1]) : ''), 'changed': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[0]) : '') != text(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim() || cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii())[0].id)}",
+      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'stage': cel.bind(x_, get((size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii()))[0], 'name'), x_ == false || x_ == null ? '' : text(x_)), 'stage_id': text((size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii()))[0].id), 'previous_stage_id': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[0]) : ''), 'previous_stage': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[1]) : ''), 'changed': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[0]) : '') != text((size(objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim())) > 0 ? objects(r.stages.body).filter(s, text(s.id) == text(input.stage).trim()) : objects(r.stages.body).filter(s, cel.bind(x_, get(s, 'name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.stage).trim().lowerAscii()))[0].id)}",
       "preview": {
         "read": "list_opportunities",
         "input": "{'opportunity': input.opportunity, 'state': 'all'}",
         "target": "before == null || size(before.opportunities) == 0 ? text(input.opportunity) : before.opportunities[0].opportunity",
         "rows": "[{'field': 'Stage', 'before': before == null || size(before.opportunities) == 0 ? '' : before.opportunities[0].stage, 'after': text(input.stage)}]"
       },
-      "undo_note": "To undo it, move it to previous_stage again."
+      "undo_note": "To undo it, move it to the stage with previous_stage_id again."
     },
     "assign_opportunity": {
       "title": "Give an opportunity to a salesperson",
@@ -2353,12 +2386,22 @@
           "name": "user",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
+            },
+            {
+              "if": "get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'active') == false",
+              "error": "'The account of ' + text(input.person).trim() + ' is turned off, so nothing can be given to it.'",
+              "code": "conflict"
             }
           ]
         },
@@ -2366,11 +2409,11 @@
           "name": "write",
           "method": "POST",
           "path": "'/json/2/crm.lead/write'",
-          "json": "{'ids': [objects(r.lead.body)[0].id], 'vals': {'user_id': objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id}}",
-          "when": "cel.bind(x_, get(objects(r.lead.body)[0], 'user_id'), type(x_) == list ? text(x_[0]) : '') != text(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id)"
+          "json": "{'ids': [objects(r.lead.body)[0].id], 'vals': {'user_id': (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id}}",
+          "when": "cel.bind(x_, get(objects(r.lead.body)[0], 'user_id'), type(x_) == list ? text(x_[0]) : '') != text((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id)"
         }
       ],
-      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'salesperson': cel.bind(x_, get(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0], 'login'), x_ == false || x_ == null ? '' : text(x_)), 'previous_id': cel.bind(x_, get(objects(r.lead.body)[0], 'user_id'), type(x_) == list ? text(x_[0]) : ''), 'changed': cel.bind(x_, get(objects(r.lead.body)[0], 'user_id'), type(x_) == list ? text(x_[0]) : '') != text(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id)}",
+      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'salesperson': cel.bind(x_, get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'login'), x_ == false || x_ == null ? '' : text(x_)), 'previous_id': cel.bind(x_, get(objects(r.lead.body)[0], 'user_id'), type(x_) == list ? text(x_[0]) : ''), 'changed': cel.bind(x_, get(objects(r.lead.body)[0], 'user_id'), type(x_) == list ? text(x_[0]) : '') != text((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id)}",
       "preview": {
         "read": "list_opportunities",
         "input": "{'opportunity': input.opportunity, 'state': 'all'}",
@@ -2391,7 +2434,12 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"opportunity_id": {"type": "string"}, "previous_stage": {"type": "string"}, "changed": {"type": "boolean"}}
+        "properties": {
+          "opportunity_id": {"type": "string"},
+          "previous_stage": {"type": "string"},
+          "changed": {"type": "boolean"},
+          "previous_stage_id": {"type": "string"}
+        }
       },
       "require": ["opportunity"],
       "checks": [{"if": "text(input.opportunity).trim() == ''", "error": "'Give an opportunity.'"}],
@@ -2427,14 +2475,14 @@
           "when": "text(get(objects(r.lead.body)[0], 'won_status')) != 'won'"
         }
       ],
-      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'previous_stage': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[1]) : ''), 'changed': has(r.won)}",
+      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'previous_stage_id': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[0]) : ''), 'previous_stage': cel.bind(x_, get(objects(r.lead.body)[0], 'stage_id'), type(x_) == list ? text(x_[1]) : ''), 'changed': has(r.won)}",
       "preview": {
         "read": "list_opportunities",
         "input": "{'opportunity': input.opportunity, 'state': 'all'}",
         "target": "before == null || size(before.opportunities) == 0 ? text(input.opportunity) : before.opportunities[0].opportunity",
         "rows": "[{'field': 'State', 'before': before == null || size(before.opportunities) == 0 ? '' : before.opportunities[0].state, 'after': 'won'}]"
       },
-      "undo": {"action": "move_opportunity", "input": {"opportunity": "out.opportunity_id", "stage": "out.previous_stage"}}
+      "undo": {"action": "move_opportunity", "input": {"opportunity": "out.opportunity_id", "stage": "out.previous_stage_id"}}
     },
     "mark_lost": {
       "title": "Mark an opportunity as lost",
@@ -2467,6 +2515,11 @@
               "if": "size(objects(r.lead.body)) > 1",
               "error": "'More than one opportunity is called ' + text(input.opportunity).trim() + ': give the id, one of ' + objects(r.lead.body).map(x, text(x.id)).join(', ') + '.'",
               "code": "conflict"
+            },
+            {
+              "if": "text(get(objects(r.lead.body)[0], 'won_status')) == 'won'",
+              "error": "'This opportunity is won: move it to another stage first.'",
+              "code": "conflict"
             }
           ]
         },
@@ -2474,7 +2527,7 @@
           "name": "reasons",
           "method": "POST",
           "path": "'/json/2/crm.lost.reason/search_read'",
-          "json": "{'domain': [], 'fields': ['name'], 'limit': 200, 'offset': 0, 'order': 'id asc'}",
+          "json": "{'domain': [], 'fields': ['name'], 'limit': 200, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "when": "present(input.reason)",
           "after": [
             {
@@ -2510,7 +2563,10 @@
         },
         "required": ["opportunity"]
       },
-      "output_schema": {"type": "object", "properties": {"opportunity_id": {"type": "string"}, "changed": {"type": "boolean"}}},
+      "output_schema": {
+        "type": "object",
+        "properties": {"opportunity_id": {"type": "string"}, "changed": {"type": "boolean"}, "previous_reason": {"type": "string"}}
+      },
       "require": ["opportunity"],
       "checks": [{"if": "text(input.opportunity).trim() == ''", "error": "'Give an opportunity.'"}],
       "requests": [
@@ -2518,7 +2574,7 @@
           "name": "lead",
           "method": "POST",
           "path": "'/json/2/crm.lead/search_read'",
-          "json": "{'domain': [dyn(['type', '=', dyn('opportunity')])] + (text(input.opportunity).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.opportunity).trim()))])] : [dyn(['name', '=ilike', dyn(text(input.opportunity).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'won_status', 'stage_id', 'partner_id', 'user_id', 'expected_revenue', 'probability', 'date_deadline', 'create_date', 'write_date', 'active'], 'limit': 5, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['type', '=', dyn('opportunity')])] + (text(input.opportunity).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.opportunity).trim()))])] : [dyn(['name', '=ilike', dyn(text(input.opportunity).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'won_status', 'stage_id', 'partner_id', 'user_id', 'expected_revenue', 'probability', 'date_deadline', 'create_date', 'write_date', 'active', 'lost_reason_id'], 'limit': 5, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
               "if": "size(objects(r.lead.body)) == 0",
@@ -2540,18 +2596,18 @@
           "when": "get(objects(r.lead.body)[0], 'active') != true"
         }
       ],
-      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'changed': has(r.restore)}",
+      "output": "{'opportunity_id': text(objects(r.lead.body)[0].id), 'previous_reason': cel.bind(x_, get(objects(r.lead.body)[0], 'lost_reason_id'), type(x_) == list ? text(x_[1]) : ''), 'changed': has(r.restore)}",
       "preview": {
         "read": "list_opportunities",
         "input": "{'opportunity': input.opportunity, 'state': 'all'}",
         "target": "before == null || size(before.opportunities) == 0 ? text(input.opportunity) : before.opportunities[0].opportunity",
         "rows": "[{'field': 'State', 'before': before == null || size(before.opportunities) == 0 ? '' : before.opportunities[0].state, 'after': 'open'}]"
       },
-      "undo": {"action": "mark_lost", "input": {"opportunity": "out.opportunity_id"}}
+      "undo": {"action": "mark_lost", "input": {"opportunity": "out.opportunity_id", "reason": "out.previous_reason"}}
     },
     "hand_over_sales": {
       "title": "Hand over opportunities and quotations",
-      "description": "Makes one salesperson responsible for the open opportunities and quotations of another: the ones given, or up to 200 of each.",
+      "description": "Makes one salesperson responsible for the open opportunities and quotations of another: the ones given, or up to 1000 of each.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2574,14 +2630,14 @@
             "title": "Opportunities",
             "description": "the ids to move; every open one when both lists are empty",
             "items": {"type": "string"},
-            "maxItems": 200
+            "maxItems": 1000
           },
           "order_ids": {
             "type": "array",
             "title": "Quotations",
             "description": "the ids to move; every open one when both lists are empty",
             "items": {"type": "string"},
-            "maxItems": 200
+            "maxItems": 1000
           }
         },
         "required": ["from_person", "to_person"]
@@ -2592,8 +2648,8 @@
           "opportunity_ids": {"type": "array", "items": {"type": "string"}},
           "order_ids": {"type": "array", "items": {"type": "string"}},
           "count": {"type": "integer"},
-          "more": {"type": "boolean"},
-          "changed": {"type": "boolean"}
+          "changed": {"type": "boolean"},
+          "left": {"type": "integer"}
         }
       },
       "defaults": {"opportunity_ids": null, "order_ids": null},
@@ -2608,6 +2664,10 @@
         {
           "if": "(asList(input.opportunity_ids) + asList(input.order_ids)).exists(i, !text(i).matches('^[0-9]+$'))",
           "error": "'Give the opportunities and quotations by their ids.'"
+        },
+        {
+          "if": "(input.opportunity_ids != null || input.order_ids != null) && size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) == 0",
+          "error": "'The lists are empty, so there is nothing to hand over. Leave both out to hand over everything open.'"
         }
       ],
       "requests": [
@@ -2615,17 +2675,32 @@
           "name": "users",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + [dyn('|')] + (text(input.from_person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.from_person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.from_person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.from_person).trim().replace('%', '').replace('_', '\\\\_'))])]) + (text(input.to_person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.to_person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.to_person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.to_person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + [dyn('|')] + (text(input.from_person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.from_person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.from_person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.from_person).trim().replace('%', '').replace('_', '\\\\_'))])]) + (text(input.to_person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.to_person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.to_person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.to_person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.from_person).trim() + '.'",
               "code": "not_found"
             },
             {
-              "if": "size(objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.to_person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.from_person).trim() + ': give the login or the number, one of ' + (size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
+            },
+            {
+              "if": "size((size(objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.to_person).trim() + ': give the login or the number, one of ' + (size(objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
+            },
+            {
+              "if": "get((size(objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()))[0], 'active') == false",
+              "error": "'The account of ' + text(input.to_person).trim() + ' is turned off, so nothing can be given to it.'",
+              "code": "conflict"
             }
           ]
         },
@@ -2633,7 +2708,7 @@
           "name": "leads",
           "method": "POST",
           "path": "'/json/2/crm.lead/search_read'",
-          "json": "{'domain': [dyn(['user_id', '=', dyn(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())[0].id)]), dyn(['won_status', '=', dyn('pending')])] + ((size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) > 0) ? [dyn(['id', 'in', dyn(asList(input.opportunity_ids).map(i, int(text(i))))])] : []), 'fields': ['name'], 'limit': 200, 'offset': 0, 'order': 'id asc'}",
+          "json": "{'domain': [dyn(['type', '=', dyn('opportunity')]), dyn(['user_id', '=', dyn((size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()))[0].id)]), dyn(['won_status', '=', dyn('pending')])] + ((size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) > 0) ? [dyn(['id', 'in', dyn(asList(input.opportunity_ids).map(i, int(text(i))))])] : []), 'fields': ['name'], 'limit': 1000, 'offset': 0, 'order': 'id asc'}",
           "ok_status": [404],
           "when": "!(size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) > 0) || size(asList(input.opportunity_ids)) > 0"
         },
@@ -2641,14 +2716,14 @@
           "name": "leads_move",
           "method": "POST",
           "path": "'/json/2/crm.lead/write'",
-          "json": "{'ids': objects(r.leads.body).map(x, x.id), 'vals': {'user_id': objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())[0].id}}",
+          "json": "{'ids': objects(r.leads.body).map(x, x.id), 'vals': {'user_id': (size(objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()))[0].id}}",
           "when": "has(r.leads) && r.leads.status == 200.0 && size(objects(r.leads.body)) > 0"
         },
         {
           "name": "orders",
           "method": "POST",
           "path": "'/json/2/sale.order/search_read'",
-          "json": "{'domain': [dyn(['user_id', '=', dyn(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())[0].id)]), dyn(['state', 'in', dyn(['draft', 'sent'])])] + ((size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) > 0) ? [dyn(['id', 'in', dyn(asList(input.order_ids).map(i, int(text(i))))])] : []), 'fields': ['name'], 'limit': 200, 'offset': 0, 'order': 'id asc'}",
+          "json": "{'domain': [dyn(['user_id', '=', dyn((size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()))[0].id)]), dyn(['state', 'in', dyn(['draft', 'sent'])])] + ((size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) > 0) ? [dyn(['id', 'in', dyn(asList(input.order_ids).map(i, int(text(i))))])] : []), 'fields': ['name'], 'limit': 1000, 'offset': 0, 'order': 'id asc'}",
           "ok_status": [404],
           "when": "!(size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) > 0) || size(asList(input.order_ids)) > 0"
         },
@@ -2656,11 +2731,25 @@
           "name": "orders_move",
           "method": "POST",
           "path": "'/json/2/sale.order/write'",
-          "json": "{'ids': objects(r.orders.body).map(x, x.id), 'vals': {'user_id': objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())[0].id}}",
+          "json": "{'ids': objects(r.orders.body).map(x, x.id), 'vals': {'user_id': (size(objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.to_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.to_person).trim().lowerAscii()))[0].id}}",
           "when": "has(r.orders) && r.orders.status == 200.0 && size(objects(r.orders.body)) > 0"
+        },
+        {
+          "name": "left_leads",
+          "method": "POST",
+          "path": "'/json/2/crm.lead/search_count'",
+          "json": "{'domain': [dyn(['type', '=', dyn('opportunity')]), dyn(['user_id', '=', dyn((size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()))[0].id)]), dyn(['won_status', '=', dyn('pending')])]}",
+          "ok_status": [404]
+        },
+        {
+          "name": "left_orders",
+          "method": "POST",
+          "path": "'/json/2/sale.order/search_count'",
+          "json": "{'domain': [dyn(['user_id', '=', dyn((size(objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii())) > 0 ? objects(r.users.body).filter(u, text(u.id) == text(input.from_person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()) : objects(r.users.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.from_person).trim().lowerAscii()))[0].id)]), dyn(['state', 'in', dyn(['draft', 'sent'])])]}",
+          "ok_status": [404]
         }
       ],
-      "output": "cel.bind(a, (has(r.leads_move) ? objects(r.leads.body).map(x, text(x.id)) : []), cel.bind(b, (has(r.orders_move) ? objects(r.orders.body).map(x, text(x.id)) : []), {'opportunity_ids': a, 'order_ids': b, 'count': size(a) + size(b), 'more': !(size(asList(input.opportunity_ids)) + size(asList(input.order_ids)) > 0) && (size(a) >= 200 || size(b) >= 200), 'changed': size(a) + size(b) > 0}))",
+      "output": "cel.bind(a, (has(r.leads_move) ? objects(r.leads.body).map(x, text(x.id)) : []), cel.bind(b, (has(r.orders_move) ? objects(r.orders.body).map(x, text(x.id)) : []), {'opportunity_ids': a, 'order_ids': b, 'count': size(a) + size(b), 'left': (r.left_leads.status == 200.0 ? int(r.left_leads.body) : 0) + (r.left_orders.status == 200.0 ? int(r.left_orders.body) : 0), 'changed': size(a) + size(b) > 0}))",
       "preview": {
         "read": "list_opportunities",
         "input": "{'person': input.from_person, 'limit': 1}",
@@ -2813,12 +2902,38 @@
           "name": "user",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "me",
+          "method": "POST",
+          "path": "'/json/2/res.users/context_get'",
+          "json": "{}",
+          "when": "get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'active') != false && text(get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'role')) == 'group_system'"
+        },
+        {
+          "name": "mine",
+          "method": "POST",
+          "path": "'/json/2/res.users/read'",
+          "json": "{'ids': [int(r.me.body.uid)], 'fields': ['role']}",
+          "when": "has(r.me)",
+          "after": [
+            {
+              "if": "text(get(objects(r.mine.body)[0], 'role')) != 'group_system'",
+              "error": "'Only the key of an administrator can turn an administrator off, so that one is always left.'",
+              "code": "conflict"
             }
           ]
         },
@@ -2826,11 +2941,11 @@
           "name": "set",
           "method": "POST",
           "path": "'/json/2/res.users/action_archive'",
-          "json": "{'ids': [objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id]}",
-          "when": "get(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0], 'active') != false"
+          "json": "{'ids': [(size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id]}",
+          "when": "get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'active') != false"
         }
       ],
-      "output": "{'user_id': text(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id), 'active': false, 'changed': get(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0], 'active') != false}",
+      "output": "{'user_id': text((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id), 'active': false, 'changed': get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'active') != false}",
       "preview": {
         "read": "list_users",
         "input": "{'person': input.person}",
@@ -2866,12 +2981,17 @@
           "name": "user",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
             }
           ]
         },
@@ -2879,11 +2999,11 @@
           "name": "set",
           "method": "POST",
           "path": "'/json/2/res.users/action_unarchive'",
-          "json": "{'ids': [objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id]}",
-          "when": "get(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0], 'active') != true"
+          "json": "{'ids': [(size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id]}",
+          "when": "get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'active') != true"
         }
       ],
-      "output": "{'user_id': text(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id), 'active': true, 'changed': get(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0], 'active') != true}",
+      "output": "{'user_id': text((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id), 'active': true, 'changed': get((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0], 'active') != true}",
       "preview": {
         "read": "list_users",
         "input": "{'person': input.person}",
@@ -3007,12 +3127,17 @@
           "name": "user",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
             }
           ]
         },
@@ -3038,17 +3163,17 @@
           "name": "has",
           "method": "POST",
           "path": "'/json/2/res.users/read'",
-          "json": "{'ids': [objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id], 'fields': ['group_ids']}"
+          "json": "{'ids': [(size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id], 'fields': ['group_ids']}"
         },
         {
           "name": "write",
           "method": "POST",
           "path": "'/json/2/res.users/write'",
-          "json": "{'ids': [objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id], 'vals': {'group_ids': [[dyn(4), dyn(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id)]]}}",
+          "json": "{'ids': [(size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id], 'vals': {'group_ids': [[dyn(4), dyn(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id)]]}}",
           "when": "!(asList(get(objects(r.has.body)[0], 'group_ids')).exists(g, g == objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id))"
         }
       ],
-      "output": "{'user_id': text(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id), 'group': cel.bind(x_, get(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0], 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'changed': !(asList(get(objects(r.has.body)[0], 'group_ids')).exists(g, g == objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id))}",
+      "output": "{'user_id': text((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id), 'group': cel.bind(x_, get(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0], 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'changed': !(asList(get(objects(r.has.body)[0], 'group_ids')).exists(g, g == objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id))}",
       "preview": {
         "read": "list_users",
         "input": "{'person': input.person}",
@@ -3093,12 +3218,17 @@
           "name": "user",
           "method": "POST",
           "path": "'/json/2/res.users/search_read'",
-          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=', dyn(text(input.person).trim().lowerAscii())]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 10, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
+          "json": "{'domain': [dyn(['share', '=', dyn(false)])] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn(['id', '=', dyn(int(text(input.person).trim()))])] : [dyn('|'), dyn(['login', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))]), dyn(['email', '=ilike', dyn(text(input.person).trim().replace('%', '').replace('_', '\\\\_'))])]), 'fields': ['name', 'login', 'email', 'active', 'role'], 'limit': 100, 'offset': 0, 'order': 'id asc', 'context': {'active_test': false}}",
           "after": [
             {
-              "if": "size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) == 0",
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
               "error": "'There is no user in this Odoo with the login, email address or id ' + text(input.person).trim() + '.'",
               "code": "not_found"
+            },
+            {
+              "if": "size((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one user has ' + text(input.person).trim() + ': give the login or the number, one of ' + (size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())).map(u, text(u.id)).join(', ') + '.'",
+              "code": "conflict"
             }
           ]
         },
@@ -3124,17 +3254,38 @@
           "name": "has",
           "method": "POST",
           "path": "'/json/2/res.users/read'",
-          "json": "{'ids': [objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id], 'fields': ['group_ids']}"
+          "json": "{'ids': [(size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id], 'fields': ['group_ids']}"
+        },
+        {
+          "name": "xid",
+          "method": "POST",
+          "path": "'/json/2/res.groups/get_external_id'",
+          "json": "{'ids': [objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id]}",
+          "when": "(asList(get(objects(r.has.body)[0], 'group_ids')).exists(g, g == objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id))"
+        },
+        {
+          "name": "me",
+          "method": "POST",
+          "path": "'/json/2/res.users/context_get'",
+          "json": "{}",
+          "when": "has(r.xid) && text(get(r.xid.body, text(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id), '')) == 'base.group_system'",
+          "after": [
+            {
+              "if": "int(r.me.body.uid) == int((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id)",
+              "error": "'The key belongs to this account, so its Administrator rights are not taken away with it: use the key of another administrator.'",
+              "code": "conflict"
+            }
+          ]
         },
         {
           "name": "write",
           "method": "POST",
           "path": "'/json/2/res.users/write'",
-          "json": "{'ids': [objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id], 'vals': {'group_ids': [[dyn(3), dyn(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id)]]}}",
+          "json": "{'ids': [(size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id], 'vals': {'group_ids': [[dyn(3), dyn(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id)]]}}",
           "when": "(asList(get(objects(r.has.body)[0], 'group_ids')).exists(g, g == objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id))"
         }
       ],
-      "output": "{'user_id': text(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii() || cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())[0].id), 'group': cel.bind(x_, get(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0], 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'changed': (asList(get(objects(r.has.body)[0], 'group_ids')).exists(g, g == objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id))}",
+      "output": "{'user_id': text((size(objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii())) > 0 ? objects(r.user.body).filter(u, text(u.id) == text(input.person).trim() || cel.bind(x_, get(u, 'login'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()) : objects(r.user.body).filter(u, cel.bind(x_, get(u, 'email'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.person).trim().lowerAscii()))[0].id), 'group': cel.bind(x_, get(objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0], 'full_name'), x_ == false || x_ == null ? '' : text(x_)), 'changed': (asList(get(objects(r.has.body)[0], 'group_ids')).exists(g, g == objects(r.groups.body).filter(g, text(g.id) == text(input.group).trim() || cel.bind(x_, get(g, 'full_name'), x_ == false || x_ == null ? '' : text(x_)).lowerAscii() == text(input.group).trim().lowerAscii())[0].id))}",
       "preview": {
         "read": "list_users",
         "input": "{'person': input.person}",
@@ -3196,6 +3347,7 @@
             "rows": "out.invoices",
             "columns": [
               {"label": "Invoice", "value": "row.number"},
+              {"label": "Type", "value": "row.type"},
               {"label": "Contact", "value": "row.contact"},
               {"label": "Owed", "value": "string(row.owed) + ' ' + row.currency"},
               {"label": "Due", "value": "row.due"}
@@ -3337,7 +3489,7 @@
           "title": "Move the opportunity",
           "action": "move_opportunity",
           "input": {"opportunity": "input.opportunity", "stage": "input.stage"},
-          "undo": {"action": "move_opportunity", "input": {"opportunity": "out.opportunity_id", "stage": "out.previous_stage"}}
+          "undo": {"action": "move_opportunity", "input": {"opportunity": "out.opportunity_id", "stage": "out.previous_stage_id"}}
         }
       ]
     },
@@ -3442,6 +3594,34 @@
           }
         },
         {
+          "key": "left_opportunities",
+          "title": "Opportunities still with them",
+          "action": "list_opportunities",
+          "input": {"person": "input.person.login", "limit": "'200'"},
+          "when": "input.person.found && input.successor.found",
+          "optional": true,
+          "after_failure": true,
+          "show": {
+            "label": "Opportunities still with them",
+            "rows": "out.opportunities",
+            "columns": [{"label": "Opportunity", "value": "row.opportunity"}, {"label": "Contact", "value": "row.contact"}]
+          }
+        },
+        {
+          "key": "left_orders",
+          "title": "Quotations still with them",
+          "action": "list_orders",
+          "input": {"person": "input.person.login", "limit": "'200'", "state": "'quotations'"},
+          "when": "input.person.found && input.successor.found",
+          "optional": true,
+          "after_failure": true,
+          "show": {
+            "label": "Quotations still with them",
+            "rows": "out.orders",
+            "columns": [{"label": "Quotation", "value": "row.number"}, {"label": "Customer", "value": "row.customer"}]
+          }
+        },
+        {
           "key": "archive",
           "title": "Archive the employee",
           "action": "archive_employee",
@@ -3494,6 +3674,7 @@
               {"label": "New quotations", "value": "row.quotations"},
               {"label": "Orders", "value": "row.orders"},
               {"label": "Ordered", "value": "row.ordered"},
+              {"label": "Orders in other currencies, not in that value", "value": "row.orders_left_out"},
               {"label": "Opportunities won", "value": "row.won"},
               {"label": "Opportunities lost", "value": "row.lost"}
             ]
@@ -3785,7 +3966,7 @@
       "Mark an opportunity as won": "Marchează o oportunitate ca câștigată",
       "won": "câștigată",
       "Move an opportunity to a stage": "Mută o oportunitate într-o etapă",
-      "To undo it, move it to previous_stage again.": "Ca să anulezi, mut-o din nou în previous_stage.",
+      "To undo it, move it to the stage with previous_stage_id again.": "Ca să anulezi, mut-o iar în etapa cu previous_stage_id.",
       "Post an invoice": "Validează o factură",
       "Undoing it makes the invoice a draft again. Its number stays used.": "Anularea face factura din nou ciornă. Numărul ei rămâne folosit.",
       "all that is owed": "tot ce e de plată",
@@ -3811,7 +3992,11 @@
       "Quotations about to expire": "Oferte care expiră curând",
       "Quotations in {system} that expire within 7 days: {count}": "Oferte din {system} care expiră în 7 zile: {count}",
       "Contracts that end": "Contracte care se termină",
-      "Employees in {system} whose contract ends within 30 days: {count}": "Angajați din {system} al căror contract se termină în 30 de zile: {count}"
+      "Employees in {system} whose contract ends within 30 days: {count}": "Angajați din {system} al căror contract se termină în 30 de zile: {count}",
+      "Orders in other currencies, not in that value": "Comenzi în alte monede, necuprinse în valoare",
+      "Opportunities still with them": "Oportunități rămase la persoană",
+      "Quotations still with them": "Oferte rămase la persoană",
+      "Type": "Tip"
     }
   }
 }

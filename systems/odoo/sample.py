@@ -61,6 +61,8 @@ def move(kind, days, due, amount, **more):
 overdue = move("out_invoice", -60, -30, 200)
 overdue.action_post()
 draft = move("out_invoice", None, None, 50)
+credit = move("out_refund", -50, -20, 30)
+credit.action_post()
 bill = move("in_invoice", -10, 20, 70, ref="BILL-1")
 bill.action_post()
 department = env["hr.department"].create({"name": "Operations"})
@@ -68,6 +70,7 @@ boss = env["hr.employee"].create({"name": "Morgan Example", "department_id": dep
 employee = env["hr.employee"].create({"name": "Ben Sample", "user_id": ben.id, "department_id": department.id,
                                       "parent_id": boss.id, "work_email": "ben.sample@example.org", "job_title": "Salesperson",
                                       "contract_date_start": day(-300), "contract_date_end": day(20)})
+Lead.create({"name": "Website question", "type": "lead", "user_id": ben.id})
 env.flush_all()
 then = datetime.datetime.now() - datetime.timedelta(days=60)
 env.cr.execute("UPDATE crm_lead SET write_date = %s, create_date = %s, date_last_stage_update = %s WHERE id = %s",
@@ -75,7 +78,8 @@ env.cr.execute("UPDATE crm_lead SET write_date = %s, create_date = %s, date_last
 keys = key(ada), key(ben)
 env.cr.commit()
 out("KEY", keys[0])
+out("ADMIN_GROUP_ID", ref("base.group_system"))
 out("SALES_KEY", keys[1])
 for label, record in {"ADA": ada, "BEN": ben, "ORG": org, "ANN": ann, "PRODUCT": product, "CLOSING": closing, "IDLE": idle,
-                      "QUOTE": quote, "OVERDUE": overdue, "DRAFT": draft, "BILL": bill, "EMPLOYEE": employee, "CLEO": cleo}.items():
+                      "QUOTE": quote, "OVERDUE": overdue, "DRAFT": draft, "CREDIT": credit, "BILL": bill, "EMPLOYEE": employee, "CLEO": cleo}.items():
     out(f"{label}_ID", record.id)

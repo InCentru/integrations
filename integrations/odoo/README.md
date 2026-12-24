@@ -56,12 +56,12 @@ Key `odoo`, declarative module, version 1.0.0, published by incentru. Capabiliti
 | `create_user` (Create a user) | changes | Adds a person who can sign in to Odoo. Odoo emails them an invitation to choose a password, unless you say not to. On Odoo Online and Enterprise every user is paid for. |
 | `find_contacts` (Find contacts) | reads | Lists companies and people in the contacts, or finds them by name, email address or phone number. |
 | `get_contact` (Read a contact) | reads | Shows one contact with the address, the tax number, and what they owe and are owed when the account may see it. |
-| `hand_over_sales` (Hand over opportunities and quotations) | changes | Makes one salesperson responsible for the open opportunities and quotations of another: the ones given, or up to 200 of each. |
+| `hand_over_sales` (Hand over opportunities and quotations) | changes | Makes one salesperson responsible for the open opportunities and quotations of another: the ones given, or up to 1000 of each. |
 | `installed_apps` (List installed apps) | reads | Lists the apps this Odoo has, such as CRM, Sales or Invoicing. |
 | `invoice_totals` (Add up invoices) | reads | Adds up the posted invoices dated in a period, in the company's own currency: what was invoiced to customers and what of it is still owed, and the same for supplier bills. Credit notes count as minus. |
 | `list_employees` (List employees) | reads | Lists employees with their job, department and manager, or those whose contract ends by a day. |
-| `list_groups` (List groups) | reads | Lists the groups that give people their rights, with who is in each. |
-| `list_invoices` (List invoices and bills) | reads | Lists invoices to customers or bills from suppliers, the newest first: those still owed, overdue, draft or paid, of one contact, or dated in a period. |
+| `list_groups` (List groups) | reads | Lists the groups that give people their rights, with who is in each. When the groups have more than about 30,000 memberships in all, give a part of the name. |
+| `list_invoices` (List invoices and bills) | reads | Lists invoices to customers or bills from suppliers, the newest first: those still owed, overdue, draft or paid, of one contact, or dated in a period. A credit note is named as one, and what is still to be given back on it counts as minus. |
 | `list_opportunities` (List opportunities) | reads | Lists the opportunities in the CRM, the one that closes first at the top: open, won or lost, by salesperson, stage or contact, those that close in a period, and those nobody changed for some days. |
 | `list_orders` (List quotations and orders) | reads | Lists quotations and sales orders, the newest first: by state, customer or salesperson, or the quotations that expire by a day. |
 | `list_products` (List products) | reads | Lists products with their sales price, and their stock when the Inventory app is installed. |
@@ -77,8 +77,8 @@ Key `odoo`, declarative module, version 1.0.0, published by incentru. Capabiliti
 | `restore_contact` (Restore a contact) | changes | Brings an archived contact back to the lists. |
 | `restore_employee` (Restore an employee) | changes | Brings an archived employee back to the list. |
 | `restore_opportunity` (Restore a lost opportunity) | changes | Puts a lost opportunity back in the pipeline. |
-| `sales_totals` (Add up sales) | reads | Counts the quotations made and the orders confirmed in a period, with their value in the company's own currency, and the opportunities won and lost in it. |
-| `send_invoice_reminder` (Send a payment reminder) | changes | Writes to the customer about an invoice, through Odoo's own email. Odoo queues the email: it doesn't say whether it arrived. |
+| `sales_totals` (Add up sales) | reads | Counts the quotations made and the orders confirmed in a period, and the opportunities won and lost in it. The value of the orders adds up those in the company's own currency only, and says how many orders in other currencies are left out of it. |
+| `send_invoice_reminder` (Send a payment reminder) | changes | Writes to the customer about an unpaid invoice, through Odoo's own email. Odoo queues the email: it doesn't say whether it arrived. |
 | `turn_off_user` (Turn a user off) | changes | Stops a person from signing in to Odoo. What they made stays. |
 | `turn_on_user` (Turn a user on) | changes | Lets a person sign in to Odoo again. |
 | `unpost_invoice` (Make an invoice a draft again) | changes | Takes a posted invoice or bill out of the books, so it can be changed. Odoo refuses it for a closed period. |
@@ -87,8 +87,8 @@ Key `odoo`, declarative module, version 1.0.0, published by incentru. Capabiliti
 **Privacy defaults** on this connector's connections
 
 - personal: `company`, `contact`, `customer`, `email`, `last_sign_in`, `login`, `manager`, `members`, `name`, `phone`, `salesperson`, `street`, `tax_number`, `to`, `zip`
-- identifier: `contact_id`, `employee_id`, `group_id`, `invoice_id`, `link`, `message_id`, `opportunity_id`, `opportunity_ids`, `order_id`, `order_ids`, `payment_id`, `previous_id`, `product_id`, `stage_id`, `user_id`
-- organisational: `active`, `admin`, `amount`, `app`, `apps`, `billed`, `bills`, `changed`, `city`, `closing`, `contract_end`, `count`, `country`, `created`, `currency`, `date`, `department`, `due`, `expected`, `group`, `groups`, `in_stock`, `invoiced`, `invoices`, `is_company`, `is_owed`, `job`, `key`, `lost`, `more`, `next_page`, `number`, `opportunity`, `ordered`, `orders`, `overdue`, `owed`, `owes`, `previous_stage`, `previous_state`, `previous`, `price`, `probability`, `product`, `queued`, `quotations`, `reference`, `stage`, `stages`, `state`, `to_pay`, `total`, `type`, `updated`, `valid_until`, `version`, `won_value`, `won`
+- identifier: `contact_id`, `employee_id`, `group_id`, `invoice_id`, `link`, `message_id`, `opportunity_id`, `opportunity_ids`, `order_id`, `order_ids`, `payment_id`, `previous_id`, `previous_stage_id`, `product_id`, `stage_id`, `user_id`
+- organisational: `active`, `admin`, `amount`, `app`, `apps`, `billed`, `bills`, `changed`, `city`, `closing`, `contract_end`, `count`, `country`, `created`, `currency`, `date`, `department`, `due`, `expected`, `group`, `groups`, `in_stock`, `invoiced`, `invoices`, `is_company`, `is_owed`, `job`, `key`, `left`, `lost`, `next_page`, `number`, `opportunity`, `ordered`, `orders_left_out`, `orders`, `overdue`, `owed`, `owes`, `previous_reason`, `previous_stage`, `previous_state`, `previous`, `price`, `probability`, `product`, `queued`, `quotations`, `reference`, `stage`, `stages`, `state`, `to_pay`, `total`, `type`, `updated`, `valid_until`, `version`, `won_value`, `won`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

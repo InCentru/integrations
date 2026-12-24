@@ -7,7 +7,7 @@
 # sell (ben.sample@example.org), each with an API key, the user cleo.sample@example.org, and sample
 # data: the company Example Org with the contact Ann Example, a product, two opportunities (one that
 # closes this month and one nobody touched for 60 days), a quotation about to expire, an overdue
-# invoice, a draft invoice, a supplier bill, and two employees, one with a contract that ends in 20 days.
+# invoice, a draft invoice, an unpaid credit note, a supplier bill, a lead, and two employees, one with a contract that ends in 20 days.
 # Usage: start.sh <image> <env-file>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
