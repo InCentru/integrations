@@ -4,7 +4,7 @@
   "language": 11,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -435,8 +435,15 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the account already was on"}
+        }
+      },
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
         {
@@ -452,12 +459,14 @@
           ]
         },
         {
+          "name": "set",
+          "when": "get(r.get.body, 'enabled') != true",
           "method": "PUT",
           "path": "'/users/' + seg(input.user_id)",
           "json": "merge(obj(r.get.body), {'enabled': true})"
         }
       ],
-      "output": "{'user_id': input.user_id, 'enabled': true}",
+      "output": "{'user_id': input.user_id, 'enabled': true, 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -483,8 +492,15 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the account already was off"}
+        }
+      },
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
         {
@@ -500,12 +516,14 @@
           ]
         },
         {
+          "name": "set",
+          "when": "get(r.get.body, 'enabled') != false",
           "method": "PUT",
           "path": "'/users/' + seg(input.user_id)",
           "json": "merge(obj(r.get.body), {'enabled': false})"
         }
       ],
-      "output": "{'user_id': input.user_id, 'enabled': false}",
+      "output": "{'user_id': input.user_id, 'enabled': false, 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -677,6 +695,63 @@
       "require": ["group_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user is in a group, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "Who to look for in the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "group_id": "identifier",
+        "group": "personal",
+        "member": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {"name": "group", "method": "GET", "path": "'/groups/' + seg(input.group_id)"},
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"briefRepresentation": "'true'"}
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': (text(get(r.user.body, 'firstName')) + ' ' + text(get(r.user.body, 'lastName'))).trim(), 'group_id': input.group_id, 'group': text(get(r.group.body, 'name')), 'member': objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)}"
     },
     "list_group_members": {
       "title": "List the members of a group",
@@ -877,10 +952,10 @@
       ],
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'add' in r}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.name', input.group_id))}]"
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member == true ? text(first([before == null ? '' : text(before.group), input.group_id])) : '', 'after': text(first([before == null ? '' : text(before.group), input.group_id]))}]"
       },
       "undo": "group_remove_member"
     },
@@ -931,10 +1006,10 @@
       ],
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'remove' in r && r.remove.status != 404.0}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.name', input.group_id)), 'after': ''}]"
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}]"
       },
       "undo": "group_add_member"
     },
@@ -1187,7 +1262,9 @@
             }
           },
           "count": {"type": "integer"},
-          "offline_count": {"type": "integer"}
+          "offline_count": {"type": "integer"},
+          "username": {"type": "string"},
+          "name": {"type": "string"}
         }
       },
       "classes": {
@@ -1198,7 +1275,9 @@
         "apps": "organisational",
         "offline": "organisational",
         "count": "organisational",
-        "offline_count": "organisational"
+        "offline_count": "organisational",
+        "username": "identifier",
+        "name": "personal"
       },
       "require": ["user_id"],
       "requests": [
@@ -1211,9 +1290,10 @@
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/offline-sessions/' + seg(item)",
           "optional": true
-        }
+        },
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)", "ok_if": "true"}
       ],
-      "output": "cel.bind(ns, objects(r.sessions.body).map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': false}), cel.bind(os, uniqueBy(('offline' in r ? r.offline : []).map(x, objects(x.body)).flatten(), 'id').map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': true}), {'sessions': ns + os, 'count': size(ns) + size(os), 'offline_count': size(os)}))"
+      "output": "cel.bind(ns, objects(r.sessions.body).map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': false}), cel.bind(os, uniqueBy(('offline' in r ? r.offline : []).map(x, objects(x.body)).flatten(), 'id').map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': true}), {'sessions': ns + os, 'count': size(ns) + size(os), 'offline_count': size(os), 'username': text(get(r.user.body, 'username')), 'name': (text(get(r.user.body, 'firstName')) + ' ' + text(get(r.user.body, 'lastName'))).trim()}))"
     },
     "sign_out_everywhere": {
       "title": "Sign someone out everywhere",
@@ -1321,7 +1401,7 @@
       "preview": {
         "read": "list_sessions",
         "input": "{'user_id': input.user_id}",
-        "target": "text(input.user_id)",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "before == null ? [{'field': 'Sessions', 'after': 'none'}, {'field': 'Offline sessions', 'after': 'none'}] : [{'field': 'Sessions', 'before': string(int(get(before, 'count', 0)) - int(get(before, 'offline_count', 0))), 'after': 'none'}, {'field': 'Offline sessions', 'before': string(int(get(before, 'offline_count', 0))), 'after': 'none'}, {'field': 'Apps', 'before': objects(get(before, 'sessions', [])).map(s, get(s, 'apps', [])).flatten().distinct().join(', '), 'after': ''}]"
       },
       "always_approve": true,
@@ -2545,7 +2625,11 @@
       "Look up the groups of the colleague": "Caută grupurile colegului",
       "Groups of the colleague": "Grupurile colegului",
       "Administrator rights": "Drepturi de administrator",
-      "Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name.": "Listează grupurile în care un utilizator este membru direct, inclusiv subgrupuri, și arată dacă fiecare dă drepturi de administrator prin rolurile lui, prin grupurile părinte sau prin nume."
+      "Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name.": "Listează grupurile în care un utilizator este membru direct, inclusiv subgrupuri, și arată dacă fiecare dă drepturi de administrator prin rolurile lui, prin grupurile părinte sau prin nume.",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup și arată numele persoanei și al grupului.",
+      "Who to look for in the group.": "Pe cine să cauți în grup.",
+      "The group to look in.": "Grupul în care cauți."
     }
   }
 }

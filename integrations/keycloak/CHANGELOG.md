@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- Undoing leaves an account that already was off turned off, also after "Someone is leaving".
+- Before a group change or a sign-out, incentru shows the name of the person instead of an id, and whether they are in the group.
+- See if someone is in a group.
+
 ## 1.12.0
 
 - Joins "Someone is joining": makes the account with a first password, which Keycloak asks the person to change, and adds it to the groups of a colleague, subgroups included. Groups that give administrator rights are a choice of their own, off unless you turn it on.

@@ -10,7 +10,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.15.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -44,9 +44,10 @@ Key `okta`, declarative module, version 1.14.0, published by incentru. Capabilit
 | `failed_sign_ins` (List failed sign-ins) | reads | Lists failed sign-ins (wrong password or MFA), newest first, from Okta's 90-day log. Dates are UTC. Needs okta.logs.read. |
 | `get_app` (Get an app) | reads | Reads an app and, given a person, whether they have access to it, directly or through a group. Needs okta.apps.read. |
 | `get_group` (Get a group) | reads | Reads one group's full Okta record. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user is in a group, with the names of both. |
 | `get_user` (Get a user) | reads | Reads one user's full Okta record. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. Does nothing when the user already is a member. |
-| `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. |
+| `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. If a group rule added them, the rule leaves them out from then on. |
 | `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. Needs okta.apps.read. |
 | `list_group_members` (List the members of a group) | reads | Lists the people in one Okta group. Returns a page and a cursor for the next one. |
 | `list_groups` (List groups) | reads | Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one. |
@@ -63,9 +64,9 @@ Key `okta`, declarative module, version 1.14.0, published by incentru. Capabilit
 **Privacy defaults** on this connector's connections
 
 - personal: `city`, `country`, `email`, `firstname`, `ip`, `lastlogin`, `lastname`, `name`, `user`, `users`
-- identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`
+- identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`, `username`
 - text: `client`, `group`, `groups`, `reason`
-- organisational: `activated`, `admin`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `must_change`, `sign_on`, `signed_out`, `suspended`, `time`
+- organisational: `activated`, `admin`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `member`, `must_change`, `sign_on`, `signed_out`, `suspended`, `time`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
