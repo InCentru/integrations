@@ -9,7 +9,11 @@ Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grade
 - **Copies:** a copy of a course has its activities, but not its people or their work, and stays
   hidden until you show it.
 - **Enrolments:** Moodle doesn't say when an enrolment ends. Undoing "Unenrol a person" enrols them
-  again with no end date.
+  again with no end date. Enrolling somebody who is in a course already, with another role or with an
+  enrolment that ended, sets their enrolment by hand to the end you give, or to none.
+- **Large sites:** Moodle returns all its people in one answer, and incentru reads answers up to
+  4 MiB, about 6,500 people. Above that, listing and counting people stops with "the response is
+  larger than 4194304 bytes". Finding one person and the course actions still work.
 - **Announcements** are emailed by Moodle, usually about half an hour after they are posted.
 - **Administrators:** Moodle doesn't say who the site administrators are, so people are listed
   without it.
@@ -54,10 +58,10 @@ Key `moodle`, declarative module, version 1.0.0, published by incentru. Capabili
 | `course_people` (List the people in a course) | reads | Lists who is in a course, with their roles and when they last opened it. Can list only those who never opened it, or did not open it for some days. |
 | `create_course` (Create a course) | changes | Makes a new, empty course. Students see it once you show it. |
 | `create_person` (Create a person) | changes | Adds a person who can sign in to Moodle. Moodle makes a password and emails it to them. |
-| `delete_announcement` (Delete an announcement) | changes | Deletes an announcement and the replies to it. |
+| `delete_announcement` (Delete an announcement) | changes | Deletes an announcement of a course and the replies to it. Other forum posts are refused. |
 | `delete_empty_course` (Delete a course nobody is in) | changes | Deletes a course with everything in it, only when nobody is in it. This can't be undone. |
 | `delete_message` (Delete a message) | changes | Deletes a message the token's user sent, for everybody in the conversation. |
-| `enrol` (Enrol a person in a course) | changes | Puts a person in a course. Somebody who is in it already stays as they are. Moodle may send a welcome message, if the course does so. |
+| `enrol` (Enrol a person in a course) | changes | Puts a person in a course. Somebody who is active in it with that role stays as they are; otherwise they get the role, and their enrolment by hand becomes active with the end given here. Moodle may send a welcome message, if the course does so. |
 | `enrol_cohort` (Enrol the people of a cohort in a course) | changes | Puts everybody who is in a cohort now in a course, up to 500 people. People who join the cohort later are not added. |
 | `find_person` (Find a person) | reads | Finds one person by username, email address or id, with when they last signed in. |
 | `get_course` (Read a course) | reads | Shows one course, by its short name or id. |
@@ -78,17 +82,17 @@ Key `moodle`, declarative module, version 1.0.0, published by incentru. Capabili
 | `show_course` (Show a course) | changes | Lets students see a course. |
 | `show_courses` (Show several courses) | changes | Lets students see several courses again. |
 | `site_totals` (Add up people and courses) | reads | Counts the people in Moodle, how many were last seen in a period, how many never signed in, and the courses. |
-| `turn_off_person` (Turn a person's account off) | changes | Stops a person from signing in to Moodle. Their courses, work and grades stay. |
+| `turn_off_person` (Turn a person's account off) | changes | Stops a person from signing in to Moodle. Their courses, work and grades stay. The account of the token is refused. |
 | `turn_on_person` (Turn a person's account on) | changes | Lets a person sign in to Moodle again. |
 | `unenrol` (Unenrol a person from a course) | changes | Takes a person out of a course. |
-| `unenrol_people` (Unenrol several people from a course) | changes | Takes several people out of a course at once. |
-| `work_to_grade` (List work to grade) | reads | Lists the assignments with work that waits for a grade, in one course or in all of them. It looks at up to 200 assignments. |
+| `unenrol_people` (Unenrol several people from a course) | changes | Takes several people out of a course at once. Those whom another way of enrolling keeps in the course are listed as still enrolled. |
+| `work_to_grade` (List work to grade) | reads | Lists the assignments with work that waits for a grade, in one course or in all of them. It looks at up to 100 assignments. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `author`, `department`, `email`, `first_sign_in`, `grade`, `grades`, `last_opened`, `last_sign_in`, `members`, `name`, `people`, `percent`, `subject`, `text`, `total_percent`, `total`, `username`
-- identifier: `announcement_id`, `assignment_id`, `cohort_id`, `cohort_ids`, `course_id`, `course_ids`, `deadline_id`, `link`, `member_ids`, `message_id`, `person_id`, `person_ids`, `short_name`
-- organisational: `active`, `announcements`, `assignment`, `assignments`, `category`, `changed`, `cohort`, `cohorts`, `count`, `course`, `courses`, `created`, `deadlines`, `deleted`, `due`, `end`, `finished`, `id_number`, `item`, `kind`, `more`, `never`, `next_page`, `off`, `past`, `posted`, `previous_end`, `previous_role`, `roles`, `seen`, `sent`, `start`, `state`, `submitted`, `to_grade`, `updated`, `visible`
+- identifier: `announcement_id`, `assignment_id`, `cohort_id`, `cohort_ids`, `course_id`, `course_ids`, `deadline_id`, `link`, `member_ids`, `message_id`, `new_ids`, `person_id`, `person_ids`, `short_name`
+- organisational: `active`, `announcements`, `assignment`, `assignments`, `category`, `changed`, `cohort`, `cohorts`, `count`, `course`, `courses`, `created`, `deadlines`, `deleted`, `due`, `end`, `finished`, `id_number`, `item`, `kind`, `more`, `never`, `next_page`, `off`, `past`, `posted`, `previous_end`, `previous_role`, `roles`, `seen`, `sent`, `start`, `state`, `still_enrolled`, `submitted`, `to_grade`, `unread`, `updated`, `visible`, `was_in_course`, `why`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
