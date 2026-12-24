@@ -10,22 +10,22 @@ Invite and remove people in your GitHub organisation, manage teams, and open and
 
 Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.
-2. Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).
-3. Type incentru as the note and tick admin:org (to manage members and teams) and repo (to work with issues, repositories, releases and security alerts).
-4. Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.
-5. If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.
+1. Type the organisation's name, sign in to GitHub as an owner of the organisation and open the page with the link by the token field.
+2. The organisation and the permissions are filled in. Under Repository access choose All repositories, then click Generate token and copy it: GitHub shows it only once. It lasts 366 days.
+3. What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues shows and changes issues, Pull requests and Actions only show those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.
+4. A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.
+5. If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `token` (Access token (classic)) | string | required, secret | A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members, teams and repositories and work with issues. You can delete it at any time on the same page. |
 | `organisation` (Organisation) | string | required | The name of your organisation, as it appears in its address: github.com/<name>. |
+| `token` (Access token) | string | required, secret | A token GitHub makes for the account incentru acts as, limited to one organisation and to the permissions you see on its page. A classic token with the scopes admin:org and repo works too. You can delete it at any time on the same page. |
 | `base_url` (API address) | url | advanced | Only for GitHub Enterprise Server: the address of its API. Leave as it is for github.com. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 

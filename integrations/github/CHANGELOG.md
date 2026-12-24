@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- The link opens GitHub's page for a fine-grained token with the organisation and every permission filled in. Such a token works for one organisation only. Classic tokens keep working.
+- The connection check names the scope or permission the token lacks, as far as GitHub shows it.
+- When a change is refused because the token lacks a permission, the error says where to add it.
+
 ## 1.13.0
 
 - Adding someone to a team and taking them out can be undone, and gives back the role they had: member, maintainer or none.

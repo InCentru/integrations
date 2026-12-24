@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0
+
+- The link opens Slack's page for a new app with the name and every permission filled in.
+- The connection check names the scopes the app lacks.
+- Shorter setup steps, which say what each permission is for.
+
 ## 1.9.0
 
 - Joins "Someone is joining": the day after, when the new person is in Slack, adds them to the channels of a colleague that the bot is in. It makes no account: invite the person to Slack, or let single sign-on do it.
