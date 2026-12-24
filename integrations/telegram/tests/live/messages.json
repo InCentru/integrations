@@ -1,0 +1,35 @@
+{
+  "description": "Send, change, pin and delete a message in a test group, and send a file",
+  "connection": {"announcement_channel": "${TELEGRAM_GROUP}"},
+  "secrets": {"bot_token": "${TELEGRAM_BOT_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true}}},
+    {"action": "list_chats", "input": {}, "expect": {"output": {"/chats/0/chat_id": "${TELEGRAM_GROUP}"}}},
+    {"action": "get_chat", "input": {}, "expect": {"output": {"chat_id": "${TELEGRAM_GROUP}", "bot_is_admin": true}}},
+    {"action": "get_chat", "input": {"chat": "-999"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "send_message",
+      "input": {"message": "A test <message> & more ${run}", "title": "Test & check", "link": "https://example.org", "silent": true},
+      "save": {"m": "message_id"},
+      "expect": {"output": {"sent": true, "chat_id": "${TELEGRAM_GROUP}"}}
+    },
+    {
+      "action": "edit_message",
+      "input": {"message_id": "${m}", "message": "Changed ${run}"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "edit_message",
+      "input": {"message_id": "${m}", "message": "Changed ${run}"},
+      "expect": {"output": {"changed": false}}
+    },
+    {"action": "pin_message", "input": {"message_id": "${m}"}, "expect": {"output": {"pinned": true, "changed": true}}},
+    {"action": "pin_message", "input": {"message_id": "${m}"}, "expect": {"output": {"changed": false}}},
+    {"action": "unpin_message", "input": {"message_id": "${m}"}, "expect": {"output": {"pinned": false}}},
+    {"action": "recent_messages", "input": {"hours": 24}},
+    {"action": "delete_message", "input": {"message_id": "${m}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "delete_message", "input": {"message_id": "${m}"}, "expect": {"error_code": "not_found"}},
+    {"action": "send_message", "input": {"message": "Hello", "chat": "1"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "delete_message", "input": {"message_id": "${m}"}}]
+}
