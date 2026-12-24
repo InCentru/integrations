@@ -1,0 +1,26 @@
+{
+  "description": "Put a second person on a card, take them off, and hand the card over",
+  "connection": {"app_key": "${TRELLO_KEY}", "board": "${TRELLO_BOARD}"},
+  "secrets": {"token": "${TRELLO_TOKEN}"},
+  "steps": [
+    {"action": "list_people", "input": {}},
+    {"action": "list_workspaces", "input": {}},
+    {
+      "action": "create_card",
+      "input": {"title": "Card ${run}", "person": "${TRELLO_PERSON}"},
+      "save": {"c": "card_id"},
+      "expect": {"output": {"created": true}}
+    },
+    {"action": "unassign_card", "input": {"card": "${c}", "person": "${TRELLO_PERSON}"}, "expect": {"output": {"changed": true}}},
+    {"action": "assign_card", "input": {"card": "${c}", "person": "${TRELLO_PERSON}"}, "expect": {"output": {"changed": true}}},
+    {"action": "assign_card", "input": {"card": "${c}", "person": "${TRELLO_PERSON}"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "hand_over_cards",
+      "input": {"from_person": "${TRELLO_PERSON}", "to_person": "${TRELLO_ME}", "card_ids": ["${c}"]},
+      "expect": {"output": {"count": 1}}
+    },
+    {"action": "get_card", "input": {"card": "${c}"}, "expect": {"output": {"logins": ["${TRELLO_ME}"]}}},
+    {"action": "list_cards", "input": {"person": "${TRELLO_ME}"}}
+  ],
+  "cleanup": [{"action": "archive_cards", "input": {"card_ids": ["${c}"]}}]
+}
