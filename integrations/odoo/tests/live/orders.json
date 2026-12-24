@@ -1,0 +1,50 @@
+{
+  "description": "Confirm, cancel and reopen a quotation",
+  "connection": {"base_url": "${ODOO_URL}"},
+  "secrets": {"api_key": "${ODOO_KEY}"},
+  "steps": [
+    {
+      "action": "list_orders",
+      "input": {"state": "quotations", "person": "ben.sample@example.org"},
+      "expect": {
+        "output": {"count": 1, "/orders/0/order_id": "${ODOO_QUOTE_ID}", "/orders/0/total": 300, "/orders/0/salesperson": "Ben Sample"}
+      }
+    },
+    {"action": "list_orders", "input": {"state": "quotations", "expires_by": "2020-01-01"}, "expect": {"output": {"count": 0}}},
+    {"action": "list_orders", "input": {"order_id": "S99999"}, "expect": {"output": {"count": 0}}},
+    {"action": "list_orders", "input": {"contact": "Example Org"}, "expect": {"output": {"count": 1}}},
+    {
+      "action": "confirm_order",
+      "input": {"order_id": "${ODOO_QUOTE_ID}"},
+      "expect": {"output": {"state": "order", "previous_state": "quotation", "changed": true}}
+    },
+    {"action": "confirm_order", "input": {"order_id": "${ODOO_QUOTE_ID}"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "cancel_order",
+      "input": {"order_id": "${ODOO_QUOTE_ID}"},
+      "expect": {"output": {"changed": true, "previous_state": "order"}}
+    },
+    {"action": "cancel_order", "input": {"order_id": "${ODOO_QUOTE_ID}"}, "expect": {"output": {"changed": false}}},
+    {"action": "confirm_order", "input": {"order_id": "${ODOO_QUOTE_ID}"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "reopen_order",
+      "input": {"order_id": "${ODOO_QUOTE_ID}", "confirm_again": true},
+      "expect": {"output": {"changed": true, "state": "order"}}
+    },
+    {"action": "list_orders", "input": {"order_id": "${ODOO_QUOTE_ID}"}, "expect": {"output": {"/orders/0/state": "order"}}},
+    {
+      "action": "reopen_order",
+      "input": {"order_id": "${ODOO_QUOTE_ID}"},
+      "expect": {"output": {"changed": true, "state": "quotation"}}
+    },
+    {"action": "list_orders", "input": {"order_id": "${ODOO_QUOTE_ID}"}, "expect": {"output": {"/orders/0/state": "quotation"}}},
+    {"action": "reopen_order", "input": {"order_id": "${ODOO_QUOTE_ID}"}, "expect": {"output": {"changed": false}}},
+    {"action": "confirm_order", "input": {"order_id": "S99999"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "sales_totals",
+      "input": {"from": "2020-01-01", "to": "2099-12-31"},
+      "expect": {"output": {"quotations": 1, "orders": 0, "won": 0}}
+    }
+  ],
+  "cleanup": [{"action": "reopen_order", "input": {"order_id": "${ODOO_QUOTE_ID}"}}]
+}

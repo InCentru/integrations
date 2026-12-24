@@ -1,0 +1,80 @@
+{
+  "description": "Find an overdue invoice, record a payment and cancel it, send a reminder, and post a draft",
+  "connection": {"base_url": "${ODOO_URL}"},
+  "secrets": {"api_key": "${ODOO_KEY}"},
+  "steps": [
+    {
+      "action": "list_invoices",
+      "input": {"state": "overdue"},
+      "expect": {
+        "output": {
+          "count": 1,
+          "/invoices/0/invoice_id": "${ODOO_OVERDUE_ID}",
+          "/invoices/0/owed": 200,
+          "/invoices/0/overdue": true,
+          "/invoices/0/state": "open"
+        }
+      }
+    },
+    {
+      "action": "list_invoices",
+      "input": {"side": "suppliers"},
+      "expect": {"output": {"count": 1, "/invoices/0/type": "bill", "/invoices/0/reference": "BILL-1", "/invoices/0/overdue": false}}
+    },
+    {"action": "list_invoices", "input": {"state": "draft"}, "expect": {"output": {"count": 1}}},
+    {
+      "action": "list_invoices",
+      "input": {"contact": "Example Org", "state": "all", "side": "all"},
+      "expect": {"output": {"count": 3}}
+    },
+    {
+      "action": "invoice_totals",
+      "input": {"from": "2020-01-01", "to": "2099-12-31"},
+      "expect": {"output": {"invoiced": 200, "invoices": 1, "owed": 200, "billed": 70, "bills": 1, "to_pay": 70}}
+    },
+    {
+      "action": "register_payment",
+      "input": {"invoice": "${ODOO_OVERDUE_ID}", "amount": 50},
+      "save": {"p": "/payment_id"},
+      "expect": {"output": {"amount": 50, "state": "partly paid"}}
+    },
+    {
+      "action": "register_payment",
+      "input": {"invoice": "${ODOO_OVERDUE_ID}", "amount": 500},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {"action": "unpost_invoice", "input": {"invoice": "${ODOO_OVERDUE_ID}"}, "expect": {"error_code": "conflict"}},
+    {"action": "cancel_payment", "input": {"payment_id": "${p}"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "list_invoices",
+      "input": {"invoice": "${ODOO_OVERDUE_ID}", "state": "all"},
+      "expect": {"output": {"/invoices/0/owed": 200}}
+    },
+    {
+      "action": "register_payment",
+      "input": {"invoice": "${ODOO_OVERDUE_ID}"},
+      "save": {"p2": "/payment_id"},
+      "expect": {"output": {"amount": 200}}
+    },
+    {"action": "register_payment", "input": {"invoice": "${ODOO_OVERDUE_ID}"}, "expect": {"error_code": "conflict"}},
+    {"action": "cancel_payment", "input": {"payment_id": "${p2}"}, "expect": {"output": {"changed": true}}},
+    {"action": "cancel_payment", "input": {"payment_id": "${p2}"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "send_invoice_reminder",
+      "input": {"invoice": "${ODOO_OVERDUE_ID}", "text": "Please pay <soon> & thanks"},
+      "expect": {"output": {"queued": true, "to": "info@example.org"}}
+    },
+    {
+      "action": "send_invoice_reminder",
+      "input": {"invoice": "${ODOO_DRAFT_ID}", "text": "x"},
+      "expect": {"error_code": "conflict"}
+    },
+    {"action": "register_payment", "input": {"invoice": "${ODOO_DRAFT_ID}"}, "expect": {"error_code": "conflict"}},
+    {"action": "post_invoice", "input": {"invoice": "${ODOO_DRAFT_ID}"}, "expect": {"output": {"changed": true}}},
+    {"action": "post_invoice", "input": {"invoice": "${ODOO_DRAFT_ID}"}, "expect": {"output": {"changed": false}}},
+    {"action": "unpost_invoice", "input": {"invoice": "${ODOO_DRAFT_ID}"}, "expect": {"output": {"changed": true}}},
+    {"action": "unpost_invoice", "input": {"invoice": "${ODOO_DRAFT_ID}"}, "expect": {"output": {"changed": false}}},
+    {"action": "list_invoices", "input": {"invoice": "INV/1999/1", "state": "all"}, "expect": {"output": {"count": 0}}}
+  ],
+  "cleanup": [{"action": "unpost_invoice", "input": {"invoice": "${ODOO_DRAFT_ID}"}}]
+}
