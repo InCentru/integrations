@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person or the team in a form from a list instead of typing its name.
+- Choose which repositories or security alerts to list from a short menu.
+
 ## 1.10.0
 
 - More tasks run without an AI tool: see who has access, remove someone who left, find forgotten pull requests, see failed builds and review security alerts.
