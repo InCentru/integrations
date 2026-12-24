@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Joins "Someone is joining": makes the account with a first password, adds it to the groups of a colleague and gives it a device. Groups with administrator rights are added only when ticked.
+- incentru recognises a GLPI server from its address.
+- Looking up a person says when the login or address belongs to an account in the trash.
+- Undoing "Give a device to a person" and "Take a device back" works when no status was chosen.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.
