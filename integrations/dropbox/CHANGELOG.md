@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- When the Dropbox app lacks a permission, the error and the connection check name it.
+
 ## 1.7.0
 
 - Suspending someone who already is suspended, or letting back in someone who is active, changes nothing and says so. Undoing never lets in someone who was suspended before.

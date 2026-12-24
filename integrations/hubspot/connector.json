@@ -4,7 +4,7 @@
   "language": 9,
   "key": "hubspot",
   "name": "HubSpot",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "crm",
   "description": "Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions.",
@@ -54,7 +54,7 @@
       "Sign in to HubSpot as a Super admin, or as a user allowed to use developer tools.",
       "Open Development, then Keys → Service keys in the left menu (in some accounts: Settings → Integrations → Service keys), and click Create service key.",
       "Type incentru as the name.",
-      "Click Add new scope and tick: crm.objects.contacts.read, crm.objects.contacts.write, crm.objects.companies.read, crm.objects.deals.read, crm.objects.deals.write, crm.objects.owners.read and forms. Click Update.",
+      "Click Add new scope, tick these and click Update. Contacts and notes: crm.objects.contacts.read, crm.objects.contacts.write. Companies: crm.objects.companies.read. Deals: crm.objects.deals.read, crm.objects.deals.write. Who a contact or deal belongs to: crm.objects.owners.read. Forms and their answers: forms.",
       "Click Create, then open the key, click Show and Copy, and paste it here. It starts with pat-.",
       "Already have a private app's access token from Settings → Integrations → Private apps? It works too, if it has the same scopes.",
       "To stop incentru, delete the key on the same page, or rotate it."
@@ -128,9 +128,45 @@
         "method": "GET",
         "path": "'/account-info/v3/details'",
         "optional": true
+      },
+      {
+        "name": "companies",
+        "method": "GET",
+        "path": "'/crm/v3/objects/companies'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "deals",
+        "method": "GET",
+        "path": "'/crm/v3/objects/deals'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "owners",
+        "method": "GET",
+        "path": "'/crm/v3/owners'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "forms",
+        "method": "GET",
+        "path": "'/marketing/v3/forms'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
       }
     ],
-    "output": "{'ok': true, 'account': 'a' in r && r.a.status < 300 ? text(get(r.a.body, 'portalId')) : '', 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached HubSpot'}, {'key': 'sign_in', 'ok': true, 'title': 'The service key works'}]}"
+    "output": "{'ok': true, 'account': 'a' in r && r.a.status < 300 ? text(get(r.a.body, 'portalId')) : '', 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached HubSpot'}, {'key': 'sign_in', 'ok': true, 'title': 'The service key works'}] + ((has(r.companies) && r.companies.status == 200) || (has(r.companies) && r.companies.status == 403) ? [probe('allow.companies', (has(r.companies) && r.companies.status == 200), 'Can see companies', \"Can't see companies: the scope crm.objects.companies.read is missing\", 'In HubSpot, open Development → Keys → Service keys, edit the key and add the scope crm.objects.companies.read.', ['find_companies', 'get_company'])] : []) + ((has(r.deals) && r.deals.status == 200) || (has(r.deals) && r.deals.status == 403) ? [probe('allow.deals', (has(r.deals) && r.deals.status == 200), 'Can see deals', \"Can't see deals: the scope crm.objects.deals.read is missing\", 'In HubSpot, open Development → Keys → Service keys, edit the key and add the scope crm.objects.deals.read.', ['find_deals', 'count_deals', 'get_deal', 'move_deal', 'list_pipelines'])] : []) + ((has(r.owners) && r.owners.status == 200) || (has(r.owners) && r.owners.status == 403) ? [probe('allow.owners', (has(r.owners) && r.owners.status == 200), 'Can see owners', \"Can't see owners: the scope crm.objects.owners.read is missing\", 'In HubSpot, open Development → Keys → Service keys, edit the key and add the scope crm.objects.owners.read.', ['list_owners'])] : []) + ((has(r.forms) && r.forms.status == 200) || (has(r.forms) && r.forms.status == 403) ? [probe('allow.forms', (has(r.forms) && r.forms.status == 200), 'Can see forms', \"Can't see forms: the scope forms is missing\", 'In HubSpot, open Development → Keys → Service keys, edit the key and add the scope forms.', ['list_forms', 'list_form_submissions'])] : [])}"
   },
   "actions": {
     "find_contacts": {
@@ -3145,7 +3181,6 @@
       "Sign in to HubSpot as a Super admin, or as a user allowed to use developer tools.": "Conectează-te la HubSpot ca Super admin sau ca utilizator care are voie să folosească instrumentele pentru dezvoltatori.",
       "Open Development, then Keys → Service keys in the left menu (in some accounts: Settings → Integrations → Service keys), and click Create service key.": "Deschide Development, apoi Keys → Service keys din meniul din stânga (în unele conturi: Settings → Integrations → Service keys) și fă clic pe Create service key.",
       "Type incentru as the name.": "Scrie incentru ca nume.",
-      "Click Add new scope and tick: crm.objects.contacts.read, crm.objects.contacts.write, crm.objects.companies.read, crm.objects.deals.read, crm.objects.deals.write, crm.objects.owners.read and forms. Click Update.": "Fă clic pe Add new scope și bifează: crm.objects.contacts.read, crm.objects.contacts.write, crm.objects.companies.read, crm.objects.deals.read, crm.objects.deals.write, crm.objects.owners.read și forms. Fă clic pe Update.",
       "Click Create, then open the key, click Show and Copy, and paste it here. It starts with pat-.": "Fă clic pe Create, apoi deschide cheia, fă clic pe Show și Copy și lipește-o aici. Începe cu pat-.",
       "Already have a private app's access token from Settings → Integrations → Private apps? It works too, if it has the same scopes.": "Ai deja access token-ul unei private app din Settings → Integrations → Private apps? Funcționează și el, dacă are aceleași scope-uri.",
       "To stop incentru, delete the key on the same page, or rotate it.": "Ca să oprești incentru, șterge cheia de pe aceeași pagină sau înlocuiește-o (rotate).",
@@ -3359,7 +3394,8 @@
       "Also give each deal's contact email addresses, for the first 100 deals.": "Arată și emailurile contactelor, pentru primele 100 de tranzacții.",
       "The form's code, shown by \"List forms\"; every form when empty.": "Codul formularului, afișat de „Listează formularele”; toate formularele dacă lași gol.",
       "Only this owner's deals: the owner's number, shown by \"List owners\".": "Doar tranzacțiile acestui responsabil: numărul lui, afișat de „Listează responsabilii”.",
-      "Only deals in this stage: the stage's code, shown by \"List deal pipelines\".": "Doar tranzacțiile din această etapă: codul etapei, afișat de „Listează pipeline-urile de tranzacții”."
+      "Only deals in this stage: the stage's code, shown by \"List deal pipelines\".": "Doar tranzacțiile din această etapă: codul etapei, afișat de „Listează pipeline-urile de tranzacții”.",
+      "Click Add new scope, tick these and click Update. Contacts and notes: crm.objects.contacts.read, crm.objects.contacts.write. Companies: crm.objects.companies.read. Deals: crm.objects.deals.read, crm.objects.deals.write. Who a contact or deal belongs to: crm.objects.owners.read. Forms and their answers: forms.": "Apasă Add new scope, bifează-le pe acestea și apasă Update. Contacte și note: crm.objects.contacts.read, crm.objects.contacts.write. Companii: crm.objects.companies.read. Oferte: crm.objects.deals.read, crm.objects.deals.write. Cui îi aparține un contact sau o ofertă: crm.objects.owners.read. Formulare și răspunsurile lor: forms."
     }
   },
   "watches": [

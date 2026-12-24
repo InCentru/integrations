@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- The setup says that new Mailchimp keys end after a year, and is shorter.
+
 ## 1.5.0
 
 - Every form has short labels and plain help, in English and Romanian.

@@ -4,7 +4,7 @@
   "language": 11,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -1469,10 +1469,33 @@
         "name": "probe",
         "method": "GET",
         "path": "'/table/sys_user'",
-        "query": {"sysparm_limit": "'1'", "sysparm_fields": "'sys_id'"}
+        "query": {
+          "sysparm_limit": "'1'",
+          "sysparm_fields": "'sys_id'"
+        }
+      },
+      {
+        "name": "incidents",
+        "method": "GET",
+        "path": "'/table/incident'",
+        "query": {
+          "sysparm_limit": "'1'",
+          "sysparm_fields": "'sys_id'"
+        },
+        "optional": true
+      },
+      {
+        "name": "members",
+        "method": "GET",
+        "path": "'/table/sys_user_grmember'",
+        "query": {
+          "sysparm_limit": "'1'",
+          "sysparm_fields": "'sys_id'"
+        },
+        "optional": true
       }
     ],
-    "output": "{'ok': true}"
+    "output": "{'ok': true, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached ServiceNow', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(first([conn.username, conn.client_id]))}] + ((has(r.incidents) && r.incidents.status == 200) || (has(r.incidents) && r.incidents.status == 403) ? [probe('allow.incidents', (has(r.incidents) && r.incidents.status == 200), 'Can see incidents', \"Can't see or change incidents: the role itil is missing\", 'In ServiceNow, open All → User Administration → Users, open the account and add the role itil under Roles.', ['create_incident', 'update_incident'])] : []) + ((has(r.members) && r.members.status == 200) || (has(r.members) && r.members.status == 403) ? [probe('allow.groups', (has(r.members) && r.members.status == 200), 'Can see group members', \"Can't see or change group members: the account may not read the table sys_user_grmember\", 'In ServiceNow, open All → User Administration → Users, open the account and add the role user_admin under Roles.', ['list_user_groups', 'add_to_group', 'remove_from_group'])] : [])}"
   },
   "tasks": [
     {

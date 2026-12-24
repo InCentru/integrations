@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- The link opens the form for a new app in Discord, and a ready address adds the bot with the two permissions it needs.
+
 ## 1.7.0
 
 - Every form has short labels and plain help, in English and Romanian.

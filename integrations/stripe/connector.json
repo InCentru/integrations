@@ -4,7 +4,7 @@
   "language": 9,
   "key": "stripe",
   "name": "Stripe",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "payments",
   "description": "Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.",
@@ -126,9 +126,63 @@
         "name": "b",
         "method": "GET",
         "path": "'/v1/balance'"
+      },
+      {
+        "name": "payments",
+        "method": "GET",
+        "path": "'/v1/payment_intents'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "refunds",
+        "method": "GET",
+        "path": "'/v1/refunds'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "disputes",
+        "method": "GET",
+        "path": "'/v1/disputes'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "customers",
+        "method": "GET",
+        "path": "'/v1/customers'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "subscriptions",
+        "method": "GET",
+        "path": "'/v1/subscriptions'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
+      },
+      {
+        "name": "payouts",
+        "method": "GET",
+        "path": "'/v1/payouts'",
+        "query": {
+          "limit": "'1'"
+        },
+        "optional": true
       }
     ],
-    "output": "{'ok': true, 'mode': get(r.b.body, 'livemode') == true ? 'live' : 'test', 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Stripe'}, {'key': 'sign_in', 'ok': true, 'title': 'The key works'}]}"
+    "output": "{'ok': true, 'mode': get(r.b.body, 'livemode') == true ? 'live' : 'test', 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Stripe'}, {'key': 'sign_in', 'ok': true, 'title': 'The key works'}] + ((has(r.payments) && r.payments.status == 200) || (has(r.payments) && r.payments.status == 403) ? [probe('allow.payments', (has(r.payments) && r.payments.status == 200), 'Can see payments', \"Can't see payments: the permission PaymentIntents is missing\", 'In Stripe, open Developers → API keys, edit the key and set PaymentIntents to Write.', ['list_payments', 'payment_totals', 'get_payment', 'refund_payment'])] : []) + ((has(r.refunds) && r.refunds.status == 200) || (has(r.refunds) && r.refunds.status == 403) ? [probe('allow.refunds', (has(r.refunds) && r.refunds.status == 200), 'Can see refunds', \"Can't see refunds: the permission Charges and Refunds is missing\", 'In Stripe, open Developers → API keys, edit the key and set Charges and Refunds to Write.', ['list_refunds', 'refund_payment'])] : []) + ((has(r.disputes) && r.disputes.status == 200) || (has(r.disputes) && r.disputes.status == 403) ? [probe('allow.disputes', (has(r.disputes) && r.disputes.status == 200), 'Can see disputes', \"Can't see disputes: the permission Disputes is missing\", 'In Stripe, open Developers → API keys, edit the key and set Disputes to Write.', ['list_disputes', 'get_dispute', 'save_dispute_evidence', 'accept_dispute'])] : []) + ((has(r.customers) && r.customers.status == 200) || (has(r.customers) && r.customers.status == 403) ? [probe('allow.customers', (has(r.customers) && r.customers.status == 200), 'Can see customers', \"Can't see customers: the permission Customers is missing\", 'In Stripe, open Developers → API keys, edit the key and set Customers to Write.', ['find_customers', 'get_customer'])] : []) + ((has(r.subscriptions) && r.subscriptions.status == 200) || (has(r.subscriptions) && r.subscriptions.status == 403) ? [probe('allow.subscriptions', (has(r.subscriptions) && r.subscriptions.status == 200), 'Can see subscriptions', \"Can't see subscriptions: the permission Subscriptions is missing\", 'In Stripe, open Developers → API keys, edit the key and set Subscriptions to Write.', ['list_subscriptions', 'get_subscription', 'cancel_subscription', 'keep_subscription', 'cancel_subscription_now'])] : []) + ((has(r.payouts) && r.payouts.status == 200) || (has(r.payouts) && r.payouts.status == 403) ? [probe('allow.payouts', (has(r.payouts) && r.payouts.status == 200), 'Can see payouts', \"Can't see payouts: the permission Payouts is missing\", 'In Stripe, open Developers → API keys, edit the key and set Payouts to Read.', ['list_payouts'])] : [])}"
   },
   "actions": {
     "list_payments": {

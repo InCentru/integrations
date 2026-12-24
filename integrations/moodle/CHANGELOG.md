@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- The link opens Moodle's form for a new token.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.

@@ -4,7 +4,7 @@
   "language": 11,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -64,11 +64,9 @@
       }
     ],
     "setup": [
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.",
-      "Sign in as that user, click the name at the top right and choose Manage API Keys.",
-      "Click Create New Token, type incentru as the name and click Create.",
-      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.",
-      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets."
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People, with permission to view assets and users, and to make API keys.",
+      "Give it more permissions only for what incentru should do: check assets out and in, create assets, or create, edit and delete users. To find licences and consumables running out and to create assets, also let it view licences, consumables, models and status labels.",
+      "Sign in as that user and open the page with the link by the token field. Click Create New Token, type incentru as the name, click Create and copy the token: Snipe-IT shows it only once."
     ],
     "problems": {
       "denied": {
@@ -1382,7 +1380,7 @@
   "error_message": "cel.bind(m, get(body, 'messages', get(body, 'message')), type(m) == string ? m : (m == null ? '' : toJSON(m)))",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+    "output": "cel.bind(p, obj(get(r.me.body, 'permissions')), cel.bind(top, ['superuser', 'admin'].exists(x, x in p && int(p[x]) == 1), cel.bind(may, ['assets.view', 'users.view', 'assets.checkout', 'assets.checkin', 'assets.create', 'users.create', 'users.edit', 'users.delete', 'licenses.view', 'consumables.view', 'models.view', 'statuslabels.view'].filter(x, top || (x in p && int(p[x]) == 1)), {'ok': true, 'username': get(r.me.body, 'username'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Snipe-IT', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(get(r.me.body, 'username'))}] + (size(p) > 0 && (top || get(r.me.body, 'groups') == null) ? [probe('allow.view', size(['assets.view', 'users.view'].filter(x, !(x in may))) == 0, 'Can see assets and people', \"Can't see assets and people. Missing permissions: \" + ['assets.view', 'users.view'].filter(x, !(x in may)).join(', '), 'As a Snipe-IT administrator, open Admin → People, edit the user and grant under Permissions: ' + ['assets.view', 'users.view'].filter(x, !(x in may)).join(', ') + '.', ['find_asset', 'list_assets', 'find_user', 'list_users', 'list_user_assets']), probe('allow.devices', size(['assets.checkout', 'assets.checkin'].filter(x, !(x in may))) == 0, 'Can check assets out and in', \"Can't check assets out and in. Missing permissions: \" + ['assets.checkout', 'assets.checkin'].filter(x, !(x in may)).join(', '), 'As a Snipe-IT administrator, open Admin → People, edit the user and grant under Permissions: ' + ['assets.checkout', 'assets.checkin'].filter(x, !(x in may)).join(', ') + '.', ['check_out_asset', 'check_in_asset']), probe('allow.create', size(['assets.create', 'models.view', 'statuslabels.view'].filter(x, !(x in may))) == 0, 'Can create assets', \"Can't create assets. Missing permissions: \" + ['assets.create', 'models.view', 'statuslabels.view'].filter(x, !(x in may)).join(', '), 'As a Snipe-IT administrator, open Admin → People, edit the user and grant under Permissions: ' + ['assets.create', 'models.view', 'statuslabels.view'].filter(x, !(x in may)).join(', ') + '.', ['create_assets', 'list_models', 'list_status_labels']), probe('allow.accounts', size(['users.create', 'users.edit', 'users.delete'].filter(x, !(x in may))) == 0, 'Can manage people', \"Can't fully manage people. Missing permissions: \" + ['users.create', 'users.edit', 'users.delete'].filter(x, !(x in may)).join(', '), 'As a Snipe-IT administrator, open Admin → People, edit the user and grant under Permissions: ' + ['users.create', 'users.edit', 'users.delete'].filter(x, !(x in may)).join(', ') + '.', ['create_user', 'set_sign_in', 'delete_user']), probe('allow.stock', size(['licenses.view', 'consumables.view'].filter(x, !(x in may))) == 0, 'Can see licences and consumables', \"Can't see licences and consumables. Missing permissions: \" + ['licenses.view', 'consumables.view'].filter(x, !(x in may)).join(', '), 'As a Snipe-IT administrator, open Admin → People, edit the user and grant under Permissions: ' + ['licenses.view', 'consumables.view'].filter(x, !(x in may)).join(', ') + '.', ['list_licences', 'low_consumables'])] : [])})))"
   },
   "index": {
     "kinds": [
@@ -2059,10 +2057,6 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.": "Autentifică-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People. Dă-i permisiunea de a vedea și de a preda active, de a vedea utilizatorii și, dacă incentru trebuie să facă asta, de a crea și edita utilizatori.",
-      "Sign in as that user, click the name at the top right and choose Manage API Keys.": "Autentifică-te cu acel utilizator, apasă numele din dreapta sus și alege Manage API Keys.",
-      "Click Create New Token, type incentru as the name and click Create.": "Apasă Create New Token, scrie incentru ca nume și apasă Create.",
-      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Snipe-IT îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
       "Snipe-IT did not accept the token, or the user may not do this.": "Snipe-IT nu a acceptat tokenul sau este posibil ca utilizatorul să nu aibă voie să facă asta.",
       "Make a new token under your name → Manage API Keys and paste it here. Check that the user is active and has the permissions for what incentru should do, such as viewing and checking out assets or editing users.": "Creează un token nou din meniul cu numele tău → Manage API Keys și lipește-l aici. Verifică dacă utilizatorul este activ și are permisiunile pentru ce trebuie să facă incentru, cum ar fi vizualizarea și predarea activelor sau editarea utilizatorilor.",
       "This address doesn't answer as a Snipe-IT server.": "Această adresă nu răspunde ca un server Snipe-IT.",
@@ -2089,7 +2083,6 @@
       "Assigned to": "Predat lui",
       "List the assets of a person": "Listează activele unei persoane",
       "Allow or block sign-in": "Permite sau blochează autentificarea",
-      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets.": "Ca să găsești garanții, inventarieri, licențe și consumabile și să creezi active, dă-i acelui utilizator și permisiunea de a vedea licențele, consumabilele, modelele și etichetele de stare și de a crea active.",
       "Check warranties that end soon": "Verifică garanțiile care se termină curând",
       "In {system}, list the assets whose warranty ends before the end of next quarter, and who has each one.": "În {system}, listează activele a căror garanție se termină înainte de sfârșitul trimestrului următor și cine are fiecare activ.",
       "Check audits and supplies": "Verifică inventarierile și consumabilele",
@@ -2243,7 +2236,10 @@
       "Add the person": "Adaugă persoana",
       "Give them the device": "Dă-i dispozitivul",
       "Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT.": "Șterge o persoană. Snipe-IT refuză cât timp are încă active, licențe sau accesorii. Un administrator o poate restaura în Snipe-IT.",
-      "Set it the other way to undo it.": "Ca să anulezi, pune-o invers."
+      "Set it the other way to undo it.": "Ca să anulezi, pune-o invers.",
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People, with permission to view assets and users, and to make API keys.": "Conectează-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People, cu permisiunea de a vedea active și utilizatori și de a crea chei API.",
+      "Give it more permissions only for what incentru should do: check assets out and in, create assets, or create, edit and delete users. To find licences and consumables running out and to create assets, also let it view licences, consumables, models and status labels.": "Dă-i mai multe permisiuni doar pentru ce trebuie să facă incentru: predarea și preluarea activelor, crearea de active sau crearea, editarea și ștergerea utilizatorilor. Ca să găsească licențe și consumabile pe terminate și ca să creeze active, lasă-l să vadă și licențe, consumabile, modele și etichete de stare.",
+      "Sign in as that user and open the page with the link by the token field. Click Create New Token, type incentru as the name, click Create and copy the token: Snipe-IT shows it only once.": "Autentifică-te cu acel utilizator și deschide pagina cu linkul de lângă câmpul tokenului. Apasă Create New Token, scrie incentru ca nume, apasă Create și copiază tokenul: Snipe-IT îl arată o singură dată."
     }
   },
   "watches": [

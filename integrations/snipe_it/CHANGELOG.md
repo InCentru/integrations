@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0
+
+- The connection check names the permissions the user lacks. It leaves this out when the user gets permissions from a group, which Snipe-IT doesn't show.
+- The setup says that the user needs the right to make API keys, and is shorter.
+
 ## 1.13.0
 
 - Allowing or blocking sign-in changes nothing when it already is so. Undoing "Someone is leaving" no longer lets someone sign in who could not before.

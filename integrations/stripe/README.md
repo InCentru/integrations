@@ -55,7 +55,7 @@ incentru connector test --live --env-file <file> integrations/stripe
 
 Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions.
 
-Key `stripe`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `stripe`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
