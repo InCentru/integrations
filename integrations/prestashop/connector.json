@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 13,
   "key": "prestashop",
   "name": "PrestaShop",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your PrestaShop shop: orders, tracking numbers, stock, prices, sales, vouchers, customers and employees.",
@@ -84,6 +84,12 @@
         "fix": "Use the address customers open the shop at, such as https://shop.example.org, without /api or the back office folder. If the shop opens there, turn on Friendly URL under Shop Parameters → Traffic & SEO."
       }
     }
+  },
+  "recognise": {
+    "is": "a PrestaShop shop",
+    "home": "text.contains('var prestashop = {')",
+    "path": "/api/",
+    "if": "status == 401 && text(get(headers, 'www-authenticate')).contains('PrestaShop Webservice')"
   },
   "capabilities": ["test"],
   "privacy": {
@@ -173,7 +179,8 @@
       "phone": "personal",
       "text": "text",
       "with_tax": "organisational",
-      "shop_id": "identifier"
+      "shop_id": "identifier",
+      "login": "personal"
     }
   },
   "base_url": "trimRight(text(conn.base_url), '/') + '/api'",
@@ -3026,7 +3033,12 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"employee_id": {"type": "string"}, "email": {"type": "string"}, "created": {"type": "boolean"}}
+        "properties": {
+          "employee_id": {"type": "string"},
+          "email": {"type": "string"},
+          "created": {"type": "boolean"},
+          "login": {"type": "string"}
+        }
       },
       "require": ["email", "first_name", "last_name", "password", "profile_id"],
       "checks": [
@@ -3088,7 +3100,7 @@
           ]
         }
       ],
-      "output": "{'employee_id': text(get(r.create.body, 'employee.id')), 'email': text(input.email).trim(), 'created': true}",
+      "output": "{'employee_id': text(get(r.create.body, 'employee.id')), 'email': text(input.email).trim(), 'login': text(input.email).trim(), 'created': true}",
       "preview": {
         "target": "text(input.email)",
         "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Profile', 'before': '', 'after': string(input.profile_id) + (int(input.profile_id) == 1 ? ' (super admin)' : '')}]"
@@ -3593,6 +3605,65 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their back office account",
+      "recipe": "someone_joining",
+      "sign_in": "has(conn.admin_folder) && text(conn.admin_folder).trim() != '' ? trimRight(conn.base_url, '/') + '/' + text(conn.admin_folder).trim().split('/').filter(x, x != '').join('/') : ''",
+      "steps": [
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_employees",
+          "input": {"employee": "input.email"},
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "colleague",
+          "title": "Look up the profile of the colleague",
+          "action": "list_employees",
+          "input": {
+            "employee": "input.colleague.found && present(input.colleague.email) ? input.colleague.email : input.email"
+          },
+          "show": {
+            "label": "Profile of the colleague",
+            "rows": "size(out.employees) == 1 ? out.employees.map(e, {'name': e.name, 'profile': e.super_admin ? 'super admin: the account is made only when you tick that step' : string(e.profile_id)}) : [{'name': 'Nobody', 'profile': 'No account is made: pick a colleague who is an employee, because the profile says what a person may do'}]",
+            "columns": [{"label": "Name", "value": "row.name"}, {"label": "Profile", "value": "row.profile"}]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account, with the profile of the colleague",
+          "action": "create_employee",
+          "input": {
+            "email": "input.email",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : '-'",
+            "password": "input.password",
+            "profile_id": "steps.colleague.out.employees[0].profile_id"
+          },
+          "when": "steps.colleague.ok && size(steps.colleague.out.employees) == 1 && !steps.colleague.out.employees[0].super_admin",
+          "undo": {"action": "turn_off_employee", "input": {"employee": "out.employee_id"}}
+        },
+        {
+          "key": "create_admin",
+          "title": "Make the account, as a super admin like the colleague",
+          "action": "create_employee",
+          "input": {
+            "email": "input.email",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : '-'",
+            "password": "input.password",
+            "profile_id": "1"
+          },
+          "when": "steps.colleague.ok && size(steps.colleague.out.employees) == 1 && steps.colleague.out.employees[0].super_admin",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "turn_off_employee", "input": {"employee": "out.employee_id"}}
+        }
+      ]
     }
   ],
   "watches": [
@@ -3927,7 +3998,14 @@
       "Stops an employee from signing in to the back office. What they did stays.": "Oprește autentificarea unui angajat în panoul de administrare. Ce a făcut rămâne.",
       "Lets an employee sign in to the back office again.": "Permite din nou unui angajat să se autentifice în panoul de administrare.",
       "The number the carrier gave.": "Numărul dat de curier.",
-      "Yes shows the product in the shop, No hides it. Left empty, it stays as it is.": "Da îl arată în magazin, Nu îl ascunde. Dacă lași gol, rămâne cum este."
+      "Yes shows the product in the shop, No hides it. Left empty, it stays as it is.": "Da îl arată în magazin, Nu îl ascunde. Dacă lași gol, rămâne cum este.",
+      "a PrestaShop shop": "un magazin PrestaShop",
+      "Make their back office account": "Fă-i contul din panoul de administrare",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Look up the profile of the colleague": "Caută profilul colegului",
+      "Profile of the colleague": "Profilul colegului",
+      "Make the account, with the profile of the colleague": "Fă contul, cu profilul colegului",
+      "Make the account, as a super admin like the colleague": "Fă contul, ca super admin, la fel ca al colegului"
     }
   }
 }

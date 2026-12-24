@@ -10,6 +10,14 @@ It works through the shop's webservice, which is part of PrestaShop 8 and 9.
   order has waited can be off by some hours for that reason.
 - **Answers to customers** are written in PrestaShop. The webservice doesn't let a key send them.
 
+## Someone is joining
+
+The new employee gets the permission profile of the colleague you pick. The webservice of PrestaShop shows a profile only as a
+number, so without a colleague who is an employee no account is made. Profile 1 is the super admin: it is copied only when you
+tick that step. If your shop has a profile of its own with wide permissions, pick a colleague with another one.
+
+People sign in with their email address. Undoing it turns the account off; PrestaShop keeps it, so the address stays in use.
+
 <!-- generated below: do not edit -->
 
 <a id="prestashop"></a>
@@ -18,7 +26,7 @@ It works through the shop's webservice, which is part of PrestaShop 8 and 9.
 
 Look after your PrestaShop shop: orders, tracking numbers, stock, prices, sales, vouchers, customers and employees.
 
-Key `prestashop`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `prestashop`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -75,7 +83,7 @@ Key `prestashop`, declarative module, version 1.1.0, published by incentru. Capa
 
 **Privacy defaults** on this connector's connections
 
-- personal: `customer`, `delivery_address`, `email`, `name`, `phone`
+- personal: `customer`, `delivery_address`, `email`, `login`, `name`, `phone`
 - identifier: `combination_id`, `conversation_id`, `customer_id`, `employee_id`, `link`, `order_id`, `person_id`, `product_id`, `sale_id`, `shop_id`, `state_id`, `voucher_id`
 - text: `text`
 - organisational: `active`, `amount`, `average`, `best_days`, `changed`, `code`, `combinations`, `count`, `created`, `currency`, `customer_is_told`, `date`, `for_everyone`, `from_customer`, `from`, `guest`, `history`, `items`, `kind`, `left`, `lines`, `messages`, `more`, `next_page`, `options`, `orders`, `paid`, `payment`, `percent`, `placed`, `previous_active`, `previous_number`, `previous_price`, `previous_state`, `previous_stock`, `price`, `product_reference`, `product`, `profile_id`, `quantity`, `reference`, `sales`, `shipped`, `state`, `states`, `status`, `stock`, `super_admin`, `total`, `tracking_number`, `until`, `updated`, `variants`, `voucher`, `waiting_days`, `with_tax`
