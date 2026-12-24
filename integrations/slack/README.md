@@ -12,14 +12,14 @@ incentru can archive a channel but not unarchive it: Slack allows that only to p
 
 Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Open your Slack apps and create an app for your workspace (Create New App → From scratch).
-2. Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.
-3. Click Install to Workspace (Reinstall after any change to the scopes) and allow it.
-4. Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.
+1. Open the page with the link by the token field and sign in to Slack. An app called incentru, with every permission it needs, is filled in: choose your workspace, click Next, then Create.
+2. Click Install to Workspace and allow it. In some workspaces an administrator has to approve this first.
+3. Open OAuth & Permissions and copy the Bot User OAuth Token.
+4. What the permissions are for: chat:write sends and schedules messages; users:read and users:read.email find and list people; channels:read lists channels, channels:history finds quiet ones, and channels:manage creates, archives and describes channels and changes their members. groups:read, groups:history and groups:write do the same for private channels.
 5. In Slack, invite the bot to the channels it should post in or manage.
 
 **Connection fields**

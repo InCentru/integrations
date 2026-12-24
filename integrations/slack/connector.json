@@ -4,7 +4,7 @@
   "language": 11,
   "key": "slack",
   "name": "Slack",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
@@ -23,8 +23,8 @@
         "placeholder": "xoxb-...",
         "where": "Your app → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token",
         "link": {
-          "label": "Open your Slack apps",
-          "url": "https://api.slack.com/apps"
+          "label": "Make the app in Slack",
+          "url": "https://api.slack.com/apps?new_app=1&manifest_json=%7B%22display_information%22%3A%7B%22name%22%3A%22incentru%22%7D%2C%22features%22%3A%7B%22bot_user%22%3A%7B%22display_name%22%3A%22incentru%22%7D%7D%2C%22oauth_config%22%3A%7B%22scopes%22%3A%7B%22bot%22%3A%5B%22chat%3Awrite%22%2C%22users%3Aread%22%2C%22users%3Aread.email%22%2C%22channels%3Aread%22%2C%22groups%3Aread%22%2C%22channels%3Ahistory%22%2C%22groups%3Ahistory%22%2C%22channels%3Amanage%22%2C%22groups%3Awrite%22%5D%7D%7D%7D"
         }
       },
       {
@@ -57,10 +57,10 @@
       }
     ],
     "setup": [
-      "Open your Slack apps and create an app for your workspace (Create New App → From scratch).",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.",
-      "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.",
-      "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.",
+      "Open the page with the link by the token field and sign in to Slack. An app called incentru, with every permission it needs, is filled in: choose your workspace, click Next, then Create.",
+      "Click Install to Workspace and allow it. In some workspaces an administrator has to approve this first.",
+      "Open OAuth & Permissions and copy the Bot User OAuth Token.",
+      "What the permissions are for: chat:write sends and schedules messages; users:read and users:read.email find and list people; channels:read lists channels, channels:history finds quiet ones, and channels:manage creates, archives and describes channels and changes their members. groups:read, groups:history and groups:write do the same for private channels.",
       "In Slack, invite the bot to the channels it should post in or manage."
     ],
     "problems": {
@@ -1414,7 +1414,7 @@
         ]
       }
     ],
-    "output": "{'ok': true, 'team': get(r.who.body, 'team'), 'user': get(r.who.body, 'user')}"
+    "output": "cel.bind(sc, text(get(r.who.headers, 'x-oauth-scopes', '')).split(',').map(x, x.trim()).filter(x, x != ''), {'ok': true, 'team': get(r.who.body, 'team'), 'user': get(r.who.body, 'user'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the workspace ' + text(get(r.who.body, 'team'))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(get(r.who.body, 'user'))}] + (size(sc) == 0 ? [] : [probe('allow.messages', size(['chat:write'].filter(x, !(x in sc))) == 0, 'Can send messages', \"Can't send messages. Missing scopes: \" + ['chat:write'].filter(x, !(x in sc)).join(', '), 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add ' + ['chat:write'].filter(x, !(x in sc)).join(', ') + ' and reinstall the app to the workspace.', ['send_message', 'schedule_message', 'delete_scheduled_message']), probe('allow.people', size(['users:read', 'users:read.email'].filter(x, !(x in sc))) == 0, 'Can find people', \"Can't find people by name and email. Missing scopes: \" + ['users:read', 'users:read.email'].filter(x, !(x in sc)).join(', '), 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add ' + ['users:read', 'users:read.email'].filter(x, !(x in sc)).join(', ') + ' and reinstall the app to the workspace.', ['find_user_by_email', 'list_users']), probe('allow.channels', size(['channels:read', 'channels:history'].filter(x, !(x in sc))) == 0, 'Can see channels and which are quiet', \"Can't see channels and which are quiet. Missing scopes: \" + ['channels:read', 'channels:history'].filter(x, !(x in sc)).join(', '), 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add ' + ['channels:read', 'channels:history'].filter(x, !(x in sc)).join(', ') + ' and reinstall the app to the workspace.', ['list_channels', 'get_channel', 'quiet_channels', 'list_channel_members', 'list_person_channels']), probe('allow.manage', size(['channels:manage'].filter(x, !(x in sc))) == 0, 'Can create and change channels', \"Can't create or change channels. Missing scopes: \" + ['channels:manage'].filter(x, !(x in sc)).join(', '), 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add ' + ['channels:manage'].filter(x, !(x in sc)).join(', ') + ' and reinstall the app to the workspace.', ['create_channel', 'invite_to_channel', 'remove_from_channel', 'archive_channel', 'set_channel_topic']), probe('allow.private', size(['groups:read', 'groups:history', 'groups:write'].filter(x, !(x in sc))) == 0, 'Can work with private channels', \"Can't fully work with private channels. Missing scopes: \" + ['groups:read', 'groups:history', 'groups:write'].filter(x, !(x in sc)).join(', '), 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add ' + ['groups:read', 'groups:history', 'groups:write'].filter(x, !(x in sc)).join(', ') + ' and reinstall the app to the workspace.', [])])})"
   },
   "tasks": [
     {
@@ -1827,15 +1827,11 @@
       "The token Slack gives your app's bot when you install the app. It starts with xoxb-.": "Tokenul pe care Slack îl dă botului aplicației tale când instalezi aplicația. Începe cu xoxb-.",
       "Your app → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token": "Aplicația ta → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token",
       "xoxb-...": "xoxb-...",
-      "Open your Slack apps": "Deschide aplicațiile tale Slack",
       "API address": "Adresa API",
       "Only when Slack gives your workspace another address for its API. Leave as it is otherwise.": "Doar dacă Slack dă spațiului tău de lucru o altă adresă pentru API. Altfel lasă-o cum este.",
       "https://slack.com/api": "https://slack.com/api",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Open your Slack apps and create an app for your workspace (Create New App → From scratch).": "Deschide aplicațiile tale Slack și creează o aplicație pentru spațiul tău de lucru (Create New App → From scratch).",
-      "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.": "Apasă Install to Workspace (Reinstall după orice schimbare a scope-urilor) și permite.",
-      "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.": "Copiază Bot User OAuth Token din OAuth & Permissions și lipește-l aici.",
       "In Slack, invite the bot to the channels it should post in or manage.": "În Slack, invită botul în canalele în care trebuie să posteze sau pe care trebuie să le gestioneze.",
       "Slack did not accept the token, or the app lacks a permission.": "Slack nu a acceptat tokenul sau aplicației îi lipsește o permisiune.",
       "Copy the Bot User OAuth Token again from OAuth & Permissions; it starts with xoxb-. If Slack says a scope is missing, add it under Scopes → Bot Token Scopes and reinstall the app to the workspace, then copy the token again.": "Copiază din nou Bot User OAuth Token din OAuth & Permissions; începe cu xoxb-. Dacă Slack spune că lipsește un scope, adaugă-l în Scopes → Bot Token Scopes și reinstalează aplicația în spațiul de lucru, apoi copiază din nou tokenul.",
@@ -1857,7 +1853,6 @@
       "Members": "Membri",
       "Archived": "Arhivat",
       "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.": "Trimite și programează mesaje în Slack, găsește persoane după e-mail, creează, arhivează și descrie canale și schimbă cine face parte din ele.",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.": "Deschide OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Adaugă chat:write ca să trimiți și să programezi mesaje, users:read.email ca să găsești persoane, users:read ca să vezi după nume cine este într-un canal și ca să listezi persoanele, channels:read (și groups:read pentru canalele private) ca să listezi canalele, channels:history (groups:history pentru canalele private) ca să găsești canalele liniștite și channels:manage (groups:write pentru canalele private) ca să creezi, să arhivezi și să descrii canale și să schimbi membrii.",
       "Schedule a message": "Programează un mesaj",
       "List scheduled messages": "Listează mesajele programate",
       "Cancel a scheduled message": "Anulează un mesaj programat",
@@ -1984,7 +1979,12 @@
       "Look up their channels": "Caută-i canalele",
       "Their channels that the bot is in": "Canalele lui în care este și botul",
       "Take them out of each channel": "Scoate-l din fiecare canal",
-      "Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of.": "Listează canalele în care sunt atât persoana, cât și botul, cel mult 200, fără canalul general: cele în care botul poate adăuga pe cineva sau din care poate scoate pe cineva."
+      "Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of.": "Listează canalele în care sunt atât persoana, cât și botul, cel mult 200, fără canalul general: cele în care botul poate adăuga pe cineva sau din care poate scoate pe cineva.",
+      "Make the app in Slack": "Creează aplicația în Slack",
+      "Open the page with the link by the token field and sign in to Slack. An app called incentru, with every permission it needs, is filled in: choose your workspace, click Next, then Create.": "Deschide pagina cu linkul de lângă câmpul tokenului și conectează-te în Slack. O aplicație numită incentru, cu toate permisiunile necesare, este completată: alege spațiul tău de lucru, apasă Next, apoi Create.",
+      "Click Install to Workspace and allow it. In some workspaces an administrator has to approve this first.": "Apasă Install to Workspace și permite. În unele spații de lucru, un administrator trebuie să aprobe întâi.",
+      "Open OAuth & Permissions and copy the Bot User OAuth Token.": "Deschide OAuth & Permissions și copiază Bot User OAuth Token.",
+      "What the permissions are for: chat:write sends and schedules messages; users:read and users:read.email find and list people; channels:read lists channels, channels:history finds quiet ones, and channels:manage creates, archives and describes channels and changes their members. groups:read, groups:history and groups:write do the same for private channels.": "La ce folosesc permisiunile: chat:write trimite și programează mesaje; users:read și users:read.email găsesc și listează persoane; channels:read listează canalele, channels:history le găsește pe cele liniștite, iar channels:manage creează, arhivează și descrie canale și le schimbă membrii. groups:read, groups:history și groups:write fac același lucru pentru canalele private."
     }
   },
   "watches": [

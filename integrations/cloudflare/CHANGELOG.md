@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- The link opens Cloudflare's token page with the name and the six permissions filled in.
+- The connection check names the missing permission for DNS records, certificates and the security level, and says when the token sees no domain.
+- Shorter setup steps, which say what each permission is for.
+
 ## 1.5.0
 
 - Every form has short labels and plain help, in English and Romanian.

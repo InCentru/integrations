@@ -4,7 +4,7 @@
   "language": 7,
   "key": "cloudflare",
   "name": "Cloudflare",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "website",
   "description": "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.",
@@ -21,10 +21,10 @@
         "secret": true,
         "help": "A Cloudflare API token that may read your domains and, for the actions you want, change DNS records, clear the cache and change settings.",
         "placeholder": "paste the token here",
-        "where": "Profile icon → Settings → API tokens → Create token",
+        "where": "Profile icon → Settings → API tokens → Create token. The link opens the page with the name and the permissions filled in.",
         "link": {
-          "label": "Open API Tokens in Cloudflare",
-          "url": "https://dash.cloudflare.com/profile/api-tokens"
+          "label": "Make one in Cloudflare",
+          "url": "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22ssl_and_certificates%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22cache%22%2C%22type%22%3A%22purge%22%7D%2C%7B%22key%22%3A%22analytics%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22zone_settings%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=%2A&zoneId=all&name=incentru"
         }
       },
       {
@@ -49,11 +49,10 @@
       }
     ],
     "setup": [
-      "Sign in to Cloudflare, click your profile icon at the top right, then Settings → API tokens.",
-      "Click Create token. Type incentru as the token name, then under Policies choose Start from scratch and Start with a Zone policy.",
-      "Under Permissions add these, one row each: Zone → Zone → Read, Zone → DNS → Edit, Zone → SSL and Certificates → Read, Zone → Cache Purge → Purge, Zone → Analytics → Read and Zone → Zone Settings → Edit. Leave out the ones you do not want your AI to use: DNS → Edit lets it change DNS records, Zone Settings → Edit lets it change the security level.",
-      "Choose which domains the token covers: all zones, or only the domains your AI may work with.",
-      "Click Continue to summary, then Create token, copy the token and paste it here. Cloudflare shows it only once."
+      "Sign in to Cloudflare and open the page with the link by the token field. The name and the permissions are filled in.",
+      "Check that all six are there, and add any that is missing: Zone → Read (your domains), DNS → Edit (DNS records), SSL and Certificates → Read (certificates), Cache Purge → Purge (clearing the cache), Analytics → Read (firewall events) and Zone Settings → Edit (the security level). Remove the ones you do not want your AI to use.",
+      "The token covers all your domains, unless you choose only some of them.",
+      "Click Continue to summary, then Create token and copy the token. Cloudflare shows it only once."
     ],
     "problems": {
       "denied": {
@@ -1552,9 +1551,36 @@
         "query": {
           "per_page": "5"
         }
+      },
+      {
+        "name": "dns",
+        "when": "size(objects(get(r.zones.body, 'result', []))) > 0",
+        "method": "GET",
+        "path": "'/zones/' + seg(text(get(objects(get(r.zones.body, 'result', []))[0], 'id'))) + '/dns_records'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
+      },
+      {
+        "name": "certs",
+        "when": "size(objects(get(r.zones.body, 'result', []))) > 0",
+        "method": "GET",
+        "path": "'/zones/' + seg(text(get(objects(get(r.zones.body, 'result', []))[0], 'id'))) + '/ssl/certificate_packs'",
+        "query": {
+          "status": "'all'"
+        },
+        "optional": true
+      },
+      {
+        "name": "settings",
+        "when": "size(objects(get(r.zones.body, 'result', []))) > 0",
+        "method": "GET",
+        "path": "'/zones/' + seg(text(get(objects(get(r.zones.body, 'result', []))[0], 'id'))) + '/settings/security_level'",
+        "optional": true
       }
     ],
-    "output": "{'ok': true, 'domains_seen': int(get(r.zones.body, 'result_info.total_count', 0))}"
+    "output": "cel.bind(n, int(get(r.zones.body, 'result_info.total_count', 0)), {'ok': true, 'domains_seen': n, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Cloudflare', 'detail': host(text(first([conn.api_url, 'https://api.cloudflare.com/client/v4'])))}, probe('allow.domains', n > 0, 'Can see your domains', 'The token sees no domain', 'Open your profile icon → Settings → API tokens, edit the token and add the permission Zone → Read for all your domains, or for those incentru should work with.', ['list_domains'])] + (has(r.dns) && r.dns.status in [200, 403] ? [probe('allow.dns', r.dns.status == 200, 'Can see DNS records', \"Can't see or change DNS records: the permission DNS → Edit is missing\", 'Open your profile icon → Settings → API tokens, edit the token and add the permission DNS → Edit. Check that it includes your domains.', ['list_dns_records', 'get_dns_record', 'create_dns_record', 'update_dns_record', 'delete_dns_record'])] : []) + (has(r.certs) && r.certs.status in [200, 403] ? [probe('allow.certificates', r.certs.status == 200, 'Can see certificates', \"Can't see certificates: the permission SSL and Certificates → Read is missing\", 'Open your profile icon → Settings → API tokens, edit the token and add the permission SSL and Certificates → Read. Check that it includes your domains.', ['list_certificates'])] : []) + (has(r.settings) && r.settings.status in [200, 403] ? [probe('allow.settings', r.settings.status == 200, 'Can see the security level', \"Can't see or change the security level: the permission Zone Settings → Edit is missing\", 'Open your profile icon → Settings → API tokens, edit the token and add the permission Zone Settings → Edit. Check that it includes your domains.', ['get_security_level', 'set_security_level'])] : [])})"
   },
   "index": {
     "kinds": [
@@ -2092,19 +2118,12 @@
       "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.": "Vezi domeniile, înregistrările DNS și certificatele din Cloudflare, schimbă înregistrări DNS, golește memoria cache și citește evenimentele firewall-ului.",
       "API token": "Token API",
       "A Cloudflare API token that may read your domains and, for the actions you want, change DNS records, clear the cache and change settings.": "Un token API Cloudflare care poate citi domeniile tale și, pentru acțiunile dorite, poate schimba înregistrări DNS, goli memoria cache și modifica setări.",
-      "Profile icon → Settings → API tokens → Create token": "Pictograma de profil → Setări → Tokenuri API → Creează token",
       "paste the token here": "lipește tokenul aici",
-      "Open API Tokens in Cloudflare": "Deschide Tokenurile API în Cloudflare",
       "API address": "Adresa API",
       "Only when Cloudflare gives you another API address. Leave as it is otherwise.": "Doar dacă Cloudflare îți dă o altă adresă API. Altfel, las-o așa cum este.",
       "https://api.cloudflare.com/client/v4": "https://api.cloudflare.com/client/v4",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepte un răspuns înainte să renunțe, în secunde.",
-      "Sign in to Cloudflare, click your profile icon at the top right, then Settings → API tokens.": "Autentifică-te în Cloudflare, apasă pictograma de profil din dreapta sus, apoi Setări → Tokenuri API.",
-      "Click Create token. Type incentru as the token name, then under Policies choose Start from scratch and Start with a Zone policy.": "Apasă Creează token. Scrie incentru ca nume al tokenului, apoi la Politici alege Începe de la zero și Începe cu o politică de zonă.",
-      "Under Permissions add these, one row each: Zone → Zone → Read, Zone → DNS → Edit, Zone → SSL and Certificates → Read, Zone → Cache Purge → Purge, Zone → Analytics → Read and Zone → Zone Settings → Edit. Leave out the ones you do not want your AI to use: DNS → Edit lets it change DNS records, Zone Settings → Edit lets it change the security level.": "La Permisiuni adaugă acestea, câte un rând: Zonă → Zonă → Citire, Zonă → DNS → Editare, Zonă → SSL și certificate → Citire, Zonă → Golire cache → Golire, Zonă → Analiză → Citire și Zonă → Setări zonă → Editare. Lasă deoparte ce nu vrei să folosească AI-ul tău: DNS → Editare îi permite să schimbe înregistrări DNS, Setări zonă → Editare îi permite să schimbe nivelul de securitate.",
-      "Choose which domains the token covers: all zones, or only the domains your AI may work with.": "Alege domeniile pe care le acoperă tokenul: toate zonele sau doar domeniile cu care are voie să lucreze AI-ul tău.",
-      "Click Continue to summary, then Create token, copy the token and paste it here. Cloudflare shows it only once.": "Apasă Continuă la rezumat, apoi Creează token, copiază tokenul și lipește-l aici. Cloudflare îl arată o singură dată.",
       "Cloudflare did not accept the token, or the token may not do this.": "Cloudflare nu a acceptat tokenul sau tokenul nu are voie să facă asta.",
       "Check that you pasted the whole token. If it is right, open your profile icon → Settings → API tokens, edit the token and make sure it has the permission this needs (DNS → Edit for DNS records, Cache Purge → Purge for clearing the cache, Analytics → Read for firewall events) and includes the domain.": "Verifică dacă ai lipit tot tokenul. Dacă este corect, deschide pictograma de profil → Setări → Tokenuri API, editează tokenul și asigură-te că are permisiunea necesară (DNS → Editare pentru înregistrări DNS, Golire cache → Golire pentru golirea memoriei cache, Analiză → Citire pentru evenimentele firewall-ului) și că include domeniul.",
       "The API token is missing.": "Tokenul API lipsește.",
@@ -2273,7 +2292,13 @@
       "Changes a DNS record: only the values given are changed, the rest stay as they are. Shows the old and new values first.": "Schimbă o înregistrare DNS: doar valorile completate se modifică. Arată întâi valorile vechi și cele noi.",
       "Deletes a DNS record and returns the values it had, so it can be added again.": "Șterge o înregistrare DNS și arată valorile pe care le avea, ca s-o poți adăuga din nou.",
       "Shows a domain's security level, from off to under attack.": "Arată nivelul de securitate al unui domeniu, de la oprit până la Under Attack.",
-      "Sets how strictly visitors are challenged; returns the old level. Under attack shows everyone a check page (for live attacks); off needs certain plans.": "Setează cât de strict sunt verificați vizitatorii și arată nivelul de dinainte. Modul Under Attack le arată tuturor o pagină de verificare."
+      "Sets how strictly visitors are challenged; returns the old level. Under attack shows everyone a check page (for live attacks); off needs certain plans.": "Setează cât de strict sunt verificați vizitatorii și arată nivelul de dinainte. Modul Under Attack le arată tuturor o pagină de verificare.",
+      "Make one in Cloudflare": "Creează unul în Cloudflare",
+      "Profile icon → Settings → API tokens → Create token. The link opens the page with the name and the permissions filled in.": "Pictograma de profil → Setări → Tokenuri API → Creează token. Linkul deschide pagina cu numele și permisiunile completate.",
+      "Sign in to Cloudflare and open the page with the link by the token field. The name and the permissions are filled in.": "Autentifică-te în Cloudflare și deschide pagina cu linkul de lângă câmpul tokenului. Numele și permisiunile sunt completate.",
+      "Check that all six are there, and add any that is missing: Zone → Read (your domains), DNS → Edit (DNS records), SSL and Certificates → Read (certificates), Cache Purge → Purge (clearing the cache), Analytics → Read (firewall events) and Zone Settings → Edit (the security level). Remove the ones you do not want your AI to use.": "Verifică dacă sunt toate șase și adaugă ce lipsește: Zonă → Citire (domeniile tale), DNS → Editare (înregistrări DNS), SSL și certificate → Citire (certificate), Golire cache → Golire (golirea memoriei cache), Analiză → Citire (evenimentele firewall-ului) și Setări zonă → Editare (nivelul de securitate). Scoate-le pe cele pe care nu vrei să le folosească AI-ul tău.",
+      "The token covers all your domains, unless you choose only some of them.": "Tokenul acoperă toate domeniile tale, dacă nu alegi doar o parte din ele.",
+      "Click Continue to summary, then Create token and copy the token. Cloudflare shows it only once.": "Apasă Continuă la rezumat, apoi Creează token și copiază tokenul. Cloudflare îl arată o singură dată."
     }
   },
   "watches": [
