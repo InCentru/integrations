@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.0
+
+- Connect with one button: approve incentru in WordPress, and there is no key to copy. This needs WordPress 7.0 or newer; an older one keeps the form. Keys you already use keep working.
+- The form takes a WordPress username and an application password too, not only a consumer key and secret.
+- incentru recognises a WooCommerce shop from its address.
+- Shorter setup steps.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.9.0
 
 - Every form has short labels and plain help, in English and Romanian.

@@ -10,24 +10,21 @@ Look after your WooCommerce shop's orders, shipping, customers, products, stock,
 
 Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.
 
-Key `woocommerce`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `woocommerce`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to WordPress as an administrator or a shop manager.
-2. Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.
-3. Open WooCommerce → Settings → Advanced → REST API and click Add key.
-4. Type incentru as the description, choose your own account as the user, set Permissions to Read/Write, then click Generate API key.
-5. Copy the consumer key and the consumer secret and paste them here with your shop's address. The secret is shown only once.
-6. Your shop's address must start with https:// for WooCommerce to accept the key.
+1. Sign in to WordPress as an administrator or a shop manager and approve incentru. WordPress makes a password for incentru alone.
+2. In WordPress, Settings → Permalinks must be set to anything except Plain, and the shop's address must start with https://.
+3. On a WordPress older than 7.0, make a key with the link by the first field instead: type incentru as the description, choose your own account as the user, set Permissions to Read/Write and click Generate API key. Copy the consumer key and the consumer secret; the secret is shown only once.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (Shop address) | url | required | The address of your shop's website, as visitors see it. |
-| `consumer_key` (Consumer key) | string | required, secret | Starts with ck_. WooCommerce makes it for incentru, and you can take it back at any time on the same page. |
-| `consumer_secret` (Consumer secret) | string | required, secret | Starts with cs_. WooCommerce shows it only once, next to the consumer key, right after you make the key. |
+| `consumer_key` (Consumer key or username) | string | required, secret | A consumer key starts with ck_, and WooCommerce makes it for incentru. With an application password, give your WordPress username here. You can take either back at any time. |
+| `consumer_secret` (Consumer secret or password) | string | required, secret | The consumer secret starts with cs_, and WooCommerce shows it only once, right after you make the key. With a username, give an application password WordPress made for incentru. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Check the site's certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (Certificate authority) | text | advanced | A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities. |

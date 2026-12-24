@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0
+
+- Connect with one button: approve incentru in Nextcloud, and there is no password to copy.
+- The setup said an app password is enough to manage people. It isn't: Nextcloud 34 and 35 refuse those changes, and changes to groups and apps, unless the connection has the account's own password. The form, the connection check and the error now say so.
+- The connection check says whether the account can change people, groups and apps.
+- incentru recognises a Nextcloud server from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.13.0
 
 - Turning an app on or off leaves it as it is when it already was so, and undoing then changes nothing.
