@@ -10,7 +10,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.15.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.16.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -55,6 +55,7 @@ Key `okta`, declarative module, version 1.15.0, published by incentru. Capabilit
 | `list_users` (List users) | reads | Lists users, found by search text or an Okta filter, optionally with their groups. Returns the users and a cursor to continue from. |
 | `person_apps` (List a person's apps) | reads | Lists the apps on a person's Okta dashboard, including those given through a group. Apps hidden from the dashboard are not listed. |
 | `remove_from_app` (Take away someone's app) | changes | Removes direct access to an app and deletes the person's profile in it for good (with provisioning, maybe the account too). Needs okta.apps.manage. |
+| `restore_user_status` (Bring back a deactivated user) | changes | Activates a deactivated user without sending an email, and suspends them again if they were suspended before. Without a password, Okta may leave them waiting for activation; the answer gives the status they ended with. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
 | `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user, who then cannot sign in until unsuspended. |
@@ -66,7 +67,7 @@ Key `okta`, declarative module, version 1.15.0, published by incentru. Capabilit
 - personal: `city`, `country`, `email`, `firstname`, `ip`, `lastlogin`, `lastname`, `name`, `user`, `users`
 - identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`, `username`
 - text: `client`, `group`, `groups`, `reason`
-- organisational: `activated`, `admin`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `member`, `must_change`, `sign_on`, `signed_out`, `suspended`, `time`
+- organisational: `activated`, `admin`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `member`, `must_change`, `previous_status`, `sign_on`, `signed_out`, `status`, `suspended`, `time`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

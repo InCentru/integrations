@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.0
+
+- Activating, unsuspending or deactivating someone who already is so changes nothing, and so does undoing it.
+- Undoing a deactivation suspends the person again if they were suspended before, instead of letting them sign in. Someone who was staged is not put back, because Okta cannot make an account staged again.
+- Activating or deactivating someone while Okta still finishes an earlier change goes by the state Okta is moving them to.
+- Bring back a deactivated user, active or suspended.
+
 ## 1.15.0
 
 - Suspending someone who already is suspended is no longer an error, so "Someone is leaving" goes on.
