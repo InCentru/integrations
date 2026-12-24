@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the order, the product or the customer in a form from a list instead of typing its id.
+
 ## 1.5.0
 
 - The tasks that needed an AI tool now run without one: sum up the orders since a day, refund part of an order, update stock after a delivery, put a product on sale, and look up a customer's orders.

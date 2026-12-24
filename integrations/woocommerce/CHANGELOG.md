@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the customer, the order, the product or the coupon in a form from a list instead of typing its id.
+
 ## 1.8.0
 
 - The tasks that needed an AI tool now run without one: find orders stuck in processing, sum up the orders since a day, refund part of an order, complete orders that have shipped, put a product on sale, and look up a customer's other orders.

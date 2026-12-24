@@ -37,7 +37,7 @@ incentru connector test --live --env-file <file> integrations/shopify
 
 Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.
 
-Key `shopify`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `shopify`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -66,18 +66,18 @@ Key `shopify`, declarative module, version 1.5.0, published by incentru. Capabil
 |---|---|---|
 | `add_order_note` (Add to an order's note) | changes | Adds a line to the end of an order's note, which staff see on the order in Shopify admin. The customer does not see it. |
 | `cancel_fulfilment` (Cancel a shipment) | changes | Cancels a shipment made with Mark an order as shipped, so its items are to ship again. The customer is not emailed. |
-| `find_customers` (Find customers) | reads | Lists customers by name, email address or a search text in Shopify's search words (such as country:Romania or tag:wholesale), or changed since a date, with how many orders they placed and what they spent. |
-| `find_orders` (Find orders) | reads | Lists orders, newest first or oldest first: all of them, or those still to be paid, still to be shipped, open, closed or cancelled, by a customer's email address or a search text, placed since a date. Shopify shows orders older than 60 days only to an app with the read_all_orders access. |
-| `find_products` (Find products) | reads | Lists products by name, by a search text in Shopify's search words (such as sku:EX-MUG or vendor:Example) or changed since a date, with their price range and how many are in stock. Every status when status is empty. |
-| `fulfil_order` (Mark an order as shipped) | changes | Marks everything still to ship on an order as shipped, with the carrier and tracking number when given. Shopify emails the customer the shipping confirmation when notify_customer is true. |
-| `get_customer` (Look at a customer) | reads | Reads one customer, by id or email address: contact details, address, whether they agreed to marketing email, their note, and their 10 latest orders. |
-| `get_order` (Look at an order) | reads | Reads one order: what is in it, what was paid and refunded and what is left to refund, how it is paid, where it ships, its shipments with tracking, and its note. |
-| `get_product` (Look at a product) | reads | Reads one product with each of its options (sizes, colours and so on): price, the price shown crossed out, SKU, and how many are in stock at each location. Give the product, or one option of it with variant_id. |
-| `low_stock` (List what is running low) | reads | Lists the options of active products whose stock Shopify tracks and that have at most a number left (5 when empty) across all locations, fewest first. |
-| `orders_to_ship` (List orders to ship) | reads | Lists the open orders that still have items to ship, oldest first, with what is left to ship in each and where it goes. By default only paid orders. |
-| `refund_order` (Refund an order) | changes | Gives money back on a paid order, through the way the customer paid: an amount, or the price of some items (with their tax), and the shipping if asked. Stock is not changed: use Set how many are in stock for items that come back. It always waits for your approval, and can't be taken back. |
-| `set_price` (Set a price) | changes | Sets the price of a product option, and optionally the price shown crossed out next to it (compare_at_price) to show it on sale. A product with one option has one variant_id too: find it with Look at a product. |
-| `set_stock` (Set how many are in stock) | changes | Sets how many of a product option are available to sell at a location. A product with one option has one variant_id too: find it with Look at a product. When the option is stocked at more than one location, say which with location_id. |
+| `find_customers` (Find customers) | reads | Lists customers by name, email, Shopify search words (country:Romania, tag:wholesale) or change date, with order count and total spent. |
+| `find_orders` (Find orders) | reads | Lists orders, newest or oldest first, by state, customer email, search text or date. Orders over 60 days old need the read_all_orders access. |
+| `find_products` (Find products) | reads | Lists products by name, Shopify search words (sku:EX-MUG, vendor:Example) or change date, with price range and stock. Every status by default. |
+| `fulfil_order` (Mark an order as shipped) | changes | Marks everything left on an order as shipped, with carrier and tracking number if given. Shopify emails the customer unless that is turned off. |
+| `get_customer` (Look at a customer) | reads | Reads a customer by id or email: contact details, address, marketing email consent, note and their 10 latest orders. |
+| `get_order` (Look at an order) | reads | Reads one order: items, paid, refunded and still refundable amounts, payment method, shipping address, shipments with tracking, and note. |
+| `get_product` (Look at a product) | reads | Reads a product and its options (sizes, colours): price, crossed-out price, SKU and stock per location. Needs the product or one option. |
+| `low_stock` (List what is running low) | reads | Lists options of active, stock-tracked products with at most a number left (5 by default) across all locations, fewest first. |
+| `orders_to_ship` (List orders to ship) | reads | Lists open orders with items still to ship, oldest first, with what is left and where it goes. Only paid orders by default. |
+| `refund_order` (Refund an order) | changes | Refunds a paid order the way it was paid: an amount or some items (with tax), plus shipping if asked. No restock. Needs approval; can't be undone. |
+| `set_price` (Set a price) | changes | Sets a product option's price and, optionally, the crossed-out price that shows a sale. A product without options has one option too. |
+| `set_stock` (Set how many are in stock) | changes | Sets how many of a product option can be sold at a location (a product without options has one too). Needs the location if stocked at several. |
 
 **Privacy defaults** on this connector's connections
 

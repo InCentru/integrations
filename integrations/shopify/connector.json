@@ -4,7 +4,7 @@
   "language": 7,
   "key": "shopify",
   "name": "Shopify",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.",
@@ -182,52 +182,70 @@
   "actions": {
     "find_orders": {
       "title": "Find orders",
-      "description": "Lists orders, newest first or oldest first: all of them, or those still to be paid, still to be shipped, open, closed or cancelled, by a customer's email address or a search text, placed since a date. Shopify shows orders older than 60 days only to an app with the read_all_orders access.",
+      "description": "Lists orders, newest or oldest first, by state, customer email, search text or date. Orders over 60 days old need the read_all_orders access.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "show": {
             "type": "string",
+            "title": "Which orders",
             "description": "which orders: all (when empty), unpaid, unfulfilled (still to be shipped), open, closed or cancelled",
-            "enum": [
-              "",
-              "unpaid",
-              "unfulfilled",
-              "open",
-              "closed",
-              "cancelled"
-            ]
+            "x-help": "Empty means all of them.",
+            "enum": ["", "unpaid", "unfulfilled", "open", "closed", "cancelled"],
+            "x-options": {
+              "": "All",
+              "unpaid": "Unpaid",
+              "unfulfilled": "To ship",
+              "open": "Open",
+              "closed": "Closed",
+              "cancelled": "Cancelled"
+            }
           },
           "email": {
             "type": "string",
-            "description": "only the orders of the customer with this email address"
+            "title": "Email",
+            "description": "only the orders of the customer with this email address",
+            "x-help": "Only this customer's orders.",
+            "x-kind": "person"
           },
           "search": {
             "type": "string",
-            "description": "text to look for, in Shopify's search words: an order number such as #1001, a name, a product or a tag"
+            "title": "Search",
+            "description": "text to look for, in Shopify's search words: an order number such as #1001, a name, a product or a tag",
+            "x-help": "An order number such as #1001, a name, a product or a tag."
           },
           "since": {
             "type": "string",
-            "description": "only orders placed on or after this date, such as 2026-12-01 or 2026-12-01T09:00:00Z"
+            "title": "Since",
+            "description": "only orders placed on or after this date, such as 2026-12-01 or 2026-12-01T09:00:00Z",
+            "x-help": "Orders placed from this day or time on, such as 2026-12-01."
           },
           "updated_since": {
             "type": "string",
-            "description": "only orders changed on or after this date or time, such as 2026-12-01T09:00:00Z"
+            "title": "Changed since",
+            "description": "only orders changed on or after this date or time, such as 2026-12-01T09:00:00Z",
+            "x-help": "A day or time, such as 2026-12-01T09:00:00Z."
           },
           "oldest_first": {
             "type": "boolean",
-            "description": "list the oldest orders first; newest first when false or empty"
+            "title": "Oldest first",
+            "description": "list the oldest orders first; newest first when false or empty",
+            "x-help": "Otherwise the newest come first."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "cursor": {
             "type": "string",
-            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+            "title": "Next part",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -359,19 +377,20 @@
     },
     "get_order": {
       "title": "Look at an order",
-      "description": "Reads one order: what is in it, what was paid and refunded and what is left to refund, how it is paid, where it ships, its shipments with tracking, and its note.",
+      "description": "Reads one order: items, paid, refunded and still refundable amounts, payment method, shipping address, shipments with tracking, and note.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "order": {
             "type": "string",
-            "description": "the order's number, such as #1001, or its id from Find orders"
+            "title": "Order",
+            "description": "the order's number, such as #1001, or its id from Find orders",
+            "x-help": "The order to look at.",
+            "x-kind": "order"
           }
         },
-        "required": [
-          "order"
-        ]
+        "required": ["order"]
       },
       "output_schema": {
         "type": "object",
@@ -595,24 +614,30 @@
     },
     "orders_to_ship": {
       "title": "List orders to ship",
-      "description": "Lists the open orders that still have items to ship, oldest first, with what is left to ship in each and where it goes. By default only paid orders.",
+      "description": "Lists open orders with items still to ship, oldest first, with what is left and where it goes. Only paid orders by default.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "include_unpaid": {
             "type": "boolean",
-            "description": "also list orders that are not paid yet"
+            "title": "Include unpaid orders",
+            "description": "also list orders that are not paid yet",
+            "x-help": "Also list orders that are not paid yet."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "cursor": {
             "type": "string",
-            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+            "title": "Next part",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -737,34 +762,45 @@
     },
     "fulfil_order": {
       "title": "Mark an order as shipped",
-      "description": "Marks everything still to ship on an order as shipped, with the carrier and tracking number when given. Shopify emails the customer the shipping confirmation when notify_customer is true.",
+      "description": "Marks everything left on an order as shipped, with carrier and tracking number if given. Shopify emails the customer unless that is turned off.",
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "string",
-            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890"
+            "title": "Order",
+            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890",
+            "x-help": "The order you have shipped.",
+            "x-kind": "order"
           },
           "tracking_number": {
             "type": "string",
-            "description": "the parcel's tracking number"
+            "title": "Tracking number",
+            "description": "the parcel's tracking number",
+            "x-help": "The parcel's tracking number."
           },
           "carrier": {
             "type": "string",
-            "description": "the carrier, as Shopify names it, such as UPS, DHL Express, FedEx or Royal Mail"
+            "title": "Carrier",
+            "description": "the carrier, as Shopify names it, such as UPS, DHL Express, FedEx or Royal Mail",
+            "x-help": "As Shopify names it, such as UPS, DHL Express, FedEx or Royal Mail."
           },
           "tracking_url": {
             "type": "string",
-            "description": "the page where the parcel can be tracked; needs a tracking number"
+            "title": "Tracking link",
+            "description": "the page where the parcel can be tracked; needs a tracking number",
+            "x-help": "Where the parcel can be tracked. Needs a tracking number.",
+            "x-more": true
           },
           "notify_customer": {
             "type": "boolean",
-            "description": "email the customer the shipping confirmation; true when empty"
+            "title": "Email the customer",
+            "description": "email the customer the shipping confirmation; true when empty",
+            "x-help": "The shipping confirmation. Empty means it is sent.",
+            "x-more": false
           }
         },
-        "required": [
-          "order_id"
-        ]
+        "required": ["order_id"]
       },
       "output_schema": {
         "type": "object",
@@ -906,12 +942,12 @@
         "properties": {
           "fulfilment_id": {
             "type": "string",
-            "description": "the shipment's id, from Mark an order as shipped or Look at an order, such as gid://shopify/Fulfillment/1234567890"
+            "title": "Shipment",
+            "description": "the shipment's id, from Mark an order as shipped or Look at an order, such as gid://shopify/Fulfillment/1234567890",
+            "x-help": "Paste the shipment id shown by Look at an order, such as gid://shopify/Fulfillment/1234567890."
           }
         },
-        "required": [
-          "fulfilment_id"
-        ]
+        "required": ["fulfilment_id"]
       },
       "output_schema": {
         "type": "object",
@@ -977,56 +1013,69 @@
     },
     "refund_order": {
       "title": "Refund an order",
-      "description": "Gives money back on a paid order, through the way the customer paid: an amount, or the price of some items (with their tax), and the shipping if asked. Stock is not changed: use Set how many are in stock for items that come back. It always waits for your approval, and can't be taken back.",
+      "description": "Refunds a paid order the way it was paid: an amount or some items (with tax), plus shipping if asked. No restock. Needs approval; can't be undone.",
       "always_approve": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "string",
-            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890"
+            "title": "Order",
+            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890",
+            "x-help": "The order to refund.",
+            "x-kind": "order"
           },
           "amount": {
             "type": "string",
-            "description": "how much to give back, such as 12.50, in the order's currency; empty to refund the price of the lines given"
+            "title": "Amount",
+            "description": "how much to give back, such as 12.50, in the order's currency; empty to refund the price of the lines given",
+            "x-help": "In the order's currency, such as 12.50. Leave empty to refund the price of the chosen items."
           },
           "lines": {
             "type": "array",
+            "title": "Items to refund",
+            "x-help": "Which items and how many, instead of an amount.",
             "items": {
               "type": "object",
               "properties": {
                 "line_item_id": {
                   "type": "string",
-                  "description": "the item's line_item_id, from Look at an order"
+                  "title": "Item",
+                  "description": "the item's line_item_id, from Look at an order",
+                  "x-help": "Paste the line item id shown by Look at an order."
                 },
                 "quantity": {
                   "type": "integer",
+                  "title": "How many",
                   "description": "how many of it",
+                  "x-help": "How many of this item to refund.",
                   "minimum": 1
                 }
               },
-              "required": [
-                "line_item_id",
-                "quantity"
-              ]
+              "required": ["line_item_id", "quantity"]
             }
           },
           "include_shipping": {
             "type": "boolean",
-            "description": "also refund the shipping that was paid"
+            "title": "Refund shipping too",
+            "description": "also refund the shipping that was paid",
+            "x-help": "Also gives back the shipping that was paid."
           },
           "reason": {
             "type": "string",
-            "description": "why, kept with the refund on the order"
+            "title": "Reason",
+            "description": "why, kept with the refund on the order",
+            "x-help": "Why; it is kept with the refund."
           },
           "notify_customer": {
             "type": "boolean",
-            "description": "email the customer that they are refunded; false when empty"
+            "title": "Email the customer",
+            "description": "email the customer that they are refunded; false when empty",
+            "x-help": "Tells the customer about the refund.",
+            "x-more": false
           }
         },
-        "required": [
-          "order_id"
-        ]
+        "required": ["order_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1183,17 +1232,20 @@
         "properties": {
           "order_id": {
             "type": "string",
-            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890"
+            "title": "Order",
+            "description": "the order's id, from Find orders or Look at an order, such as gid://shopify/Order/1234567890",
+            "x-help": "The order whose note you add to.",
+            "x-kind": "order"
           },
           "note": {
             "type": "string",
-            "description": "the text to add"
+            "title": "Note",
+            "description": "the text to add",
+            "x-help": "A line added to the note. The customer does not see it.",
+            "x-long": true
           }
         },
-        "required": [
-          "order_id",
-          "note"
-        ]
+        "required": ["order_id", "note"]
       },
       "output_schema": {
         "type": "object",
@@ -1300,39 +1352,50 @@
     },
     "find_products": {
       "title": "Find products",
-      "description": "Lists products by name, by a search text in Shopify's search words (such as sku:EX-MUG or vendor:Example) or changed since a date, with their price range and how many are in stock. Every status when status is empty.",
+      "description": "Lists products by name, Shopify search words (sku:EX-MUG, vendor:Example) or change date, with price range and stock. Every status by default.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "search": {
             "type": "string",
-            "description": "words in the product's name, or Shopify's search words such as sku:EX-MUG, vendor:Example or tag:sale"
+            "title": "Search",
+            "description": "words in the product's name, or Shopify's search words such as sku:EX-MUG, vendor:Example or tag:sale",
+            "x-help": "Words from the name, or Shopify search words such as sku:EX-MUG, vendor:Example or tag:sale."
           },
           "status": {
             "type": "string",
+            "title": "Status",
             "description": "only products in this status; every status when empty",
-            "enum": [
-              "",
-              "active",
-              "draft",
-              "archived",
-              "unlisted"
-            ]
+            "x-help": "Only products with this status.",
+            "enum": ["", "active", "draft", "archived", "unlisted"],
+            "x-options": {
+              "": "Every status",
+              "active": "Active",
+              "draft": "Draft",
+              "archived": "Archived",
+              "unlisted": "Unlisted"
+            }
           },
           "updated_since": {
             "type": "string",
-            "description": "only products changed on or after this date or time, such as 2026-12-01T09:00:00Z"
+            "title": "Changed since",
+            "description": "only products changed on or after this date or time, such as 2026-12-01T09:00:00Z",
+            "x-help": "A day or time, such as 2026-12-01T09:00:00Z."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "cursor": {
             "type": "string",
-            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+            "title": "Next part",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -1460,18 +1523,23 @@
     },
     "get_product": {
       "title": "Look at a product",
-      "description": "Reads one product with each of its options (sizes, colours and so on): price, the price shown crossed out, SKU, and how many are in stock at each location. Give the product, or one option of it with variant_id.",
+      "description": "Reads a product and its options (sizes, colours): price, crossed-out price, SKU and stock per location. Needs the product or one option.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "product_id": {
             "type": "string",
-            "description": "the product's id, from Find products, such as gid://shopify/Product/1234567890"
+            "title": "Product",
+            "description": "the product's id, from Find products, such as gid://shopify/Product/1234567890",
+            "x-help": "The product to look at. Leave empty if you give one option instead.",
+            "x-kind": "product"
           },
           "variant_id": {
             "type": "string",
-            "description": "instead of product_id: one option's id, from Find products, Look at a product or List what is running low"
+            "title": "Product option",
+            "description": "instead of product_id: one option's id, from Find products, Look at a product or List what is running low",
+            "x-help": "Instead of the product, one option of it: paste its id, such as gid://shopify/ProductVariant/1234567890."
           }
         }
       },
@@ -1693,28 +1761,31 @@
     },
     "set_stock": {
       "title": "Set how many are in stock",
-      "description": "Sets how many of a product option are available to sell at a location. A product with one option has one variant_id too: find it with Look at a product. When the option is stocked at more than one location, say which with location_id.",
+      "description": "Sets how many of a product option can be sold at a location (a product without options has one too). Needs the location if stocked at several.",
       "input_schema": {
         "type": "object",
         "properties": {
           "variant_id": {
             "type": "string",
-            "description": "the option's id, from Look at a product, such as gid://shopify/ProductVariant/1234567890"
+            "title": "Product option",
+            "description": "the option's id, from Look at a product, such as gid://shopify/ProductVariant/1234567890",
+            "x-help": "Paste the option id shown by Look at a product, such as gid://shopify/ProductVariant/1234567890."
           },
           "quantity": {
             "type": "integer",
+            "title": "In stock",
             "description": "how many are available to sell now",
+            "x-help": "How many are available to sell now.",
             "minimum": 0
           },
           "location_id": {
             "type": "string",
-            "description": "the location's id, from Look at a product; may be empty when the option is stocked at one location only"
+            "title": "Location",
+            "description": "the location's id, from Look at a product; may be empty when the option is stocked at one location only",
+            "x-help": "Needed only if the option is stocked at several places: paste the location id shown by Look at a product."
           }
         },
-        "required": [
-          "variant_id",
-          "quantity"
-        ]
+        "required": ["variant_id", "quantity"]
       },
       "output_schema": {
         "type": "object",
@@ -1863,27 +1934,30 @@
     },
     "set_price": {
       "title": "Set a price",
-      "description": "Sets the price of a product option, and optionally the price shown crossed out next to it (compare_at_price) to show it on sale. A product with one option has one variant_id too: find it with Look at a product.",
+      "description": "Sets a product option's price and, optionally, the crossed-out price that shows a sale. A product without options has one option too.",
       "input_schema": {
         "type": "object",
         "properties": {
           "variant_id": {
             "type": "string",
-            "description": "the option's id, from Look at a product, such as gid://shopify/ProductVariant/1234567890"
+            "title": "Product option",
+            "description": "the option's id, from Look at a product, such as gid://shopify/ProductVariant/1234567890",
+            "x-help": "Paste the option id shown by Look at a product, such as gid://shopify/ProductVariant/1234567890."
           },
           "price": {
             "type": "string",
-            "description": "the new price, such as 19.90, in the store's currency"
+            "title": "Price",
+            "description": "the new price, such as 19.90, in the store's currency",
+            "x-help": "The new price in the store's currency, such as 19.90."
           },
           "compare_at_price": {
             "type": "string",
-            "description": "the price shown crossed out, such as 24.90; none to take it away; empty to leave it as it is"
+            "title": "Crossed-out price",
+            "description": "the price shown crossed out, such as 24.90; none to take it away; empty to leave it as it is",
+            "x-help": "Such as 24.90. Write none to remove it, or leave empty to keep it."
           }
         },
-        "required": [
-          "variant_id",
-          "price"
-        ]
+        "required": ["variant_id", "price"]
       },
       "output_schema": {
         "type": "object",
@@ -2006,25 +2080,31 @@
     },
     "low_stock": {
       "title": "List what is running low",
-      "description": "Lists the options of active products whose stock Shopify tracks and that have at most a number left (5 when empty) across all locations, fewest first.",
+      "description": "Lists options of active, stock-tracked products with at most a number left (5 by default) across all locations, fewest first.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "at_most": {
             "type": "integer",
+            "title": "At most this many",
             "description": "list those with this many or fewer left; 5 when empty",
+            "x-help": "List those with this many or fewer left. Empty means 5.",
             "minimum": 0
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "cursor": {
             "type": "string",
-            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+            "title": "Next part",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -2120,32 +2200,43 @@
     },
     "find_customers": {
       "title": "Find customers",
-      "description": "Lists customers by name, email address or a search text in Shopify's search words (such as country:Romania or tag:wholesale), or changed since a date, with how many orders they placed and what they spent.",
+      "description": "Lists customers by name, email, Shopify search words (country:Romania, tag:wholesale) or change date, with order count and total spent.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "search": {
             "type": "string",
-            "description": "a name, or Shopify's search words such as country:Romania, tag:wholesale or orders_count:>5"
+            "title": "Search",
+            "description": "a name, or Shopify's search words such as country:Romania, tag:wholesale or orders_count:>5",
+            "x-help": "A name, or Shopify search words such as country:Romania, tag:wholesale or orders_count:>5."
           },
           "email": {
             "type": "string",
-            "description": "only the customer with this email address"
+            "title": "Email",
+            "description": "only the customer with this email address",
+            "x-help": "Only the customer with this email address.",
+            "x-kind": "person"
           },
           "updated_since": {
             "type": "string",
-            "description": "only customers changed on or after this date or time, such as 2026-12-01T09:00:00Z"
+            "title": "Changed since",
+            "description": "only customers changed on or after this date or time, such as 2026-12-01T09:00:00Z",
+            "x-help": "A day or time, such as 2026-12-01T09:00:00Z."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "cursor": {
             "type": "string",
-            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning"
+            "title": "Next part",
+            "description": "where to go on from, to read a long list: next_cursor from the last answer; empty starts at the beginning",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -2276,18 +2367,25 @@
     },
     "get_customer": {
       "title": "Look at a customer",
-      "description": "Reads one customer, by id or email address: contact details, address, whether they agreed to marketing email, their note, and their 10 latest orders.",
+      "description": "Reads a customer by id or email: contact details, address, marketing email consent, note and their 10 latest orders.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "customer_id": {
             "type": "string",
-            "description": "the customer's id, from Find customers or an order, such as gid://shopify/Customer/1234567890"
+            "title": "Customer",
+            "description": "the customer's id, from Find customers or an order, such as gid://shopify/Customer/1234567890",
+            "x-help": "The customer to look at. Leave empty if you give an email instead.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "email": {
             "type": "string",
-            "description": "instead of customer_id: the customer's email address"
+            "title": "Email",
+            "description": "instead of customer_id: the customer's email address",
+            "x-help": "Instead of choosing the customer: their email address.",
+            "x-kind": "person"
           }
         }
       },
@@ -3432,7 +3530,7 @@
       "In {system}, find the customer jane.doe@example.com and list their latest orders with what each cost and whether it has shipped.": "În {system}, găsește clientul jane.doe@example.com și listează ultimele lui comenzi, cu cât a costat fiecare și dacă a fost expediată.",
       "Add to an order's note": "Adaugă la notița unei comenzi",
       "Edit the note on the order in Shopify admin to take the line out.": "Editează notița comenzii în Shopify admin ca să elimini rândul.",
-      "Note": "Notiță",
+      "Note": "Nota",
       "Cancel a shipment": "Anulează o expediere",
       "Mark the order as shipped again to undo it.": "Ca să anulezi, marchează din nou comanda ca expediată.",
       "Find customers": "Găsește clienți",
@@ -3507,7 +3605,7 @@
       "Mark an order as shipped with its carrier and tracking number. Shopify can email the customer.": "Marchează o comandă ca expediată, cu curierul și numărul de urmărire. Shopify poate trimite un email clientului.",
       "Sum up the orders since a day": "Însumează comenzile de la o anumită dată",
       "Count the orders placed since a day, what they add up to, and which still need to be paid or shipped.": "Numără comenzile plasate începând cu o zi, totalul lor și câte mai sunt de plătit sau de expediat.",
-      "Since": "Din",
+      "Since": "Începând cu",
       "Add up the orders": "Adună comenzile",
       "Orders, without the cancelled ones": "Comenzi, fără cele anulate",
       "Not paid yet": "Încă neplătite",
@@ -3536,9 +3634,85 @@
       "Show a customer and their latest orders, with what each cost and whether it has shipped.": "Arată un client și ultimele lui comenzi, cu cât a costat fiecare și dacă a fost expediată.",
       "Look up the customer": "Caută clientul",
       "Name": "Nume",
-      "Email": "E-mail",
+      "Email": "Email",
       "List their latest orders": "Listează ultimele comenzi",
-      "Latest orders (at most 10)": "Ultimele comenzi (cel mult 10)"
+      "Latest orders (at most 10)": "Ultimele comenzi (cel mult 10)",
+      "Which orders": "Ce comenzi",
+      "Empty means all of them.": "Dacă lași gol, sunt toate.",
+      "All": "Toate",
+      "Unpaid": "Neplătite",
+      "Open": "Deschise",
+      "Closed": "Închise",
+      "Cancelled": "Anulate",
+      "Only this customer's orders.": "Doar comenzile acestui client.",
+      "Search": "Caută",
+      "An order number such as #1001, a name, a product or a tag.": "Un număr de comandă, de exemplu #1001, un nume, un produs sau o etichetă.",
+      "Orders placed from this day or time on, such as 2026-12-01.": "Comenzile plasate din această zi sau oră încoace, de exemplu 2026-12-01.",
+      "Changed since": "Modificate din",
+      "A day or time, such as 2026-12-01T09:00:00Z.": "O zi sau o oră, de exemplu 2026-12-01T09:00:00Z.",
+      "Oldest first": "Cele mai vechi întâi",
+      "Otherwise the newest come first.": "Altfel apar întâi cele mai noi.",
+      "How many": "Câte",
+      "The most to show. Empty means 50.": "Numărul maxim de afișat. Dacă lași gol: 50.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "Lists orders, newest or oldest first, by state, customer email, search text or date. Orders over 60 days old need the read_all_orders access.": "Listează comenzile, cele mai noi sau vechi întâi, după stare, client, text sau dată. Cele mai vechi de 60 de zile cer accesul read_all_orders.",
+      "The order to look at.": "Comanda pe care vrei s-o vezi.",
+      "Reads one order: items, paid, refunded and still refundable amounts, payment method, shipping address, shipments with tracking, and note.": "Arată o comandă: produsele, ce s-a plătit, rambursat și ce se mai poate rambursa, metoda de plată, adresa de livrare, expedierile și nota.",
+      "Include unpaid orders": "Include comenzile neplătite",
+      "Also list orders that are not paid yet.": "Listează și comenzile care nu sunt plătite încă.",
+      "Lists open orders with items still to ship, oldest first, with what is left and where it goes. Only paid orders by default.": "Listează comenzile deschise cu produse de expediat, cele mai vechi întâi, cu ce a mai rămas și unde merge. Implicit, doar cele plătite.",
+      "The order you have shipped.": "Comanda pe care ai expediat-o.",
+      "The parcel's tracking number.": "Numărul de urmărire al coletului.",
+      "As Shopify names it, such as UPS, DHL Express, FedEx or Royal Mail.": "Cum îl numește Shopify, de exemplu UPS, DHL Express, FedEx sau Royal Mail.",
+      "Tracking link": "Linkul de urmărire",
+      "Where the parcel can be tracked. Needs a tracking number.": "Pagina unde se urmărește coletul. E nevoie și de numărul de urmărire.",
+      "The shipping confirmation. Empty means it is sent.": "Confirmarea de expediere. Dacă lași gol, se trimite.",
+      "Shipment": "Expedierea",
+      "Paste the shipment id shown by Look at an order, such as gid://shopify/Fulfillment/1234567890.": "Lipește id-ul expedierii din „Vezi o comandă”, de exemplu gid://shopify/Fulfillment/1234567890.",
+      "The order to refund.": "Comanda pe care o rambursezi.",
+      "In the order's currency, such as 12.50. Leave empty to refund the price of the chosen items.": "În moneda comenzii, de exemplu 12.50. Lasă gol ca să rambursezi prețul produselor alese.",
+      "Items to refund": "Produse de rambursat",
+      "Which items and how many, instead of an amount.": "Ce produse și câte bucăți, în loc de o sumă.",
+      "Refund shipping too": "Rambursează și livrarea",
+      "Also gives back the shipping that was paid.": "Dă înapoi și livrarea plătită.",
+      "Why; it is kept with the refund.": "De ce; rămâne notat la rambursare.",
+      "Tells the customer about the refund.": "Îl anunță pe client despre rambursare.",
+      "Refunds a paid order the way it was paid: an amount or some items (with tax), plus shipping if asked. No restock. Needs approval; can't be undone.": "Dă banii înapoi prin metoda de plată folosită: o sumă sau câteva produse (cu taxe), plus livrarea. Stocul nu se schimbă. Cere aprobare și nu se poate anula.",
+      "The order whose note you add to.": "Comanda la a cărei notă adaugi.",
+      "A line added to the note. The customer does not see it.": "Un rând adăugat la notă. Clientul nu îl vede.",
+      "Words from the name, or Shopify search words such as sku:EX-MUG, vendor:Example or tag:sale.": "Cuvinte din nume sau cuvinte de căutare Shopify, de exemplu sku:EX-MUG, vendor:Example sau tag:sale.",
+      "Status": "Starea",
+      "Only products with this status.": "Doar produsele cu această stare.",
+      "Every status": "Orice stare",
+      "Active": "Active",
+      "Draft": "Ciornă",
+      "Archived": "Arhivate",
+      "Unlisted": "Nelistate",
+      "Lists products by name, Shopify search words (sku:EX-MUG, vendor:Example) or change date, with price range and stock. Every status by default.": "Listează produsele după nume, cuvinte de căutare Shopify sau data modificării, cu intervalul de preț și stocul. Implicit, în orice stare.",
+      "The product to look at. Leave empty if you give one option instead.": "Produsul pe care vrei să-l vezi. Lasă gol dacă dai în schimb o variantă.",
+      "Product option": "Varianta produsului",
+      "Instead of the product, one option of it: paste its id, such as gid://shopify/ProductVariant/1234567890.": "În loc de produs, o singură variantă: lipește id-ul ei, de exemplu gid://shopify/ProductVariant/1234567890.",
+      "Paste the option id shown by Look at a product, such as gid://shopify/ProductVariant/1234567890.": "Lipește id-ul variantei din „Vezi un produs”, de exemplu gid://shopify/ProductVariant/1234567890.",
+      "How many are available to sell now.": "Câte bucăți sunt acum de vânzare.",
+      "Needed only if the option is stocked at several places: paste the location id shown by Look at a product.": "Necesar doar dacă varianta are stoc în mai multe locuri: lipește id-ul locației din „Vezi un produs”.",
+      "The new price in the store's currency, such as 19.90.": "Prețul nou, în moneda magazinului, de exemplu 19.90.",
+      "Such as 24.90. Write none to remove it, or leave empty to keep it.": "De exemplu 24.90. Scrie none ca să-l scoți sau lasă gol ca să-l păstrezi.",
+      "At most this many": "Cel mult atâtea",
+      "List those with this many or fewer left. Empty means 5.": "Sunt listate cele cu atâtea bucăți sau mai puține. Dacă lași gol: 5.",
+      "Lists options of active, stock-tracked products with at most a number left (5 by default) across all locations, fewest first.": "Listează variantele produselor active, cu stoc urmărit, care au cel mult un anumit număr de bucăți în toate locațiile, cele mai puține întâi.",
+      "A name, or Shopify search words such as country:Romania, tag:wholesale or orders_count:>5.": "Un nume sau cuvinte de căutare Shopify, de exemplu country:Romania, tag:wholesale sau orders_count:>5.",
+      "Only the customer with this email address.": "Doar clientul cu această adresă de email.",
+      "Lists customers by name, email, Shopify search words (country:Romania, tag:wholesale) or change date, with order count and total spent.": "Listează clienții după nume, email, cuvinte de căutare Shopify sau data modificării, cu numărul de comenzi și suma cheltuită.",
+      "The customer to look at. Leave empty if you give an email instead.": "Clientul pe care vrei să-l vezi. Lasă gol dacă dai în schimb un email.",
+      "Instead of choosing the customer: their email address.": "În loc să alegi clientul: adresa lui de email.",
+      "Reads a customer by id or email: contact details, address, marketing email consent, note and their 10 latest orders.": "Arată un client: datele de contact, adresa, dacă a acceptat emailuri de marketing, nota și ultimele 10 comenzi.",
+      "Cancels a shipment made with Mark an order as shipped, so its items are to ship again. The customer is not emailed.": "Anulează o expediere făcută cu „Marchează o comandă ca expediată”, iar produsele redevin de expediat. Clientul nu primește email.",
+      "Adds a line to the end of an order's note, which staff see on the order in Shopify admin. The customer does not see it.": "Adaugă un rând la sfârșitul notei unei comenzi, văzută de personal în administrarea Shopify. Clientul nu o vede.",
+      "Marks everything left on an order as shipped, with carrier and tracking number if given. Shopify emails the customer unless that is turned off.": "Marchează ca expediat tot ce a mai rămas dintr-o comandă, cu curier și număr de urmărire, dacă le dai. Clientul primește email, dacă nu dezactivezi.",
+      "Reads a product and its options (sizes, colours): price, crossed-out price, SKU and stock per location. Needs the product or one option.": "Arată un produs și variantele lui (mărimi, culori): prețul, prețul tăiat, SKU și stocul în fiecare locație. Poți vedea și o singură variantă.",
+      "Sets how many of a product option can be sold at a location (a product without options has one too). Needs the location if stocked at several.": "Setează câte bucăți dintr-o variantă de produs sunt de vânzare într-o locație. Dacă varianta are stoc în mai multe locații, alege locația.",
+      "Sets a product option's price and, optionally, the crossed-out price that shows a sale. A product without options has one option too.": "Setează prețul unei variante de produs și, dacă vrei, prețul tăiat de lângă el, ca să arate ca o reducere."
     }
   },
   "watches": [

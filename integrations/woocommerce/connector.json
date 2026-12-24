@@ -4,7 +4,7 @@
   "language": 9,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -191,60 +191,81 @@
     },
     "find_orders": {
       "title": "Find orders",
-      "description": "Lists orders, newest first or oldest first, by status, customer, a search text or when they were placed. Give dates yourself: for orders placed more than 3 days ago, give placed_before as the date 3 days back.",
+      "description": "Lists orders, newest or oldest first, by status, customer, text or date placed. For orders over 3 days old, ask for those placed before the day 3 days ago.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
+            "title": "Status",
             "description": "only orders in this status; every status when empty",
-            "enum": [
-              "",
-              "pending",
-              "processing",
-              "on-hold",
-              "completed",
-              "cancelled",
-              "refunded",
-              "failed"
-            ]
+            "x-help": "Only orders in this status.",
+            "enum": ["", "pending", "processing", "on-hold", "completed", "cancelled", "refunded", "failed"],
+            "x-options": {
+              "": "Every status",
+              "pending": "Pending payment",
+              "processing": "Processing",
+              "on-hold": "On hold",
+              "completed": "Completed",
+              "cancelled": "Cancelled",
+              "refunded": "Refunded",
+              "failed": "Failed"
+            }
           },
           "search": {
             "type": "string",
-            "description": "text to look for in the order: a number, a name, an email or a product"
+            "title": "Search",
+            "description": "text to look for in the order: a number, a name, an email or a product",
+            "x-help": "An order number, a name, an email or a product."
           },
           "customer_id": {
             "type": "integer",
+            "title": "Customer",
             "description": "only this customer's orders, from Find customers or an order; 0 or empty for everyone",
-            "minimum": 0
+            "x-help": "Only this customer's orders.",
+            "minimum": 0,
+            "x-kind": "person",
+            "x-field": "id"
           },
           "placed_after": {
             "type": "string",
-            "description": "only orders placed after this date, such as 2026-12-01 or 2026-12-01T09:00:00"
+            "title": "Placed after",
+            "description": "only orders placed after this date, such as 2026-12-01 or 2026-12-01T09:00:00",
+            "x-help": "A day or time, such as 2026-12-01 or 2026-12-01T09:00:00."
           },
           "placed_before": {
             "type": "string",
-            "description": "only orders placed before this date, such as 2026-12-07"
+            "title": "Placed before",
+            "description": "only orders placed before this date, such as 2026-12-07",
+            "x-help": "A day or time, such as 2026-12-07."
           },
           "oldest_first": {
             "type": "boolean",
-            "description": "list the oldest orders first; newest first when false or empty"
+            "title": "Oldest first",
+            "description": "list the oldest orders first; newest first when false or empty",
+            "x-help": "Otherwise the newest come first."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -368,20 +389,21 @@
     },
     "get_order": {
       "title": "Look at an order",
-      "description": "Shows one order: what was bought, the totals, what was refunded and what is left to refund, the payment method, the customer and their addresses, and the order's notes.",
+      "description": "Shows one order: items, totals, amounts refunded and still refundable, payment method, the customer and their addresses, and the order's notes.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order to look at.",
+            "minimum": 1,
+            "x-kind": "order"
           }
         },
-        "required": [
-          "order_id"
-        ]
+        "required": ["order_id"]
       },
       "output_schema": {
         "type": "object",
@@ -555,31 +577,34 @@
     },
     "change_order_status": {
       "title": "Change an order's status",
-      "description": "Moves an order to another status: pending payment, processing, on hold, completed or cancelled. WooCommerce may email the customer about it, as it does when you change the status yourself, and cancelling an order puts its items back in stock. To refund an order, use Refund an order.",
+      "description": "Sets an order to pending payment, processing, on hold, completed or cancelled. May email the customer; cancelling restocks the items. To refund, use Refund an order.",
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order to change.",
+            "minimum": 1,
+            "x-kind": "order"
           },
           "status": {
             "type": "string",
+            "title": "New status",
             "description": "the new status",
-            "enum": [
-              "pending",
-              "processing",
-              "on-hold",
-              "completed",
-              "cancelled"
-            ]
+            "x-help": "The customer may get an email about the change.",
+            "enum": ["pending", "processing", "on-hold", "completed", "cancelled"],
+            "x-options": {
+              "pending": "Pending payment",
+              "processing": "Processing",
+              "on-hold": "On hold",
+              "completed": "Completed",
+              "cancelled": "Cancelled"
+            }
           }
         },
-        "required": [
-          "order_id",
-          "status"
-        ]
+        "required": ["order_id", "status"]
       },
       "output_schema": {
         "type": "object",
@@ -639,22 +664,27 @@
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order this is about.",
+            "minimum": 1,
+            "x-kind": "order"
           },
           "note": {
             "type": "string",
-            "description": "the note"
+            "title": "Note",
+            "description": "the note",
+            "x-help": "What to write on the order.",
+            "x-long": true
           },
           "to_customer": {
             "type": "boolean",
-            "description": "email the note to the customer as well; a private note when false or empty"
+            "title": "Email the customer",
+            "description": "email the note to the customer as well; a private note when false or empty",
+            "x-help": "Sends the note to the customer too. Otherwise only the shop's staff see it."
           }
         },
-        "required": [
-          "order_id",
-          "note"
-        ]
+        "required": ["order_id", "note"]
       },
       "output_schema": {
         "type": "object",
@@ -701,33 +731,40 @@
     "refund_order": {
       "title": "Refund an order",
       "always_approve": true,
-      "description": "Refunds part or all of an order. With return_money true, the payment provider the customer paid with (such as Stripe or PayPal) sends the money back; with false, the refund is only recorded, for money you returned another way. Items are not put back in stock.",
+      "description": "Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked.",
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order to refund.",
+            "minimum": 1,
+            "x-kind": "order"
           },
           "amount": {
             "type": "number",
+            "title": "Amount",
             "description": "how much to refund, in the order's currency, such as 12.50; at most what is left to refund",
+            "x-help": "In the order's currency, such as 12.50; at most what is left to refund.",
             "exclusiveMinimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "description": "why, kept on the order"
           },
           "return_money": {
             "type": "boolean",
-            "description": "always give it: true sends the money back through the payment provider; false only records the refund"
+            "title": "Send the money back",
+            "description": "always give it: true sends the money back through the payment provider; false only records the refund",
+            "x-help": "Turn on to pay the customer back the way they paid. Off only records a refund you made another way.",
+            "x-more": false
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "why, kept on the order",
+            "x-help": "Why; it is kept on the order."
           }
         },
-        "required": [
-          "order_id",
-          "amount"
-        ]
+        "required": ["order_id", "amount"]
       },
       "output_schema": {
         "type": "object",
@@ -831,29 +868,38 @@
     },
     "find_customers": {
       "title": "Find customers",
-      "description": "Lists the customers with an account in the shop, newest first, by a search text or an email. People who bought as guests have no account: find them with Find orders.",
+      "description": "Lists customers with a shop account, newest first, by search text or email. Guest buyers have no account: find them with Find orders.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "search": {
             "type": "string",
-            "description": "text to look for in names, usernames and emails; everyone when empty"
+            "title": "Search",
+            "description": "text to look for in names, usernames and emails; everyone when empty",
+            "x-help": "Part of a name, username or email. Leave empty for everyone."
           },
           "email": {
             "type": "string",
-            "description": "only the customer with this email"
+            "title": "Email",
+            "description": "only the customer with this email",
+            "x-help": "Only the customer with this email.",
+            "x-kind": "person"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           }
         }
       },
@@ -950,13 +996,15 @@
         "properties": {
           "customer_id": {
             "type": "integer",
+            "title": "Customer",
             "description": "the customer's id, from Find customers or an order",
-            "minimum": 1
+            "x-help": "The customer to look at.",
+            "minimum": 1,
+            "x-kind": "person",
+            "x-field": "id"
           }
         },
-        "required": [
-          "customer_id"
-        ]
+        "required": ["customer_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1064,47 +1112,63 @@
         "properties": {
           "search": {
             "type": "string",
-            "description": "text to look for in product names; every product when empty"
+            "title": "Search",
+            "description": "text to look for in product names; every product when empty",
+            "x-help": "Words from the product name. Leave empty for every product."
           },
           "sku": {
             "type": "string",
-            "description": "only the product with this SKU"
+            "title": "SKU",
+            "description": "only the product with this SKU",
+            "x-help": "Only the product with this stock code."
           },
           "status": {
             "type": "string",
+            "title": "Status",
             "description": "only products with this status; every status when empty",
-            "enum": [
-              "",
-              "publish",
-              "draft",
-              "pending",
-              "private"
-            ]
+            "x-help": "Only products with this status.",
+            "enum": ["", "publish", "draft", "pending", "private"],
+            "x-options": {
+              "": "Every status",
+              "publish": "Published",
+              "draft": "Draft",
+              "pending": "Waiting for review",
+              "private": "Private"
+            }
           },
           "stock_status": {
             "type": "string",
+            "title": "Stock",
             "description": "only products in stock, out of stock or on backorder; all when empty",
-            "enum": [
-              "",
-              "instock",
-              "outofstock",
-              "onbackorder"
-            ]
+            "x-help": "Only products in this stock situation.",
+            "enum": ["", "instock", "outofstock", "onbackorder"],
+            "x-options": {
+              "": "All",
+              "instock": "In stock",
+              "outofstock": "Out of stock",
+              "onbackorder": "On backorder"
+            }
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -1221,25 +1285,29 @@
     },
     "get_product": {
       "title": "Look at a product",
-      "description": "Shows one product: its prices, stock and categories. For a product with sizes, colours or other options it lists each option with its own price and stock; give variation_id to look at one option.",
+      "description": "Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "product_id": {
             "type": "integer",
+            "title": "Product",
             "description": "the product's id, from Find products",
-            "minimum": 1
+            "x-help": "The product to look at.",
+            "minimum": 1,
+            "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
+            "title": "Product option",
             "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "minimum": 0
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "minimum": 0,
+            "x-more": true
           }
         },
-        "required": [
-          "product_id"
-        ]
+        "required": ["product_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1384,14 +1452,16 @@
     },
     "low_stock": {
       "title": "List what is running low",
-      "description": "Lists the published products, and the sizes, colours or other options of products that have them, that are sold out or whose stock is at or below the shop's low-stock amount.",
+      "description": "Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "max_products": {
             "type": "integer",
+            "title": "Products to check",
             "description": "the most products to check; 500 when empty",
+            "x-help": "The most products to check. Empty means 500.",
             "minimum": 1,
             "maximum": 5000
           }
@@ -1497,24 +1567,29 @@
         "properties": {
           "product_id": {
             "type": "integer",
+            "title": "Product",
             "description": "the product's id, from Find products",
-            "minimum": 1
+            "x-help": "The product whose stock you set.",
+            "minimum": 1,
+            "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
+            "title": "Product option",
             "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "minimum": 0
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "minimum": 0,
+            "x-more": true
           },
           "quantity": {
             "type": "integer",
+            "title": "In stock",
             "description": "how many are in stock now",
+            "x-help": "How many are in stock now.",
             "minimum": 0
           }
         },
-        "required": [
-          "product_id",
-          "quantity"
-        ]
+        "required": ["product_id", "quantity"]
       },
       "output_schema": {
         "type": "object",
@@ -1600,46 +1675,55 @@
     },
     "update_product": {
       "title": "Change a product's price or status",
-      "description": "Changes the regular price or the sale price of a product, or of one size, colour or other option, ends a sale, or publishes a product, makes it a draft or makes it private.",
+      "description": "Changes the regular or sale price of a product or one of its options, ends a sale, or sets it published, draft or private.",
       "input_schema": {
         "type": "object",
         "properties": {
           "product_id": {
             "type": "integer",
+            "title": "Product",
             "description": "the product's id, from Find products",
-            "minimum": 1
+            "x-help": "The product to change.",
+            "minimum": 1,
+            "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
+            "title": "Product option",
             "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "minimum": 0
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "minimum": 0,
+            "x-more": true
           },
           "regular_price": {
             "type": "string",
-            "description": "the new regular price, such as 19.90; unchanged when empty"
+            "title": "Regular price",
+            "description": "the new regular price, such as 19.90; unchanged when empty",
+            "x-help": "Such as 19.90. Leave empty to keep it."
           },
           "sale_price": {
             "type": "string",
-            "description": "the new sale price, below the regular price, such as 14.90; unchanged when empty"
+            "title": "Sale price",
+            "description": "the new sale price, below the regular price, such as 14.90; unchanged when empty",
+            "x-help": "Below the regular price, such as 14.90. Leave empty to keep it."
           },
           "end_sale": {
             "type": "boolean",
-            "description": "end the sale, so the product sells at its regular price"
+            "title": "End the sale",
+            "description": "end the sale, so the product sells at its regular price",
+            "x-help": "The product sells at its regular price again."
           },
           "status": {
             "type": "string",
+            "title": "Status",
             "description": "publish (in the shop), draft (hidden while you work on it) or private (seen only by staff); unchanged when empty",
-            "enum": [
-              "",
-              "publish",
-              "draft",
-              "private"
-            ]
+            "x-help": "Published shows it in the shop, draft hides it, private shows it only to staff.",
+            "enum": ["", "publish", "draft", "private"],
+            "x-more": false,
+            "x-options": {"": "No change", "publish": "Published", "draft": "Draft", "private": "Private"}
           }
         },
-        "required": [
-          "product_id"
-        ]
+        "required": ["product_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1768,22 +1852,30 @@
         "properties": {
           "search": {
             "type": "string",
-            "description": "text to look for in the code; all when empty"
+            "title": "Search",
+            "description": "text to look for in the code; all when empty",
+            "x-help": "Part of a coupon code. Leave empty for all."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -1902,13 +1994,15 @@
         "properties": {
           "coupon_id": {
             "type": "integer",
+            "title": "Coupon",
             "description": "the coupon's id, from List coupons",
-            "minimum": 1
+            "x-help": "The coupon to look at.",
+            "minimum": 1,
+            "x-kind": "other",
+            "x-list": "Coupons"
           }
         },
-        "required": [
-          "coupon_id"
-        ]
+        "required": ["coupon_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1986,56 +2080,76 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "the code customers type, such as SPRING10"
+            "title": "Code",
+            "description": "the code customers type, such as SPRING10",
+            "x-help": "What customers type, such as SPRING10."
           },
           "discount_type": {
             "type": "string",
-            "enum": [
-              "percent",
-              "fixed_cart",
-              "fixed_product"
-            ],
-            "description": "percent (a percentage off the cart), fixed_cart (an amount off the cart) or fixed_product (an amount off each product); percent when empty"
+            "title": "Kind of discount",
+            "description": "percent (a percentage off the cart), fixed_cart (an amount off the cart) or fixed_product (an amount off each product); percent when empty",
+            "x-help": "Empty means a percentage off the cart.",
+            "enum": ["percent", "fixed_cart", "fixed_product"],
+            "x-options": {
+              "percent": "Percentage off the cart",
+              "fixed_cart": "Amount off the cart",
+              "fixed_product": "Amount off each product"
+            }
           },
           "amount": {
             "type": "string",
-            "description": "the discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00"
+            "title": "Discount",
+            "description": "the discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00",
+            "x-help": "A percentage such as 10, or an amount in the shop's currency such as 5.00."
           },
           "expires": {
             "type": "string",
-            "description": "the last day it can be used, a date such as 2026-12-31; never expires when empty"
+            "title": "Last day",
+            "description": "the last day it can be used; never expires when empty",
+            "x-help": "Leave empty for a coupon that never expires.",
+            "format": "date"
           },
           "usage_limit": {
             "type": "integer",
+            "title": "Total uses",
             "description": "how many times it can be used in all; no limit when 0 or empty",
+            "x-help": "How many times it can be used in all. Empty or 0 means no limit.",
             "minimum": 0
           },
           "usage_limit_per_person": {
             "type": "integer",
+            "title": "Uses per customer",
             "description": "how many times one customer can use it; no limit when 0 or empty",
+            "x-help": "Empty or 0 means no limit.",
             "minimum": 0
           },
           "minimum_spend": {
             "type": "string",
-            "description": "the smallest cart total it works for, such as 50.00; none when empty"
+            "title": "Minimum spend",
+            "description": "the smallest cart total it works for, such as 50.00; none when empty",
+            "x-help": "The smallest cart total it works for, such as 50.00."
           },
           "free_shipping": {
             "type": "boolean",
-            "description": "true also gives free shipping, where a free shipping method allows coupons"
+            "title": "Free shipping",
+            "description": "true also gives free shipping, where a free shipping method allows coupons",
+            "x-help": "Needs a free shipping method that allows coupons."
           },
           "individual_use": {
             "type": "boolean",
-            "description": "true means it can't be combined with other coupons"
+            "title": "No other coupons",
+            "description": "true means it can't be combined with other coupons",
+            "x-help": "It cannot be combined with other coupons."
           },
           "description": {
             "type": "string",
-            "description": "a note for the shop's staff; customers don't see it"
+            "title": "Description",
+            "description": "a note for the shop's staff; customers don't see it",
+            "x-help": "A note for the shop's staff; customers don't see it.",
+            "x-long": true
           }
         },
-        "required": [
-          "code",
-          "amount"
-        ]
+        "required": ["code", "amount"]
       },
       "output_schema": {
         "type": "object",
@@ -2137,30 +2251,41 @@
         "properties": {
           "coupon_id": {
             "type": "integer",
+            "title": "Coupon",
             "description": "the coupon's id, from List coupons",
-            "minimum": 1
+            "x-help": "The coupon to change.",
+            "minimum": 1,
+            "x-kind": "other",
+            "x-list": "Coupons"
           },
           "amount": {
             "type": "string",
-            "description": "the new discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00; unchanged when empty"
+            "title": "Discount",
+            "description": "the new discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00; unchanged when empty",
+            "x-help": "The new percentage or amount, such as 10 or 5.00. Leave empty to keep it."
           },
           "expires": {
             "type": "string",
-            "description": "the new last day it can be used, a date such as 2026-12-31; unchanged when empty, and no_expiry removes it"
-          },
-          "usage_limit": {
-            "type": "integer",
-            "description": "how many times it can be used in all; 0 removes the limit, and it is unchanged when empty",
-            "minimum": 0
+            "title": "Last day",
+            "description": "the new last day it can be used; unchanged when empty, and no_expiry removes it",
+            "x-help": "Leave empty to keep the date.",
+            "format": "date"
           },
           "no_expiry": {
             "type": "boolean",
-            "description": "true removes the expiry date"
+            "title": "Never expires",
+            "description": "true removes the expiry date",
+            "x-help": "Removes the expiry date."
+          },
+          "usage_limit": {
+            "type": "integer",
+            "title": "Total uses",
+            "description": "how many times it can be used in all; 0 removes the limit, and it is unchanged when empty",
+            "x-help": "0 removes the limit. Leave empty to keep it.",
+            "minimum": 0
           }
         },
-        "required": [
-          "coupon_id"
-        ]
+        "required": ["coupon_id"]
       },
       "output_schema": {
         "type": "object",
@@ -2263,13 +2388,15 @@
         "properties": {
           "coupon_id": {
             "type": "integer",
+            "title": "Coupon",
             "description": "the coupon's id, from List coupons",
-            "minimum": 1
+            "x-help": "The coupon to delete for good.",
+            "minimum": 1,
+            "x-kind": "other",
+            "x-list": "Coupons"
           }
         },
-        "required": [
-          "coupon_id"
-        ]
+        "required": ["coupon_id"]
       },
       "output_schema": {
         "type": "object",
@@ -2317,23 +2444,31 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "",
-              "approved",
-              "hold",
-              "spam",
-              "trash"
-            ],
-            "description": "approved, hold (waiting for approval), spam or trash; approved and waiting when empty"
+            "title": "Status",
+            "description": "approved, hold (waiting for approval), spam or trash; approved and waiting when empty",
+            "x-help": "Empty means approved and waiting ones.",
+            "enum": ["", "approved", "hold", "spam", "trash"],
+            "x-options": {
+              "": "Approved and waiting",
+              "approved": "Approved",
+              "hold": "Waiting for approval",
+              "spam": "Spam",
+              "trash": "Trash"
+            }
           },
           "product_id": {
             "type": "integer",
+            "title": "Product",
             "description": "only this product's reviews, from Find products; all when 0 or empty",
-            "minimum": 0
+            "x-help": "Only this product's reviews.",
+            "minimum": 0,
+            "x-kind": "product"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -2424,13 +2559,13 @@
         "properties": {
           "review_id": {
             "type": "integer",
+            "title": "Review number",
             "description": "the review's id, from List product reviews",
+            "x-help": "The number shown for the review in List product reviews.",
             "minimum": 1
           }
         },
-        "required": [
-          "review_id"
-        ]
+        "required": ["review_id"]
       },
       "output_schema": {
         "type": "object",
@@ -2493,24 +2628,26 @@
         "properties": {
           "review_id": {
             "type": "integer",
+            "title": "Review number",
             "description": "the review's id, from List product reviews",
+            "x-help": "The number shown for the review in List product reviews.",
             "minimum": 1
           },
           "status": {
             "type": "string",
-            "enum": [
-              "approved",
-              "hold",
-              "spam",
-              "trash"
-            ],
-            "description": "approved shows it, hold hides it until approved, spam marks it as spam, trash moves it to the trash"
+            "title": "New status",
+            "description": "approved shows it, hold hides it until approved, spam marks it as spam, trash moves it to the trash",
+            "x-help": "Approved shows the review in the shop; waiting hides it until you approve it.",
+            "enum": ["approved", "hold", "spam", "trash"],
+            "x-options": {
+              "approved": "Approved",
+              "hold": "Waiting for approval",
+              "spam": "Spam",
+              "trash": "Trash"
+            }
           }
         },
-        "required": [
-          "review_id",
-          "status"
-        ]
+        "required": ["review_id", "status"]
       },
       "output_schema": {
         "type": "object",
@@ -2546,22 +2683,25 @@
     },
     "orders_to_ship": {
       "title": "List orders to ship",
-      "description": "Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, how many days each has waited since it was paid, and a packing list that adds up each product across them.",
+      "description": "Lists orders in processing, oldest first: shipping name and address, items, days waited since payment, and a packing list totalling each product.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "order_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Orders",
             "description": "only these orders; all orders in processing when empty",
-            "maxItems": 100
+            "x-help": "Only these orders. Leave empty for all orders waiting to be shipped.",
+            "items": {"type": "integer"},
+            "maxItems": 100,
+            "x-kind": "order"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most orders to list; 100 when empty",
+            "x-help": "The most to show. Empty means 100.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -2679,22 +2819,26 @@
     },
     "mark_orders_shipped": {
       "title": "Mark orders as shipped",
-      "description": "Completes up to 100 orders that are waiting to be shipped (status processing); orders in another status are skipped and listed. WooCommerce emails each customer that the order is complete. An optional note is added to each completed order for the shop's staff only, such as a tracking number.",
+      "description": "Completes up to 100 orders in processing; others are skipped and listed. Customers are emailed. An optional note, for staff only, goes on each.",
       "input_schema": {
         "type": "object",
         "properties": {
           "order_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Orders",
             "description": "the orders' ids, from List orders to ship",
+            "x-help": "The orders you have shipped. Each customer gets an email.",
+            "items": {"type": "integer"},
             "minItems": 1,
-            "maxItems": 100
+            "maxItems": 100,
+            "x-kind": "order"
           },
           "note": {
             "type": "string",
-            "description": "a private note to add to each order, such as the carrier and tracking number; none when empty"
+            "title": "Note",
+            "description": "a private note to add to each order, such as the carrier and tracking number; none when empty",
+            "x-help": "Only staff see it, such as the carrier and tracking number.",
+            "x-long": true
           }
         }
       },
@@ -2801,17 +2945,20 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, a date such as 2026-12-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day to count.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, a date such as 2026-12-31"
+            "title": "To",
+            "description": "the last day",
+            "x-help": "The last day to count.",
+            "format": "date"
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -3765,7 +3912,7 @@
       "Change the price or status back to undo it.": "Schimbă prețul sau starea înapoi ca să anulezi modificarea.",
       "Note emailed to the customer": "Notiță trimisă clientului pe e-mail",
       "Private note": "Notă privată",
-      "Status": "Stare",
+      "Status": "Starea",
       "Pending payment": "Plată în așteptare",
       "Processing": "În procesare",
       "On hold": "În așteptare",
@@ -3910,9 +4057,133 @@
       "Sell a product at its regular price again. Undoing brings the sale price back, without the sale's dates.": "Vinde din nou un produs la prețul normal. Anularea readuce prețul redus, fără datele reducerii.",
       "End the sale": "Încheie reducerea",
       "Look at an order and list the orders of the same customer, with their status and total.": "Vezi o comandă și listează comenzile aceluiași client, cu starea și totalul lor.",
-      "Email": "E-mail",
+      "Email": "Email",
       "Find the customer's orders": "Găsește comenzile clientului",
-      "Orders of this customer (at most 100)": "Comenzile acestui client (cel mult 100)"
+      "Orders of this customer (at most 100)": "Comenzile acestui client (cel mult 100)",
+      "Only orders in this status.": "Doar comenzile în această stare.",
+      "Every status": "Orice stare",
+      "Search": "Caută",
+      "An order number, a name, an email or a product.": "Un număr de comandă, un nume, un email sau un produs.",
+      "Only this customer's orders.": "Doar comenzile acestui client.",
+      "Placed after": "Plasate după",
+      "A day or time, such as 2026-12-01 or 2026-12-01T09:00:00.": "O zi sau o oră, de exemplu 2026-12-01 sau 2026-12-01T09:00:00.",
+      "Placed before": "Plasate înainte de",
+      "A day or time, such as 2026-12-07.": "O zi sau o oră, de exemplu 2026-12-07.",
+      "Oldest first": "Cele mai vechi întâi",
+      "Otherwise the newest come first.": "Altfel apar întâi cele mai noi.",
+      "The most to show. Empty means 50.": "Numărul maxim de afișat. Dacă lași gol: 50.",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: următoarea pagină de afișat.",
+      "Changed after": "Modificate după",
+      "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z.": "Doar ce s-a modificat după această zi sau oră, de exemplu 2026-03-01 sau 2026-03-01T09:00:00Z.",
+      "The order to look at.": "Comanda pe care vrei s-o vezi.",
+      "Shows one order: items, totals, amounts refunded and still refundable, payment method, the customer and their addresses, and the order's notes.": "Arată o comandă: produsele, totalurile, cât s-a rambursat și cât se mai poate, metoda de plată, clientul cu adresele lui și notițele comenzii.",
+      "The order to change.": "Comanda pe care o schimbi.",
+      "New status": "Starea nouă",
+      "The customer may get an email about the change.": "Clientul poate primi un email despre schimbare.",
+      "Sets an order to pending payment, processing, on hold, completed or cancelled. May email the customer; cancelling restocks the items. To refund, use Refund an order.": "Schimbă starea unei comenzi. Clientul poate primi un email, iar anularea pune produsele înapoi în stoc. Pentru bani înapoi, folosește „Rambursează o comandă”.",
+      "The order this is about.": "Comanda despre care e vorba.",
+      "Note": "Nota",
+      "What to write on the order.": "Ce vrei să scrii pe comandă.",
+      "Email the customer": "Trimite un email clientului",
+      "Sends the note to the customer too. Otherwise only the shop's staff see it.": "Clientul primește și el nota. Altfel o vede doar personalul magazinului.",
+      "The order to refund.": "Comanda pe care o rambursezi.",
+      "In the order's currency, such as 12.50; at most what is left to refund.": "În moneda comenzii, de exemplu 12.50; cel mult cât a mai rămas de rambursat.",
+      "Why; it is kept on the order.": "De ce; rămâne notat pe comandă.",
+      "Turn on to pay the customer back the way they paid. Off only records a refund you made another way.": "Activează ca să returnezi banii pe unde a plătit clientul. Dezactivat, doar notezi o rambursare făcută altfel.",
+      "Part of a name, username or email. Leave empty for everyone.": "O parte din nume, numele de utilizator sau email. Lasă gol pentru toți.",
+      "Only the customer with this email.": "Doar clientul cu acest email.",
+      "Lists customers with a shop account, newest first, by search text or email. Guest buyers have no account: find them with Find orders.": "Listează clienții cu cont, cei mai noi întâi, după un text sau un email. Cei care au cumpărat fără cont se găsesc prin „Găsește comenzi”.",
+      "The customer to look at.": "Clientul pe care vrei să-l vezi.",
+      "Words from the product name. Leave empty for every product.": "Cuvinte din numele produsului. Lasă gol pentru toate produsele.",
+      "Only the product with this stock code.": "Doar produsul cu acest cod de stoc.",
+      "Only products with this status.": "Doar produsele cu această stare.",
+      "Waiting for review": "În așteptarea verificării",
+      "Stock": "Stoc",
+      "Only products in this stock situation.": "Doar produsele cu această situație a stocului.",
+      "All": "Toate",
+      "Out of stock": "Stoc epuizat",
+      "On backorder": "La precomandă",
+      "The product to look at.": "Produsul pe care vrei să-l vezi.",
+      "Product option": "Varianta produsului",
+      "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.": "Doar pentru un produs cu mărimi, culori sau alte variante: numărul variantei din „Uită-te la un produs”. Dacă lași gol, e vorba de tot produsul.",
+      "Products to check": "Produse de verificat",
+      "The most products to check. Empty means 500.": "Numărul maxim de produse verificate. Dacă lași gol: 500.",
+      "Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount.": "Listează produsele publicate și variantele lor (mărimi, culori) care sunt epuizate sau au stocul sub pragul stabilit în magazin.",
+      "The product whose stock you set.": "Produsul căruia îi setezi stocul.",
+      "How many are in stock now.": "Câte bucăți sunt acum în stoc.",
+      "The product to change.": "Produsul pe care îl schimbi.",
+      "Such as 19.90. Leave empty to keep it.": "De exemplu 19.90. Lasă gol ca să-l păstrezi.",
+      "Below the regular price, such as 14.90. Leave empty to keep it.": "Mai mic decât prețul obișnuit, de exemplu 14.90. Lasă gol ca să-l păstrezi.",
+      "The product sells at its regular price again.": "Produsul se vinde iar la prețul obișnuit.",
+      "Published shows it in the shop, draft hides it, private shows it only to staff.": "Publicat îl arată în magazin, ciorna îl ascunde, privat îl arată doar personalului.",
+      "No change": "Fără schimbare",
+      "Changes the regular or sale price of a product or one of its options, ends a sale, or sets it published, draft or private.": "Schimbă prețul obișnuit sau redus al unui produs ori al unei variante, încheie o reducere sau îl face publicat, ciornă ori privat.",
+      "Part of a coupon code. Leave empty for all.": "O parte din codul cuponului. Lasă gol pentru toate.",
+      "The coupon to look at.": "Cuponul pe care vrei să-l vezi.",
+      "Code": "Codul",
+      "What customers type, such as SPRING10.": "Ce scriu clienții, de exemplu SPRING10.",
+      "Kind of discount": "Tipul reducerii",
+      "Empty means a percentage off the cart.": "Dacă lași gol, e un procent din coș.",
+      "Percentage off the cart": "Procent din coș",
+      "Amount off the cart": "Sumă fixă din coș",
+      "Amount off each product": "Sumă fixă din fiecare produs",
+      "A percentage such as 10, or an amount in the shop's currency such as 5.00.": "Un procent, de exemplu 10, sau o sumă în moneda magazinului, de exemplu 5.00.",
+      "Last day": "Ultima zi",
+      "Leave empty for a coupon that never expires.": "Lasă gol pentru un cupon care nu expiră.",
+      "Total uses": "Utilizări în total",
+      "How many times it can be used in all. Empty or 0 means no limit.": "De câte ori poate fi folosit în total. Gol sau 0 înseamnă fără limită.",
+      "Uses per customer": "Utilizări per client",
+      "Empty or 0 means no limit.": "Gol sau 0 înseamnă fără limită.",
+      "Minimum spend": "Comanda minimă",
+      "The smallest cart total it works for, such as 50.00.": "Totalul minim al coșului pentru care merge, de exemplu 50.00.",
+      "Free shipping": "Livrare gratuită",
+      "Needs a free shipping method that allows coupons.": "E nevoie de o metodă de livrare gratuită care acceptă cupoane.",
+      "No other coupons": "Fără alte cupoane",
+      "It cannot be combined with other coupons.": "Nu poate fi combinat cu alte cupoane.",
+      "Description": "Descrierea",
+      "A note for the shop's staff; customers don't see it.": "O notiță pentru personalul magazinului; clienții n-o văd.",
+      "The coupon to change.": "Cuponul pe care îl schimbi.",
+      "The new percentage or amount, such as 10 or 5.00. Leave empty to keep it.": "Noul procent sau noua sumă, de exemplu 10 sau 5.00. Lasă gol ca să păstrezi reducerea.",
+      "Leave empty to keep the date.": "Lasă gol ca să păstrezi data.",
+      "0 removes the limit. Leave empty to keep it.": "0 elimină limita. Lasă gol ca s-o păstrezi.",
+      "Never expires": "Nu expiră",
+      "Removes the expiry date.": "Elimină data de expirare.",
+      "The coupon to delete for good.": "Cuponul pe care îl ștergi definitiv.",
+      "Empty means approved and waiting ones.": "Dacă lași gol, sunt cele aprobate și cele în așteptare.",
+      "Approved and waiting": "Aprobate și în așteptare",
+      "Trash": "Coșul de gunoi",
+      "Only this product's reviews.": "Doar recenziile acestui produs.",
+      "Review number": "Numărul recenziei",
+      "The number shown for the review in List product reviews.": "Numărul recenziei din „Listează recenziile produselor”.",
+      "Approved shows the review in the shop; waiting hides it until you approve it.": "Aprobată apare în magazin; în așteptare rămâne ascunsă până o aprobi.",
+      "Only these orders. Leave empty for all orders waiting to be shipped.": "Doar aceste comenzi. Lasă gol pentru toate comenzile de expediat.",
+      "The most to show. Empty means 100.": "Numărul maxim de afișat. Dacă lași gol: 100.",
+      "Lists orders in processing, oldest first: shipping name and address, items, days waited since payment, and a packing list totalling each product.": "Listează comenzile de expediat, cele mai vechi întâi: numele și adresa de livrare, produsele, zilele de la plată și totalul de împachetat din fiecare produs.",
+      "The orders you have shipped. Each customer gets an email.": "Comenzile pe care le-ai expediat. Fiecare client primește un email.",
+      "Only staff see it, such as the carrier and tracking number.": "O vede doar personalul, de exemplu curierul și numărul de urmărire.",
+      "Completes up to 100 orders in processing; others are skipped and listed. Customers are emailed. An optional note, for staff only, goes on each.": "Finalizează până la 100 de comenzi în procesare și le listează pe cele sărite. Clienții primesc email. Poți adăuga pe fiecare o notiță văzută doar de personal.",
+      "From": "De la",
+      "The first day to count.": "Prima zi numărată.",
+      "To": "Până la",
+      "The last day to count.": "Ultima zi numărată.",
+      "Counts the shop's orders in each status: pending payment, processing, on hold, completed, cancelled, refunded and failed.": "Numără comenzile magazinului pe fiecare stare: plată în așteptare, în procesare, în așteptare, finalizate, anulate, rambursate și eșuate.",
+      "Adds a note to an order. A private note is seen only by the shop's staff; a note to the customer is also emailed to them.": "Adaugă o notă la o comandă. O notă privată e văzută doar de personal; una pentru client îi este trimisă și pe email.",
+      "Shows one customer: their details and addresses, and their 10 latest orders.": "Arată un client: datele și adresele lui și ultimele 10 comenzi.",
+      "Lists the shop's products, by a search text, a SKU, a status or whether they are in stock, with their prices and stock.": "Listează produsele după un text, un cod SKU, stare sau stoc, cu prețurile și stocul lor.",
+      "Sets the number in stock of a product, or of one size, colour or other option of a product, and turns on stock tracking for it.": "Setează câte bucăți sunt în stoc dintr-un produs sau dintr-o variantă și pornește urmărirea stocului pentru el.",
+      "Lists the shop's coupons with their discount, expiry date and how often each was used.": "Listează cupoanele magazinului, cu reducerea, data de expirare și de câte ori au fost folosite.",
+      "Gives one coupon with its discount, limits and expiry date.": "Arată un cupon, cu reducerea, limitele și data de expirare.",
+      "Creates a coupon code customers type at checkout. It works as soon as it is created.": "Creează un cod de cupon pe care clienții îl scriu la finalizarea comenzii. Funcționează imediat.",
+      "Changes a coupon's discount, expiry date or usage limit; what is not given stays as it is.": "Schimbă reducerea, data de expirare sau limita de utilizare a unui cupon; ce nu completezi rămâne la fel.",
+      "Deletes a coupon for good; customers can no longer use its code.": "Șterge definitiv un cupon; clienții nu-i mai pot folosi codul.",
+      "Lists product reviews, newest first, by status or product.": "Listează recenziile produselor, cele mai noi întâi, după stare sau produs.",
+      "Gives one product review with its text, rating and status.": "Arată o recenzie de produs, cu textul, nota și starea ei.",
+      "Approves a product review so it shows on the shop, holds it for approval, marks it as spam or moves it to the trash.": "Aprobă o recenzie ca să apară în magazin, o ține în așteptare, o marchează ca spam sau o mută în coșul de gunoi.",
+      "Adds up the shop's sales between two dates: totals, each day's sales and orders, and the best-selling products.": "Adună vânzările dintre două date: totaluri, vânzările și comenzile pe zile și cele mai vândute produse.",
+      "Lists orders, newest or oldest first, by status, customer, text or date placed. For orders over 3 days old, ask for those placed before the day 3 days ago.": "Listează comenzile, cele mai noi sau cele mai vechi întâi, după stare, client, un text sau data plasării.",
+      "Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked.": "Rambursează o parte sau toată comanda: fie trimite banii înapoi prin procesatorul de plăți, fie doar notează rambursarea. Produsele nu revin în stoc.",
+      "Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option.": "Arată prețurile, stocul și categoriile unui produs, plus fiecare variantă (mărime, culoare) cu prețul și stocul ei."
     }
   },
   "index": {

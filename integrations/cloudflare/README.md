@@ -12,7 +12,7 @@ To connect, create a Cloudflare API token with only the permissions you want you
 
 See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.
 
-Key `cloudflare`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `cloudflare`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,15 +36,15 @@ Key `cloudflare`, declarative module, version 1.4.0, published by incentru. Capa
 |---|---|---|
 | `create_dns_record` (Add a DNS record) | changes | Adds a DNS record to a domain and returns it with its id. An A or CNAME record can be proxied through Cloudflare. |
 | `delete_dns_record` (Delete a DNS record) | changes | Deletes a DNS record and returns the values it had, so it can be added again. |
-| `firewall_events` (Show firewall events) | reads | Lists what Cloudflare's firewall did to requests to a domain, newest first: the action (such as block or challenge), which feature decided, the page asked for, the country and the visitor's address. By default the last 24 hours; availability and the longest range depend on the plan. |
+| `firewall_events` (Show firewall events) | reads | Lists firewall actions on a domain's requests, newest first: action, deciding feature, page, country, visitor IP. Last 24 h by default; range depends on plan. |
 | `get_dns_record` (Show a DNS record) | reads | Shows one DNS record. |
-| `get_security_level` (Show the security level) | reads | Shows a domain's security level: off, essentially_off, low, medium, high or under_attack. |
-| `list_certificates` (List certificates) | reads | Lists the certificates Cloudflare issues: of one domain when zone is given, otherwise of every domain the token can see (up to 200 domains). Each has its type, status, the host names it covers, who issued it and when it expires. |
-| `list_dns_records` (List DNS records) | reads | Lists DNS records: of one domain when zone is given, otherwise of every domain the token can see (up to 200 domains). Optionally only records of a type, name or content. Each record has its id, domain, name, type, content, whether Cloudflare proxies it, its time to live and its comment. |
+| `get_security_level` (Show the security level) | reads | Shows a domain's security level, from off to under attack. |
+| `list_certificates` (List certificates) | reads | Lists certificates Cloudflare issues for one domain, or all (up to 200) if zone is empty: type, status, host names, issuer and expiry. |
+| `list_dns_records` (List DNS records) | reads | Lists DNS records of one domain, or of all (up to 200) if zone is empty, by type, name or content: id, value, proxy, TTL and comment. |
 | `list_domains` (List domains) | reads | Lists the domains (zones) the token can see: status, plan and name servers, 50 a page. Optionally only those matching a name or a status. |
-| `purge_cache` (Clear cached pages) | changes | Clears Cloudflare's cached copies of up to 100 addresses, so visitors get the current version. Each address is a full URL such as https://www.example.org/pricing. |
-| `purge_everything` (Clear the whole cache) | changes | Clears everything Cloudflare has cached for a domain. Until it fills up again, every visit goes to the website's own server, which can slow the site down. Always waits for a person's approval. |
-| `set_security_level` (Set the security level) | changes | Sets how strictly Cloudflare challenges visitors: essentially_off, low, medium (the usual), high or under_attack, which shows every visitor a check page and is meant for an attack in progress. off is only for some plans. Returns the level it was before. |
+| `purge_cache` (Clear cached pages) | changes | Clears Cloudflare's cached copies of up to 100 full URLs (such as https://www.example.org/pricing), so visitors get the current version. |
+| `purge_everything` (Clear the whole cache) | changes | Clears everything cached for a domain. Until it refills, every visit hits the website's own server, which can slow it. Always needs approval. |
+| `set_security_level` (Set the security level) | changes | Sets how strictly visitors are challenged; returns the old level. Under attack shows everyone a check page (for live attacks); off needs certain plans. |
 | `update_dns_record` (Change a DNS record) | changes | Changes a DNS record: only the values given are changed, the rest stay as they are. Shows the old and new values first. |
 
 **Privacy defaults** on this connector's connections

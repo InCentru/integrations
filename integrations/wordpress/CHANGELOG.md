@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person, the post or page, the comment, the media file or the plugin in a form from a list instead of typing its id.
+
 ## 1.9.0
 
 - The tasks that needed an AI tool now run without one: check plugins and themes, check the site's health, and remove someone who left. Only writing a draft still needs one.
