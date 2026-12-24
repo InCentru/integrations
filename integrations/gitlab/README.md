@@ -59,7 +59,7 @@ Key `gitlab`, declarative module, version 1.12.0, published by incentru. Capabil
 | `make_project_private` (Make a project private) | changes | Makes a project private, seen only by members of it and of its group; others lose access. Forks keep their visibility, so a public fork still shows the code. |
 | `make_project_public` (Make a project public) | changes | Makes a project public: anyone reaching the server can read its code, history and issues. Check for secrets first, old versions too. Its group must be public. |
 | `protect_branch` (Protect a branch) | changes | Protects an unprotected branch: sets who pushes and merges, blocks force push and deletion, requires no approvals. Refuses if a rule, wildcard too, covers it. |
-| `remove_from_group` (Remove from a group) | changes | Removes a user from a group, and from its subgroups and projects they were added to; it is not an error when they are not in it. |
+| `remove_from_group` (Remove from a group) | changes | Removes a user from a group, and from its subgroups and projects they were added to, unless you keep those; it is not an error when they are not in it. |
 | `unblock_user` (Unblock a user) | changes | Lets a blocked user sign in again. |
 | `unprotect_branch` (Remove a branch's protection) | changes | Removes the rule with exactly this name, letting developers push, force push or delete the branch. A wildcard rule, such as release/*, still protects it. |
 

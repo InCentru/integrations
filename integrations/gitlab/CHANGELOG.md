@@ -7,6 +7,7 @@
 - "Someone is leaving" and "Block someone who left" take people out of subgroups before their parent group, and block the account also when the groups can't be read.
 - Before a group change, incentru shows the names of the person and the group, and their role.
 - Adding someone to a group can set an end date.
+- Taking someone out of a group can leave them in its subgroups and projects. Undoing "add to a group" does so, and keeps the memberships they had there.
 - See if someone is in a group, and with which role.
 
 ## 1.11.0
