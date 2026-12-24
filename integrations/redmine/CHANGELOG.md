@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person, the issue or the project in a form from a list instead of typing its id.
+- Choose the status of issues and versions from a short menu.
+
 ## 1.6.0
 
 - The tasks now run without an AI tool: report a problem, lock and unlock an account, list the projects, find issues nobody has touched and see what is left in a version.

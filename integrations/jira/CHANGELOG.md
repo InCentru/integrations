@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the issue or the project in a form from a list instead of typing its key.
+- Choose the version status, and how a fix version is set, from a short menu.
+
 ## 1.6.0
 
 - Two tasks now run without an AI tool: assign the issues of a project that nobody has picked up, and find issues nobody has touched.

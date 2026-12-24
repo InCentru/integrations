@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the page in a form from a list instead of typing its id.
+- Choose how to restrict a page from a short menu.
+
 ## 1.5.0
 
 - "Find pages that may be out of date" now runs without an AI tool.

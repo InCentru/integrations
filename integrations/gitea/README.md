@@ -12,7 +12,7 @@ Security alerts are not covered: Gitea does not have them.
 
 Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -38,28 +38,28 @@ Key `gitea`, declarative module, version 1.10.0, published by incentru. Capabili
 |---|---|---|
 | `add_to_team` (Add a user to a team) | changes | Adds a user to a team of an organisation. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a repository. |
-| `create_release` (Create a release) | changes | Creates a release of a repository. It is a draft, which only people who can write to the repository see, unless draft is false. Publishing notifies the people who watch the repository, and creates the tag when it does not exist yet. |
+| `create_release` (Create a release) | changes | Creates a release, by default a draft only people with write access see. Publishing it notifies repository watchers and creates the tag if missing. |
 | `create_user` (Create a user) | changes | Creates a user. Needs a token of a site administrator. |
 | `delete_user` (Delete a user) | changes | Deletes a user. Needs a token of a site administrator. |
-| `failing_workflow_runs` (List failed workflow runs) | reads | Lists the Gitea Actions runs that ended in failure and started since a day (UTC), the newest first: of the organisation, of the account when no organisation is set, or of one repository. Gitea cannot filter by date, so a page can hold few runs or none and still have a next_page. |
+| `failing_workflow_runs` (List failed workflow runs) | reads | Lists Actions runs failed since a UTC day, newest first, for the organisation, account or one repository. A page may be empty and not the last. |
 | `find_user` (Find a user) | reads | Finds a user by username. |
-| `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected, by which rule, and what the rule sets: the approvals a pull request needs, the checks that must pass, and whether direct pushes and force pushes are allowed. by_wildcard means the rule covers several branches, such as release/*. The account must be an administrator of the repository. |
-| `get_repository` (Get a repository) | reads | Reads one repository: whether it is public or private, its default branch, whether it is archived, and how many stars and forks it has. organisation_private means its organisation is private, so even a public repository is seen only by the organisation's members. |
-| `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests, open and closed, in the repositories of the organisation, or of the account when no organisation is set, a page at a time. |
+| `get_branch_protection` (Show a branch's protection) | reads | Shows a branch's protection rule: approvals, checks, direct and force pushes, and if it covers several branches. Needs repository administrator. |
+| `get_repository` (Get a repository) | reads | Reads a repository: public or private, default branch, archived, stars and forks. In a private organisation, even a public one is seen only by members. |
+| `list_issues` (List issues and pull requests) | reads | Lists open and closed issues and pull requests in the organisation's repositories, or the account's, a page at a time. |
 | `list_org_members` (List organisation members) | reads | Lists the members of an organisation, a page at a time. |
-| `list_people` (List people) | reads | Lists the people of the organisation; with no organisation set, every user when the account is a site administrator, otherwise only the account itself. A page at a time. |
-| `list_pull_requests` (List open pull requests) | reads | Lists the open pull requests of the organisation, of the account when no organisation is set, or of one repository, the newest first. With not_updated_since it lists only those last changed before that day (UTC). |
+| `list_people` (List people) | reads | Lists the organisation's people, a page at a time; with none set, all users for a site administrator, else only the account. |
+| `list_pull_requests` (List open pull requests) | reads | Lists open pull requests of the organisation (else the account) or one repository, newest first. Days are in UTC. |
 | `list_releases` (List releases) | reads | Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository. |
 | `list_repositories` (List repositories) | reads | Lists the repositories of the organisation, or of the account when no organisation is set, a page at a time. |
 | `list_team_members` (List a team's members) | reads | Lists the members of a team, a page at a time. |
 | `list_teams` (List teams) | reads | Lists the teams of an organisation, a page at a time. |
-| `make_repository_private` (Make a repository private) | changes | Makes a repository private: only its owner, its collaborators and the teams that have access to it can then see it. Gitea makes its forks private too, and removes the stars and watches people gave them. |
-| `make_repository_public` (Make a repository public) | changes | Makes a repository public: anyone who can reach the Gitea server can then read its code, its whole history, its issues and its pull requests, without signing in unless the server requires it. When its organisation is limited or private, only people who can see the organisation can. Gitea makes the repository's forks public too, also those in other people's accounts. Check first that no passwords, keys or private information are in them, in older versions too. |
-| `protect_branch` (Protect a branch) | changes | Protects a branch that is not protected yet: changes need a pull request with the number of approvals given, and nobody can push to it directly, force push to it or delete it. Administrators of the repository can still merge without the approvals. It refuses a branch that is already protected, also by a wildcard rule; get_branch_protection shows the rule. |
+| `make_repository_private` (Make a repository private) | changes | Makes a repository and its forks private, seen only by the owner, collaborators and teams with access; stars and watches are removed. |
+| `make_repository_public` (Make a repository public) | changes | Makes a repository and its forks, others' too, public to all who reach the server; a non-public organisation still limits this. First check history for secrets. |
+| `protect_branch` (Protect a branch) | changes | Protects an unprotected branch: pull requests with approvals (admins can skip them), no direct or force push, no deletion. Refuses if a rule covers it. |
 | `remove_from_team` (Remove a user from a team) | changes | Removes a user from a team of an organisation. Nothing changes if they are not a member. |
 | `search_users` (Search users) | reads | Searches users by name, username or email, a page at a time. |
 | `suspend_user` (Suspend a user) | changes | Stops a user from signing in. Needs a token of a site administrator. |
-| `unprotect_branch` (Remove a branch's protection) | changes | Removes the protection rule of a branch, so anyone who can write to the repository can push to it, force push or delete it. It removes only the rule with exactly this name: a wildcard rule, such as release/*, stays, and the branch remains protected when one covers it. |
+| `unprotect_branch` (Remove a branch's protection) | changes | Removes the rule with exactly this name, so writers can push, force push or delete the branch. A wildcard rule, such as release/*, still protects it. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. Needs a token of a site administrator. |
 
 **Privacy defaults** on this connector's connections

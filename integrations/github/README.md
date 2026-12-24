@@ -10,7 +10,7 @@ Invite and remove people in your GitHub organisation, manage teams, and open and
 
 Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,25 +36,25 @@ Key `github`, declarative module, version 1.10.0, published by incentru. Capabil
 | `add_to_team` (Add to a team) | changes | Adds a person to a team, or changes their role in it. |
 | `comment_on_issue` (Comment on an issue) | changes | Adds a comment to an issue or pull request. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a repository. |
-| `create_release` (Create a release) | changes | Creates a release of a repository. It is a draft, which only people who can write to the repository see, unless draft is false. Publishing notifies the people who watch the releases, and creates the tag when it does not exist yet. |
-| `failing_workflow_runs` (List failed workflow runs) | reads | Lists the GitHub Actions runs that ended in failure since a day, up to the 20 newest of each repository. Without repositories it looks at the 50 the organisation pushed to most recently. more says that repositories or runs were left out; repositories it could not read are listed under failed. |
-| `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected and by which rules: the approvals a pull request needs, the checks that must pass, and whether administrators are bound by them and force pushes or deleting are allowed. It shows classic branch protection only, not rulesets, so a branch that is not protected here may still have rules. |
-| `get_repository` (Get a repository) | reads | Reads one repository: whether it is public, private or internal, its default branch, whether it is archived, and how many stars and forks it has. |
+| `create_release` (Create a release) | changes | Creates a release, by default a draft only people with write access see. Publishing it notifies release watchers and creates the tag if missing. |
+| `failing_workflow_runs` (List failed workflow runs) | reads | Lists failed GitHub Actions runs since a day, the 20 newest per repository (default: 50 last pushed to). It says what was left out or unreadable. |
+| `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected and how: approvals, checks, admins, force push and deletion. Rulesets are not shown, so rules may still apply. |
+| `get_repository` (Get a repository) | reads | Reads a repository: public, private or internal, default branch, whether archived, and its star and fork counts. |
 | `invite_member` (Invite a member) | changes | Invites a person to the organisation, by GitHub username or by email. |
 | `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time. |
 | `list_members` (List members) | reads | Lists the members of the organisation, a page at a time, with whether each is an owner (admin). It reads at most 1000 owners. |
-| `list_pull_requests` (List open pull requests) | reads | Lists the open pull requests of the organisation, or of one repository, the ones untouched for longest first. With not_updated_since it lists only those last changed before that day. Archived repositories are left out. GitHub's search gives at most 1000 results, so total can be larger than what the pages show. |
+| `list_pull_requests` (List open pull requests) | reads | Lists open pull requests of the organisation or one repository, longest untouched first, skipping archived ones. At most 1000 are listed; total can be higher. |
 | `list_releases` (List releases) | reads | Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository. |
 | `list_repositories` (List repositories) | reads | Lists the repositories of the organisation, a page at a time. |
 | `list_team_members` (List a team's members) | reads | Lists the members of a team, a page at a time. |
 | `list_teams` (List teams) | reads | Lists the teams of the organisation, a page at a time. |
-| `make_repository_private` (Make a repository private) | changes | Makes a repository private, so only people with access to it can read it. GitHub removes its stars and watchers, and forks others made while it was public stay public. |
-| `make_repository_public` (Make a repository public) | changes | Makes a repository public: anyone on the internet can then read its code, its whole history, its issues and its pull requests. Check first that no passwords, keys or private information are in them, in older versions too. |
-| `protect_branch` (Protect a branch) | changes | Protects a branch that is not protected yet: changes need a pull request with the number of approvals given, and nobody can force push to it or delete it. Administrators of the repository can still bypass the pull request. It refuses a branch that is already protected, because it would replace all its rules; get_branch_protection shows them. |
+| `make_repository_private` (Make a repository private) | changes | Makes a repository private, for people with access only. GitHub removes its stars and watchers; forks made while it was public stay public. |
+| `make_repository_public` (Make a repository public) | changes | Makes a repository public: anyone can read its code, history, issues and pull requests. First check for passwords, keys or private data, in old versions too. |
+| `protect_branch` (Protect a branch) | changes | Protects an unprotected branch: pull requests with approvals, no force push or deletion; admins can bypass. Refuses a protected one: see its protection. |
 | `remove_from_team` (Remove from a team) | changes | Removes a person from a team. |
 | `remove_member` (Remove a member) | changes | Removes a person from the organisation, with their access to its repositories. |
-| `security_alerts` (List open security alerts) | reads | Lists the organisation's open security alerts: dependencies with known vulnerabilities (dependabot), problems found in the code (code_scanning) and passwords or keys found in repositories (secret_scanning), up to 300 of each. It never returns a secret that was found, only its type and a link. Kinds that are turned off, not part of the plan or not open to the account are listed under unavailable, with GitHub's reason, so an empty list does not mean there are none. |
-| `unprotect_branch` (Remove a branch's protection) | changes | Removes all protection rules of a branch, so anyone who can write to the repository can push to it, force push or delete it. Rulesets that cover the branch stay. |
+| `security_alerts` (List open security alerts) | reads | Lists open security alerts (dependencies, code, secrets), up to 300 of each, never the secret itself. Kinds not checked are listed as unavailable, with why. |
+| `unprotect_branch` (Remove a branch's protection) | changes | Removes a branch's protection rules, so anyone with write access can push, force push or delete it. Rulesets stay. |
 
 **Privacy defaults** on this connector's connections
 

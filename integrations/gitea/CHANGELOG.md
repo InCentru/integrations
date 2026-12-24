@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person or the team in a form from a list instead of typing its name or id.
+
 ## 1.10.0
 
 - Every task now runs without an AI tool: see who is in each team, block someone who left, find forgotten pull requests and see which workflow runs failed.
