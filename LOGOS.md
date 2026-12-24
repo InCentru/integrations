@@ -30,6 +30,7 @@ work with; this implies no endorsement or affiliation.
 | mattermost | brand | Simple Icons 16.40.0, slug `mattermost` | CC0-1.0 | https://www.mattermost.org/brand-guidelines/ |
 | microsoft_365 | monogram | drawn for this repository | Apache-2.0 | |
 | microsoft_teams | monogram | drawn for this repository | Apache-2.0 | |
+| moodle | monogram | drawn for this repository | Apache-2.0 | |
 | nextcloud | brand | Simple Icons 16.40.0, slug `nextcloud` | CC0-1.0 | https://nextcloud.com/trademarks/ |
 | ntfy | brand | Simple Icons 16.40.0, slug `ntfy` | CC0-1.0 | |
 | odoo | brand | Simple Icons 16.41.0, slug `odoo` | CC0-1.0 | https://www.odoo.com/page/brand-assets |

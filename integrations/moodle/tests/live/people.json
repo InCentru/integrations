@@ -1,0 +1,113 @@
+{
+  "description": "Find people, add one, put them in a cohort, and turn the account off and on",
+  "connection": {"base_url": "${MOODLE_URL}"},
+  "secrets": {"token": "${MOODLE_TOKEN}"},
+  "steps": [
+    {
+      "op": "test",
+      "expect": {
+        "output": {
+          "ok": true,
+          "login": "integration.user",
+          "/checks/2/ok": true,
+          "/checks/3/ok": true,
+          "/checks/4/ok": true,
+          "/checks/5/ok": true,
+          "/checks/6/ok": true,
+          "/checks/7/ok": true
+        }
+      }
+    },
+    {"action": "list_people", "input": {"query": "student"}, "expect": {"output": {"count": 3}}},
+    {
+      "action": "list_people",
+      "input": {"kind": "never", "query": "dan.student"},
+      "expect": {"output": {"count": 1, "/people/0/last_sign_in": null}}
+    },
+    {"action": "list_people", "input": {"query": "nothing like it"}, "expect": {"output": {"count": 0}}},
+    {"action": "list_people", "input": {"limit": 1}, "expect": {"output": {"next_page": 2}}},
+    {
+      "action": "find_person",
+      "input": {"person": "ben.student"},
+      "expect": {"output": {"person_id": "${MOODLE_BEN_ID}", "email": "ben.student@example.org", "department": "Year 9", "active": true}}
+    },
+    {"action": "find_person", "input": {"person": "${MOODLE_BEN_ID}"}, "expect": {"output": {"username": "ben.student"}}},
+    {"action": "find_person", "input": {"person": "nobody"}, "expect": {"error_code": "not_found"}},
+    {"action": "find_person", "input": {"person": "nobody@example.org"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "create_person",
+      "input": {"first_name": "Test", "last_name": "${run}", "email": "person.${run}@example.org", "department": "Year 9"},
+      "save": {"id": "/person_id"},
+      "expect": {"output": {"created": true, "username": "person.${run}@example.org"}}
+    },
+    {
+      "action": "create_person",
+      "input": {"first_name": "Test", "last_name": "Two", "email": "person.${run}@example.org"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "create_person",
+      "input": {"first_name": "Test", "last_name": "Two", "email": "other.${run}@example.org", "username": "ben.student"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "add_to_cohort",
+      "input": {"person": "person.${run}@example.org", "cohort": "year 9"},
+      "expect": {"output": {"changed": true, "cohort_id": "${MOODLE_COHORT_ID}"}}
+    },
+    {
+      "action": "add_to_cohort",
+      "input": {"person": "person.${run}@example.org", "cohort": "Y9"},
+      "expect": {"output": {"changed": false}}
+    },
+    {"action": "cohort_people", "input": {"cohort": "Year 9"}, "expect": {"output": {"count": 3}}},
+    {
+      "action": "leave_cohorts",
+      "input": {"person": "person.${run}@example.org"},
+      "expect": {"output": {"changed": true, "cohort_ids": ["${MOODLE_COHORT_ID}"], "cohorts": ["Year 9"]}}
+    },
+    {"action": "leave_cohorts", "input": {"person": "person.${run}@example.org"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "join_cohorts",
+      "input": {"person": "person.${run}@example.org", "cohort_ids": ["${MOODLE_COHORT_ID}"]},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "remove_from_cohort",
+      "input": {"person": "person.${run}@example.org", "cohort": "Year 9"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "remove_from_cohort",
+      "input": {"person": "person.${run}@example.org", "cohort": "Year 9"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "add_to_cohort",
+      "input": {"person": "person.${run}@example.org", "cohort": "No such cohort"},
+      "expect": {"error_code": "not_found"}
+    },
+    {"action": "list_cohorts", "input": {}, "expect": {"output": {"count": 1, "/cohorts/0/members": 2}}},
+    {"action": "turn_off_person", "input": {"person": "person.${run}@example.org"}, "expect": {"output": {"changed": true}}},
+    {"action": "turn_off_person", "input": {"person": "person.${run}@example.org"}, "expect": {"output": {"changed": false}}},
+    {"action": "list_people", "input": {"kind": "off", "query": "${run}"}, "expect": {"output": {"count": 1}}},
+    {"action": "turn_on_person", "input": {"person": "person.${run}@example.org"}, "expect": {"output": {"changed": true}}},
+    {"action": "find_person", "input": {"person": "person.${run}@example.org"}, "expect": {"output": {"active": true}}},
+    {"action": "turn_off_person", "input": {"person": "integration.user"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "create_person",
+      "input": {"first_name": "Number", "last_name": "${run}", "email": "number.${run}@example.org", "username": "${MOODLE_BEN_ID}"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "find_person",
+      "input": {"person": "${MOODLE_BEN_ID}"},
+      "expect": {"output": {"email": "number.${run}@example.org"}}
+    },
+    {"action": "find_person", "input": {"person": "id:${MOODLE_BEN_ID}"}, "expect": {"output": {"username": "ben.student"}}}
+  ],
+  "cleanup": [
+    {"action": "leave_cohorts", "input": {"person": "person.${run}@example.org"}},
+    {"action": "turn_off_person", "input": {"person": "person.${run}@example.org"}}
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "description": "See who is in a course, and enrol and unenrol a person and a cohort",
+  "connection": {"base_url": "${MOODLE_URL}"},
+  "secrets": {"token": "${MOODLE_TOKEN}"},
+  "steps": [
+    {"action": "course_people", "input": {"course": "BIO1"}, "expect": {"output": {"count": 4}}},
+    {
+      "action": "course_people",
+      "input": {"course": "BIO1", "role": "student", "unopened_days": 14},
+      "expect": {"output": {"count": 2}}
+    },
+    {
+      "action": "course_people",
+      "input": {"course": "BIO1", "role": "student", "never_opened": true},
+      "expect": {"output": {"count": 1, "/people/0/email": "dan.student@example.org", "/people/0/last_opened": null}}
+    },
+    {
+      "action": "person_courses",
+      "input": {"person": "ben.student@example.org"},
+      "expect": {"output": {"count": 1, "/courses/0/short_name": "BIO1"}}
+    },
+    {
+      "action": "enrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1", "until": "2099-06-30"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "enrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "unenrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1"},
+      "expect": {"output": {"changed": true, "previous_role": "5"}}
+    },
+    {
+      "action": "unenrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "enrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1", "role": "assistant"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "course_people",
+      "input": {"course": "BIO1", "role": "assistant"},
+      "expect": {"output": {"count": 1, "/people/0/roles": ["teacher"]}}
+    },
+    {
+      "action": "unenrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1"},
+      "expect": {"output": {"previous_role": "4"}}
+    },
+    {
+      "action": "enrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1", "role": "boss"},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "enrol_cohort",
+      "input": {"cohort": "Year 9", "course": "CHEM1"},
+      "expect": {"output": {"count": 2, "changed": true}}
+    },
+    {
+      "action": "enrol_cohort",
+      "input": {"cohort": "Year 9", "course": "CHEM1"},
+      "expect": {"output": {"count": 0, "changed": false}}
+    },
+    {
+      "action": "unenrol_people",
+      "input": {"course": "CHEM1", "person_ids": ["${MOODLE_BEN_ID}", "${MOODLE_CLEO_ID}"]},
+      "expect": {"output": {"count": 2}}
+    },
+    {
+      "action": "unenrol_people",
+      "input": {"course": "CHEM1", "person_ids": ["${MOODLE_BEN_ID}"]},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "enrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1", "role": "student,assistant"},
+      "expect": {"output": {"changed": true, "was_in_course": false}}
+    },
+    {
+      "action": "enrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1", "role": "student"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "enrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1", "role": "teacher"},
+      "expect": {"output": {"changed": true, "was_in_course": true}}
+    },
+    {"action": "course_people", "input": {"course": "BIO1", "role": "teacher"}, "expect": {"output": {"count": 2}}},
+    {
+      "action": "unenrol",
+      "input": {"person": "eve.example@example.org", "course": "BIO1"},
+      "expect": {"output": {"changed": true}}
+    }
+  ],
+  "cleanup": [
+    {"action": "unenrol", "input": {"person": "eve.example@example.org", "course": "BIO1"}},
+    {"action": "unenrol_people", "input": {"course": "CHEM1", "person_ids": ["${MOODLE_BEN_ID}", "${MOODLE_CLEO_ID}"]}}
+  ]
+}
