@@ -12,9 +12,12 @@ incentru sees only those bases, and there only what the token's owner may do. Wh
 
 - Give a table by its link, copied from the browser, or as Base / Table.
 - Airtable limits how many calls a workspace may make: 1,000 a month on the Free plan. Reading 100 records is one call, and so is adding 10. Finding the table first takes one or two more.
-- Tables to show in Find is empty at first, because incentru refreshes that list in the background and each table named there uses up to 9,000 calls a month. Finding, adding and importing work without it; the watch and the part in reports need it.
-- An import takes up to 500 rows and 50 columns. It checks every cell first and adds nothing when one is wrong. If Airtable refuses some rows after that, the answer names them.
-- Values are written the way the column expects: a choice must exist already, a percentage needs its sign (12.5%), and a day is 2026-12-31 or in the order the column itself shows.
+- Tables to show in Find is empty at first, because incentru refreshes that list in the background. Each table named there uses about 9,000 calls a month, and about 700 more for each further 100 records it holds. Finding, adding and importing work without it; the watch and the part in reports need it.
+- An import takes up to 500 rows, 50 columns and 10,000 cells. It checks every cell first and adds nothing when one is wrong. If Airtable refuses some rows after that, or gives no answer, the result names them.
+- With a unique column, a row is left out when its value is in the table already, or further up in the pasted rows.
+- Values are written the way the column expects: a choice must exist already, a percentage needs its sign (12.5%), and a day is 2026-12-31 or in the order the column itself shows. A number with a point before three digits, such as 1.234, is refused in a column with fewer than three decimals, because it could mean one thousand.
+- A time is read in the column's own time zone when it has one, otherwise as UTC. To be sure, add the offset: 2026-12-31 14:30+02:00.
+- A table's link often holds a view too. The view is not used: a search looks at the whole table, unless you name a view.
 - Files, formulas and other columns Airtable works out can be read but not written. Only the names of files are read.
 - Deleted records stay in the base's trash for seven days, and can be restored only there.
 - Airtable gives the same answer for something that doesn't exist and something the token may not use.
@@ -58,7 +61,7 @@ Key `airtable`, declarative module, version 1.0.0, published by incentru. Capabi
 | Field | Type | | What it is |
 |---|---|---|---|
 | `token` (Token) | string | required, secret | A personal access token. It reaches only the bases you add to it, and there only what you may do yourself. |
-| `tables` (Tables to show in Find) | list |  | The links of tables, copied from the browser. incentru then lists their records in Find, in reports and in checks. Each table uses up to 9,000 calls a month, and Airtable's Free plan has 1,000 for a whole workspace, so leave this empty on the Free plan. |
+| `tables` (Tables to show in Find) | list |  | The links of tables, copied from the browser. incentru then lists their records in Find, in reports and in checks. Each table uses about 9,000 calls a month, and about 700 more for each further 100 records it holds. Airtable's Free plan has 1,000 for a whole workspace, so leave this empty on the Free plan. |
 | `api_url` (Airtable API address) | url | advanced | Leave as it is. Airtable always answers at this address. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
@@ -76,7 +79,7 @@ Key `airtable`, declarative module, version 1.0.0, published by incentru. Capabi
 | `get_base` (Read a base) | reads | Reads the tables of a base, with the columns of each, what they hold and their choices. |
 | `get_record` (Read a record) | reads | Reads every filled column of a record. |
 | `get_table` (Read the columns of a table) | reads | Reads the columns of a table, what each holds and its choices. |
-| `import_rows` (Import rows) | changes | Adds up to 500 rows pasted from a spreadsheet to a table. It checks every cell first and adds nothing when one is wrong. Rows whose unique column is in the table already are left out. |
+| `import_rows` (Import rows) | changes | Adds up to 500 rows pasted from a spreadsheet to a table. It checks every cell first and adds nothing when one is wrong. Rows whose value in the unique column is in the table already, or further up in the pasted rows, are left out. |
 | `list_bases` (List bases) | reads | Lists the bases the token may use, with what it may do in each. |
 | `list_comments` (List comments) | reads | Lists the comments on a record, the last first. |
 | `list_people` (List people) | reads | Lists who can open a base, with what each may do. Without a base, those of the tables to show in Find. People in groups are not listed one by one. |
