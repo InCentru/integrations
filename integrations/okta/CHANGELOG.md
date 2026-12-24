@@ -3,7 +3,7 @@
 ## 1.17.0
 
 - The connection check names the missing scope in its title.
-- Shorter setup steps, which say what each scope is for.
+- The setup uses an API token only. It also offered an app with a client secret, but Okta refuses a client secret for its own API scopes.
 
 ## 1.16.0
 
