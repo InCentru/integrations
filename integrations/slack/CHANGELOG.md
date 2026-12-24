@@ -5,6 +5,7 @@
 - Joins "Someone is joining": the day after, when the new person is in Slack, adds them to the channels of a colleague that the bot is in. It makes no account: invite the person to Slack, or let single sign-on do it.
 - Joins "Someone is leaving": takes the person out of every channel the bot is in, except the general one, which Slack does not allow.
 - List a person's channels that the bot is in.
+- Waits and tries again when Slack asks it to slow down.
 - Needs an incentru release that reads declarative language 11.
 
 ## 1.8.0

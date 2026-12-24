@@ -5,7 +5,8 @@
 - Joins "Someone is leaving": sets an automatic reply that names who takes over, and lets them open the files in the person's OneDrive. Both can be undone. The files still go when the account is deleted: copy what has to stay. Write the reply's text in the connection's advanced settings.
 - incentru lists the people of your organisation.
 - Give a colleague access to someone's files, see what they can't open, and take the access back.
-- Turning the automatic reply off can also set its messages.
+- Turning the automatic reply off can also set its messages and who outside gets them, and a reply can be only for people outside.
+- Waits and tries again when Microsoft asks it to slow down.
 - Needs an incentru release that reads declarative language 9.
 
 ## 1.7.0
