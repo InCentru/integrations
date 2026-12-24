@@ -20,6 +20,10 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 "Find files shared outside the organisation" reads Google's Drive audit log, which keeps about six months: it shows the latest sharing change of each file, so check a file's shares now with "Show who can open a file" before changing them. Google fills in a day's storage figures two to three days later.
 
+## Groups with administrator rights
+
+"Someone is joining" gives a new person the groups of a colleague. Groups that give administrator rights are a choice of their own there, off unless you turn it on, but incentru knows them only by a name such as "Workspace admins". If a group with another name holds an administrator role in the Google Admin console, or is a member of a group that does, it is added with the ordinary groups. Read the list of groups before you agree, and turn that step off when one of them is in it.
+
 <!-- generated below: do not edit -->
 
 <a id="google_workspace"></a>
@@ -28,7 +32,7 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.16.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.17.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -101,9 +105,9 @@ Key `google_workspace`, declarative module, version 1.16.0, published by incentr
 
 - credential: `next_page_token`
 - personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
-- identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
+- identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
 - text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

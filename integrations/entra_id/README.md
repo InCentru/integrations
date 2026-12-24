@@ -10,14 +10,14 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.13.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
 1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
 2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
 3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.
+4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates. To give a new person the groups of a colleague, also add Directory.Read.All, and RoleManagement.ReadWrite.Directory only to add people to groups that can hold administrator roles.
 5. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
 6. Paste the tenant ID, the client ID and the secret value here.
 
@@ -50,6 +50,7 @@ Key `entra_id`, declarative module, version 1.13.0, published by incentru. Capab
 | `list_group_members` (List a group's members) | reads | Lists the people and other items that belong to one group. |
 | `list_groups` (List groups) | reads | Lists groups, optionally those whose name or mail starts with a text or match an OData filter. |
 | `list_licenses` (List licences) | reads | Lists the licence plans the tenant has, with how many are in use. |
+| `list_user_groups` (List a user's groups) | reads | Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles. |
 | `list_users` (List users) | reads | Lists users, optionally those whose name or address starts with a text or match an OData filter. |
 | `remove_license` (Remove a licence) | changes | Takes a licence plan from a user. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
@@ -58,9 +59,9 @@ Key `entra_id`, declarative module, version 1.13.0, published by incentru. Capab
 **Privacy defaults** on this connector's connections
 
 - credential: `next_link`
-- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `user`, `userprincipalname`, `users`
+- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `name`, `user`, `userprincipalname`, `users`
 - identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `app`, `assigned`, `assignment_required`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `kind`, `label`, `licences`, `plan`, `publisher`, `removed`, `securityenabled`
+- organisational: `accountenabled`, `admin`, `app`, `assigned`, `assignment_required`, `can_add`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `isassignabletorole`, `kind`, `label`, `licences`, `more`, `must_change`, `plan`, `publisher`, `removed`, `securityenabled`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

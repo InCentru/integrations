@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0
+
+- Joins "Someone is joining": makes the account, as an agent when the colleague is an agent or an administrator, and adds it to their groups. Zendesk emails the person how to sign in. Administrator rights are not copied.
+- List an agent's groups, add an agent to a group and take them out, and delete a user.
+- Creating a user can be undone.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.14.0
 
 - Every form has short labels and plain help, in English and Romanian.

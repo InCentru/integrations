@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 11,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -370,6 +370,7 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user, by default an end user.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
       "input_schema": {
         "type": "object",
         "properties": {
@@ -413,7 +414,7 @@
         "target": "text(input.name) + ' (' + text(input.email) + ')'",
         "rows": "[{'field': 'Role', 'before': '', 'after': text(input.role)}]"
       },
-      "undo_note": "Delete the user in Zendesk to undo it."
+      "undo_note": "Undoing it deletes the user."
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -470,6 +471,155 @@
         "rows": "[{'field': 'Account', 'before': '', 'after': 'active'}]"
       },
       "undo": "suspend_user"
+    },
+    "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user. This cannot be undone.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Whose account to delete.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "undo": false,
+      "undo_note": "A deleted user can't be brought back."
+    },
+    "add_to_group": {
+      "title": "Add an agent to a group",
+      "description": "Adds an agent to a group. Nothing changes if they are already in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Who to add to the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group's number, as \"List groups\" shows it."
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "group_id": "organisational",
+        "user_id": "identifier",
+        "added": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        },
+        {
+          "when": "!r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)",
+          "method": "POST",
+          "path": "'/group_memberships'",
+          "json": "{'group_membership': {'user_id': int(input.user_id), 'group_id': int(input.group_id)}}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true, 'changed': !r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
+      "undo": "remove_from_group"
+    },
+    "remove_from_group": {
+      "title": "Remove an agent from a group",
+      "description": "Takes an agent out of a group. Zendesk unassigns the unsolved tickets they have in it. Nothing changes if they are not in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Who to take out of the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group's number, as \"List groups\" shows it."
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "group_id": "organisational",
+        "user_id": "identifier",
+        "removed": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        },
+        {
+          "when": "r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)",
+          "method": "DELETE",
+          "path": "'/group_memberships/' + seg(text(r.list.items.filter(x, text(get(x, 'group_id', '')) == input.group_id)[0].id))"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
+      "undo": "add_to_group",
+      "undo_note": "Undoing it puts them back in the group. The tickets Zendesk unassigned stay unassigned."
     },
     "search_tickets": {
       "title": "Search tickets",
@@ -724,6 +874,52 @@
         }
       ],
       "output": "{'groups': r.list.items.map(g, {'group_id': get(g, 'id'), 'group': get(g, 'name'), 'description': text(get(g, 'description'))}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "list_user_groups": {
+      "title": "List an agent's groups",
+      "description": "Lists the groups an agent is in.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Whose groups to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"group": {"type": "string"}, "group_id": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"group": "organisational", "group_id": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"include": "'groups'", "per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'groups', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        }
+      ],
+      "output": "cel.bind(gs, r.list.items.filter(g, get(g, 'deleted') != true), {'groups': gs.map(g, {'group': get(g, 'name'), 'group_id': text(get(g, 'id', ''))}), 'count': size(gs)})"
     },
     "list_views": {
       "title": "List views",
@@ -3029,6 +3225,52 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Zendesk account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"query": "input.email"},
+          "taken": "out.users.exists(u, text(u.email).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found && (input.colleague.admin || 'agent' in input.colleague.roles)",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [{"label": "Group", "value": "row.group"}]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account; Zendesk emails them",
+          "action": "create_user",
+          "input": {
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "email": "input.email",
+            "role": "input.colleague.admin || 'agent' in input.colleague.roles ? 'agent' : 'end-user'"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_group",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).map(g, {'id': g.group_id, 'name': g.group})",
+          "optional": true
+        }
+      ]
     }
   ],
   "translations": {
@@ -3079,7 +3321,6 @@
       "Create a ticket": "Creează un tichet",
       "Delete the ticket in Zendesk to undo it; the requester may already have been emailed.": "Șterge tichetul în Zendesk ca să anulezi acțiunea; este posibil ca solicitantul să fi primit deja un e-mail.",
       "Create a user": "Creează un utilizator",
-      "Delete the user in Zendesk to undo it.": "Șterge utilizatorul în Zendesk ca să anulezi acțiunea.",
       "Find users": "Găsește utilizatori",
       "Get a ticket": "Obține un tichet",
       "Suspend a user": "Suspendă un utilizator",
@@ -3313,7 +3554,29 @@
       "Adds tags to up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”.": "Adaugă etichete la până la 100 de tichete, păstrându-le pe cele existente. Rulează în fundal; vezi „Verifică o sarcină din fundal”.",
       "Removes tags from up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”.": "Elimină etichete de pe până la 100 de tichete, păstrându-le pe celelalte. Rulează în fundal; vezi „Verifică o sarcină din fundal”.",
       "Merges up to 5 tickets into another: their comments go to it as a private note and they close. Can't be undone. See “Check a background job”.": "Îmbină până la 5 tichete în altul: comentariile ajung în el ca notă privată, iar ele se închid. Nu se poate anula. Vezi „Verifică o sarcină din fundal”.",
-      "Closes up to 100 solved tickets for good; others are skipped and listed. No reopening: a reply makes a new ticket. See “Check a background job”.": "Închide definitiv până la 100 de tichete rezolvate; restul sunt sărite și listate. Nu se redeschid: un răspuns creează alt tichet. Vezi „Verifică o sarcină din fundal”."
+      "Closes up to 100 solved tickets for good; others are skipped and listed. No reopening: a reply makes a new ticket. See “Check a background job”.": "Închide definitiv până la 100 de tichete rezolvate; restul sunt sărite și listate. Nu se redeschid: un răspuns creează alt tichet. Vezi „Verifică o sarcină din fundal”.",
+      "Delete a user": "Șterge un utilizator",
+      "List an agent's groups": "Listează grupurile unui agent",
+      "Add an agent to a group": "Adaugă un agent într-un grup",
+      "Remove an agent from a group": "Scoate un agent dintr-un grup",
+      "Make their Zendesk account": "Fă-i contul Zendesk",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Undoing it deletes the user.": "Anularea șterge utilizatorul.",
+      "A deleted user can't be brought back.": "Un utilizator șters nu mai poate fi adus înapoi.",
+      "The group's number, as \"List groups\" shows it.": "Numărul grupului, așa cum îl arată „Listează grupurile”.",
+      "Whose account to delete.": "Al cui cont să fie șters.",
+      "Whose groups to list.": "Grupurile cui să fie listate.",
+      "Who to add to the group.": "Cine să fie adăugat în grup.",
+      "Who to take out of the group.": "Cine să fie scos din grup.",
+      "Undoing it puts them back in the group. The tickets Zendesk unassigned stay unassigned.": "Anularea îl pune înapoi în grup. Tichetele pe care Zendesk le-a lăsat neatribuite rămân așa.",
+      "Make the account; Zendesk emails them": "Fă contul; Zendesk îi trimite un e-mail",
+      "Deletes a user. This cannot be undone.": "Șterge un utilizator. Nu se poate anula.",
+      "Adds an agent to a group. Nothing changes if they are already in it.": "Adaugă un agent într-un grup. Dacă e deja în el, nu se schimbă nimic.",
+      "Takes an agent out of a group. Zendesk unassigns the unsolved tickets they have in it. Nothing changes if they are not in it.": "Scoate un agent dintr-un grup. Zendesk retrage tichetele nerezolvate pe care le are în grup. Dacă nu e în el, nu se schimbă nimic.",
+      "Lists the groups an agent is in.": "Listează grupurile unui agent."
     }
   },
   "index": {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- Joins "Someone is joining": makes the account with a first password, which Microsoft asks the person to change, and adds it to the groups of a colleague. Groups that can hold administrator roles are a choice of their own, off unless you turn it on. Reading the groups of a colleague needs the permission Directory.Read.All, and adding people to groups that can hold administrator roles needs RoleManagement.ReadWrite.Directory. Dynamic groups, groups synced from a local directory and mail groups are left out.
+- List a user's groups, and see which can hold administrator roles.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.13.0
 
 - Every form has short labels and plain help, in English and Romanian.

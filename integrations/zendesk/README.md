@@ -10,7 +10,7 @@ Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -35,12 +35,14 @@ Key `zendesk`, declarative module, version 1.14.0, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
+| `add_to_group` (Add an agent to a group) | changes | Adds an agent to a group. Nothing changes if they are already in it. |
 | `apply_macro` (Apply a macro to a ticket) | changes | Applies a macro to a ticket and saves its changes and any reply it adds. A public reply is emailed to the requester. |
 | `archive_article` (Archive a help article) | changes | Archives a help center article: it leaves the help center but stays in Guide's archive, where it can be restored. |
 | `assign_tickets` (Assign tickets) | changes | Assigns up to 100 tickets to an agent (by email), a group (by name) or both, in the background: see “Check a background job”. |
 | `close_solved_tickets` (Close solved tickets) | changes | Closes up to 100 solved tickets for good; others are skipped and listed. No reopening: a reply makes a new ticket. See “Check a background job”. |
 | `create_ticket` (Create a ticket) | changes | Creates a ticket with a first comment, and optionally a requester, priority and tags. |
 | `create_user` (Create a user) | changes | Creates a user, by default an end user. |
+| `delete_user` (Delete a user) | changes | Deletes a user. This cannot be undone. |
 | `find_user` (Find users) | reads | Searches users by name or email. |
 | `get_article` (Read a help article) | reads | Gives one help center article with its text. |
 | `get_job` (Check a background job) | reads | Says whether a job Zendesk runs in the background, such as assigning, tagging or merging tickets, is done, and which tickets failed. |
@@ -49,9 +51,11 @@ Key `zendesk`, declarative module, version 1.14.0, published by incentru. Capabi
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_macros` (List macros) | reads | Lists the active macros: saved sets of changes and replies agents apply to tickets. |
 | `list_tickets` (List all tickets) | reads | Lists tickets, oldest first, with the status, priority, requester and assignee of each. Long lists come in pages. |
+| `list_user_groups` (List an agent's groups) | reads | Lists the groups an agent is in. |
 | `list_users` (List all users) | reads | Lists agents and customers, with their role and whether they are suspended. Long lists come in pages. |
 | `list_views` (List views) | reads | Lists the active ticket views the connection's account can see, such as Your unsolved tickets. |
 | `merge_tickets` (Merge tickets) | changes | Merges up to 5 tickets into another: their comments go to it as a private note and they close. Can't be undone. See “Check a background job”. |
+| `remove_from_group` (Remove an agent from a group) | changes | Takes an agent out of a group. Zendesk unassigns the unsolved tickets they have in it. Nothing changes if they are not in it. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists requesters' ratings of solved tickets, newest first, with comment and reason. Needs satisfaction ratings turned on in Zendesk. |
 | `search_articles` (Search help articles) | reads | Finds help center articles by words in their title or text. |
 | `search_tickets` (Search tickets) | reads | Finds tickets by status, assignee, group, tag, time since the last change or text. At most 1000; changes from the last few minutes may be missing. |
@@ -68,7 +72,7 @@ Key `zendesk`, declarative module, version 1.14.0, published by incentru. Capabi
 - personal: `assignee_email`, `assignee_name`, `email`, `name`, `requester_email`, `requester_name`
 - identifier: `assignee_id`, `author_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
 - text: `body`, `changes`, `comment`, `description`, `error`, `message`, `reason`, `snippet`, `subject`, `tags`, `title`
-- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`
+- organisational: `added`, `archived`, `article_id`, `bad`, `changed`, `deleted`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `removed`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`

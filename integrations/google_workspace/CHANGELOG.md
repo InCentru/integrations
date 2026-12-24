@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0
+
+- Joins "Someone is joining": makes the account with a first password, which Google asks the person to change, in the organisational unit of a colleague, and adds it to their groups. Groups that give administrator rights are a choice of their own, off unless you turn it on. incentru knows them by their name only, so check the list of groups before you agree.
+- Undoing "Create a user" works: it was sent without saying which user.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.16.0
 
 - Every form has short labels and plain help, in English and Romanian.
