@@ -12,7 +12,7 @@ Scheduling a message is not covered: Mattermost offers it only with a paid licen
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -40,7 +40,7 @@ Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capa
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Lets a deactivated user sign in again. |
 | `add_to_channel` (Add a user to a channel) | changes | Makes a user a member of a channel. |
-| `archive_channel` (Archive a channel) | changes | Archives a channel: it leaves the channel list and nobody can post in it any more. Its messages are kept, and restore_channel brings it back. |
+| `archive_channel` (Archive a channel) | changes | Archives a channel: it leaves the channel list and nobody can post in it. Its messages are kept, and it can be restored. |
 | `create_user` (Create a user) | changes | Creates a user account. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so they cannot sign in. Their posts stay. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the user with the email address given. |
@@ -51,9 +51,9 @@ Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capa
 | `list_team_channels` (List channels of every team) | reads | Lists the public channels of every team the account belongs to, all pages. |
 | `list_users` (List users) | reads | Lists the users on the server, a page at a time. |
 | `post_message` (Post a message) | changes | Posts a message to a channel, or as a reply in a thread. |
-| `quiet_channels` (Find quiet channels) | reads | Lists the public channels where nothing was posted since a day (UTC), the longest silent first, at most 500; more says there are others. It looks at the teams the account belongs to, or at one team. Mattermost counts notices as posts too, such as people joining or a changed header, so a channel can be quieter than it looks here. A channel nobody ever posted in has never_used true, and last_activity is then when it was made. Archived channels are left out. |
+| `quiet_channels` (Find quiet channels) | reads | Lists public, unarchived channels with no post since a day (UTC), longest silent first, at most 500. Join notices count as posts; unused channels are marked. |
 | `remove_from_channel` (Remove a user from a channel) | changes | Removes a user from a channel. |
-| `restore_channel` (Restore an archived channel) | changes | Brings an archived channel back with its messages and members. The account needs the right to manage the team. list_channels with archived true shows what can be restored. |
+| `restore_channel` (Restore an archived channel) | changes | Brings an archived channel back with its messages and members. Needs the right to manage the team; listing archived channels shows which can be. |
 | `set_channel_topic` (Change a channel's header or purpose) | changes | Changes the header of a channel, the line shown at its top, its purpose, or both. What is left empty stays as it is. |
 
 **Privacy defaults** on this connector's connections

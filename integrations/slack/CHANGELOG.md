@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the channel and the person in a form from a list instead of typing an ID.
+
 ## 1.7.0
 
 - Three tasks now run without an AI tool: add someone to a channel, start a project channel, and list quiet channels.

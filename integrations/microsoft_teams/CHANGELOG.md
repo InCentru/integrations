@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- Every form has short labels and plain help, in English and Romanian.
+
 ## 1.5.0
 
 - Every task now runs without an AI tool: post an announcement, and tell the channel about planned maintenance.

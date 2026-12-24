@@ -12,7 +12,7 @@ Archiving channels and scheduling messages are not covered: Discord offers neith
 
 Post messages to a Discord channel, list the server's channels and members, and change channel topics.
 
-Key `discord`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -33,11 +33,11 @@ Key `discord`, declarative module, version 1.6.0, published by incentru. Capabil
 
 | Action | | What it does |
 |---|---|---|
-| `get_channel` (Get a channel) | reads | Reads one channel of the Discord server the webhook belongs to: its name, kind, topic, category and when the newest message was written. Needs the bot token. |
-| `list_channels` (List channels) | reads | Lists the channels of the Discord server the webhook belongs to: name, kind, category, topic and when the newest message was written (last_message; for a forum or media channel the newest post), null when there is none. Threads are not listed. With quiet_since it leaves out categories and lists only channels with no message since the start of that day (UTC), the longest silent first; otherwise channels come by category, then by name. Needs the bot token. |
-| `list_members` (List members) | reads | Lists the members of the Discord server the webhook belongs to, 1000 at a time in the order they were given IDs, with their roles. Give next_after as after for the next page. Needs the bot token, and the Server Members Intent turned on for the bot in the Developer Portal. |
+| `get_channel` (Get a channel) | reads | Reads one channel of the Discord server: name, kind, topic, category and time of the newest message. Needs the bot token. |
+| `list_channels` (List channels) | reads | Lists the Discord server's channels, not threads, with topic and newest message. With "Quiet since", only those silent since that day (UTC). Needs the bot token. |
+| `list_members` (List members) | reads | Lists the server's members and roles, 1000 a page. Needs the bot token and the bot's Server Members Intent. |
 | `send_message` (Send a message) | changes | Posts a message to the channel of the webhook, with no mentions unless you allow them. |
-| `set_channel_topic` (Change a channel's topic) | changes | Changes the topic of a channel in the Discord server the webhook belongs to. A topic is at most 1024 characters, 4096 in forum and media channels. The bot needs the Manage Channels permission in the channel. Discord lets a channel's topic change only twice in ten minutes. |
+| `set_channel_topic` (Change a channel's topic) | changes | Changes a channel's topic, at most 1024 characters (4096 in forums and media), at most twice in ten minutes. The bot needs Manage Channels. |
 
 **Privacy defaults** on this connector's connections
 

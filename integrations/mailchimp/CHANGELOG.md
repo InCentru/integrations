@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the audience, the campaign and the person in a form from a list instead of typing an ID or an address.
+
 ## 1.4.0
 
 - Every task now runs without an AI tool, including: see how the last campaign did, who unsubscribed since a date, how big the audiences are, and send a test of a draft to the addresses you type.
