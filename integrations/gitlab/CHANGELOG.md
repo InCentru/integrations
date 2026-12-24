@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.0
+
+- Undoing "Take someone out of a group", or "Someone is leaving", gives people back their groups with the role and the end date they had.
+- Blocking or unblocking an account, and adding someone to a group or taking them out, first looks how things are. When nothing needs to change it says so, and undoing never touches what was already there. A banned account stays banned.
+- "Someone is leaving" and "Block someone who left" take people out of subgroups before their parent group, and block the account also when the groups can't be read.
+- Before a group change, incentru shows the names of the person and the group, and their role.
+- Adding someone to a group can set an end date.
+- See if someone is in a group, and with which role.
+
 ## 1.11.0
 
 - Every form has short labels and plain help, in English and Romanian.

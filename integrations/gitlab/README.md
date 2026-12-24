@@ -12,7 +12,7 @@ Security alerts are not covered: GitLab reports vulnerabilities only in its Ulti
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -45,6 +45,7 @@ Key `gitlab`, declarative module, version 1.11.0, published by incentru. Capabil
 | `failed_pipelines` (List failed pipelines) | reads | Lists pipelines failed since a UTC day, 20 newest per project (default: 50 last active projects), no child ones. It says what was left out or unreadable. |
 | `find_user` (Find a user) | reads | Finds users by exact username, by their ID or by a search text. |
 | `get_branch_protection` (Show a branch's protection) | reads | Shows if a branch is protected, who can push and merge, and whether force push is allowed. Says if only a rule like release/* covers it (settings not shown). |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user was added to a group itself, with their role and the names of both. Access they have through a parent group is not counted. |
 | `get_project` (Get a project) | reads | Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has. |
 | `list_access_tokens` (List personal access tokens) | reads | Lists active personal access tokens, soonest to expire first, at most 10000. An administrator's token sees everyone's, others only their own. |
 | `list_all_merge_requests` (List merge requests in every project) | reads | Lists open, merged and closed merge requests in the account's projects; at most 1000 projects and 10000 merge requests each. |
@@ -58,7 +59,7 @@ Key `gitlab`, declarative module, version 1.11.0, published by incentru. Capabil
 | `make_project_private` (Make a project private) | changes | Makes a project private, seen only by members of it and of its group; others lose access. Forks keep their visibility, so a public fork still shows the code. |
 | `make_project_public` (Make a project public) | changes | Makes a project public: anyone reaching the server can read its code, history and issues. Check for secrets first, old versions too. Its group must be public. |
 | `protect_branch` (Protect a branch) | changes | Protects an unprotected branch: sets who pushes and merges, blocks force push and deletion, requires no approvals. Refuses if a rule, wildcard too, covers it. |
-| `remove_from_group` (Remove from a group) | changes | Removes a user from a group. |
+| `remove_from_group` (Remove from a group) | changes | Removes a user from a group, and from its subgroups and projects they were added to; it is not an error when they are not in it. |
 | `unblock_user` (Unblock a user) | changes | Lets a blocked user sign in again. |
 | `unprotect_branch` (Remove a branch's protection) | changes | Removes the rule with exactly this name, letting developers push, force push or delete the branch. A wildcard rule, such as release/*, still protects it. |
 
@@ -67,7 +68,7 @@ Key `gitlab`, declarative module, version 1.11.0, published by incentru. Capabil
 - personal: `name`
 - identifier: `assignees`, `author`, `branch`, `default_branch`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `pipeline_id`, `project_id`, `project`, `reference`, `tag`, `url`, `user_id`, `username`
 - text: `error`, `group`, `title`
-- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `checked`, `count`, `created`, `draft`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `more`, `pipelines`, `protected`, `released`, `removed`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `target_branch`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
+- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `changed`, `checked`, `count`, `created`, `draft`, `expires_at`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `member`, `more`, `pipelines`, `previous_expires_at`, `previous_role`, `protected`, `released`, `removed`, `role`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `target_branch`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

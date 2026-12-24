@@ -4,7 +4,7 @@
   "language": 9,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -240,6 +240,77 @@
         }
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'username'), 'name': get(m, 'name'), 'state': get(m, 'state'), 'access_level': get(m, 'access_level')}), 'next_page': size(ms) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user was added to a group itself, with their role and the names of both. Access they have through a parent group is not counted.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id or its full path, such as example-org/team",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitLab user id, as find_user gives it",
+            "x-help": "Who to look for in the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "path": {"type": "string"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "member": {"type": "boolean"},
+          "role": {
+            "type": "string",
+            "description": "guest, planner, reporter, developer, maintainer or owner; the level as a number for any other"
+          },
+          "expires_at": {"type": "string", "description": "the day their access ends, when it does"}
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "group": "text",
+        "path": "identifier",
+        "user_id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "member": "organisational",
+        "role": "organisational",
+        "expires_at": "organisational"
+      },
+      "require": ["group_id", "user_id"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "group",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id)",
+          "query": {"with_projects": "'false'"}
+        },
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'"
+        }
+      ],
+      "output": "cel.bind(on, r.now.status != 404.0, {'group_id': input.group_id, 'group': text(get(r.group.body, 'name')), 'path': text(get(r.group.body, 'full_path')), 'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': text(get(r.user.body, 'name')), 'member': on, 'role': on ? cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) : '', 'expires_at': on ? text(get(r.now.body, 'expires_at')) : ''})"
     },
     "list_users": {
       "title": "List users",
@@ -763,7 +834,7 @@
           "access_level": {
             "type": "string",
             "title": "Access level",
-            "description": "the role in the group; developer when empty",
+            "description": "the role in the group, or the number of its access level; developer when empty",
             "x-help": "Their role in the group; developer when left empty.",
             "enum": ["guest", "planner", "reporter", "developer", "maintainer", "owner"],
             "x-options": {
@@ -774,6 +845,13 @@
               "maintainer": "Maintainer",
               "owner": "Owner"
             }
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "End date",
+            "description": "the last day of their access; none when empty",
+            "x-help": "The day their access ends; leave empty for no end.",
+            "format": "date"
           }
         },
         "required": ["group_id", "user_id"]
@@ -784,42 +862,64 @@
           "group_id": {"type": "string"},
           "user_id": {"type": "string"},
           "access_level": {"type": "integer"},
-          "added": {"type": "boolean"}
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were in the group with this role"}
         }
       },
       "classes": {
         "group_id": "identifier",
         "user_id": "identifier",
         "access_level": "organisational",
-        "added": "organisational"
+        "added": "organisational",
+        "changed": "organisational"
       },
-      "defaults": {"access_level": "developer"},
+      "defaults": {"access_level": "developer", "expires_at": null},
       "require": ["group_id", "user_id"],
       "checks": [
         {
-          "if": "!(text(input.access_level) in ['guest', 'planner', 'reporter', 'developer', 'maintainer', 'owner'])",
+          "if": "!(text(input.access_level) in {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}) && !text(input.access_level).matches('^[0-9]{1,3}$')",
           "error": "\"'access_level' must be guest, planner, reporter, developer, maintainer or owner\""
         }
       ],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'",
+          "after": [
+            {
+              "if": "r.now.status != 404.0 && int(get(r.now.body, 'access_level')) != (text(input.access_level) in {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50} ? {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)] : int(text(input.access_level)))",
+              "code": "conflict",
+              "error": "'This person already is in the group, as ' + cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) + '. To change the role, take them out of the group first.'"
+            },
+            {
+              "if": "r.now.status != 404.0 && present(input.expires_at) && text(get(r.now.body, 'expires_at')) != text(input.expires_at)",
+              "code": "conflict",
+              "error": "'This person already is in the group, with ' + (present(get(r.now.body, 'expires_at')) ? 'the end date ' + text(get(r.now.body, 'expires_at')) : 'no end date') + '. To change it, take them out of the group first.'"
+            }
+          ]
+        },
+        {
           "name": "add",
+          "when": "r.now.status == 404.0",
           "method": "POST",
           "path": "'/groups/' + seg(input.group_id) + '/members'",
-          "json": "{'user_id': input.user_id, 'access_level': {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)]}"
+          "json": "{'user_id': input.user_id, 'access_level': (text(input.access_level) in {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50} ? {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)] : int(text(input.access_level))), 'expires_at': present(input.expires_at) ? input.expires_at : null}"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'access_level': get(r.add.body, 'access_level'), 'added': true}",
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'access_level': get(('add' in r ? r.add : r.now).body, 'access_level'), 'added': true, 'changed': 'add' in r}",
       "preview": {
-        "read": "find_user",
-        "input": "{'user_id': input.user_id}",
-        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
-        "rows": "[{'field': 'Group', 'before': '', 'after': input.group_id}]"
-      }
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(u, text(first([before.username, input.user_id])), n == '' ? u : n + ' (' + u + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member == true ? text(first([before == null ? '' : text(before.group), input.group_id])) : '', 'after': text(first([before == null ? '' : text(before.group), input.group_id]))}, {'field': 'Role', 'before': before != null && before.member == true ? cel.bind(l, text(before.role), l in {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'} ? {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'}[l] : l) : '', 'after': cel.bind(l, text(first([input.access_level, 'developer'])), l in {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'} ? {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'}[l] : l)}]"
+      },
+      "undo": {"action": "remove_from_group", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}
     },
     "remove_from_group": {
       "title": "Remove from a group",
-      "description": "Removes a user from a group.",
+      "description": "Removes a user from a group, and from its subgroups and projects they were added to; it is not an error when they are not in it.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -843,18 +943,56 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "previous_role": {"type": "string", "description": "the role they had, or the number of its access level"},
+          "previous_expires_at": {"type": "string", "description": "the end date their access had"},
+          "changed": {"type": "boolean", "description": "false when they were not in the group"}
+        }
       },
-      "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "classes": {
+        "group_id": "identifier",
+        "user_id": "identifier",
+        "removed": "organisational",
+        "previous_role": "organisational",
+        "previous_expires_at": "organisational",
+        "changed": "organisational"
+      },
       "require": ["group_id", "user_id"],
-      "requests": [{"method": "DELETE", "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)"}],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'"
+        },
+        {
+          "name": "remove",
+          "when": "r.now.status != 404.0",
+          "method": "DELETE",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'"
+        }
+      ],
+      "output": "cel.bind(on, r.now.status != 404.0, {'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'previous_role': on ? cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) : '', 'previous_expires_at': on ? text(get(r.now.body, 'expires_at')) : '', 'changed': on && r.remove.status != 404.0})",
       "preview": {
-        "read": "find_user",
-        "input": "{'user_id': input.user_id}",
-        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
-        "rows": "[{'field': 'Group', 'before': input.group_id, 'after': ''}]"
-      }
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(u, text(first([before.username, input.user_id])), n == '' ? u : n + ' (' + u + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}, {'field': 'Role', 'before': before != null && before.member == true ? cel.bind(l, text(before.role), l in {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'} ? {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'}[l] : l) : '', 'after': ''}]"
+      },
+      "undo": {
+        "action": "add_to_group",
+        "input": {
+          "group_id": "input.group_id",
+          "user_id": "input.user_id",
+          "access_level": "out.previous_role",
+          "expires_at": "out.previous_expires_at"
+        }
+      },
+      "undo_note": "Undoing adds them back to this group with the role they had. Subgroups and projects of the group they were also added to do not come back, and a custom role comes back as the standard role it is based on."
     },
     "create_issue": {
       "title": "Create an issue",
@@ -979,17 +1117,30 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "blocked": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "blocked": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "blocked": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was blocked"}
+      }},
+      "classes": {"user_id": "identifier", "blocked": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/block'"}],
-      "output": "{'user_id': input.user_id, 'blocked': true}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "!(text(get(r.now.body, 'state')) in ['blocked', 'ldap_blocked', 'banned', 'blocked_pending_approval'])",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/block'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'blocked': true, 'changed': 'set' in r}",
       "preview": {
         "read": "find_user",
         "input": "{'user_id': input.user_id}",
         "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
         "rows": "[{'field': 'Account', 'before': cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? '' : (text(get(us[0], 'state', '')) == 'active' ? 'can sign in' : text(get(us[0], 'state', '')))), 'after': 'blocked'}]"
-      }
+      },
+      "undo": "unblock_user"
     },
     "unblock_user": {
       "title": "Unblock a user",
@@ -1008,17 +1159,30 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "blocked": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "blocked": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "blocked": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was active"}
+      }},
+      "classes": {"user_id": "identifier", "blocked": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/unblock'"}],
-      "output": "{'user_id': input.user_id, 'blocked': false}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'state') != 'active'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/unblock'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'blocked': false, 'changed': 'set' in r}",
       "preview": {
         "read": "find_user",
         "input": "{'user_id': input.user_id}",
         "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
         "rows": "[{'field': 'Account', 'before': cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? '' : (text(get(us[0], 'state', '')) == 'active' ? 'can sign in' : text(get(us[0], 'state', '')))), 'after': 'can sign in'}]"
-      }
+      },
+      "undo": "block_user"
     },
     "get_project": {
       "title": "Get a project",
@@ -2066,7 +2230,7 @@
         "find_user",
         "block_user"
       ],
-      "description": "Block the account of someone who left, so they can no longer sign in. It can be undone, except for taking them out of groups.",
+      "description": "Block the account of someone who left, so they can no longer sign in, and take them out of their groups if you want. It can be undone.",
       "family": "people",
       "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
       "steps": [
@@ -2107,17 +2271,19 @@
           "action": "block_user",
           "when": "steps.account.ok && steps.account.ran && !steps.account.out.users.exists(u, u.username == input.person.login && u.state in ['blocked', 'ldap_blocked', 'banned'])",
           "input": {"user_id": "input.person.id"},
-          "undo": {"action": "unblock_user", "input": {"user_id": "input.user_id"}}
+          "undo": {"action": "unblock_user", "input": {"user_id": "input.user_id"}},
+          "after_failure": true
         },
         {
           "key": "remove",
-          "title": "Take them out of each group (no undo)",
+          "title": "Take them out of each group",
           "action": "remove_from_group",
           "optional": true,
           "off": true,
           "when": "steps.account.ok && steps.account.ran",
-          "each": "input.person.groups",
-          "input": {"group_id": "item", "user_id": "input.person.id"}
+          "each": "cel.bind(gs, steps.groups.ok && steps.groups.ran ? steps.groups.out.groups.filter(g, text(g.id) in input.person.groups) : [], gs.sortBy(g, -size(text(g.path))).map(g, text(g.id)) + input.person.groups.filter(i, !gs.exists(g, text(g.id) == i)))",
+          "input": {"group_id": "item", "user_id": "input.person.id"},
+          "after_failure": true
         }
       ]
     },
@@ -2192,7 +2358,7 @@
     {
       "key": "remove_from_group",
       "title": "Take someone out of a group",
-      "description": "Remove a person from a group, so they lose its access. Adding them back needs their role again.",
+      "description": "Take a person out of a group and its subgroups. Undoing gives back their role in the group, not in the subgroups.",
       "family": "people",
       "inputs": [
         {
@@ -2293,20 +2459,22 @@
             "input": {
               "user_id": "input.user_id"
             }
-          }
+          },
+          "after_failure": true
         },
         {
           "key": "remove",
-          "title": "Take them out of each group (no undo)",
+          "title": "Take them out of each group",
           "action": "remove_from_group",
           "optional": true,
           "off": true,
           "when": "input.person.found",
-          "each": "input.person.groups",
+          "each": "cel.bind(gs, steps.groups.ok && steps.groups.ran ? steps.groups.out.groups.filter(g, text(g.id) in input.person.groups) : [], gs.sortBy(g, -size(text(g.path))).map(g, text(g.id)) + input.person.groups.filter(i, !gs.exists(g, text(g.id) == i)))",
           "input": {
             "group_id": "item",
             "user_id": "input.person.id"
-          }
+          },
+          "after_failure": true
         }
       ]
     }
@@ -2529,7 +2697,6 @@
       "Owner: can do everything, including delete the group": "Owner: poate face orice, inclusiv să șteargă grupul",
       "Add them to the group": "Adaugă persoana în grup",
       "Take someone out of a group": "Scoate pe cineva dintr-un grup",
-      "Remove a person from a group, so they lose its access. Adding them back needs their role again.": "Scoate o persoană dintr-un grup, ca să piardă accesul lui. Ca s-o adaugi înapoi, trebuie să-i alegi din nou rolul.",
       "Who to take out": "Pe cine scoți",
       "Take them out of the group": "Scoate persoana din grup",
       "Let someone sign in again": "Permite cuiva să se conecteze din nou",
@@ -2540,7 +2707,6 @@
       "Find their groups": "Găsește grupurile persoanei",
       "Their groups": "Grupurile persoanei",
       "Block their account": "Blochează contul",
-      "Take them out of each group (no undo)": "Scoate persoana din fiecare grup (fără anulare)",
       "List merge requests in every project": "Listează merge requesturile din toate proiectele",
       "Merge requests": "Merge requesturi",
       "Draft": "Ciornă",
@@ -2558,7 +2724,6 @@
       "Name": "Nume",
       "Username": "Nume de utilizator",
       "Account": "Cont",
-      "Block the account of someone who left, so they can no longer sign in. It can be undone, except for taking them out of groups.": "Blochează contul cuiva care a plecat, ca să nu se mai poată conecta. Se poate anula, cu excepția scoaterii din grupuri.",
       "Who left": "Cine a plecat",
       "Find their account": "Găsește contul",
       "List the open merge requests with no change since a date you choose, the longest untouched first.": "Listează merge request-urile deschise, neschimbate de la o dată aleasă, începând cu cele neatinse de cel mai mult timp.",
@@ -2660,7 +2825,6 @@
       "Lists the groups the access token's account is a member of, a page at a time.": "Listează grupurile din care face parte contul de acces, pagină cu pagină.",
       "Lists the projects the access token's account is a member of, a page at a time.": "Listează proiectele din care face parte contul de acces, pagină cu pagină.",
       "Adds a user to a group with an access level.": "Adaugă un utilizator într-un grup, cu un nivel de acces.",
-      "Removes a user from a group.": "Scoate un utilizator dintr-un grup.",
       "Opens an issue in a project.": "Deschide o problemă într-un proiect.",
       "Adds a comment to an issue.": "Adaugă un comentariu la o problemă.",
       "Blocks a user, who then cannot sign in.": "Blochează un utilizator, care nu se mai poate conecta.",
@@ -2672,7 +2836,18 @@
       "Lists a project's releases, newest first, a page at a time. Those dated in the future are marked as upcoming.": "Listează versiunile publicate ale unui proiect, cele mai noi primele, pagină cu pagină. Cele cu data în viitor sunt marcate.",
       "Makes a project private, seen only by members of it and of its group; others lose access. Forks keep their visibility, so a public fork still shows the code.": "Face un proiect privat, văzut doar de membrii lui și ai grupului; ceilalți pierd accesul. Copiile (fork) își păstrează vizibilitatea, deci una publică arată în continuare codul.",
       "Only this project; leave empty to search a group or recent projects.": "Doar acest proiect; lasă gol ca să cauți într-un grup sau în proiectele recente.",
-      "This group and its subgroups; with no project or group, the 50 last active projects.": "Acest grup și subgrupurile lui; fără proiect și grup, ultimele 50 de proiecte active."
+      "This group and its subgroups; with no project or group, the 50 last active projects.": "Acest grup și subgrupurile lui; fără proiect și grup, ultimele 50 de proiecte active.",
+      "Block the account of someone who left, so they can no longer sign in, and take them out of their groups if you want. It can be undone.": "Blochează contul cuiva care a plecat, ca să nu se mai poată conecta, și scoate persoana din grupurile ei, dacă vrei. Se poate anula.",
+      "Take a person out of a group and its subgroups. Undoing gives back their role in the group, not in the subgroups.": "Scoate o persoană dintr-un grup și din subgrupurile lui. Anularea îi dă înapoi rolul din grup, nu și din subgrupuri.",
+      "Take them out of each group": "Scoate persoana din fiecare grup",
+      "Removes a user from a group, and from its subgroups and projects they were added to; it is not an error when they are not in it.": "Scoate un utilizator dintr-un grup și din subgrupurile și proiectele lui în care fusese adăugat; nu e eroare dacă nu e în grup.",
+      "Undoing adds them back to this group with the role they had. Subgroups and projects of the group they were also added to do not come back, and a custom role comes back as the standard role it is based on.": "Anularea îl adaugă înapoi în acest grup, cu rolul pe care îl avea. Subgrupurile și proiectele grupului în care mai fusese adăugat nu revin, iar un rol personalizat revine ca rolul standard pe care se bazează.",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a user was added to a group itself, with their role and the names of both. Access they have through a parent group is not counted.": "Spune dacă un utilizator a fost adăugat chiar într-un grup, cu rolul lui și numele amândurora. Accesul printr-un grup părinte nu se numără.",
+      "The group to look in.": "Grupul în care cauți.",
+      "Who to look for in the group.": "Pe cine să cauți în grup.",
+      "End date": "Data de sfârșit",
+      "The day their access ends; leave empty for no end.": "Ziua în care i se termină accesul; lasă gol dacă nu se termină."
     }
   },
   "watches": [
