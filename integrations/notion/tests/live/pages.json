@@ -1,0 +1,40 @@
+{
+  "description": "Add a page under a test page, write on it, replace a passage, and move it to the trash and back",
+  "connection": {},
+  "secrets": {"token": "${NOTION_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true}}},
+    {"action": "get_page", "input": {"page": "${NOTION_PAGE}"}},
+    {"action": "get_page", "input": {"page": "00000000-0000-4000-8000-000000000000"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "create_page",
+      "input": {"title": "Test ${run}", "text": "First line ${run}", "page": "${NOTION_PAGE}"},
+      "save": {"p": "page_id"},
+      "expect": {"output": {"created": true}}
+    },
+    {"action": "get_page", "input": {"page": "${p}"}, "expect": {"output": {"title": "Test ${run}"}}},
+    {
+      "action": "append_text",
+      "input": {"page": "${p}", "text": "# Next\n- [ ] Boxes\n- Desk\nPlain"},
+      "save": {"b": "block_ids"},
+      "expect": {"output": {"added": 4}}
+    },
+    {"action": "remove_blocks", "input": {"block_ids": "${b}"}, "expect": {"output": {"removed": 4}}},
+    {
+      "action": "replace_text",
+      "input": {"page": "${p}", "old_text": "First line", "new_text": "Line"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "replace_text",
+      "input": {"page": "${p}", "old_text": "Not there ${run}", "new_text": "x"},
+      "expect": {"error_code": "not_found"}
+    },
+    {"action": "trash_page", "input": {"page": "${p}"}, "expect": {"output": {"in_trash": true, "changed": true}}},
+    {"action": "trash_page", "input": {"page": "${p}"}, "expect": {"output": {"changed": false}}},
+    {"action": "restore_page", "input": {"page": "${p}"}, "expect": {"output": {"in_trash": false}}},
+    {"action": "recent_changes", "input": {"limit": 5}},
+    {"action": "find", "input": {"query": "Test"}}
+  ],
+  "cleanup": [{"action": "trash_page", "input": {"page": "${p}"}}]
+}

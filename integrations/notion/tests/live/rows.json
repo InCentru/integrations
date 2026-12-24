@@ -1,0 +1,61 @@
+{
+  "description": "Look at a test database, add a row, change each kind of column and put the values back",
+  "connection": {},
+  "secrets": {"token": "${NOTION_TOKEN}"},
+  "steps": [
+    {"action": "list_databases", "input": {}},
+    {"action": "get_database", "input": {"database": "${NOTION_DATABASE}"}},
+    {"action": "get_database", "input": {"database": "No such database ${run}"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "add_row",
+      "input": {
+        "database": "${NOTION_DATABASE}",
+        "title": "Row ${run}",
+        "values": ["Stage: In progress", "Due: 2026-01-31", "Estimate: 2.5", "Tags: Web", "Approved: yes", "Notes: As ${run}"]
+      },
+      "save": {"r": "page_id"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "add_row",
+      "input": {"database": "${NOTION_DATABASE}", "title": "x", "values": ["No such column: 1"]},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "add_row",
+      "input": {"database": "${NOTION_DATABASE}", "title": "x", "values": ["Stage: No such stage"]},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "set_property",
+      "input": {"page": "${r}", "column": "Stage", "value": "done"},
+      "save": {"v": "previous"},
+      "expect": {"output": {"changed": true, "previous_text": "In progress", "text": "Done"}}
+    },
+    {
+      "action": "set_property",
+      "input": {"page": "${r}", "column": "Stage", "value": "Done"},
+      "expect": {"output": {"changed": false}}
+    },
+    {"action": "put_back_value", "input": {"page": "${r}", "column": "Stage", "previous": "${v}"}},
+    {
+      "action": "set_property",
+      "input": {"page": "${r}", "column": "Due", "value": ""},
+      "save": {"d": "previous"},
+      "expect": {"output": {"previous_text": "2026-01-31", "text": ""}}
+    },
+    {"action": "put_back_value", "input": {"page": "${r}", "column": "Due", "previous": "${d}"}},
+    {
+      "action": "list_rows",
+      "input": {"database": "${NOTION_DATABASE}", "column": "Notes", "value": "${run}"},
+      "expect": {"output": {"count": 1, "/rows/0/page_id": "${r}"}}
+    },
+    {"action": "rows_due", "input": {"database": "${NOTION_DATABASE}", "by": "2026-01-31"}},
+    {
+      "action": "list_rows",
+      "input": {"database": "${NOTION_DATABASE}", "column": "Stage", "value": "No such stage"},
+      "expect": {"error_code": "invalid_input"}
+    }
+  ],
+  "cleanup": [{"action": "trash_page", "input": {"page": "${r}"}}]
+}
