@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- Every form has short labels and plain help, in English and Romanian.
+
 ## 1.6.0
 
 - Every task now runs without an AI tool: post an announcement, post a reminder, and list the channels where nobody has written since a date.

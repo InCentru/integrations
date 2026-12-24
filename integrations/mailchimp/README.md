@@ -40,7 +40,7 @@ Each run leaves one draft named "Example news" followed by a run number. Delete 
 
 Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.
 
-Key `mailchimp`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `mailchimp`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -64,16 +64,16 @@ Key `mailchimp`, declarative module, version 1.4.0, published by incentru. Capab
 |---|---|---|
 | `add_member` (Add a person to an audience) | changes | Adds a person to an audience as pending: Mailchimp emails them to confirm, and they get newsletters only once they do. |
 | `campaign_report` (Show a campaign's results) | reads | Shows how a sent campaign did: how many emails went out, opens, clicks, bounces, unsubscribes and spam complaints. |
-| `create_campaign` (Make a draft campaign) | changes | Makes a draft campaign for an audience with a subject, a sender and its content, as plain text or simple HTML. It only makes the draft: nothing is sent. |
+| `create_campaign` (Make a draft campaign) | changes | Makes a draft campaign for an audience: subject, sender and content as plain text or simple HTML. It only makes the draft: nothing is sent. |
 | `find_members` (Find people) | reads | Finds people by email address or by first or last name, in one audience or in every audience. |
 | `get_campaign` (Show one campaign) | reads | Shows one campaign: its status, audience, how many people it goes to, subject, sender and, once it is sent, when. |
-| `get_member` (Show one person) | reads | Shows one person in an audience by email address: status, name, tags, when they signed up and last changed, and why they unsubscribed if they did. |
-| `list_audiences` (List audiences) | reads | Lists the audiences (the lists of people who get newsletters) with how many people are subscribed, how many unsubscribed and when a campaign last went out. |
-| `list_campaigns` (List campaigns) | reads | Lists campaigns, newest first, with their status, audience, when they were sent and how many people opened and clicked. Can be limited to a status, an audience and a send date. |
-| `list_members` (List the people in an audience) | reads | Lists the people in one audience, or in every audience when none is given, newest changes first, with their status and when they last changed. Can be limited to one status and to changes since a date. |
-| `list_unsubscribes` (List who unsubscribed) | reads | Lists the people of an audience who have unsubscribed, newest first, since a date, with the reason they gave. Give a campaign to read the reasons people gave when they unsubscribed from that campaign. |
-| `schedule_campaign` (Schedule a campaign) | changes | Schedules a draft campaign to go to everyone in its audience at a time. It always waits for the person to approve it, and can be unscheduled until it starts sending. The time is in UTC on a quarter of an hour. |
-| `send_campaign` (Send a campaign now) | changes | Sends a draft campaign to everyone in its audience right away. It always waits for the person to approve it, and the emails can't be recalled once they are on their way. |
+| `get_member` (Show one person) | reads | Shows one person in an audience: status, name, tags, when they signed up and last changed, and why they unsubscribed, if they did. |
+| `list_audiences` (List audiences) | reads | Lists the audiences (newsletter mailing lists) with how many are subscribed and unsubscribed, and when a campaign last went out. |
+| `list_campaigns` (List campaigns) | reads | Lists campaigns, newest first, with status, audience, send date, opens and clicks. Can be limited by status, audience and send date. |
+| `list_members` (List the people in an audience) | reads | Lists people in one audience, or in all of them, latest changes first, with status and last change. Can filter by status and by date of change. |
+| `list_unsubscribes` (List who unsubscribed) | reads | Lists who unsubscribed from an audience since a date, newest first, with their reason. Give a campaign to also read the reasons given for it. |
+| `schedule_campaign` (Schedule a campaign) | changes | Schedules a draft campaign to its whole audience, after the person approves it; it can be unscheduled until sending starts. UTC, on a quarter hour. |
+| `send_campaign` (Send a campaign now) | changes | Sends a draft campaign to its whole audience right away, after the person approves it. Emails can't be recalled once they are on their way. |
 | `send_test_email` (Send a test email) | changes | Sends a test copy of a campaign to the email addresses given, and to nobody else. |
 | `unschedule_campaign` (Unschedule a campaign) | changes | Takes a scheduled campaign off its schedule and makes it a draft again. |
 | `unsubscribe_member` (Unsubscribe a person) | changes | Unsubscribes a person from an audience, so they get no more newsletters from it. |

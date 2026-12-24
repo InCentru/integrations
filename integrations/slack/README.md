@@ -12,7 +12,7 @@ incentru can archive a channel but not unarchive it: Slack allows that only to p
 
 Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -35,19 +35,19 @@ Key `slack`, declarative module, version 1.7.0, published by incentru. Capabilit
 
 | Action | | What it does |
 |---|---|---|
-| `archive_channel` (Archive a channel) | changes | Archives a channel: nobody can post in it any more, and its messages stay readable and searchable. incentru cannot bring it back: Slack lets only people unarchive a channel. |
+| `archive_channel` (Archive a channel) | changes | Archives a channel: nobody can post in it, and its messages stay readable. incentru cannot undo this: only a person can unarchive it, in Slack. |
 | `create_channel` (Create a channel) | changes | Creates a public or private channel. |
 | `delete_scheduled_message` (Cancel a scheduled message) | changes | Deletes a message this app scheduled, so it is not sent. Slack refuses when it was already sent or goes out within a minute. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the workspace member with an email address. |
 | `get_channel` (Get a channel) | reads | Reads one channel: its name, topic and description, whether it is private or archived, how many members it has and whether the bot is in it. |
 | `invite_to_channel` (Invite to a channel) | changes | Adds a user to a channel. |
-| `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel with their names, 100 a page. Without the users:read scope it gives only their IDs, and incomplete is true. |
+| `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel, 100 a page. Without the users:read scope it gives only IDs and marks the list incomplete. |
 | `list_channels` (List channels) | reads | Lists channels of the workspace, a page at a time. |
-| `list_scheduled_messages` (List scheduled messages) | reads | Lists the messages waiting to be sent that this app scheduled, a page at a time. Messages people scheduled themselves in Slack are not shown. |
-| `list_users` (List people) | reads | Lists the workspace's people, with their email addresses when the app has the users:read.email scope, a page at a time. Needs the users:read scope. |
-| `quiet_channels` (Find quiet channels) | reads | Shows when somebody last wrote in each channel the bot is in, the longest silent first, 50 channels a page. The bot can read only channels it is in: invite it to the others first. With quiet_since it lists only channels without a message since that day (UTC). last_message leaves out notices such as people joining; it is null when the last 15 entries are all notices or the channel is empty, and last_activity then gives the newest notice. Replies in threads do not count. A new channel can look quiet: created tells when it was made. Channels it could not read are listed under failed. |
+| `list_scheduled_messages` (List scheduled messages) | reads | Lists messages this app scheduled that are not sent yet, a page at a time. Not those people scheduled in Slack themselves. |
+| `list_users` (List people) | reads | Lists the workspace's people, a page at a time. Needs the users:read scope; email addresses come only with users:read.email. |
+| `quiet_channels` (Find quiet channels) | reads | Shows when someone last wrote in each channel the bot is in (invite it to others first), longest silent first, 50 a page. Thread replies and join notices do not count. No last message means only notices, or none; a new channel can look quiet. |
 | `remove_from_channel` (Remove from a channel) | changes | Removes a user from a channel. |
-| `schedule_message` (Schedule a message) | changes | Schedules a message to be posted to a channel later, or as a reply in a thread. Slack accepts times up to 120 days ahead. Until it is sent, people do not see it in the channel; delete_scheduled_message cancels it. |
+| `schedule_message` (Schedule a message) | changes | Schedules a message or thread reply, up to 120 days ahead. People do not see it until it is sent, and you can cancel it until then. |
 | `send_message` (Send a message) | changes | Posts a message to a channel, or as a reply in a thread. |
 | `set_channel_topic` (Change a channel's topic or description) | changes | Changes the topic of a channel, its description, or both. What is left empty stays as it is. The bot must be in the channel. |
 

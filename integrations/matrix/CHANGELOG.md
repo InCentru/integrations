@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person and the room in a form from a list instead of typing an ID.
+
 ## 1.8.0
 
 - Every task now runs without an AI tool: send a message to a room, see who is in a room, deactivate someone who left, and find the rooms nobody uses.
