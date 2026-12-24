@@ -1,0 +1,18 @@
+{
+  "action": "share_files",
+  "input": {"user": "sam@example.org", "to_user": "mei@example.org"},
+  "connection": {"tenant_id": "11111111-2222-3333-4444-555555555555", "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "authority_host": "{{target}}", "graph_base": "{{target}}/v1.0"},
+  "secrets": {"client_secret": "test-secret"},
+  "responses": [
+    {"method": "POST", "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token", "body": {"token_type": "Bearer", "expires_in": 3599, "access_token": "test-token"}},
+    {"method": "GET", "path": "/v1.0/users/mei@example.org", "body": {"id": "u-2", "mail": "mei@example.org", "userPrincipalName": "mei@example.org"}},
+    {"method": "GET", "path": "/v1.0/users/sam@example.org/drive/root/children", "body": {"value": [{"id": "i1", "name": "Plans", "parentReference": {"driveId": "d-1"}}, {"id": "i2", "name": "Budget.xlsx", "parentReference": {"driveId": "d-1"}}, {"id": "i3", "name": "Notes", "parentReference": {"driveId": "d-1"}}, {"id": "i4", "name": "Locked", "parentReference": {"driveId": "d-1"}}]}},
+    {"method": "GET", "path": "/v1.0/drives/d-1/items/i1/permissions", "body": {"value": [{"id": "own", "roles": ["owner"], "grantedToV2": {"user": {"id": "u-1"}}}]}},
+    {"method": "GET", "path": "/v1.0/drives/d-1/items/i2/permissions", "body": {"value": [{"id": "own", "roles": ["owner"], "grantedToV2": {"user": {"id": "u-1"}}}, {"id": "p-old", "roles": ["read"], "grantedToV2": {"user": {"id": "u-2"}}}]}},
+    {"method": "GET", "path": "/v1.0/drives/d-1/items/i3/permissions", "body": {"value": [{"id": "own", "roles": ["owner"], "grantedToV2": {"user": {"id": "u-1"}}}, {"id": "p-link", "roles": ["read"], "link": {"scope": "users"}, "grantedToIdentitiesV2": [{"user": {"email": "Mei@example.org"}}]}]}},
+    {"method": "GET", "path": "/v1.0/drives/d-1/items/i4/permissions", "body": {"value": [{"id": "own", "roles": ["owner"], "grantedToV2": {"user": {"id": "u-1"}}}]}},
+    {"method": "POST", "path": "/v1.0/drives/d-1/items/i1/invite", "body": {"value": [{"id": "p-1", "roles": ["write"], "grantedToV2": {"user": {"id": "u-2"}}}]}},
+    {"method": "POST", "path": "/v1.0/drives/d-1/items/i4/invite", "status": 423, "body": {"error": {"code": "resourceLocked", "message": "The resource is locked"}}}
+  ],
+  "expect": {"output": {"user": "sam@example.org", "to_user": "mei@example.org", "drive_id": "d-1", "shares": [{"item_id": "i1", "permission_id": "p-1"}], "shared": 1, "skipped": 2, "failed": ["Locked"], "more": false, "changed": true}}
+}

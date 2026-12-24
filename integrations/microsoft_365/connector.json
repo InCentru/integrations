@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 9,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -68,6 +68,15 @@
         "min": 1,
         "max": 300,
         "help": "How long to wait for an answer before giving up, in seconds."
+      },
+      {
+        "key": "leaving_reply",
+        "label": "Automatic reply for people who left",
+        "type": "string",
+        "group": "advanced",
+        "default": "{name} no longer works here. Please write to {new_name}, {new_email}.",
+        "help": "What \"Someone is leaving\" sets as their automatic reply. {name} is the person who left, {new_name} and {new_email} are who takes over. Without {new_name} and {new_email} it is also set when nobody takes over.",
+        "placeholder": "{name} no longer works here. Please write to {new_name}, {new_email}."
       }
     ],
     "setup": [
@@ -488,7 +497,7 @@
           "name": "set",
           "method": "PATCH",
           "path": "'/users/' + seg(input.user) + '/mailboxSettings'",
-          "json": "{'automaticRepliesSetting': input.mode == 'off' ? {'status': 'disabled'} : compact({'status': input.mode == 'on' ? 'alwaysEnabled' : 'scheduled', 'internalReplyMessage': input.internal_message, 'externalReplyMessage': truthy(input.external_message) ? input.external_message : input.internal_message, 'externalAudience': input.external_audience, 'scheduledStartDateTime': input.mode == 'scheduled' ? dyn({'dateTime': input.start, 'timeZone': input.time_zone}) : null, 'scheduledEndDateTime': input.mode == 'scheduled' ? dyn({'dateTime': input.end, 'timeZone': input.time_zone}) : null})}",
+          "json": "{'automaticRepliesSetting': input.mode == 'off' ? compact({'status': 'disabled', 'internalReplyMessage': input.internal_message, 'externalReplyMessage': input.external_message}) : compact({'status': input.mode == 'on' ? 'alwaysEnabled' : 'scheduled', 'internalReplyMessage': input.internal_message, 'externalReplyMessage': truthy(input.external_message) ? input.external_message : input.internal_message, 'externalAudience': input.external_audience, 'scheduledStartDateTime': input.mode == 'scheduled' ? dyn({'dateTime': input.start, 'timeZone': input.time_zone}) : null, 'scheduledEndDateTime': input.mode == 'scheduled' ? dyn({'dateTime': input.end, 'timeZone': input.time_zone}) : null})}",
           "ok_status": [403],
           "after": [
             {
@@ -1825,6 +1834,370 @@
         }
       ],
       "output": "cel.bind(rows, r.devices.items.map(d, {'device_id': get(d, 'id'), 'device_name': get(d, 'deviceName'), 'user': get(d, 'userPrincipalName'), 'owner_name': get(d, 'userDisplayName'), 'ownership': get(d, 'managedDeviceOwnerType'), 'os': get(d, 'operatingSystem'), 'os_version': get(d, 'osVersion'), 'model': get(d, 'model'), 'manufacturer': get(d, 'manufacturer'), 'compliance': get(d, 'complianceState'), 'encrypted': get(d, 'isEncrypted'), 'last_sync': get(d, 'lastSyncDateTime')}), {'devices': rows, 'count': size(rows), 'more': r.devices.more})"
+    },
+    "list_users": {
+      "title": "List people",
+      "description": "Lists the people of the organisation, a page at a time, without guests: name, addresses and whether the account is on.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many people to return at most in one call; 100 by default, 999 at most",
+            "x-help": "The most to show at once, up to 999; 100 if left empty."
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_link a previous call returned; empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "address": {"type": "string"},
+                "email": {"type": "string"},
+                "enabled": {"type": "boolean"},
+                "job_title": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_link": {"type": "string"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "address": "personal",
+        "email": "personal",
+        "enabled": "organisational",
+        "job_title": "personal",
+        "count": "organisational",
+        "next_link": "credential"
+      },
+      "defaults": {"limit": 100, "next_link": null},
+      "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 999", "error": "'limit is between 1 and 999'"}],
+      "vars": [
+        {
+          "name": "skip",
+          "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {
+            "$top": "int(input.limit)",
+            "$select": "'id,displayName,userPrincipalName,mail,accountEnabled,jobTitle'",
+            "$filter": "\"userType eq 'Member'\"",
+            "$skiptoken": "v.skip"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the people: the app needs the User.Read.All application permission, with admin consent'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.list.body, 'value', [])), {'people': us.map(u, {'user_id': get(u, 'id'), 'name': get(u, 'displayName'), 'address': get(u, 'userPrincipalName'), 'email': get(u, 'mail'), 'enabled': get(u, 'accountEnabled'), 'job_title': get(u, 'jobTitle')}), 'count': size(us), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null)})"
+    },
+    "share_files": {
+      "title": "Give a colleague access to someone's files",
+      "description": "Lets a colleague open and change what is at the top of someone's OneDrive, up to 200 files and folders with all they hold. Skips what they can open already. Nobody gets an email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose files. Their sign-in address, such as ada@example.org."
+          },
+          "to_user": {
+            "type": "string",
+            "title": "Colleague",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Who gets access. Their sign-in address, such as mei@example.org."
+          }
+        },
+        "required": ["user", "to_user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "to_user": {"type": "string"},
+          "drive_id": {"type": "string"},
+          "shares": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"item_id": {"type": "string"}, "permission_id": {"type": "string"}}}
+          },
+          "shared": {"type": "integer"},
+          "skipped": {"type": "integer", "description": "how many the colleague could open already"},
+          "failed": {"type": "array", "items": {"type": "string"}, "description": "the names of what could not be shared"},
+          "more": {"type": "boolean", "description": "true when there are more than 200"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "to_user": "personal",
+        "drive_id": "identifier",
+        "item_id": "identifier",
+        "permission_id": "identifier",
+        "shared": "organisational",
+        "skipped": "organisational",
+        "failed": "text",
+        "more": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user", "to_user"],
+      "checks": [
+        {
+          "if": "input.user.lowerAscii() == input.to_user.lowerAscii()",
+          "error": "'user and to_user are the same person'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "to",
+          "method": "GET",
+          "path": "'/users/' + seg(input.to_user)",
+          "query": {"$select": "'id,mail,userPrincipalName'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.to.status == 404",
+              "code": "not_found",
+              "error": "'There is no ' + input.to_user + ' in Microsoft 365.'"
+            }
+          ]
+        },
+        {
+          "name": "children",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/drive/root/children'",
+          "query": {"$select": "'id,name,parentReference'", "$top": "'200'"},
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "200"
+          },
+          "after": [
+            {
+              "if": "r.children.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the files: the app needs the Files.ReadWrite.All application permission, with admin consent'"
+            },
+            {"if": "r.children.status == 404", "code": "not_found", "error": "input.user + ' has no OneDrive.'"}
+          ]
+        },
+        {
+          "name": "perms",
+          "for_each": "r.children.items",
+          "max_items": 200,
+          "concurrency": 8,
+          "method": "GET",
+          "path": "'/drives/' + seg(text(get(item, 'parentReference.driveId'))) + '/items/' + seg(item.id) + '/permissions'"
+        },
+        {
+          "name": "invite",
+          "for_each": "r.perms.filter(p, !objects(get(p.body, 'value', [])).exists(x, (objects([get(x, 'grantedToV2'), get(x, 'grantedTo')]) + objects(get(x, 'grantedToIdentitiesV2', [])) + objects(get(x, 'grantedToIdentities', []))).exists(g, (text(get(g, 'user.id')) == text(get(r.to.body, 'id')) || (present(get(g, 'user.email')) && text(get(g, 'user.email')).lowerAscii() in [text(get(r.to.body, 'mail')).lowerAscii(), text(get(r.to.body, 'userPrincipalName')).lowerAscii()]))))).map(p, p.item)",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "POST",
+          "path": "'/drives/' + seg(text(get(item, 'parentReference.driveId'))) + '/items/' + seg(item.id) + '/invite'",
+          "json": "{'recipients': [{'objectId': text(get(r.to.body, 'id'))}], 'roles': ['write'], 'requireSignIn': true, 'sendInvitation': false}",
+          "ok_status": [400, 403, 404, 409, 423, 429, 500, 502, 503, 504],
+          "after": [
+            {
+              "if": "size(r.invite) > 0 && r.invite.all(i, i.status >= 400)",
+              "code": "permission_denied",
+              "error": "'Microsoft did not share the files: ' + text(first([get(r.invite[0].body, 'error.message'), 'the app needs the Files.ReadWrite.All application permission, with admin consent']))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ok, r.invite.filter(i, i.status < 400 && objects(get(i.body, 'value', [])).exists(x, present(get(x, 'id')))), {'user': input.user, 'to_user': input.to_user, 'drive_id': size(r.children.items) > 0 ? text(get(r.children.items[0], 'parentReference.driveId')) : '', 'shares': ok.map(i, {'item_id': text(i.item.id), 'permission_id': text(objects(get(i.body, 'value', [])).filter(x, present(get(x, 'id')))[0].id)}), 'shared': size(ok), 'skipped': size(r.perms) - size(r.invite), 'failed': r.invite.filter(i, !ok.exists(o, o.item.id == i.item.id)).map(i, text(get(i.item, 'name'))), 'more': r.children.more, 'changed': size(ok) > 0})",
+      "preview": {
+        "target": "input.user",
+        "rows": "[{'field': 'Can open and change their files', 'before': '', 'after': input.to_user}, {'field': 'The files go when the account is deleted', 'before': '', 'after': 'copy what has to stay'}]"
+      },
+      "undo": {"action": "stop_sharing_files", "input": {"drive_id": "out.drive_id", "shares": "out.shares"}},
+      "undo_note": "Undoing it takes this access away again. What the colleague could open before stays."
+    },
+    "unshared_files": {
+      "title": "Find files a colleague can't open",
+      "description": "Lists what is at the top of someone's OneDrive and a colleague has no access to, checking up to 200 files and folders.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose files. Their sign-in address, such as ada@example.org."
+          },
+          "to_user": {
+            "type": "string",
+            "title": "Colleague",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose access to check. Their sign-in address, such as mei@example.org."
+          }
+        },
+        "required": ["user", "to_user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"name": {"type": "string"}, "item_id": {"type": "string"}, "folder": {"type": "boolean"}}
+            }
+          },
+          "count": {"type": "integer"},
+          "checked": {"type": "integer"},
+          "more": {"type": "boolean", "description": "true when there are more than 200"}
+        }
+      },
+      "classes": {
+        "missing": "text",
+        "name": "personal",
+        "item_id": "identifier",
+        "folder": "organisational",
+        "count": "organisational",
+        "checked": "organisational",
+        "more": "organisational"
+      },
+      "require": ["user", "to_user"],
+      "requests": [
+        {
+          "name": "to",
+          "method": "GET",
+          "path": "'/users/' + seg(input.to_user)",
+          "query": {"$select": "'id,mail,userPrincipalName'"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.to.status == 404",
+              "code": "not_found",
+              "error": "'There is no ' + input.to_user + ' in Microsoft 365.'"
+            }
+          ]
+        },
+        {
+          "name": "children",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/drive/root/children'",
+          "query": {"$select": "'id,name,folder,parentReference'", "$top": "'200'"},
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "200"
+          },
+          "after": [
+            {
+              "if": "r.children.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to read the files: the app needs the Files.ReadWrite.All application permission, with admin consent'"
+            },
+            {"if": "r.children.status == 404", "code": "not_found", "error": "input.user + ' has no OneDrive.'"}
+          ]
+        },
+        {
+          "name": "perms",
+          "for_each": "r.children.items",
+          "max_items": 200,
+          "concurrency": 8,
+          "method": "GET",
+          "path": "'/drives/' + seg(text(get(item, 'parentReference.driveId'))) + '/items/' + seg(item.id) + '/permissions'"
+        }
+      ],
+      "output": "cel.bind(fs, r.perms.filter(p, !objects(get(p.body, 'value', [])).exists(x, (objects([get(x, 'grantedToV2'), get(x, 'grantedTo')]) + objects(get(x, 'grantedToIdentitiesV2', [])) + objects(get(x, 'grantedToIdentities', []))).exists(g, (text(get(g, 'user.id')) == text(get(r.to.body, 'id')) || (present(get(g, 'user.email')) && text(get(g, 'user.email')).lowerAscii() in [text(get(r.to.body, 'mail')).lowerAscii(), text(get(r.to.body, 'userPrincipalName')).lowerAscii()]))))).map(p, {'name': get(p.item, 'name'), 'item_id': get(p.item, 'id'), 'folder': present(get(p.item, 'folder'))}), {'missing': fs, 'count': size(fs), 'checked': size(r.perms), 'more': r.children.more})"
+    },
+    "stop_sharing_files": {
+      "title": "Take back access to files",
+      "description": "Takes away the access given by \"Give a colleague access to someone's files\". Other access stays.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {
+            "type": "string",
+            "title": "Drive",
+            "description": "the drive_id share_files returned",
+            "x-help": "The drive's code, as giving the access showed it."
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_id": {"type": "string", "title": "File", "description": "the item_id", "x-help": "The file's code."},
+                "permission_id": {
+                  "type": "string",
+                  "title": "Access",
+                  "description": "the permission_id",
+                  "x-help": "The access's code."
+                }
+              },
+              "required": ["item_id", "permission_id"]
+            },
+            "title": "What was shared",
+            "description": "the shares share_files returned, 1 to 200",
+            "x-help": "The list shown when the access was given.",
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "required": ["drive_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"drive_id": {"type": "string"}, "removed": {"type": "integer"}}},
+      "classes": {"drive_id": "identifier", "removed": "organisational"},
+      "require": ["drive_id"],
+      "checks": [
+        {
+          "if": "!has(input.shares) || type(input.shares) != list || size(input.shares) == 0 || size(input.shares) > 200",
+          "error": "'Give between 1 and 200 shares.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "drop",
+          "for_each": "input.shares",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "DELETE",
+          "path": "'/drives/' + seg(input.drive_id) + '/items/' + seg(item.item_id) + '/permissions/' + seg(item.permission_id)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'drive_id': input.drive_id, 'removed': size(r.drop.filter(d, d.status != 404))}",
+      "undo": false,
+      "undo_note": "To give the access again, use \"Give a colleague access to someone's files\"."
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Microsoft 365 connection requires tenant_id'"}],
@@ -2072,6 +2445,76 @@
           }
         }
       ]
+    },
+    {
+      "key": "leaving",
+      "title": "Set their reply and share their files",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "reply",
+          "title": "Look at their automatic reply",
+          "action": "get_out_of_office",
+          "input": {"user": "input.person.login"},
+          "when": "input.person.found",
+          "optional": true,
+          "show": {
+            "label": "Their automatic reply now",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Reply", "value": "text(row.mode)"},
+              {"label": "Message", "value": "htmlText(text(row.internal_message))"}
+            ]
+          }
+        },
+        {
+          "key": "set_reply",
+          "title": "Set an automatic reply that names who takes over",
+          "action": "set_out_of_office",
+          "input": {
+            "user": "input.person.login",
+            "mode": "'on'",
+            "internal_message": "(has(conn.leaving_reply) ? text(conn.leaving_reply) : '{name} no longer works here. Please write to {new_name}, {new_email}.').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\\n', '<br>').replace('{name}', text(input.person.name).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')).replace('{new_name}', (input.successor.found ? text(input.successor.name) : '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')).replace('{new_email}', (input.successor.found ? text(input.successor.email) : '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'))"
+          },
+          "optional": true,
+          "when": "input.person.found && steps.reply.ok && steps.reply.ran && (input.successor.found || !(has(conn.leaving_reply) ? text(conn.leaving_reply) : '{name} no longer works here. Please write to {new_name}, {new_email}.').contains('{new_'))",
+          "undo": {
+            "action": "set_out_of_office",
+            "input": {
+              "user": "input.user",
+              "mode": "text(get(before, 'mode', 'off'))",
+              "internal_message": "get(before, 'internal_message')",
+              "external_message": "get(before, 'external_message')",
+              "external_audience": "truthy(get(before, 'external_message')) ? text(get(before, 'external_audience', 'all')) : 'none'",
+              "start": "size(text(get(before, 'start', ''))) >= 19 ? dyn(text(get(before, 'start', '')).substring(0, 19)) : null",
+              "end": "size(text(get(before, 'end', ''))) >= 19 ? dyn(text(get(before, 'end', '')).substring(0, 19)) : null",
+              "time_zone": "text(get(before, 'time_zone', 'UTC'))"
+            }
+          }
+        },
+        {
+          "key": "files",
+          "title": "Let who takes over open their OneDrive files",
+          "action": "share_files",
+          "input": {"user": "input.person.login", "to_user": "input.successor.login"},
+          "optional": true,
+          "when": "input.person.found && input.successor.found"
+        },
+        {
+          "key": "check",
+          "title": "Check that they can open the files",
+          "action": "unshared_files",
+          "input": {"user": "input.person.login", "to_user": "input.successor.login"},
+          "optional": true,
+          "when": "steps.files.ok && steps.files.ran",
+          "expect": "out.count == 0 && !out.more",
+          "show": {
+            "label": "Files they can not open",
+            "rows": "out.missing + (out.more ? [{'name': 'More than 200 files: share the rest in OneDrive', 'folder': false}] : [])",
+            "columns": [{"label": "File", "value": "row.name"}]
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -2316,7 +2759,37 @@
       "The channel's code, as \"List a team's channels\" shows it.": "Codul canalului, așa cum îl arată „Listează canalele unei echipe”.",
       "The drive's code, as \"Find files shared by link\" shows it.": "Codul unității, așa cum îl arată „Găsește fișierele partajate prin link”.",
       "The team where they stop being an owner.": "Echipa în care nu mai e proprietar.",
-      "Minimum percent full": "Ocupare minimă (%)"
+      "Minimum percent full": "Ocupare minimă (%)",
+      "List people": "Listează persoanele",
+      "Give a colleague access to someone's files": "Dă unui coleg acces la fișierele cuiva",
+      "Find files a colleague can't open": "Găsește fișierele pe care un coleg nu le poate deschide",
+      "Take back access to files": "Retrage accesul la fișiere",
+      "Automatic reply for people who left": "Răspuns automat pentru cei care au plecat",
+      "What \"Someone is leaving\" sets as their automatic reply. {name} is the person who left, {new_name} and {new_email} are who takes over. Without {new_name} and {new_email} it is also set when nobody takes over.": "Ce pune „Cineva pleacă” ca răspuns automat. {name} este cel care a plecat, iar {new_name} și {new_email} sunt cel care preia. Fără {new_name} și {new_email}, se pune și când nu preia nimeni.",
+      "People": "Persoane",
+      "Job title": "Funcție",
+      "Whose files. Their sign-in address, such as ada@example.org.": "Fișierele cui. Adresa cu care se conectează, de exemplu ada@example.org.",
+      "Colleague": "Coleg",
+      "Whose access to check. Their sign-in address, such as mei@example.org.": "Accesul cui să fie verificat. Adresa cu care se conectează, de exemplu mei@example.org.",
+      "Check that they can open the files": "Verifică dacă poate deschide fișierele",
+      "Files they can not open": "Fișiere pe care nu le poate deschide",
+      "Who gets access. Their sign-in address, such as mei@example.org.": "Cine primește acces. Adresa cu care se conectează, de exemplu mei@example.org.",
+      "Undoing it takes this access away again. What the colleague could open before stays.": "Anularea retrage acest acces. Ce putea deschide colegul înainte rămâne.",
+      "The drive's code, as giving the access showed it.": "Codul spațiului de stocare, așa cum apare când se dă accesul.",
+      "What was shared": "Ce s-a partajat",
+      "The list shown when the access was given.": "Lista arătată când s-a dat accesul.",
+      "To give the access again, use \"Give a colleague access to someone's files\".": "Pentru a da din nou accesul, folosește „Dă unui coleg acces la fișierele cuiva”.",
+      "Set their reply and share their files": "Pune-i un răspuns automat și partajează-i fișierele",
+      "Look at their automatic reply": "Uită-te la răspunsul lui automat",
+      "Their automatic reply now": "Răspunsul lui automat acum",
+      "Reply": "Răspuns",
+      "Set an automatic reply that names who takes over": "Pune un răspuns automat care spune cine preia",
+      "Let who takes over open their OneDrive files": "Lasă-l pe cel care preia să-i deschidă fișierele OneDrive",
+      "The most to show at once, up to 999; 100 if left empty.": "Cel mult câte să fie arătate odată, până la 999; 100 dacă lași gol.",
+      "{name} no longer works here. Please write to {new_name}, {new_email}.": "{name} nu mai lucrează aici. Vă rugăm să scrieți la {new_name}, {new_email}.",
+      "Can open and change their files": "Poate deschide și modifica fișierele",
+      "The files go when the account is deleted": "Fișierele dispar când contul este șters",
+      "copy what has to stay": "copiază ce trebuie să rămână"
     }
   },
   "index": {
@@ -2373,6 +2846,22 @@
           "next": {"input": "next_link", "value": "out.next_link"},
           "member": "first([row.email, row.user_id])"
         }
+      },
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {"limit": "999"},
+        "rows": "out.people",
+        "next": {"input": "next_link", "value": "out.next_link"},
+        "fields": {
+          "id": "row.user_id",
+          "title": "first([row.name, row.address])",
+          "email": "first([row.email, row.address])",
+          "login": "row.address",
+          "off": "row.enabled == false"
+        },
+        "facts": [{"label": "Job title", "value": "row.job_title"}]
       }
     ]
   },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0
+
+- New check: someone is about to start. It can prepare "Someone is joining" for their first day.
+- incentru lists the people who start today or later as "New starters".
+- List people about to start.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.9.0
 
 - Every form has short labels and plain help, in English and Romanian.

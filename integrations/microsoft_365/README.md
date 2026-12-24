@@ -35,7 +35,7 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -57,6 +57,7 @@ Key `microsoft_365`, declarative module, version 1.7.0, published by incentru. C
 | `authority_host` (Sign-in address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
 | `graph_base` (Microsoft Graph address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `leaving_reply` (Automatic reply for people who left) | string | advanced | What "Someone is leaving" sets as their automatic reply. {name} is the person who left, {new_name} and {new_email} are who takes over. Without {new_name} and {new_email} it is also set when nobody takes over. |
 
 **Actions**
 
@@ -74,6 +75,7 @@ Key `microsoft_365`, declarative module, version 1.7.0, published by incentru. C
 | `list_sites` (List SharePoint sites) | reads | Lists SharePoint sites, optionally those whose name matches a search text, with their address. |
 | `list_team_members` (List a team's members and owners) | reads | Lists the members of a team with their role: owner, member or guest. |
 | `list_teams` (List teams and how many owners each has) | reads | Lists teams with privacy and number of owners, marking those without one. Checks 200 teams by default, at most 1000, one request each. |
+| `list_users` (List people) | reads | Lists the people of the organisation, a page at a time, without guests: name, addresses and whether the account is on. |
 | `mailbox_sizes` (Show how full each mailbox is) | reads | Lists mailboxes with space, items, quota and last use, from the usage report (Graph beta, 1-2 days late). Names show as codes unless the admin center reveals them. |
 | `onedrive_usage` (Show how much OneDrive space each person uses) | reads | Lists each OneDrive's owner, space used and allotted, files and last use (Graph beta report, 1-2 days late). Names show as codes unless an admin reveals them. |
 | `remove_forwarding_rule` (Delete a mail forwarding rule) | changes | Deletes one of a person's inbox rules, such as one forwarding mail outside. "Find mail forwarded outside the organisation" gives its id. |
@@ -81,15 +83,18 @@ Key `microsoft_365`, declarative module, version 1.7.0, published by incentru. C
 | `remove_team_owner` (Stop someone being an owner of a team) | changes | Takes away a person's owner role in a team. They stay in the team as a member. Microsoft refuses to remove a team's last owner. |
 | `set_channel_description` (Change a channel's description) | changes | Sets the description of a channel in a team. |
 | `set_out_of_office` (Set a person's out-of-office reply) | changes | Turns a person's automatic replies off, on, or scheduled between two times, with messages for people inside and outside the organisation. |
+| `share_files` (Give a colleague access to someone's files) | changes | Lets a colleague open and change what is at the top of someone's OneDrive, up to 200 files and folders with all they hold. Skips what they can open already. Nobody gets an email. |
+| `stop_sharing_files` (Take back access to files) | changes | Takes away the access given by "Give a colleague access to someone's files". Other access stays. |
 | `unarchive_team` (Bring back an archived team) | changes | Restores an archived team so its members can post again. |
+| `unshared_files` (Find files a colleague can't open) | reads | Lists what is at the top of someone's OneDrive and a colleague has no access to, checking up to 200 files and folders. |
 
 **Privacy defaults** on this connector's connections
 
 - credential: `link`, `next_link`
-- personal: `address`, `device_name`, `devices`, `drives`, `email`, `forwarding`, `forwards`, `mailboxes`, `members`, `name`, `owner_name`, `owner`, `rules`, `user`
+- personal: `address`, `device_name`, `devices`, `drives`, `email`, `forwarding`, `forwards`, `job_title`, `mailboxes`, `members`, `name`, `owner_name`, `owner`, `rules`, `to_user`, `user`
 - identifier: `channel_id`, `device_id`, `drive_id`, `item_id`, `membership_id`, `permission_id`, `rule_id`, `site_id`, `team_id`, `user_id`
-- text: `description`, `external_message`, `internal_message`, `item_name`, `rule_name`
-- organisational: `access`, `active_files`, `added_to_team`, `all_rules`, `allocated_bytes`, `archived`, `channel_name`, `channels`, `checked`, `compliance`, `count`, `created`, `enabled`, `encrypted`, `end`, `expires`, `external_audience`, `files`, `folder`, `has_archive`, `items`, `kind`, `last_activity`, `last_sync`, `link_protected`, `links`, `manufacturer`, `mode`, `model`, `modified`, `more_people`, `more`, `no_owner`, `os_version`, `os`, `outside`, `owner_count`, `ownership`, `percent_used`, `quota_bytes`, `removed`, `role`, `scope`, `site_name`, `sites`, `start`, `team_name`, `teams`, `time_zone`, `type`, `url`, `used_bytes`, `visibility`, `without_mailbox`
+- text: `description`, `external_message`, `failed`, `internal_message`, `item_name`, `missing`, `rule_name`
+- organisational: `access`, `active_files`, `added_to_team`, `all_rules`, `allocated_bytes`, `archived`, `changed`, `channel_name`, `channels`, `checked`, `compliance`, `count`, `created`, `enabled`, `encrypted`, `end`, `expires`, `external_audience`, `files`, `folder`, `has_archive`, `items`, `kind`, `last_activity`, `last_sync`, `link_protected`, `links`, `manufacturer`, `mode`, `model`, `modified`, `more_people`, `more`, `no_owner`, `os_version`, `os`, `outside`, `owner_count`, `ownership`, `percent_used`, `quota_bytes`, `removed`, `role`, `scope`, `shared`, `site_name`, `sites`, `skipped`, `start`, `team_name`, `teams`, `time_zone`, `type`, `url`, `used_bytes`, `visibility`, `without_mailbox`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0
+
+- Joins "Someone is leaving": hands the unsolved tickets of an agent, up to 100 at a time, to the agent who takes over. It can be undone. Tickets with a status of your own are not included.
+- incentru lists your agents beside your contacts, when the key may see them.
+- Find an agent's unsolved tickets, and hand them to another agent.
+- Needs an incentru release that reads declarative language 9.
+
 ## 1.11.0
 
 - Every form has short labels and plain help, in English and Romanian.

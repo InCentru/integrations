@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 9,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -332,6 +332,71 @@
         }
       ],
       "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(ts, objects(get(r.search.body, 'results', [])), cel.bind(total, int(get(r.search.body, 'total', 0)), {'tickets': ts.map(t, {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'type': get(t, 'type'), 'requester_id': text(get(t, 'requester_id', '')), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'tags': get(t, 'tags', []), 'created_at': get(t, 'created_at'), 'updated_at': get(t, 'updated_at'), 'due_by': get(t, 'due_by')}), 'count': size(ts), 'total': total, 'next_page': int(input.page) < 10 && int(input.page) * 30 < total ? dyn(int(input.page) + 1) : null}))))"
+    },
+    "agent_tickets": {
+      "title": "Find an agent's unsolved tickets",
+      "description": "Finds the tickets assigned to an agent that are open, pending or waiting for someone, up to 100, and says how many there are in all. Tickets with a status of your own are not included.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "title": "Agent number",
+            "description": "the agent id, from List agents",
+            "x-help": "Whose tickets to find; the list of agents shows the number."
+          }
+        },
+        "required": ["agent_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticket_id": {"type": "string"},
+                "subject": {"type": "string"},
+                "status": {"type": "string"},
+                "updated_at": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "total": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "ticket_id": "identifier",
+        "subject": "text",
+        "status": "organisational",
+        "updated_at": "organisational",
+        "count": "organisational",
+        "total": "organisational",
+        "more": "organisational"
+      },
+      "require": ["agent_id"],
+      "checks": [{"if": "!input.agent_id.matches('^[0-9]+$')", "error": "'agent_id is a number, from List agents.'"}],
+      "vars": [
+        {
+          "name": "q",
+          "expr": "'\"agent_id:' + input.agent_id + ' AND (status:2 OR status:3 OR status:6 OR status:7)\"'"
+        }
+      ],
+      "requests": [
+        {"name": "first", "method": "GET", "path": "'/search/tickets'", "query": {"query": "v.q", "page": "'1'"}},
+        {
+          "name": "rest",
+          "for_each": "[2, 3, 4].filter(p, int(get(r.first.body, 'total', 0)) > (p - 1) * 30)",
+          "method": "GET",
+          "path": "'/search/tickets'",
+          "query": {"query": "v.q", "page": "item"}
+        }
+      ],
+      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '6': 'waiting for the customer', '7': 'waiting for someone else'}, cel.bind(all, objects(get(r.first.body, 'results', [])) + r.rest.map(x, objects(get(x.body, 'results', []))).flatten(), cel.bind(ts, all.slice(0, size(all) > 100 ? 100 : size(all)), cel.bind(total, int(get(r.first.body, 'total', 0)), {'tickets': ts.map(t, {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'updated_at': get(t, 'updated_at')}), 'count': size(ts), 'total': total, 'more': total > size(ts)}))))"
     },
     "get_ticket": {
       "title": "Get a ticket",
@@ -1236,6 +1301,69 @@
       },
       "undo_note": "To undo it, change the tickets back; each ticket's activity in Freshdesk shows what it was before. Emails Freshdesk sent can't be taken back."
     },
+    "hand_over_tickets": {
+      "title": "Hand an agent's tickets to another",
+      "description": "Assigns up to 100 tickets of one agent to another, in the background: see “Check a background job”.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from_agent": {
+            "type": "string",
+            "title": "From agent",
+            "description": "the agent id, from List agents",
+            "x-help": "Whose tickets they are; the list of agents shows the number."
+          },
+          "to_agent": {
+            "type": "string",
+            "title": "To agent",
+            "description": "the agent id, from List agents",
+            "x-help": "Who takes them over; the list of agents shows the number."
+          },
+          "ticket_ids": {
+            "type": "array",
+            "title": "Tickets",
+            "description": "the ticket ids, from List tickets or Search tickets; at most 100",
+            "x-help": "Pick the tickets, at most 100.",
+            "items": {"type": "integer"},
+            "minItems": 1,
+            "maxItems": 100,
+            "x-kind": "ticket"
+          }
+        },
+        "required": ["from_agent", "to_agent"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"job_id": {"type": "string"}, "tickets": {"type": "integer"}, "to_agent": {"type": "string"}}
+      },
+      "classes": {"job_id": "identifier", "tickets": "organisational", "to_agent": "identifier"},
+      "require": ["from_agent", "to_agent"],
+      "checks": [
+        {
+          "if": "!input.from_agent.matches('^[0-9]+$') || !input.to_agent.matches('^[0-9]+$')",
+          "error": "'The two agents are numbers, from List agents.'"
+        },
+        {"if": "input.from_agent == input.to_agent", "error": "'The tickets are already with this agent.'"},
+        {
+          "if": "!has(input.ticket_ids) || type(input.ticket_ids) != list || size(input.ticket_ids) == 0 || size(input.ticket_ids) > 100",
+          "error": "'Give between 1 and 100 ticket ids.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "POST",
+          "path": "'/tickets/bulk_update'",
+          "json": "{'bulk_action': {'ids': input.ticket_ids.map(i, int(i)), 'properties': {'responder_id': int(input.to_agent)}}}"
+        }
+      ],
+      "output": "{'job_id': text(get(r.update.body, 'job_id')), 'tickets': size(input.ticket_ids), 'to_agent': input.to_agent}",
+      "preview": {
+        "target": "string(size(input.ticket_ids)) + ' tickets'",
+        "rows": "[{'field': 'Agent', 'before': input.from_agent, 'after': input.to_agent}]"
+      },
+      "undo_note": "To undo it, hand the same tickets back to the first agent."
+    },
     "get_job": {
       "title": "Check a background job",
       "description": "Says whether a job Freshdesk runs in the background, such as updating several tickets, is done, and which tickets failed.",
@@ -1663,6 +1791,90 @@
         }
       ],
       "output": "cel.bind(cs, objects(r.list.body), {'contacts': cs.map(c, {'contact_id': text(get(c, 'id', '')), 'name': get(c, 'name'), 'email': get(c, 'email'), 'job_title': get(c, 'job_title'), 'active': get(c, 'active') == true, 'created_at': get(c, 'created_at'), 'updated_at': get(c, 'updated_at')}), 'count': size(cs), 'next_page': linkNext(r.list, 'page')})"
+    },
+    "list_people": {
+      "title": "List contacts and agents",
+      "description": "Lists the contacts of the helpdesk, a page at a time, and on the first page its agents too. Agents are left out when the key may not list them.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "updated_since": {
+            "type": "string",
+            "title": "Changed since",
+            "description": "only contacts updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "A date and time such as 2026-01-31T00:00:00Z."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "contacts per page; 30 when empty",
+            "x-help": "Up to 100; 30 when left empty.",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read; 1 when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person_id": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string"},
+                "role": {"type": "string", "description": "agent, or empty for a contact"},
+                "created_at": {"type": "string"},
+                "updated_at": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_page": {"type": ["integer", "null"]},
+          "agents_hidden": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "person_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "created_at": "organisational",
+        "updated_at": "organisational",
+        "count": "organisational",
+        "next_page": "organisational",
+        "agents_hidden": "organisational"
+      },
+      "defaults": {"updated_since": null, "limit": 30, "page": 1},
+      "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 100", "error": "'limit is between 1 and 100'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/contacts'",
+          "query": {"_updated_since": "input.updated_since", "per_page": "int(input.limit)", "page": "int(input.page)"}
+        },
+        {
+          "name": "agents",
+          "when": "int(input.page) == 1",
+          "method": "GET",
+          "path": "'/agents'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "ok_status": [403],
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "5000"}
+        }
+      ],
+      "output": "cel.bind(ag, 'agents' in r && r.agents.status != 403 ? r.agents.items : [], cel.bind(ps, ag.map(a, {'person_id': text(get(a, 'id', '')), 'name': get(a, 'contact.name'), 'email': get(a, 'contact.email'), 'role': 'agent', 'created_at': get(a, 'created_at'), 'updated_at': get(a, 'updated_at')}) + objects(r.list.body).map(c, {'person_id': text(get(c, 'id', '')), 'name': get(c, 'name'), 'email': get(c, 'email'), 'role': '', 'created_at': get(c, 'created_at'), 'updated_at': get(c, 'updated_at')}), {'people': ps, 'count': size(ps), 'next_page': linkNext(r.list, 'page'), 'agents_hidden': 'agents' in r && r.agents.status == 403}))"
     },
     "list_articles": {
       "title": "List all articles",
@@ -2353,6 +2565,52 @@
           }
         }
       ]
+    },
+    {
+      "key": "leaving",
+      "title": "Hand over their Freshdesk tickets",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "agents",
+          "title": "Look up the agents",
+          "action": "list_agents",
+          "input": {"max": "1000"},
+          "when": "input.person.found"
+        },
+        {
+          "key": "find",
+          "title": "Find the tickets assigned to them",
+          "action": "agent_tickets",
+          "input": {"agent_id": "input.person.id"},
+          "when": "input.person.found && steps.agents.ok && steps.agents.out.agents.exists(a, a.agent_id == input.person.id)",
+          "show": {
+            "label": "Their unsolved tickets",
+            "rows": "out.tickets + (out.more ? [{'ticket_id': '', 'subject': string(out.total - out.count) + ' more: run the task again for them', 'status': '', 'updated_at': ''}] : [])",
+            "columns": [
+              {"label": "Ticket", "value": "row.ticket_id"},
+              {"label": "Subject", "value": "row.subject"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Last changed", "value": "row.updated_at"}
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Assign the tickets to who takes over",
+          "action": "hand_over_tickets",
+          "input": {
+            "from_agent": "input.person.id",
+            "to_agent": "input.successor.id",
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))"
+          },
+          "when": "input.successor.found && steps.agents.ok && steps.agents.out.agents.exists(a, a.agent_id == input.successor.id) && steps.find.ok && steps.find.ran && size(steps.find.out.tickets) > 0",
+          "undo": {
+            "action": "hand_over_tickets",
+            "input": {"from_agent": "input.to_agent", "to_agent": "input.from_agent", "ticket_ids": "input.ticket_ids"}
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -2582,7 +2840,20 @@
       "Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys.": "Listează răspunsurile clienților la sondajele de satisfacție, cu comentarii. Cere un plan Freshdesk cu sondaje.",
       "Lists the contacts of the helpdesk, a page at a time, with their email address and job title.": "Listează contactele, câte o pagină, cu adresa de e-mail și funcția.",
       "Lists every article of the knowledge base, going through each category and folder, with its status and when it was last updated.": "Listează toate articolele din baza de cunoștințe, din fiecare categorie și dosar, cu starea și data ultimei modificări.",
-      "Assigns or changes up to 100 tickets at once, in the background: see “Check a background job”. Requesters may get email about a status change.": "Atribuie sau modifică până la 100 de tichete odată, în fundal; vezi „Verifică o sarcină din fundal”. Solicitanții pot primi e-mail despre schimbarea stării."
+      "Assigns or changes up to 100 tickets at once, in the background: see “Check a background job”. Requesters may get email about a status change.": "Atribuie sau modifică până la 100 de tichete odată, în fundal; vezi „Verifică o sarcină din fundal”. Solicitanții pot primi e-mail despre schimbarea stării.",
+      "List contacts and agents": "Listează contactele și agenții",
+      "Find an agent's unsolved tickets": "Găsește tichetele nerezolvate ale unui agent",
+      "Hand an agent's tickets to another": "Predă tichetele unui agent altuia",
+      "Role": "Rol",
+      "Whose tickets to find; the list of agents shows the number.": "Tichetele cui să fie căutate; numărul e în lista agenților.",
+      "From agent": "De la agentul",
+      "To agent": "Către agentul",
+      "Whose tickets they are; the list of agents shows the number.": "Ale cui sunt tichetele; numărul e în lista agenților.",
+      "Who takes them over; the list of agents shows the number.": "Cine le preia; numărul e în lista agenților.",
+      "To undo it, hand the same tickets back to the first agent.": "Pentru anulare, predă aceleași tichete înapoi primului agent.",
+      "Hand over their Freshdesk tickets": "Predă-i tichetele Freshdesk",
+      "Look up the agents": "Caută agenții",
+      "Their unsolved tickets": "Tichetele lui nerezolvate"
     }
   },
   "index": {
@@ -2590,26 +2861,19 @@
       {
         "kind": "person",
         "label": "Contacts",
-        "action": "list_contacts",
-        "input": {
-          "limit": "100"
-        },
-        "rows": "out.contacts",
-        "next": {
-          "input": "page",
-          "value": "out.next_page"
-        },
-        "since": {
-          "input": "updated_since",
-          "format": "rfc3339"
-        },
+        "action": "list_people",
+        "input": {"limit": "100"},
+        "rows": "out.people",
+        "next": {"input": "page", "value": "out.next_page"},
+        "since": {"input": "updated_since", "format": "rfc3339"},
         "fields": {
-          "id": "row.contact_id",
+          "id": "row.person_id",
           "title": "row.name",
           "email": "row.email",
           "created": "row.created_at",
           "updated": "row.updated_at"
-        }
+        },
+        "facts": [{"label": "Role", "value": "row.role"}]
       },
       {
         "kind": "ticket",

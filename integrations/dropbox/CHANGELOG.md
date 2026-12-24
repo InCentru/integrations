@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- Joins "Someone is leaving": suspends the account. Removing the person and giving their files to who takes over is a choice of its own, off unless you turn it on, because it can't be undone here.
+
 ## 1.5.0
 
 - Every form has short labels and plain help, in English and Romanian.

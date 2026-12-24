@@ -4,7 +4,7 @@
   "language": 7,
   "key": "dropbox",
   "name": "Dropbox",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
@@ -1577,6 +1577,41 @@
           }
         }
       ]
+    },
+    {
+      "key": "leaving",
+      "title": "Suspend their Dropbox account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "member",
+          "title": "Look up the member",
+          "action": "get_member",
+          "input": {"member": "input.person.id"},
+          "when": "input.person.found",
+          "show": {
+            "label": "The member",
+            "rows": "[out]",
+            "columns": [{"label": "Email", "value": "row.email"}, {"label": "Status", "value": "row.status"}]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend their account",
+          "action": "suspend_member",
+          "input": {"member": "input.person.id"},
+          "when": "input.person.found && steps.member.ok && steps.member.out.status == 'active'"
+        },
+        {
+          "key": "remove",
+          "title": "Remove them and give their files away (no undo)",
+          "action": "remove_member",
+          "input": {"member": "input.person.id", "transfer_to": "input.successor.id"},
+          "when": "input.person.found && input.successor.found && steps.member.ok && steps.member.out.status != 'removed'",
+          "optional": true,
+          "off": true
+        }
+      ]
     }
   ],
   "index": {
@@ -1822,7 +1857,10 @@
       "Lists shared links of one member, or all active ones (first 50 by default): creator, public or team, expiry. Names members with more, to ask one by one.": "Listează linkurile partajate ale unui membru sau ale celor activi (primii 50 implicit): cine le-a făcut, cine le poate deschide, când expiră și cine mai are și altele.",
       "Removes a member's shared link, so it stops working for everyone; the file stays. \"List shared links\" gives the address. Always waits for the owner's approval.": "Elimină un link partajat: nu mai merge pentru nimeni, iar fișierul rămâne. „Listează linkurile partajate” dă adresa. Așteaptă mereu aprobarea proprietarului.",
       "Suspends a member: they can no longer sign in and their files stay. Can also delete Dropbox files from linked devices when they next connect.": "Suspendă un membru: nu se mai poate autentifica, iar fișierele rămân. Poți șterge și fișierele de pe dispozitivele lui, la următoarea conectare.",
-      "Removes a member and frees the licence. Files go to a colleague or a free Basic account, not both; else recoverable a while. Needs owner approval.": "Scoate un membru și eliberează licența. Fișierele trec la un coleg sau rămân într-un cont Basic; altfel, pot fi recuperate un timp. Cere aprobare."
+      "Removes a member and frees the licence. Files go to a colleague or a free Basic account, not both; else recoverable a while. Needs owner approval.": "Scoate un membru și eliberează licența. Fișierele trec la un coleg sau rămân într-un cont Basic; altfel, pot fi recuperate un timp. Cere aprobare.",
+      "Suspend their Dropbox account": "Suspendă-i contul Dropbox",
+      "Suspend their account": "Suspendă-i contul",
+      "Remove them and give their files away (no undo)": "Elimină-l și dă-i fișierele preluatorului (definitiv)"
     }
   },
   "watches": [
