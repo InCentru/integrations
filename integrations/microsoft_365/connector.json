@@ -4,7 +4,7 @@
   "language": 9,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -1725,7 +1725,7 @@
     },
     "archive_team": {
       "title": "Archive a team",
-      "description": "Archives a team: channels become read-only and it moves to the archived teams list. Nothing is deleted; \"Bring back an archived team\" undoes it.",
+      "description": "Archives a team: channels become read-only, but its SharePoint site stays open to changes. Nothing is deleted; \"Bring back an archived team\" undoes it.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1735,12 +1735,6 @@
             "description": "the team's team_id, from list_teams",
             "x-help": "The team to archive.",
             "x-kind": "group"
-          },
-          "site_read_only": {
-            "type": "boolean",
-            "title": "Make site read-only",
-            "description": "true to make the team's SharePoint site read-only for members too",
-            "x-help": "Also stop members changing the team's SharePoint site."
           }
         },
         "required": ["team_id"]
@@ -1751,7 +1745,6 @@
         "changed": {"type": "boolean", "description": "false when the team already was archived"}
       }},
       "classes": {"team_id": "identifier", "archived": "organisational", "changed": "organisational"},
-      "defaults": {"site_read_only": false},
       "require": ["team_id"],
       "requests": [
         {
@@ -1765,7 +1758,6 @@
           "name": "archive",
           "method": "POST",
           "path": "'/teams/' + seg(input.team_id) + '/archive'",
-          "json": "{'shouldSetSpoSiteReadOnlyForMembers': input.site_read_only == true}",
           "ok_if": "resp.status == 403 || (resp.status in [400, 409, 412, 422] && get(r.now.body, 'isArchived') == true)",
           "after": [
             {
@@ -1838,7 +1830,7 @@
         "rows": "[{'field': 'Archived', 'before': get(before, 'archived', false) == true ? 'yes' : 'no', 'after': 'no'}]"
       },
       "undo": "archive_team",
-      "undo_note": "Undoing archives the team again, but leaves the team's SharePoint site open to changes: incentru cannot read whether it was read-only."
+      "undo_note": "Undoing archives the team again, but cannot make its SharePoint site read-only again: Microsoft does not let an app do that."
     },
     "list_channels": {
       "title": "List a team's channels",
@@ -3020,8 +3012,6 @@
       "The owner to make a member. Their sign-in address, such as ada@example.org.": "Proprietarul care devine membru. Adresa cu care se autentifică, de exemplu ada@example.org.",
       "Takes away a person's owner role in a team. They stay in the team as a member. Microsoft refuses to remove a team's last owner.": "Ia cuiva rolul de proprietar al echipei; rămâne membru. Microsoft nu permite scoaterea ultimului proprietar.",
       "The team to archive.": "Echipa pe care o arhivezi.",
-      "Make site read-only": "Site doar pentru citire",
-      "Also stop members changing the team's SharePoint site.": "Membrii nu mai pot modifica nici site-ul SharePoint al echipei.",
       "The archived team to bring back.": "Echipa arhivată pe care o readuci.",
       "Restores an archived team so its members can post again.": "Readuce o echipă arhivată, ca membrii să poată scrie din nou.",
       "The team whose channels to list.": "Echipa ale cărei canale să fie listate.",
@@ -3045,7 +3035,7 @@
       "Lists links anyone or the organisation can open in a OneDrive or SharePoint library, one folder level (the top or folder), or for one file.": "Listează linkurile deschise oricui sau organizației dintr-un OneDrive sau SharePoint, un singur nivel de dosare, ori ale unui fișier.",
       "Deletes one sharing link from a file or folder, so it stops working. People given access by name keep it. Take its ids from \"Find files shared by link\".": "Șterge un link de partajare al unui fișier sau dosar, care nu mai merge. Persoanele adăugate pe nume își păstrează accesul. Codurile vin din „Găsește fișierele partajate prin link”.",
       "Lists teams with privacy and number of owners, marking those without one. Checks 200 teams by default, at most 1000, one request each.": "Listează echipele cu vizibilitatea și numărul de proprietari și le marchează pe cele fără proprietar. Verifică implicit 200 de echipe, cel mult 1000.",
-      "Archives a team: channels become read-only and it moves to the archived teams list. Nothing is deleted; \"Bring back an archived team\" undoes it.": "Arhivează o echipă: canalele devin doar pentru citire și echipa trece la cele arhivate. Nu se șterge nimic și o poți readuce.",
+      "Archives a team: channels become read-only, but its SharePoint site stays open to changes. Nothing is deleted; \"Bring back an archived team\" undoes it.": "Arhivează o echipă: canalele devin doar pentru citire, dar site-ul ei SharePoint rămâne deschis la modificări. Nu se șterge nimic și o poți readuce.",
       "Lists mailboxes with space, items, quota and last use, from the usage report (Graph beta, 1-2 days late). Names show as codes unless the admin center reveals them.": "Listează căsuțele cu spațiul folosit, limita și ultima utilizare, din raportul de utilizare, cu 1–2 zile întârziere. Numele apar codificate dacă centrul de administrare le ascunde.",
       "Lists shared mailboxes, space and last use (Graph beta usage report); not who has access. Names show as codes unless the admin center reveals them.": "Listează căsuțele partajate, spațiul folosit și ultima utilizare; nu și cine are acces. Numele apar codificate dacă centrul de administrare le ascunde.",
       "Lists each OneDrive's owner, space used and allotted, files and last use (Graph beta report, 1-2 days late). Names show as codes unless an admin reveals them.": "Listează fiecare OneDrive cu proprietarul, spațiul folosit și alocat, fișierele și ultima utilizare. Raportul are 1–2 zile întârziere, iar numele pot apărea codificate.",
@@ -3095,7 +3085,7 @@
       "Not in the team takes them out of it.": "„Nu este în echipă” îl scoate din ea.",
       "Member": "Membru",
       "Not in the team": "Nu este în echipă",
-      "Undoing archives the team again, but leaves the team's SharePoint site open to changes: incentru cannot read whether it was read-only.": "Anularea arhivează din nou echipa, dar lasă site-ul ei SharePoint deschis la modificări: incentru nu poate afla dacă era doar pentru citire.",
+      "Undoing archives the team again, but cannot make its SharePoint site read-only again: Microsoft does not let an app do that.": "Anularea arhivează din nou echipa, dar nu poate face site-ul ei SharePoint din nou doar pentru citire: Microsoft nu permite asta unei aplicații.",
       "Undoing gives back the role they had before; someone who was not in the team leaves it again. Microsoft refuses that while they are the team's only owner.": "Anularea îi dă înapoi rolul dinainte; cine nu era în echipă iese din nou din ea. Microsoft nu permite asta cât timp este singurul proprietar al echipei.",
       "Make someone an owner of a team. It can be undone while the team has another owner; someone who was not in the team leaves it again.": "Fă pe cineva proprietar al unei echipe. Se poate anula cât timp echipa mai are un proprietar; cine nu era în echipă iese din nou din ea.",
       "See someone's role in a team": "Vezi rolul cuiva într-o echipă",
