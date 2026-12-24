@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+- The connection check names the permissions the account lacks for issues, versions and moving issues.
+- The setup says which kind of API token to choose: one with scopes doesn't work.
+- incentru recognises a Jira site from its address.
+- Shorter setup steps.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.7.0
 
 - Every form has short labels and plain help, in English and Romanian.

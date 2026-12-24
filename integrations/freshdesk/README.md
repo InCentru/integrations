@@ -10,14 +10,12 @@ Find and read Freshdesk tickets, contacts and help articles, reply to customers,
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first.
-2. Check the agent's role can view tickets, contacts and solution articles, and can add notes and replies and edit tickets if you use those actions.
-3. Click your profile picture in the top right, choose Profile Settings and copy the API Key from the right-hand pane.
-4. Paste your helpdesk address and the key here.
+1. Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first. Its role must let it view tickets, contacts and solution articles, and edit tickets and add notes and replies if you want those changes.
+2. Click your profile picture in the top right, choose Profile Settings, then View API Key in the right-hand pane. Solve the captcha and copy the key.
 
 **Connection fields**
 

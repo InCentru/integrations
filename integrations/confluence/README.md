@@ -10,15 +10,13 @@ Search your Confluence pages and read any page as plain text.
 
 Search and read your Confluence pages, find the ones nobody has changed in a long time, archive them, and see or limit who can open a page.
 
-Key `confluence`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Use an account for incentru that can view the spaces whose pages it should read.
-2. To limit who can open a page or archive pages, which works on Confluence Cloud only, the account must be able to edit those pages and needs the Archive permission in their space.
-3. On Confluence Cloud, open https://id.atlassian.com/manage-profile/security/api-tokens, click Create API token, type incentru as the name and click Create. Copy the token and paste it here with the account email.
-4. On Confluence Data Center, open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name and click Create. Copy the token and paste it as the personal access token.
-5. Give the address of your site. On Confluence Cloud it ends in /wiki, like https://example.atlassian.net/wiki.
+1. Use an account for incentru that can view the spaces whose pages it should read. To archive pages or limit who can open them, which works on Confluence Cloud only, it must also be able to edit those pages, and archiving needs the Archive permission in their space.
+2. On Confluence Cloud: open the page with the link by the API token field, signed in as that account. Click Create API token, not the one with scopes, which does not work here. Type incentru as the name, choose when it expires, click Create and copy the token: Atlassian shows it only once.
+3. On Confluence Data Center: open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name, choose when it expires and click Create. Paste the token as the personal access token.
 
 **Connection fields**
 

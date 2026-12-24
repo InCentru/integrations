@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 13,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.",
@@ -64,12 +64,9 @@
       }
     ],
     "setup": [
-      "Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.",
-      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage or list users; otherwise add it as a member of the projects it works in.",
-      "To let incentru create and change versions, give its role in the project the permission Manage versions under Administration → Roles and permissions.",
-      "Sign in as that user and open My account.",
-      "In the right-hand column, under API access key, click Show and copy the key.",
-      "Paste the key here with your server's address."
+      "As a Redmine administrator, open Administration → Settings → API, tick Enable REST web service and click Save.",
+      "Under Administration → Users, make a user for incentru: an administrator to manage users and groups, otherwise a member of the projects it works in. Its role needs the permission Manage versions to create and change versions.",
+      "Sign in as that user and open My account with the link by the key field. Under API access key, click Show and copy the key."
     ],
     "problems": {
       "denied": {
@@ -81,6 +78,10 @@
         "fix": "Use the address you open Redmine at, such as https://redmine.example.org. If Redmine lives in a sub-folder, include it in the address."
       }
     }
+  },
+  "recognise": {
+    "is": "a Redmine server",
+    "home": "text.contains('name=\"description\" content=\"Redmine\"')"
   },
   "capabilities": ["test"],
   "privacy": {"classes": {"description": "text", "subject": "text"}, "outside_content": true, "preset": "hide-personal"},
@@ -1893,7 +1894,7 @@
   "error_message": "joinPresent(get(body, 'errors', []), '; ')",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/current.json'"}],
-    "output": "{'ok': true, 'login': get(r.me.body, 'user.login'), 'admin': get(r.me.body, 'user.admin', false)}"
+    "output": "{'ok': true, 'login': get(r.me.body, 'user.login'), 'admin': get(r.me.body, 'user.admin', false), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Redmine', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(get(r.me.body, 'user.login'))}] + (type(get(r.me.body, 'user.admin')) == bool ? [probe('allow.accounts', get(r.me.body, 'user.admin') == true, 'Can manage users and groups', \"Can't manage users and groups: the user is not an administrator\", 'Tick Administrator for this user under Administration → Users, or leave it if incentru should not manage users.', ['create_user', 'lock_user', 'unlock_user', 'set_user_status', 'delete_user', 'add_to_group', 'remove_from_group'])] : [])}"
   },
   "tasks": [
     {
@@ -2833,11 +2834,6 @@
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, when the server certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, când certificatul serverului este semnat de o autoritate privată.",
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
-      "Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.": "Autentifică-te în Redmine ca administrator și deschide Administration → Settings → API. Bifează Enable REST web service și apasă Save.",
-      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage or list users; otherwise add it as a member of the projects it works in.": "Creează un utilizator Redmine pentru incentru în Administration → Users. Fă-l administrator dacă incentru trebuie să gestioneze sau să listeze utilizatori; altfel adaugă-l ca membru în proiectele în care lucrează.",
-      "Sign in as that user and open My account.": "Autentifică-te cu acel utilizator și deschide My account.",
-      "In the right-hand column, under API access key, click Show and copy the key.": "În coloana din dreapta, sub API access key, apasă Show și copiază cheia.",
-      "Paste the key here with your server's address.": "Lipește cheia aici împreună cu adresa serverului tău.",
       "Redmine did not accept the key, or the user may not do this.": "Redmine nu a acceptat cheia sau este posibil ca utilizatorul să nu aibă voie să facă asta.",
       "Open My account as the user incentru acts as, click Show under API access key and paste the key again. If the key is right, check under Administration → Settings → API that Enable REST web service is ticked. For managing users the account must be an administrator; otherwise it must be a member of the project.": "Deschide My account ca utilizatorul cu care acționează incentru, apasă Show sub API access key și lipește din nou cheia. Dacă cheia este corectă, verifică în Administration → Settings → API că Enable REST web service este bifat. Pentru gestionarea utilizatorilor, contul trebuie să fie administrator; altfel trebuie să fie membru al proiectului.",
       "This address doesn't answer as a Redmine server.": "Această adresă nu răspunde ca un server Redmine.",
@@ -2869,7 +2865,6 @@
       "Unlock a user": "Deblochează un utilizator",
       "Update an issue": "Actualizează un tichet",
       "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.": "Creează și actualizează tichete Redmine, câte unul sau mai multe odată, planifică-le în versiuni, gestionează utilizatorii și cine face parte din fiecare proiect și listează proiectele.",
-      "To let incentru create and change versions, give its role in the project the permission Manage versions under Administration → Roles and permissions.": "Ca incentru să poată crea și modifica versiuni, dă-i rolului său din proiect permisiunea Manage versions, la Administration → Roles and permissions.",
       "List a project's versions": "Listează versiunile unui proiect",
       "Get a version": "Obține o versiune",
       "Create a version": "Creează o versiune",
@@ -3101,7 +3096,11 @@
       "Only an active account can sign in.": "Doar un cont activ se poate conecta.",
       "waiting for approval": "așteaptă aprobarea",
       "Waiting for approval": "Așteaptă aprobarea",
-      "Active": "Activ"
+      "Active": "Activ",
+      "a Redmine server": "un server Redmine",
+      "As a Redmine administrator, open Administration → Settings → API, tick Enable REST web service and click Save.": "Ca administrator Redmine, deschide Administration → Settings → API, bifează Enable REST web service și apasă Save.",
+      "Under Administration → Users, make a user for incentru: an administrator to manage users and groups, otherwise a member of the projects it works in. Its role needs the permission Manage versions to create and change versions.": "În Administration → Users, creează un utilizator pentru incentru: administrator ca să gestioneze utilizatori și grupuri, altfel membru în proiectele în care lucrează. Rolul lui are nevoie de permisiunea Manage versions ca să creeze și să modifice versiuni.",
+      "Sign in as that user and open My account with the link by the key field. Under API access key, click Show and copy the key.": "Autentifică-te cu acel utilizator și deschide My account cu linkul de lângă câmpul cheii. Sub API access key, apasă Show și copiază cheia."
     }
   }
 }
