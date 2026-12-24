@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.0
+
+- The connection check names the missing permission in its title.
+- A link opens App registrations.
+- The app needs fewer permissions: GroupMember.ReadWrite.All instead of Group.ReadWrite.All, and LicenseAssignment.Read.All instead of Organization.Read.All. An app that has the older ones keeps working.
+- The setup says what each permission is for.
+
 ## 1.16.0
 
 - Undoing leaves an account that already was on turned on, also after "Turn an account back on".

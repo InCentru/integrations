@@ -10,23 +10,21 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.16.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.17.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. Sign in to the Okta Admin Console as an administrator.
-2. Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.
-3. Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
-4. Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps. To give a new person the groups of a colleague, also grant okta.roles.read: with it, incentru sees which groups give administrator rights.
-5. Paste your Okta address and either the token or the app's client ID and client secret here.
+1. Sign in to the Okta Admin Console as an administrator made for incentru, with only the roles it needs. The token can do everything that administrator can: managing people and groups needs a role for that, failed sign-ins one that can read the System Log, and app access one that can manage apps.
+2. Open Security → API → Tokens, click Create token, type incentru as the name and copy the token: Okta shows it only once.
+3. Leave the Client ID and Client secret empty. Okta gives its own API scopes only to apps that sign in with a key pair, and refuses a client secret.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `org_url` (Okta address) | url | required | The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it. |
-| `api_token` (API token) | string | secret | A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. Use it, or the app client ID and secret below. |
-| `client_id` (Client ID) | string |  | The client ID of an API Services app in Okta. Use it with the client secret instead of an API token. |
+| `api_token` (API token) | string | secret | A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. |
+| `client_id` (Client ID) | string |  | The client ID of an API Services app, used with the client secret when there is no API token. Okta refuses a client secret for its own API scopes, so use an API token. |
 | `client_secret` (Client secret) | string | secret | The client secret of the same app. |
 | `scopes` (Scopes) | string | advanced | The permissions requested for the app, separated by spaces. Leave as it is unless you granted the app different Okta API scopes. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |

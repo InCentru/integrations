@@ -10,16 +10,14 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.16.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.17.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
-2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
-3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates. To give a new person the groups of a colleague, also add Directory.Read.All, and RoleManagement.ReadWrite.Directory only to add people to groups that can hold administrator roles.
-5. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
-6. Paste the tenant ID, the client ID and the secret value here.
+1. Open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
+2. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
+3. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All (people), User-PasswordProfile.ReadWrite.All (passwords), GroupMember.ReadWrite.All (groups and their members) and LicenseAssignment.Read.All (licences). Only if you want them: Application.Read.All (apps, and when their secrets end), Directory.Read.All (to give a new person the groups of a colleague) and RoleManagement.ReadWrite.Directory (to add people to groups that can hold administrator roles).
+4. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
 
 **Connection fields**
 

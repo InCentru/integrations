@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The connection check names the missing scope in its title.
+- The setup uses an API token only. It also offered an app with a client secret, but Okta refuses a client secret for its own API scopes.
+
 ## 1.16.0
 
 - Activating, unsuspending or deactivating someone who already is so changes nothing, and so does undoing it.
