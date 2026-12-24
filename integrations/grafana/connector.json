@@ -4,7 +4,7 @@
   "language": 11,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -328,8 +328,18 @@
         },
         "required": ["user_id", "role"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "role": {"type": "string"}}},
-      "classes": {"user_id": "identifier", "role": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "role": {"type": "string"},
+        "previous_role": {"type": "string", "description": "the role they had before"},
+        "changed": {"type": "boolean", "description": "false when they already had this role"}
+      }},
+      "classes": {
+        "user_id": "identifier",
+        "role": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "require": ["user_id", "role"],
       "checks": [
         {
@@ -337,14 +347,35 @@
           "error": "'the role is Viewer, Editor, Admin or None'"
         }
       ],
-      "requests": [{"method": "PATCH", "path": "'/org/users/' + seg(input.user_id)", "json": "{'role': input.role}"}],
-      "output": "{'user_id': input.user_id, 'role': input.role}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/org/users'",
+          "after": [
+            {
+              "if": "size(objects(r.now.body).filter(u, text(get(u, 'userId')) == text(input.user_id))) == 0",
+              "error": "'no person in this organisation has the user number ' + text(input.user_id)",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "when": "get(objects(r.now.body).filter(u, text(get(u, 'userId')) == text(input.user_id))[0], 'role') != input.role",
+          "method": "PATCH",
+          "path": "'/org/users/' + seg(input.user_id)",
+          "json": "{'role': input.role}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'role': input.role, 'previous_role': text(get(objects(r.now.body).filter(u, text(get(u, 'userId')) == text(input.user_id))[0], 'role')), 'changed': 'set' in r}",
       "preview": {
         "read": "list_users",
         "input": "{'per_page': 1000}",
         "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), size(us) > 0 ? text(first([get(us[0], 'name'), get(us[0], 'login'), input.user_id])) : text(input.user_id))",
         "rows": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), [{'field': 'Role', 'before': size(us) > 0 ? text(get(us[0], 'role')) : '', 'after': input.role}])"
-      }
+      },
+      "undo_note": "Set the role they had before to undo it."
     },
     "remove_from_org": {
       "title": "Remove a person from the organisation",
@@ -1329,13 +1360,7 @@
           "action": "set_role",
           "input": {"user_id": "input.person.id", "role": "input.role"},
           "when": "steps.account.ok && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && u.role != input.role)",
-          "undo": {
-            "action": "set_role",
-            "input": {
-              "user_id": "input.user_id",
-              "role": "objects(before.users).filter(u, text(u.user_id) == text(input.user_id))[0].role"
-            }
-          }
+          "undo": {"action": "set_role", "input": {"user_id": "input.user_id", "role": "out.previous_role"}}
         }
       ]
     },
@@ -1600,7 +1625,7 @@
           "optional": true,
           "off": true,
           "admin": true,
-          "undo": {"action": "set_role", "input": {"user_id": "input.user_id", "role": "'Viewer'"}}
+          "undo": {"action": "set_role", "input": {"user_id": "input.user_id", "role": "out.previous_role"}}
         }
       ]
     }
@@ -1796,7 +1821,8 @@
       "Adds a person to a team, as a member or a team administrator. Nothing changes if they are already in it.": "Adaugă o persoană într-o echipă, ca membru sau administrator al echipei. Nu se schimbă nimic dacă e deja în ea.",
       "A team administrator can change the team and who is in it.": "Un administrator al echipei poate schimba echipa și membrii ei.",
       "Team administrator": "Administrator al echipei",
-      "Member": "Membru"
+      "Member": "Membru",
+      "Set the role they had before to undo it.": "Ca să anulezi, pune rolul pe care îl avea înainte."
     }
   },
   "watches": [

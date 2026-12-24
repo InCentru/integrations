@@ -4,7 +4,7 @@
   "language": 11,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -1061,9 +1061,14 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "role_name": {"type": "string"}, "assigned": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "role_name": {"type": "string"},
+          "assigned": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the role already was given to them directly"}
+        }
       },
-      "classes": {"user_id": "identifier", "role_name": "personal", "assigned": "organisational"},
+      "classes": {"user_id": "identifier", "role_name": "personal", "assigned": "organisational", "changed": "organisational"},
       "require": ["user_id", "role_name"],
       "requests": [
         {
@@ -1078,24 +1083,27 @@
             }
           ]
         },
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'"},
         {
+          "name": "add",
+          "when": "!objects(r.now.body).exists(x, get(x, 'id') == r.role.body.id)",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'",
           "json": "[{'id': r.role.body.id, 'name': first([get(r.role.body, 'name'), input.role_name])}]"
         }
       ],
-      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'assigned': true}",
+      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'assigned': true, 'changed': 'add' in r}",
       "preview": {
-        "read": "get_user",
-        "input": "{'user_id': input.user_id}",
-        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
-        "rows": "[{'field': 'Realm role', 'before': '', 'after': text(input.role_name)}]"
+        "read": "get_user_realm_role",
+        "input": "{'user_id': input.user_id, 'role_name': input.role_name}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': text(input.role_name), 'before': before == null ? '' : before.direct == true ? 'given directly' : before.has == true ? 'through another role or a group' : 'no', 'after': 'given directly'}]"
       },
       "undo": "remove_realm_role"
     },
     "remove_realm_role": {
       "title": "Remove a realm role",
-      "description": "Takes a realm role away from a user.",
+      "description": "Takes away a realm role that was given to a user directly. They keep it if they also have it through another role or a group.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1118,9 +1126,14 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "role_name": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "role_name": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the role was not given to them directly"}
+        }
       },
-      "classes": {"user_id": "identifier", "role_name": "personal", "removed": "organisational"},
+      "classes": {"user_id": "identifier", "role_name": "personal", "removed": "organisational", "changed": "organisational"},
       "require": ["user_id", "role_name"],
       "requests": [
         {
@@ -1135,20 +1148,93 @@
             }
           ]
         },
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'"},
         {
+          "name": "remove",
+          "when": "objects(r.now.body).exists(x, get(x, 'id') == r.role.body.id)",
           "method": "DELETE",
           "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'",
           "json": "[{'id': r.role.body.id, 'name': first([get(r.role.body, 'name'), input.role_name])}]"
         }
       ],
-      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'removed': true}",
+      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'removed': true, 'changed': 'remove' in r}",
       "preview": {
-        "read": "get_user",
-        "input": "{'user_id': input.user_id}",
-        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
-        "rows": "[{'field': 'Realm role', 'before': text(input.role_name), 'after': ''}]"
+        "read": "get_user_realm_role",
+        "input": "{'user_id': input.user_id, 'role_name': input.role_name}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': text(input.role_name), 'before': before == null ? '' : before.direct == true ? 'given directly' : before.has == true ? 'through another role or a group' : 'no', 'after': before != null && before.direct != true ? (before.has == true ? 'through another role or a group' : 'no') : 'not given directly'}]"
       },
       "undo": "assign_realm_role"
+    },
+    "get_user_realm_role": {
+      "title": "See if someone has a realm role",
+      "description": "Says whether a user has a realm role, given directly or through another role or a group.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "Whose role to look for.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role",
+            "description": "the realm role name, as list_realm_roles gives it",
+            "x-help": "The role's name, as “List realm roles” shows it."
+          }
+        },
+        "required": ["user_id", "role_name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "role_name": {"type": "string"},
+          "direct": {"type": "boolean", "description": "true when the role is given to the user directly"},
+          "has": {
+            "type": "boolean",
+            "description": "true when the user has the role in any way, also through another role or a group"
+          }
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "role_name": "personal",
+        "direct": "organisational",
+        "has": "organisational"
+      },
+      "require": ["user_id", "role_name"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "role",
+          "method": "GET",
+          "path": "'/roles/' + seg(input.role_name)",
+          "after": [
+            {
+              "if": "!truthy(get(r.role.body, 'id'))",
+              "error": "\"realm role '\" + input.role_name + \"' not found\"",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'"},
+        {
+          "name": "all",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm/composite'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': (text(get(r.user.body, 'firstName')) + ' ' + text(get(r.user.body, 'lastName'))).trim(), 'role_name': input.role_name, 'direct': objects(r.now.body).exists(x, get(x, 'id') == r.role.body.id), 'has': objects(r.all.body).exists(x, get(x, 'id') == r.role.body.id)}"
     },
     "list_user_federations": {
       "title": "List user federations",
@@ -2445,7 +2531,6 @@
       "A sync can't be undone: the users it imported or updated stay as they are.": "O sincronizare nu poate fi anulată: utilizatorii importați sau actualizați de ea rămân așa cum sunt.",
       "Update a user": "Actualizează un utilizator",
       "Update the user again with the earlier values to undo it.": "Actualizează din nou utilizatorul cu valorile anterioare ca să anulezi modificarea.",
-      "Realm role": "Rol de realm",
       "Name": "Nume",
       "Email": "E-mail",
       "Sign-in": "Autentificare",
@@ -2582,7 +2667,6 @@
       "Removes a user from a group. Does nothing when the user is not a member.": "Scoate un utilizator dintr-un grup. Nu face nimic dacă nu e membru.",
       "Lists the roles defined in the realm.": "Listează rolurile definite în realm.",
       "Gives a user a realm role.": "Dă unui utilizator un rol de realm.",
-      "Takes a realm role away from a user.": "Ia unui utilizator un rol de realm.",
       "Role": "Rolul",
       "The role's name, as “List realm roles” shows it.": "Numele rolului, așa cum apare în „Listează rolurile de realm”.",
       "Lists the external user directories (such as LDAP) the realm is linked to.": "Listează directoarele externe de utilizatori (de exemplu LDAP) legate de realm.",
@@ -2629,7 +2713,15 @@
       "See if someone is in a group": "Vezi dacă cineva este într-un grup",
       "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup și arată numele persoanei și al grupului.",
       "Who to look for in the group.": "Pe cine să cauți în grup.",
-      "The group to look in.": "Grupul în care cauți."
+      "The group to look in.": "Grupul în care cauți.",
+      "See if someone has a realm role": "Vezi dacă cineva are un rol de realm",
+      "Says whether a user has a realm role, given directly or through another role or a group.": "Spune dacă un utilizator are un rol de realm, dat direct sau prin alt rol ori printr-un grup.",
+      "Whose role to look for.": "Al cui rol îl cauți.",
+      "Takes away a realm role that was given to a user directly. They keep it if they also have it through another role or a group.": "Ia unui utilizator un rol de realm care i-a fost dat direct. Îl păstrează dacă îl are și prin alt rol sau printr-un grup.",
+      "given directly": "dat direct",
+      "not given directly": "nu este dat direct",
+      "through another role or a group": "prin alt rol sau printr-un grup",
+      "no": "nu"
     }
   }
 }

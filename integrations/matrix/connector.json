@@ -4,7 +4,7 @@
   "language": 11,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.",
@@ -538,9 +538,28 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "admin": {"type": "boolean"}, "updated": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "admin": {"type": "boolean"},
+          "updated": {"type": "boolean"},
+          "changed": {
+            "type": "boolean",
+            "description": "false when everything given already was so; a password always counts as a change"
+          },
+          "previous_admin": {"type": "boolean", "description": "whether the user was a server administrator before"},
+          "previous_display_name": {"type": "string"},
+          "previous_emails": {"type": "array", "items": {"type": "string"}, "description": "the email addresses it had before"}
+        }
       },
-      "classes": {"user_id": "identifier", "admin": "organisational", "updated": "organisational"},
+      "classes": {
+        "user_id": "identifier",
+        "admin": "organisational",
+        "updated": "organisational",
+        "changed": "organisational",
+        "previous_admin": "organisational",
+        "previous_display_name": "personal",
+        "previous_emails": "personal"
+      },
       "require": ["user"],
       "defaults": {"display_name": null, "email": null, "password": null, "admin": null},
       "checks": [
@@ -583,13 +602,14 @@
         },
         {
           "name": "put",
+          "when": "present(input.password) || (present(input.display_name) && input.display_name != get(r.have.body, 'displayname')) || (input.admin != null && input.admin != get(r.have.body, 'admin', false)) || (present(input.email) && objects(get(r.have.body, 'threepids', [])).filter(t, get(t, 'medium') == 'email').map(t, text(get(t, 'address'))).map(e, e.lowerAscii()) != [input.email.lowerAscii()])",
           "method": "PUT",
           "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
           "json": "compact({'password': input.password, 'displayname': input.display_name, 'admin': input.admin, 'threepids': present(input.email) ? dyn(objects(get(r.have.body, 'threepids', [])).filter(t, get(t, 'medium') != 'email').map(t, {'medium': get(t, 'medium'), 'address': get(t, 'address')}) + [{'medium': 'email', 'address': input.email}]) : null})"
         }
       ],
-      "output": "{'user_id': v.uid, 'admin': get(r.put.body, 'admin', false), 'updated': true}",
-      "undo_note": "Update the user again with the earlier values to undo it."
+      "output": "{'user_id': v.uid, 'admin': get(('put' in r ? r.put : r.have).body, 'admin', false), 'updated': true, 'changed': 'put' in r, 'previous_admin': get(r.have.body, 'admin', false), 'previous_display_name': get(r.have.body, 'displayname'), 'previous_emails': objects(get(r.have.body, 'threepids', [])).filter(t, get(t, 'medium') == 'email').map(t, text(get(t, 'address')))}",
+      "undo_note": "Change the user again with the name, email address and administrator rights the answer gives as the earlier ones. An earlier password cannot be put back."
     },
     "deactivate_user": {
       "title": "Deactivate a user",
@@ -1626,7 +1646,6 @@
       "Such as @ada:example.org, or just ada if the connection has a server name.": "De exemplu @ada:example.org sau doar ada, dacă conexiunea are un nume de server.",
       "Undoing it deactivates the account. Its Matrix ID stays taken.": "Anularea dezactivează contul. ID-ul Matrix rămâne ocupat.",
       "The address to look for, such as ada@example.org.": "Adresa de căutat, cum ar fi ada@example.org.",
-      "Update the user again with the earlier values to undo it.": "Actualizează din nou utilizatorul cu valorile dinainte ca să anulezi.",
       "The new name others see; leave empty to keep it.": "Noul nume pe care îl văd ceilalți; lasă gol ca să rămână cel de acum.",
       "The new address, in place of the ones it has; leave empty to keep them.": "Noua adresă, în locul celor pe care le are; lasă gol ca să rămână cele de acum.",
       "A new password, which signs them out everywhere; leave empty to keep it.": "O parolă nouă, care îl deconectează peste tot; lasă gol ca să rămână cea de acum.",
@@ -1638,7 +1657,8 @@
       "Finds the user an email address belongs to. Needs a server administrator.": "Găsește utilizatorul căruia îi aparține o adresă de e-mail. Necesită un administrator de server.",
       "Creates a user. Refuses a Matrix ID or an email address that is taken. Needs a server administrator.": "Creează un utilizator. Refuză un ID Matrix sau o adresă de e-mail deja ocupată. Necesită un administrator de server.",
       "Changes a user's display name, email address, password or administrator rights. What is not given stays as it is. Needs a server administrator.": "Modifică numele afișat, adresa de e-mail, parola sau drepturile de administrator ale unui utilizator. Ce nu dai rămâne cum este. Necesită un administrator de server.",
-      "Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator.": "Listează cel mult 500 de camere în care a intrat un utilizator, cu numele, adresa și numărul de membri, și dacă este în ele și contul folosit de incentru, ca să poată invita pe alții; acelea apar primele. Necesită un administrator de server."
+      "Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator.": "Listează cel mult 500 de camere în care a intrat un utilizator, cu numele, adresa și numărul de membri, și dacă este în ele și contul folosit de incentru, ca să poată invita pe alții; acelea apar primele. Necesită un administrator de server.",
+      "Change the user again with the name, email address and administrator rights the answer gives as the earlier ones. An earlier password cannot be put back.": "Schimbă din nou utilizatorul cu numele, adresa de e-mail și drepturile de administrator pe care răspunsul le dă ca fiind cele dinainte. Parola dinainte nu poate fi pusă la loc."
     }
   },
   "watches": [

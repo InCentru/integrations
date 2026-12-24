@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- Setting a role that someone already has changes nothing.
+- Undoing a new role gives back the role the person had before, also in "Someone is joining".
+- Setting the role of someone who is not in the organisation says so.
+
 ## 1.12.0
 
 - Turning an account off or on, and adding someone to a team or taking them out, says when nothing needed to change, and undoing never touches what was already there.

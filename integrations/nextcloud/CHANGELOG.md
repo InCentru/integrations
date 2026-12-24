@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+
+- Turning an app on or off leaves it as it is when it already was so, and undoing then changes nothing.
+- Undoing no longer opens an app to everyone that was on only for some groups. Nextcloud lets no program limit an app to groups, so incentru says to set it in Nextcloud instead.
+- Turning off an app that does not exist is an error.
+- Before an app is turned on or off, incentru shows whether it is on for everyone or only for some groups.
+- See if an app is on, and set an app on or off.
+
 ## 1.12.0
 
 - Disabling or enabling an account, and adding someone to a group or taking them out, says when nothing needed to change. Undoing "Someone is leaving" no longer turns on an account that was off before.
