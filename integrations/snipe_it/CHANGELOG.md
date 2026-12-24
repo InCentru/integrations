@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0
+
+- Joins "Someone is joining": adds the person and checks the chosen device out to them. They can sign in to Snipe-IT if the colleague can.
+- Check a device out or in by picking it. The asset tag still works, but is no longer required: give one of the two.
+- Delete a person. Adding a person can be undone.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.11.0
 
 - Every form has short labels and plain help, in English and Romanian.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0
+
+- Joins "Someone is joining": makes the account with a first password and invites it to the rooms of a colleague that incentru is in. Making it a server administrator is a choice of its own, off unless you turn it on. Undoing deactivates the account; its Matrix ID stays taken.
+- Creating a user refuses a Matrix ID or an email address that is taken. Before, it changed the existing account, its password included. To change an account, use the new action "Change a user".
+- List a user's rooms, and find a user by email.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.9.0
 
 - Every form has short labels and plain help, in English and Romanian.

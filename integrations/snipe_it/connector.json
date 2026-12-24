@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 11,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -270,6 +270,8 @@
     "create_user": {
       "title": "Create a person",
       "description": "Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it deletes the person. Take back what they have first.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -341,6 +343,43 @@
       ],
       "output": "{'user_id': text(get(r.create.body, 'payload.id', '')), 'username': get(r.create.body, 'payload.username'), 'created': true}"
     },
+    "delete_user": {
+      "title": "Delete a person",
+      "description": "Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person id, as find_user gives it",
+            "x-help": "Pick the person to delete, or type their number in Snipe-IT.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "delete",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_id)",
+          "after": [
+            {
+              "if": "get(r.delete.body, 'status') == 'error'",
+              "error": "'Snipe-IT refused to delete the person: ' + cel.bind(m, get(r.delete.body, 'messages'), type(m) == string ? m : toJSON(m))"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "undo": false,
+      "undo_note": "An administrator can restore the person in Snipe-IT, under People → Deleted Users."
+    },
     "set_sign_in": {
       "title": "Allow or block sign-in",
       "description": "Sets whether a person may sign in to Snipe-IT.",
@@ -390,11 +429,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Device",
+            "description": "the asset id, as list_assets gives it; or give asset_tag",
+            "x-help": "Pick the device, or give its asset tag instead.",
+            "x-kind": "device"
+          },
           "asset_tag": {
             "type": "string",
             "title": "Asset tag",
-            "description": "the asset tag, such as A-1001",
-            "x-help": "The tag on the device, such as A-1001."
+            "description": "the asset tag, such as A-1001; or give asset_id",
+            "x-help": "The tag on the device, such as A-1001, if you did not pick it."
           },
           "user_id": {
             "type": "string",
@@ -419,7 +465,7 @@
             "x-long": true
           }
         },
-        "required": ["asset_tag", "user_id"]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
@@ -436,18 +482,24 @@
         "user_id": "identifier",
         "checked_out": "organisational"
       },
-      "defaults": {"note": null, "expected_checkin": null},
-      "require": ["asset_tag", "user_id"],
+      "defaults": {"asset_id": null, "asset_tag": null, "note": null, "expected_checkin": null},
+      "checks": [
+        {
+          "if": "!present(input.asset_id) && !present(input.asset_tag)",
+          "error": "'give the device, or its asset tag'"
+        }
+      ],
+      "require": ["user_id"],
       "requests": [
         {
           "name": "asset",
           "method": "GET",
-          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
+          "path": "present(input.asset_id) ? '/hardware/' + seg(input.asset_id) : '/hardware/bytag/' + seg(input.asset_tag)",
           "ok_status": [404],
           "after": [
             {
               "if": "get(r.asset.body, 'status') == 'error' || r.asset.status == 404.0",
-              "error": "'there is no asset tagged ' + input.asset_tag",
+              "error": "present(input.asset_id) ? 'there is no asset with the id ' + input.asset_id : 'there is no asset tagged ' + input.asset_tag",
               "code": "not_found"
             }
           ]
@@ -465,7 +517,7 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'user_id': input.user_id, 'checked_out': true}"
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'user_id': input.user_id, 'checked_out': true}"
     },
     "check_in_asset": {
       "title": "Check in an asset",
@@ -473,11 +525,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Device",
+            "description": "the asset id, as list_assets gives it; or give asset_tag",
+            "x-help": "Pick the device, or give its asset tag instead.",
+            "x-kind": "device"
+          },
           "asset_tag": {
             "type": "string",
             "title": "Asset tag",
-            "description": "the asset tag, such as A-1001",
-            "x-help": "The tag on the device, such as A-1001."
+            "description": "the asset tag, such as A-1001; or give asset_id",
+            "x-help": "The tag on the device, such as A-1001, if you did not pick it."
           },
           "note": {
             "type": "string",
@@ -486,8 +545,7 @@
             "x-help": "Kept with this check-in.",
             "x-long": true
           }
-        },
-        "required": ["asset_tag"]
+        }
       },
       "output_schema": {
         "type": "object",
@@ -504,18 +562,23 @@
         "checked_in": "organisational",
         "was_checked_out": "organisational"
       },
-      "defaults": {"note": null},
-      "require": ["asset_tag"],
+      "defaults": {"asset_id": null, "asset_tag": null, "note": null},
+      "checks": [
+        {
+          "if": "!present(input.asset_id) && !present(input.asset_tag)",
+          "error": "'give the device, or its asset tag'"
+        }
+      ],
       "requests": [
         {
           "name": "asset",
           "method": "GET",
-          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
+          "path": "present(input.asset_id) ? '/hardware/' + seg(input.asset_id) : '/hardware/bytag/' + seg(input.asset_tag)",
           "ok_status": [404],
           "after": [
             {
               "if": "get(r.asset.body, 'status') == 'error' || r.asset.status == 404.0",
-              "error": "'there is no asset tagged ' + input.asset_tag",
+              "error": "present(input.asset_id) ? 'there is no asset with the id ' + input.asset_id : 'there is no asset tagged ' + input.asset_tag",
               "code": "not_found"
             }
           ]
@@ -534,7 +597,7 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'checked_in': true, 'was_checked_out': 'checkin' in r}"
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'checked_in': true, 'was_checked_out': 'checkin' in r}"
     },
     "list_users": {
       "title": "List people",
@@ -1912,6 +1975,59 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Add them to Snipe-IT and give them a device",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/') + '/login'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"username_or_email": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"username_or_email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "colleague",
+          "title": "Check if the colleague can sign in",
+          "action": "find_user",
+          "input": {
+            "username_or_email": "input.colleague.found && present(input.colleague.login) ? input.colleague.login : input.login"
+          }
+        },
+        {
+          "key": "create",
+          "title": "Add the person",
+          "action": "create_user",
+          "input": {
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : null",
+            "username": "input.login",
+            "email": "input.email",
+            "password": "input.password",
+            "can_sign_in": "input.colleague.found && steps.colleague.out.found && steps.colleague.out.can_sign_in"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "laptop",
+          "title": "Give them the device",
+          "action": "check_out_asset",
+          "input": {"asset_id": "input.device.id", "user_id": "steps.create.out.user_id"},
+          "when": "input.device.found",
+          "optional": true,
+          "undo": {"action": "check_in_asset", "input": {"asset_tag": "out.asset_tag"}}
+        }
+      ]
     }
   ],
   "translations": {
@@ -2106,7 +2222,19 @@
       "Lists the asset models, such as a laptop model, with their IDs, 100 a page. “Create assets” needs a model ID.": "Listează modelele de active, cum ar fi un model de laptop, cu ID-urile lor, câte 100. „Creează active” cere un ID de model.",
       "Lists asset status labels with ID and type (deployable, pending, undeployable or archived). “Create assets” needs a status ID.": "Listează etichetele de stare ale activelor, cu ID și tip (deployable, pending, undeployable sau archived). „Creează active” cere un ID de stare.",
       "Creates up to 100 assets; IDs come from “List asset models” and “List status labels”. Tags may be empty only if Snipe-IT numbers. Lists failures.": "Creează până la 100 de active, cu ID-uri din „Listează modelele de active” și „Listează etichetele de stare”. Eticheta poate lipsi doar cu numerotare automată. Arată eșecurile.",
-      "Lists assets checked out and in during a period, newest first, the latest up to “How many” each way; says if some were left out.": "Listează activele predate și primite înapoi într-o perioadă, cele noi primele, până la numărul cerut în fiecare sens; arată dacă au rămas altele."
+      "Lists assets checked out and in during a period, newest first, the latest up to “How many” each way; says if some were left out.": "Listează activele predate și primite înapoi într-o perioadă, cele noi primele, până la numărul cerut în fiecare sens; arată dacă au rămas altele.",
+      "Delete a person": "Șterge o persoană",
+      "The tag on the device, such as A-1001, if you did not pick it.": "Eticheta de pe dispozitiv, de exemplu A-1001, dacă nu l-ai ales din listă.",
+      "Add them to Snipe-IT and give them a device": "Adaugă-l în Snipe-IT și dă-i un dispozitiv",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Undoing it deletes the person. Take back what they have first.": "Anularea șterge persoana. Ia înapoi mai întâi ce are la ea.",
+      "An administrator can restore the person in Snipe-IT, under People → Deleted Users.": "Un administrator poate restaura persoana în Snipe-IT, la People → Deleted Users.",
+      "Pick the person to delete, or type their number in Snipe-IT.": "Alege persoana de șters sau scrie-i numărul din Snipe-IT.",
+      "Pick the device, or give its asset tag instead.": "Alege dispozitivul sau dă-i eticheta în schimb.",
+      "Check if the colleague can sign in": "Verifică dacă colegul se poate conecta",
+      "Add the person": "Adaugă persoana",
+      "Give them the device": "Dă-i dispozitivul"
     }
   },
   "watches": [

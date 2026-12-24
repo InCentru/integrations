@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -2957,6 +2957,57 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Add them to the website",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/') + '/wp-login.php'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_users",
+          "input": {"search": "input.login", "max": "500"},
+          "taken": "out.users.exists(u, text(u.username).lowerAscii() == input.login.lowerAscii()) ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_users",
+          "input": {"search": "input.email", "max": "500"},
+          "taken": "out.users.exists(u, text(u.email).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login",
+            "email": "input.email",
+            "password": "input.password",
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "role": "cel.bind(rs, input.colleague.roles.filter(x, x in ['editor', 'author', 'contributor', 'subscriber']), size(rs) > 0 ? rs[0] : 'subscriber')"
+          }
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "change_role",
+          "input": {"user_id": "steps.create.out.user_id", "role": "'administrator'"},
+          "when": "input.colleague.admin",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {
+            "action": "change_role",
+            "input": {
+              "user_id": "input.user_id",
+              "role": "size(get(before, 'roles', [])) > 0 ? before.roles[0] : 'subscriber'"
+            }
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -3288,7 +3339,12 @@
       "Deletes a person's account. Their posts and pages go to another person or are deleted too; one of the two must be chosen.": "Șterge contul unei persoane. Articolele și paginile ei trec la altă persoană sau se șterg odată cu contul; trebuie ales unul dintre cele două.",
       "Moves a comment to the trash, where WordPress keeps it for 30 days, or deletes it for good.": "Mută un comentariu în coșul de gunoi, unde WordPress îl păstrează 30 de zile, sau îl șterge definitiv.",
       "Lists media files, newest first, with size (empty if uploaded before WordPress 6.0) and attached post (0 if none). Unattached does not prove a file is unused.": "Listează fișierele media, cele mai noi întâi, cu mărimea și articolul de care sunt atașate. Un fișier neatașat poate fi totuși folosit pe site.",
-      "Gives the WordPress version, read from the news feed; empty if hidden (some security plugins do). Latest: wordpress.org/download/releases.": "Arată versiunea de WordPress a site-ului; lipsește dacă site-ul o ascunde. Ultima versiune: wordpress.org/download/releases."
+      "Gives the WordPress version, read from the news feed; empty if hidden (some security plugins do). Latest: wordpress.org/download/releases.": "Arată versiunea de WordPress a site-ului; lipsește dacă site-ul o ascunde. Ultima versiune: wordpress.org/download/releases.",
+      "Add them to the website": "Adaugă-l pe site",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Give them administrator rights": "Dă-i drepturi de administrator"
     }
   },
   "index": {

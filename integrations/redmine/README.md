@@ -10,7 +10,7 @@ Create and update Redmine issues, manage users and who is in each project, and l
 
 Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -35,11 +35,13 @@ Key `redmine`, declarative module, version 1.7.0, published by incentru. Capabil
 
 | Action | | What it does |
 |---|---|---|
-| `add_project_member` (Add a project member) | changes | Adds a user to a project with a role. Nothing changes if they already are a member. |
+| `add_project_member` (Add a project member) | changes | Adds a user to a project with one or more roles. Nothing changes if they already are a member. |
+| `add_to_group` (Add a user to a group) | changes | Adds a user to a group. Nothing changes if they are already in it. Needs an administrator. |
 | `count_issues` (Count issues) | reads | Counts issues, in all projects or one: created between two days, closed between them and still closed, open now and overdue. |
 | `create_issue` (Create an issue) | changes | Creates an issue in a project, with an optional tracker, priority and assignee. |
 | `create_user` (Create a user) | changes | Creates a Redmine user. A password is generated unless one is given. |
 | `create_version` (Create a version) | changes | Creates a version (milestone) in a project, which its issues can then be planned for. |
+| `delete_user` (Delete a user) | changes | Deletes a user. Their issues, comments and time stay, and Redmine shows them as made by Anonymous. Needs an administrator. |
 | `find_user` (Find a user) | reads | Finds the user whose login or email is the one given. |
 | `get_issue` (Get an issue) | reads | Reads one issue: title, text, status, tracker, priority, author and assignee. |
 | `get_user` (Get a user) | reads | Reads one user account by its id: the name, login, email address and whether it is locked. Needs an administrator's API key. |
@@ -49,18 +51,20 @@ Key `redmine`, declarative module, version 1.7.0, published by incentru. Capabil
 | `list_users` (List users) | reads | Lists the user accounts, active, registered and locked, a page at a time. Needs an administrator's API key. |
 | `list_versions` (List a project's versions) | reads | Lists the versions (milestones) a project's issues can be planned for, with status and due date, including ones shared by other projects. |
 | `lock_user` (Lock a user) | changes | Locks a user so that they can no longer sign in. |
+| `remove_from_group` (Remove a user from a group) | changes | Removes a user from a group. Nothing changes if they are not in it. Needs an administrator. |
 | `remove_project_member` (Remove a project member) | changes | Removes a user from a project. Nothing changes if they are not a member. |
 | `unlock_user` (Unlock a user) | changes | Unlocks a locked user so that they can sign in again. |
 | `update_issue` (Update an issue) | changes | Adds a note to an issue, or changes its status, priority or assignee. |
 | `update_issues` (Update several issues) | changes | Changes up to 100 issues: assignee, status, project, version or a note. Those that did not take every change are listed under failed; notes are not checked. |
 | `update_version` (Update a version) | changes | Renames a version or changes its description, due date or status. Closing it does not close its issues; "List issues" can show them by version. |
+| `user_access` (See a user's access) | reads | Lists the groups a user is in and the projects they are a member of themselves, with their roles there. Roles that come from a group are left out. Needs an administrator. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `assigned_to`, `author`, `email`, `first_name`, `firstname`, `last_name`, `lastname`, `mail`, `name`, `person`
-- identifier: `assigned_to_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
+- identifier: `assigned_to_id`, `group_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
 - text: `description`, `error`, `subject`
-- organisational: `added`, `admin`, `closed`, `count`, `created_on`, `created`, `done_ratio`, `due_date`, `failed`, `found`, `is_public`, `last_active`, `locked`, `open_now`, `opened`, `overdue`, `priority`, `removed`, `role`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
+- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `groups`, `is_public`, `last_active`, `locked`, `must_change`, `open_now`, `opened`, `overdue`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
