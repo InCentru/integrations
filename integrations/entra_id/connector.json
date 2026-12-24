@@ -4,7 +4,7 @@
   "language": 11,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -366,7 +366,7 @@
     },
     "enable_user": {
       "title": "Enable a user",
-      "description": "Lets a user sign in.",
+      "description": "Lets a user sign in. An account that is already turned on is left as it is.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -381,11 +381,21 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}, "changed": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': true}"}],
-      "output": "{'user_id': input.user_id, 'enabled': true}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {"$select": "'accountEnabled'"},
+          "ok_if": "true",
+          "optional": true
+        },
+        {"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': true}"}
+      ],
+      "output": "{'user_id': input.user_id, 'enabled': true, 'changed': !('now' in r && r.now.status < 300 && get(r.now.body, 'accountEnabled', false) == true)}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -1937,7 +1947,6 @@
       "Reads one user's record, with whether they can sign in and the licence plans they have.": "Citește fișa unui utilizator: dacă se poate conecta și ce planuri de licențe are.",
       "Creates a user with an initial password.": "Creează un utilizator cu o parolă inițială.",
       "Changes fields of a user.": "Modifică datele unui utilizator.",
-      "Lets a user sign in.": "Permite unui utilizator să se conecteze.",
       "Stops a user from signing in. An account that is already turned off is left as it is.": "Blochează conectarea unui utilizator. Un cont deja oprit rămâne neschimbat.",
       "Deletes a user; Entra ID keeps it recoverable for a limited time.": "Șterge un utilizator; Entra ID îl mai păstrează o perioadă limitată, în care poate fi recuperat.",
       "Sets a new password for a user.": "Setează o parolă nouă pentru un utilizator.",
@@ -2003,7 +2012,8 @@
       "See if someone is in a group": "Vezi dacă cineva este într-un grup",
       "Says whether a user was added to a group directly, with the names of both.": "Spune dacă un utilizator a fost adăugat direct într-un grup, cu numele amândurora.",
       "Who to look for in the group.": "Pe cine să cauți în grup.",
-      "The group to look in.": "Grupul în care cauți."
+      "The group to look in.": "Grupul în care cauți.",
+      "Lets a user sign in. An account that is already turned on is left as it is.": "Lasă un utilizator să se conecteze. Un cont deja pornit rămâne cum este."
     }
   },
   "watches": [

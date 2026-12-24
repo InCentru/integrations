@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- Undoing leaves an account that already was on turned on, also after "Turn an account back on".
+
 ## 1.15.0
 
 - Before a group change, incentru shows the name of the person instead of an ID, and whether they are in the group.

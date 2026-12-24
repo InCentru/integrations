@@ -4,7 +4,7 @@
   "language": 11,
   "key": "okta",
   "name": "Okta",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -392,24 +392,32 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "activated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "activated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "activated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was active"}
+      }},
+      "classes": {"user_id": "identifier", "activated": "organisational", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
+          "name": "activate",
+          "when": "text(get(r.now.body, 'status')) != 'ACTIVE' || present(get(r.now.body, 'transitioningToStatus'))",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'",
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'activated': true}",
+      "output": "{'user_id': input.user_id, 'activated': true, 'changed': 'activate' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'active'}]"
       },
-      "undo": "deactivate_user"
+      "undo": "deactivate_user",
+      "undo_note": "Undoing deactivates them, also someone who was staged before: Okta cannot make an account staged again."
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -473,11 +481,23 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "suspended": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was active"}
+      }},
+      "classes": {"user_id": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "unsuspend",
+          "when": "text(get(r.now.body, 'status')) != 'ACTIVE'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'suspended': false, 'changed': 'unsuspend' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -503,25 +523,109 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "deactivated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was deactivated"},
+        "previous_status": {"type": "string", "description": "the Okta status before, such as ACTIVE, SUSPENDED or STAGED"}
+      }},
+      "classes": {
+        "user_id": "identifier",
+        "deactivated": "organisational",
+        "changed": "organisational",
+        "previous_status": "organisational"
+      },
       "require": ["user_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
+          "name": "deactivate",
+          "when": "text(get(r.now.body, 'status')) != 'DEPROVISIONED'",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/deactivate'",
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'deactivated': true}",
+      "output": "{'user_id': input.user_id, 'deactivated': true, 'previous_status': text(get(r.now.body, 'status')), 'changed': 'deactivate' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'deactivated'}]"
       },
-      "undo": "activate_user",
-      "undo_note": "Run \"Activate a user\" to bring them back; app assignments Okta removed when deactivating are not given back."
+      "undo": {"action": "restore_user_status", "input": {"user_id": "input.user_id", "status": "out.previous_status"}},
+      "undo_note": "Undoing activates them again, and suspends them again if they were suspended. Apps that Okta took away are not given back. Someone who was staged is not put back, because Okta cannot make an account staged again."
+    },
+    "restore_user_status": {
+      "title": "Bring back a deactivated user",
+      "description": "Activates a deactivated user without sending an email, and suspends them again if they were suspended before. Without a password, Okta may leave them waiting for activation; the answer gives the status they ended with.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status before",
+            "description": "the status they had before they were deactivated, as deactivate_user gives it: SUSPENDED to suspend them again, ACTIVE otherwise",
+            "x-help": "Suspended also suspends them again.",
+            "enum": ["ACTIVE", "SUSPENDED"],
+            "x-options": {"ACTIVE": "Active", "SUSPENDED": "Suspended"}
+          }
+        },
+        "required": ["user_id", "status"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "status": {"type": "string", "description": "the Okta status they ended with"},
+          "changed": {"type": "boolean", "description": "false when they were not deactivated and already had this status"}
+        }
+      },
+      "classes": {"user_id": "identifier", "status": "organisational", "changed": "organisational"},
+      "require": ["user_id", "status"],
+      "checks": [
+        {
+          "if": "text(input.status) == 'STAGED'",
+          "error": "'They were staged before, and Okta cannot make an account staged again. Activate the user if they should sign in.'"
+        },
+        {
+          "if": "!(text(input.status) in ['ACTIVE', 'SUSPENDED', 'PROVISIONED', 'RECOVERY', 'LOCKED_OUT', 'PASSWORD_EXPIRED'])",
+          "error": "\"'status' must be ACTIVE or SUSPENDED\""
+        }
+      ],
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "activate",
+          "when": "text(get(r.now.body, 'status')) == 'DEPROVISIONED' || present(get(r.now.body, 'transitioningToStatus'))",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'",
+          "query": {"sendEmail": "'false'"}
+        },
+        {"name": "after", "when": "'activate' in r", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "suspend",
+          "when": "input.status == 'SUSPENDED' && text(get(('after' in r ? r.after : r.now).body, 'status')) == 'ACTIVE'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'status': 'suspend' in r ? 'SUSPENDED' : text(get(('after' in r ? r.after : r.now).body, 'status')), 'changed': 'activate' in r || 'suspend' in r}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': input.status == 'SUSPENDED' ? 'suspended' : 'active'}]"
+      },
+      "undo_note": "Deactivate the user again to undo it."
     },
     "delete_user": {
       "title": "Delete a user",
@@ -2130,7 +2234,6 @@
       "Activate a user": "Activează un utilizator",
       "Create a user": "Creează un utilizator",
       "Deactivate a user": "Dezactivează un utilizator",
-      "Run \"Activate a user\" to bring them back; app assignments Okta removed when deactivating are not given back.": "Rulează \"Activează un utilizator\" ca să-l aduci înapoi; atribuirile de aplicații pe care Okta le-a eliminat la dezactivare nu se restabilesc.",
       "Delete a user": "Șterge un utilizator",
       "Okta removes a deleted user for good.": "Okta elimină definitiv un utilizator șters.",
       "Get a group": "Obține un grup",
@@ -2318,7 +2421,16 @@
       "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup și arată numele persoanei și al grupului.",
       "Who to look for in the group.": "Pe cine să cauți în grup.",
       "The group to look in.": "Grupul în care cauți.",
-      "Undoing adds them back directly. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta.": "Anularea îl adaugă înapoi direct. Dacă îl adăugase o regulă de grup, regula îl lasă în continuare pe dinafară până îl scoți din lista ei de excepții, în Okta."
+      "Undoing adds them back directly. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta.": "Anularea îl adaugă înapoi direct. Dacă îl adăugase o regulă de grup, regula îl lasă în continuare pe dinafară până îl scoți din lista ei de excepții, în Okta.",
+      "Undoing deactivates them, also someone who was staged before: Okta cannot make an account staged again.": "Anularea îl dezactivează, chiar dacă înainte era doar pregătit (staged): Okta nu poate readuce un cont în starea aceea.",
+      "Undoing activates them again, and suspends them again if they were suspended. Apps that Okta took away are not given back. Someone who was staged is not put back, because Okta cannot make an account staged again.": "Anularea îl activează din nou și îl suspendă la loc dacă era suspendat. Aplicațiile luate de Okta nu sunt date înapoi. Un cont care era doar pregătit (staged) nu este pus la loc, pentru că Okta nu îl poate readuce în starea aceea.",
+      "Bring back a deactivated user": "Readu un utilizator dezactivat",
+      "Activates a deactivated user without sending an email, and suspends them again if they were suspended before. Without a password, Okta may leave them waiting for activation; the answer gives the status they ended with.": "Activează un utilizator dezactivat fără să trimită e-mail și îl suspendă din nou dacă era suspendat înainte. Fără parolă, Okta îl poate lăsa în așteptarea activării; răspunsul spune cu ce stare a rămas.",
+      "Deactivate the user again to undo it.": "Dezactivează din nou utilizatorul ca să anulezi.",
+      "Status before": "Starea dinainte",
+      "Suspended also suspends them again.": "Suspendat îl și suspendă din nou.",
+      "Active": "Activ",
+      "Suspended": "Suspendat"
     }
   },
   "index": {

@@ -10,7 +10,7 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.15.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.16.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -41,7 +41,7 @@ Key `entra_id`, declarative module, version 1.15.0, published by incentru. Capab
 | `create_user` (Create a user) | changes | Creates a user with an initial password. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Entra ID keeps it recoverable for a limited time. |
 | `disable_user` (Disable a user) | changes | Stops a user from signing in. An account that is already turned off is left as it is. |
-| `enable_user` (Enable a user) | changes | Lets a user sign in. |
+| `enable_user` (Enable a user) | changes | Lets a user sign in. An account that is already turned on is left as it is. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
 | `get_group_member` (See if someone is in a group) | reads | Says whether a user was added to a group directly, with the names of both. |
 | `get_user` (Get a user) | reads | Reads one user's record, with whether they can sign in and the licence plans they have. |
