@@ -2,6 +2,12 @@
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
+## Setup
+
+A script does most of the setup. You run it yourself in Google Cloud Shell; the setup steps below give the line to paste. [setup/README.md](../../setup/README.md) says what it makes, who can use that, and how to remove it.
+
+The setup script was checked against the documentation and with stand-ins for Google's commands. It has not been run against a real organisation.
+
 ## Scopes
 
 The service account acts through domain-wide delegation. People, groups and organisational units need the four Directory API scopes in the setup steps. Each other part needs its own scope, added to the same client ID under Security → Access and data control → API controls → Manage Domain Wide Delegation in the Google Admin console. Add only the ones you use: an action whose scope is missing fails on its own and the rest keep working.
@@ -15,6 +21,10 @@ The service account acts through domain-wide delegation. People, groups and orga
 | Mail forwarding, delegates and out-of-office | `https://www.googleapis.com/auth/gmail.settings.basic` and `https://www.googleapis.com/auth/gmail.settings.sharing` | the person whose mailbox it is |
 | Rooms and other bookable resources | `https://www.googleapis.com/auth/admin.directory.resource.calendar` | the administrator |
 | Group settings | `https://www.googleapis.com/auth/apps.groups.settings` | the administrator |
+
+To let incentru only look, allow the four Directory API scopes and the one for rooms with `.readonly` at the end, such as `https://www.googleapis.com/auth/admin.directory.user.readonly`, together with the two `admin.reports` ones. The other parts need their scope as it is in the table, also for only looking.
+
+If you allow fewer scopes than the setup steps list, put the same list in **Allowed scopes**. incentru then asks Google for the `.readonly` form where that is the one you allowed, and the connection check says what each missing scope is for. Leave the field empty when you allowed all of them.
 
 Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings API in the service account's Google Cloud project.
 
@@ -32,15 +42,18 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.19.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.20.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. Choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com
-2. Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.
-3. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings
-4. What the scopes are for, so you can leave some out: the first four are people, groups, their members and organisational units, which incentru always needs. Then come files and shared drives, files shared outside, storage, giving files to someone, mail forwarding, delegates and out-of-office (two), rooms, and group settings.
-5. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
+1. The quickest way is a script that you run yourself in Google Cloud Shell, as a super administrator. It asks what incentru may do, makes the service account and its key, and shows what to allow in the Admin console. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
+2. Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/google_workspace.sh -o incentru.sh && bash incentru.sh
+3. Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, and scopes the Allowed scopes.
+4. Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com
+5. Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.
+6. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings
+7. You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.
+8. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
 
 **Connection fields**
 
@@ -50,6 +63,7 @@ Key `google_workspace`, declarative module, version 1.19.0, published by incentr
 | `subject` (Administrator to act as) | string |  | The email address of the Google Workspace administrator the service account acts for. |
 | `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account. Leave it as my_customer to use the account of the administrator above. |
 | `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. Empty means all domains. |
+| `scopes` (Allowed scopes) | string |  | Only if you allowed fewer scopes than the setup steps list: the same list here, with commas or spaces between. Leave it empty otherwise. |
 | `base_url` (Directory address) | url | advanced | Only to reach the Google Workspace directory through a proxy or a test server. Leave as it is otherwise. |
 | `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server. Leave as it is otherwise. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |

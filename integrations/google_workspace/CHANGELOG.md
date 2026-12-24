@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.0
+
+- A script does most of the setup: it makes the service account and its key, and shows what to allow in the Admin console. The way without the script is still there.
+- incentru can be allowed to only look: put the scopes you allowed in the new field Allowed scopes, and it asks Google for those only.
+- With Allowed scopes filled in, the connection check names each scope that is missing, what can't be done without it, and where to add it.
+- The help for a refused sign-in gives the address of the page to check.
+
 ## 1.19.0
 
 - One address turns on the four Google APIs, and one line holds every scope to paste.
