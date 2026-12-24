@@ -3,6 +3,7 @@
 ## 1.6.0
 
 - The connection check names each permission the key lacks. Whether it may also write can't be checked without changing something, so the check says only what the key can see.
+- A new key needs only Read for Customers. A key that has Write keeps working.
 
 ## 1.5.0
 
