@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Joins "Someone is joining": makes the account with a first password that Moodle asks the person to change, adds it to the cohorts of a colleague and enrols it in the same running courses with the same roles. The role of manager is given only when ticked. Reading the roles needs the function `core_user_get_course_user_profiles` in the service of the token.
+- Check if a username is free, and see the roles of a person in a course.
+- Create a person with a first password.
+- The courses of a person say which ones have ended.
+- incentru recognises a Moodle site from its address.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.2.0
 
 - The link opens Moodle's form for a new token.

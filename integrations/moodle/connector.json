@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 13,
   "key": "moodle",
   "name": "Moodle",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grades, messages and announcements.",
@@ -65,7 +65,7 @@
     "setup": [
       "The short way reads courses, deadlines and grades, and sends messages and announcements: under Site administration → Mobile app → Mobile settings, turn on Enable web services for mobile devices. Then create a token for a teacher, with the service Moodle mobile web service, and go to the last step.",
       "The full way also manages people, cohorts, courses and enrolments. Under Site administration → General → Advanced features, turn on Enable web services. Under Server → Web services → Manage protocols, turn on REST.",
-      "Under Server → Web services → External services, add a service called incentru, tick Enabled and save. Then choose Functions, and add: core_webservice_get_site_info, core_user_get_users_by_field, core_course_search_courses, core_course_get_courses_by_field, core_enrol_get_enrolled_users, core_enrol_get_users_courses, mod_assign_get_assignments, mod_assign_list_participants, mod_quiz_get_quizzes_by_courses, gradereport_user_get_grade_items, mod_forum_get_forums_by_courses, mod_forum_get_forum_discussions, core_message_send_instant_messages, core_message_delete_message_for_all_users, mod_forum_add_discussion, mod_forum_delete_post, core_user_get_users, core_user_create_users, core_user_update_users, core_cohort_get_cohorts, core_cohort_get_cohort_members, core_cohort_add_cohort_members, core_cohort_delete_cohort_members, core_course_get_categories, core_course_create_courses, core_course_update_courses, core_course_duplicate_course, core_course_delete_courses, enrol_manual_enrol_users, enrol_manual_unenrol_users.",
+      "Under Server → Web services → External services, add a service called incentru, tick Enabled and save. Then choose Functions, and add: core_webservice_get_site_info, core_user_get_users_by_field, core_course_search_courses, core_course_get_courses_by_field, core_enrol_get_enrolled_users, core_enrol_get_users_courses, mod_assign_get_assignments, mod_assign_list_participants, mod_quiz_get_quizzes_by_courses, gradereport_user_get_grade_items, mod_forum_get_forums_by_courses, mod_forum_get_forum_discussions, core_message_send_instant_messages, core_message_delete_message_for_all_users, mod_forum_add_discussion, mod_forum_delete_post, core_user_get_users, core_user_create_users, core_user_update_users, core_cohort_get_cohorts, core_cohort_get_cohort_members, core_cohort_add_cohort_members, core_cohort_delete_cohort_members, core_course_get_categories, core_course_create_courses, core_course_update_courses, core_course_duplicate_course, core_course_delete_courses, enrol_manual_enrol_users, enrol_manual_unenrol_users, core_user_get_course_user_profiles.",
       "Make a user for incentru and give it the system role Manager, under Users → Permissions → Assign system roles. Under Define roles, allow the Manager role the right webservice/rest:use.",
       "Under Server → Web services → Manage tokens, choose Create token, choose the user and the service, and clear Valid until, or the token ends after 30 days. Copy the token straight away, because Moodle shows it only once, and paste it here with the address of your site."
     ],
@@ -79,6 +79,12 @@
         "fix": "Use the address you open Moodle at, such as https://moodle.example.org or https://example.org/moodle, without /login or /my."
       }
     }
+  },
+  "recognise": {
+    "is": "a Moodle site",
+    "home": "text.contains('name=\"keywords\" content=\"moodle') || text.contains('M.cfg = {\"wwwroot\"')",
+    "path": "/lib/ajax/service-nologin.php?args=%5B%7B%22index%22%3A0%2C%22methodname%22%3A%22tool_mobile_get_public_config%22%2C%22args%22%3A%7B%7D%7D%5D",
+    "if": "type(body) == list && size(body) == 1 && present(get(body[0], 'data.wwwroot')) && present(get(body[0], 'data.typeoflogin'))"
   },
   "capabilities": ["test"],
   "privacy": {
@@ -155,7 +161,13 @@
       "why": "organisational",
       "was_in_course": "organisational",
       "new_ids": "identifier",
-      "unread": "organisational"
+      "unread": "organisational",
+      "taken": "organisational",
+      "ended": "organisational",
+      "role_id": "identifier",
+      "role": "organisational",
+      "must_change": "organisational",
+      "login": "personal"
     }
   },
   "base_url": "trimRight(text(conn.base_url), '/')",
@@ -524,6 +536,92 @@
         }
       ],
       "output": "{'person_id': text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), 'name': text(first([get((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0], 'fullname'), ''])), 'username': text(first([get((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0], 'username'), ''])), 'email': text(first([get((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0], 'email'), ''])), 'department': text(first([get((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0], 'department'), ''])), 'active': get((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0], 'suspended') != true, 'first_sign_in': cel.bind(x_, get((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0], 'firstaccess'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'last_sign_in': cel.bind(x_, get((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0], 'lastaccess'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'link': v.web + '/user/profile.php?id=' + text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id)}"
+    },
+    "check_login": {
+      "title": "Check if a username is free",
+      "description": "Says whether somebody already has this username or email address: username, email, or nothing when both are free. Counts people whose account is turned off.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the username to check",
+            "x-help": "The username you want to give."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address to check",
+            "x-help": "The email address you want to give."
+          }
+        },
+        "required": ["username", "email"]
+      },
+      "output_schema": {"type": "object", "properties": {"taken": {"type": "string"}}},
+      "require": ["username", "email"],
+      "requests": [
+        {
+          "name": "names",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {"wsfunction": "'core_user_get_users_by_field'", "moodlewsrestformat": "'json'", "field": "'username'"},
+          "form": {"wstoken": "text(conn.token).trim()", "values[]": "[text(input.username).trim().lowerAscii()]"},
+          "after": [
+            {
+              "if": "text(get(r.names.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.names.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_user_get_users_by_field: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.names.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.names.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.names.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.names.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.names.body, 'errorcode')) != ''",
+              "error": "text(get(r.names.body, 'message'))",
+              "code": "invalid_input"
+            }
+          ]
+        },
+        {
+          "name": "emails",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {"wsfunction": "'core_user_get_users_by_field'", "moodlewsrestformat": "'json'", "field": "'email'"},
+          "form": {"wstoken": "text(conn.token).trim()", "values[]": "[text(input.email).trim().lowerAscii()]"},
+          "after": [
+            {
+              "if": "text(get(r.emails.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.emails.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_user_get_users_by_field: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.emails.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.emails.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.emails.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.emails.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.emails.body, 'errorcode')) != ''",
+              "error": "text(get(r.emails.body, 'message'))",
+              "code": "invalid_input"
+            }
+          ]
+        }
+      ],
+      "output": "{'taken': size(objects(r.names.body)) > 0 ? 'username' : size(objects(r.emails.body)) > 0 ? 'email' : ''}"
     },
     "list_courses": {
       "title": "List courses",
@@ -1025,7 +1123,8 @@
                 "start": {"type": ["string", "null"]},
                 "end": {"type": ["string", "null"]},
                 "last_opened": {"type": ["string", "null"]},
-                "link": {"type": "string"}
+                "link": {"type": "string"},
+                "ended": {"type": "boolean"}
               }
             }
           },
@@ -1185,7 +1284,283 @@
           ]
         }
       ],
-      "output": "{'courses': objects(r.list.body).map(c, {'course_id': text(c.id), 'course': text(first([get(c, 'fullname'), ''])), 'short_name': text(first([get(c, 'shortname'), ''])), 'visible': (text(get(c, 'visible')) in ['1', 'true']), 'start': cel.bind(x_, get(c, 'startdate'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'end': cel.bind(x_, get(c, 'enddate'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'last_opened': cel.bind(x_, get(c, 'lastaccess'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'link': v.web + '/course/view.php?id=' + text(c.id)}), 'count': size(objects(r.list.body))}"
+      "output": "cel.bind(now_, cel.bind(p_, text(get(r.list.headers, 'date')).split(' '), cel.bind(m_, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p_) == 6 && p_[2] in m_ ? int(timestamp(p_[3] + '-' + m_[p_[2]] + '-' + p_[1] + 'T' + p_[4] + 'Z')) : 0)), {'courses': objects(r.list.body).map(c, {'course_id': text(c.id), 'course': text(first([get(c, 'fullname'), ''])), 'short_name': text(first([get(c, 'shortname'), ''])), 'visible': (text(get(c, 'visible')) in ['1', 'true']), 'start': cel.bind(x_, get(c, 'startdate'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'end': cel.bind(x_, get(c, 'enddate'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'ended': cel.bind(x_, get(c, 'enddate'), x_ != null && int(x_) != 0 && int(x_) < now_), 'last_opened': cel.bind(x_, get(c, 'lastaccess'), x_ == null || int(x_) == 0 ? null : dyn(string(timestamp(int(x_))))), 'link': v.web + '/course/view.php?id=' + text(c.id)}), 'count': size(objects(r.list.body))})"
+    },
+    "person_roles": {
+      "title": "See the roles of a person in a course",
+      "description": "Shows which roles a person has in one course, such as student or teacher; none when they are not in it. Needs the function core_user_get_course_user_profiles in the service of the token.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's username, email address or id",
+            "x-help": "The person to enrol.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "course": {
+            "type": "string",
+            "title": "Course",
+            "description": "the course's short name, such as BIO1, or its id",
+            "x-help": "The course.",
+            "x-kind": "other"
+          }
+        },
+        "required": ["person", "course"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "person_id": {"type": "string"},
+          "course_id": {"type": "string"},
+          "course": {"type": "string"},
+          "roles": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"role_id": {"type": "string"}, "role": {"type": "string"}}}
+          }
+        }
+      },
+      "require": ["person", "course"],
+      "checks": [
+        {"if": "text(input.person).trim() == ''", "error": "'Give a person.'"},
+        {"if": "text(input.course).trim() == ''", "error": "'Give a course.'"}
+      ],
+      "requests": [
+        {
+          "name": "person",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {
+            "wsfunction": "'core_user_get_users_by_field'",
+            "moodlewsrestformat": "'json'",
+            "field": "text(input.person).trim().startsWith('id:') ? 'id' : 'username'"
+          },
+          "form": {
+            "wstoken": "text(conn.token).trim()",
+            "values[]": "[text(input.person).trim().startsWith('id:') ? text(input.person).trim().substring(3) : text(input.person).trim().lowerAscii()]"
+          },
+          "after": [
+            {
+              "if": "text(get(r.person.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.person.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_user_get_users_by_field: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.person.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.person.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.person.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.person.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.person.body, 'errorcode')) != ''",
+              "error": "text(get(r.person.body, 'message'))",
+              "code": "invalid_input"
+            },
+            {
+              "if": "size(objects(r.person.body)) == 0 && !text(input.person).trim().contains('@') && !text(input.person).trim().matches('^[0-9]+$')",
+              "error": "'There is no person in this Moodle with the username, email address or id ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "person_email",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {"wsfunction": "'core_user_get_users_by_field'", "moodlewsrestformat": "'json'", "field": "'email'"},
+          "form": {"wstoken": "text(conn.token).trim()", "values[]": "[text(input.person).trim().lowerAscii()]"},
+          "after": [
+            {
+              "if": "text(get(r.person_email.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.person_email.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_user_get_users_by_field: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.person_email.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.person_email.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.person_email.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.person_email.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.person_email.body, 'errorcode')) != ''",
+              "error": "text(get(r.person_email.body, 'message'))",
+              "code": "invalid_input"
+            },
+            {
+              "if": "size(objects(r.person_email.body)) == 0",
+              "error": "'There is no person in this Moodle with the username, email address or id ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            },
+            {
+              "if": "size(objects(r.person_email.body)) > 1",
+              "error": "'More than one person has this email address: give the username.'",
+              "code": "conflict"
+            }
+          ],
+          "when": "text(input.person).trim().contains('@') && size(objects(r.person.body)) == 0"
+        },
+        {
+          "name": "person_number",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {"wsfunction": "'core_user_get_users_by_field'", "moodlewsrestformat": "'json'", "field": "'id'"},
+          "form": {"wstoken": "text(conn.token).trim()", "values[]": "[text(input.person).trim().lowerAscii()]"},
+          "after": [
+            {
+              "if": "text(get(r.person_number.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.person_number.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_user_get_users_by_field: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.person_number.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.person_number.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.person_number.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.person_number.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.person_number.body, 'errorcode')) != ''",
+              "error": "text(get(r.person_number.body, 'message'))",
+              "code": "invalid_input"
+            },
+            {
+              "if": "size(objects(r.person_number.body)) == 0",
+              "error": "'There is no person in this Moodle with the username, email address or id ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "text(input.person).trim().matches('^[0-9]+$') && size(objects(r.person.body)) == 0"
+        },
+        {
+          "name": "course",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {
+            "wsfunction": "'core_course_get_courses_by_field'",
+            "moodlewsrestformat": "'json'",
+            "field": "text(input.course).trim().startsWith('id:') ? 'id' : 'shortname'"
+          },
+          "form": {
+            "wstoken": "text(conn.token).trim()",
+            "value": "text(input.course).trim().startsWith('id:') ? text(input.course).trim().substring(3) : text(input.course).trim()"
+          },
+          "after": [
+            {
+              "if": "text(get(r.course.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.course.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_course_get_courses_by_field: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.course.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.course.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.course.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.course.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.course.body, 'errorcode')) != ''",
+              "error": "text(get(r.course.body, 'message'))",
+              "code": "invalid_input"
+            },
+            {
+              "if": "size(objects(r.course.body.courses)) == 0 && !text(input.course).trim().matches('^[0-9]+$')",
+              "error": "'There is no course with the short name or id ' + text(input.course).trim() + '; List courses shows them.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "course_number",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {"wsfunction": "'core_course_get_courses_by_field'", "moodlewsrestformat": "'json'", "field": "'id'"},
+          "form": {"wstoken": "text(conn.token).trim()", "value": "text(input.course).trim()"},
+          "after": [
+            {
+              "if": "text(get(r.course_number.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.course_number.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_course_get_courses_by_field: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.course_number.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.course_number.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.course_number.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.course_number.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.course_number.body, 'errorcode')) != ''",
+              "error": "text(get(r.course_number.body, 'message'))",
+              "code": "invalid_input"
+            },
+            {
+              "if": "size(objects(r.course_number.body.courses)) == 0",
+              "error": "'There is no course with the short name or id ' + text(input.course).trim() + '; List courses shows them.'",
+              "code": "not_found"
+            }
+          ],
+          "when": "text(input.course).trim().matches('^[0-9]+$') && size(objects(r.course.body.courses)) == 0"
+        },
+        {
+          "name": "profile",
+          "method": "POST",
+          "path": "'/webservice/rest/server.php'",
+          "query": {"wsfunction": "'core_user_get_course_user_profiles'", "moodlewsrestformat": "'json'"},
+          "form": {
+            "wstoken": "text(conn.token).trim()",
+            "userlist[0][userid]": "text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id)",
+            "userlist[0][courseid]": "text((objects(r.course.body.courses) + (has(r.course_number) ? objects(r.course_number.body.courses) : []))[0].id)"
+          },
+          "after": [
+            {
+              "if": "text(get(r.profile.body, 'errorcode')).matches('token|access|permission|login|cannotview')",
+              "error": "text(get(r.profile.body, 'errorcode')) == 'invalidtoken' ? 'Moodle does not know this token, or it has ended.' : 'The token may not use core_user_get_course_user_profiles: add it to the service of the token, or give its user the right to do this.'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "text(get(r.profile.body, 'errorcode')).matches('unknown|invalidrecord|invalidcourse|invaliduser|invalidpost')",
+              "error": "text(get(r.profile.body, 'message'))",
+              "code": "not_found"
+            },
+            {
+              "if": "text(get(r.profile.body, 'errorcode')).endsWith('taken')",
+              "error": "text(get(r.profile.body, 'message'))",
+              "code": "conflict"
+            },
+            {
+              "if": "text(get(r.profile.body, 'errorcode')) != ''",
+              "error": "text(get(r.profile.body, 'message'))",
+              "code": "invalid_input"
+            },
+            {
+              "if": "size(objects(r.profile.body)) == 0",
+              "error": "'This person is not in this course, or the user of the token may not see them there.'",
+              "code": "not_found"
+            }
+          ]
+        }
+      ],
+      "output": "{'person_id': text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), 'course_id': text((objects(r.course.body.courses) + (has(r.course_number) ? objects(r.course_number.body.courses) : []))[0].id), 'course': text(first([get((objects(r.course.body.courses) + (has(r.course_number) ? objects(r.course_number.body.courses) : []))[0], 'fullname'), ''])), 'roles': objects(get(objects(r.profile.body)[0], 'roles', [])).map(x, {'role_id': text(get(x, 'roleid')), 'role': text(get(x, 'shortname'))})}"
     },
     "list_cohorts": {
       "title": "List cohorts",
@@ -2727,6 +3102,13 @@
             "title": "ID number",
             "description": "the school's own number for the person",
             "x-help": "The school's own number for the person."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "a first password, which Moodle asks them to change when they first sign in; without it Moodle emails them one",
+            "x-help": "A first password, which they change when they sign in. Left empty, Moodle makes one and emails it to them.",
+            "x-more": true
           }
         },
         "required": ["first_name", "last_name", "email"]
@@ -2737,10 +3119,12 @@
           "person_id": {"type": "string"},
           "username": {"type": "string"},
           "link": {"type": "string"},
-          "created": {"type": "boolean"}
+          "created": {"type": "boolean"},
+          "login": {"type": "string"},
+          "must_change": {"type": "boolean"}
         }
       },
-      "defaults": {"username": null, "department": null, "id_number": null},
+      "defaults": {"username": null, "department": null, "id_number": null, "password": null},
       "require": ["first_name", "last_name", "email"],
       "checks": [
         {"if": "text(input.first_name).trim() == ''", "error": "'Give a first name.'"},
@@ -2841,7 +3225,10 @@
             "users[0][firstname]": "text(input.first_name).trim()",
             "users[0][lastname]": "text(input.last_name).trim()",
             "users[0][email]": "text(input.email).trim()",
-            "users[0][createpassword]": "'1'",
+            "users[0][createpassword]": "present(input.password) ? '0' : '1'",
+            "users[0][password]": "present(input.password) ? text(input.password) : ''",
+            "users[0][preferences][0][type]": "'auth_forcepasswordchange'",
+            "users[0][preferences][0][value]": "'1'",
             "users[0][department]": "present(input.department) ? text(input.department).trim() : ''",
             "users[0][idnumber]": "present(input.id_number) ? text(input.id_number).trim() : ''"
           },
@@ -2869,10 +3256,10 @@
           ]
         }
       ],
-      "output": "{'person_id': text(r.create.body[0].id), 'username': v.username, 'link': v.web + '/user/profile.php?id=' + text(r.create.body[0].id), 'created': true}",
+      "output": "{'person_id': text(r.create.body[0].id), 'username': v.username, 'login': v.username, 'must_change': present(input.password), 'link': v.web + '/user/profile.php?id=' + text(r.create.body[0].id), 'created': true}",
       "preview": {
         "target": "text(input.first_name) + ' ' + text(input.last_name)",
-        "rows": "[{'field': 'Email', 'before': '', 'after': text(input.email)}] + (present(input.username) ? [{'field': 'Username', 'before': '', 'after': text(input.username)}] : []) + (present(input.department) ? [{'field': 'Department', 'before': '', 'after': text(input.department)}] : [])"
+        "rows": "[{'field': 'Email', 'before': '', 'after': text(input.email)}] + (present(input.username) ? [{'field': 'Username', 'before': '', 'after': text(input.username)}] : []) + (present(input.department) ? [{'field': 'Department', 'before': '', 'after': text(input.department)}] : []) + (present(input.password) ? [{'field': 'Password', 'before': '', 'after': 'set'}] : [])"
       },
       "undo": {"action": "turn_off_person", "input": {"person": "'id:' + out.person_id"}},
       "undo_note": "Undoing it turns the account off."
@@ -3303,7 +3690,7 @@
           "cohort": {
             "type": "string",
             "title": "Cohort",
-            "description": "the cohort's name, its cohort ID or its number",
+            "description": "the cohort's name, its cohort ID or its number; or id: and its number",
             "x-help": "The cohort to put the person in.",
             "x-kind": "group"
           }
@@ -3469,13 +3856,13 @@
               "code": "invalid_input"
             },
             {
-              "if": "size(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())) == 0",
+              "if": "size(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))) == 0",
               "error": "'There is no cohort called ' + text(input.cohort).trim() + '; List cohorts shows them.'",
               "code": "not_found"
             },
             {
-              "if": "size(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())) > 1",
-              "error": "'More than one cohort is called ' + text(input.cohort).trim() + ': give the number, one of ' + objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii()).map(c, text(c.id)).join(', ') + '.'",
+              "if": "size(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))) > 1",
+              "error": "'More than one cohort is called ' + text(input.cohort).trim() + ': give the number, one of ' + objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii()))).map(c, text(c.id)).join(', ') + '.'",
               "code": "conflict"
             }
           ]
@@ -3487,7 +3874,7 @@
           "query": {"wsfunction": "'core_cohort_get_cohort_members'", "moodlewsrestformat": "'json'"},
           "form": {
             "wstoken": "text(conn.token).trim()",
-            "cohortids[]": "[text(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0].id)]"
+            "cohortids[]": "[text(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0].id)]"
           },
           "after": [
             {
@@ -3520,7 +3907,7 @@
           "form": {
             "wstoken": "text(conn.token).trim()",
             "members[0][cohorttype][type]": "'id'",
-            "members[0][cohorttype][value]": "text(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0].id)",
+            "members[0][cohorttype][value]": "text(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0].id)",
             "members[0][usertype][type]": "'id'",
             "members[0][usertype][value]": "text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id)"
           },
@@ -3554,14 +3941,17 @@
           "when": "cel.bind(me_, text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), !objects(r.members.body).exists(m, asList(m.userids).exists(u, text(u) == me_)))"
         }
       ],
-      "output": "cel.bind(me_, text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), {'person_id': me_, 'cohort_id': text(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0].id), 'cohort': text(first([get(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0], 'name'), ''])), 'changed': has(r.change)})",
+      "output": "cel.bind(me_, text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), {'person_id': me_, 'cohort_id': text(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0].id), 'cohort': text(first([get(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0], 'name'), ''])), 'changed': has(r.change)})",
       "preview": {
         "read": "find_person",
         "input": "{'person': input.person}",
         "target": "before == null ? text(input.person) : before.name + ' (' + before.username + ')'",
         "rows": "[{'field': 'Cohort', 'before': '', 'after': text(input.cohort)}]"
       },
-      "undo": {"action": "remove_from_cohort", "input": {"person": "'id:' + out.person_id", "cohort": "out.cohort_id"}}
+      "undo": {
+        "action": "remove_from_cohort",
+        "input": {"person": "'id:' + out.person_id", "cohort": "'id:' + out.cohort_id"}
+      }
     },
     "remove_from_cohort": {
       "title": "Remove a person from a cohort",
@@ -3580,7 +3970,7 @@
           "cohort": {
             "type": "string",
             "title": "Cohort",
-            "description": "the cohort's name, its cohort ID or its number",
+            "description": "the cohort's name, its cohort ID or its number; or id: and its number",
             "x-help": "The cohort to take the person out of.",
             "x-kind": "group"
           }
@@ -3746,13 +4136,13 @@
               "code": "invalid_input"
             },
             {
-              "if": "size(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())) == 0",
+              "if": "size(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))) == 0",
               "error": "'There is no cohort called ' + text(input.cohort).trim() + '; List cohorts shows them.'",
               "code": "not_found"
             },
             {
-              "if": "size(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())) > 1",
-              "error": "'More than one cohort is called ' + text(input.cohort).trim() + ': give the number, one of ' + objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii()).map(c, text(c.id)).join(', ') + '.'",
+              "if": "size(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))) > 1",
+              "error": "'More than one cohort is called ' + text(input.cohort).trim() + ': give the number, one of ' + objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii()))).map(c, text(c.id)).join(', ') + '.'",
               "code": "conflict"
             }
           ]
@@ -3764,7 +4154,7 @@
           "query": {"wsfunction": "'core_cohort_get_cohort_members'", "moodlewsrestformat": "'json'"},
           "form": {
             "wstoken": "text(conn.token).trim()",
-            "cohortids[]": "[text(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0].id)]"
+            "cohortids[]": "[text(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0].id)]"
           },
           "after": [
             {
@@ -3796,7 +4186,7 @@
           "query": {"wsfunction": "'core_cohort_delete_cohort_members'", "moodlewsrestformat": "'json'"},
           "form": {
             "wstoken": "text(conn.token).trim()",
-            "members[0][cohortid]": "text(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0].id)",
+            "members[0][cohortid]": "text(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0].id)",
             "members[0][userid]": "text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id)"
           },
           "after": [
@@ -3824,14 +4214,14 @@
           "when": "cel.bind(me_, text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), objects(r.members.body).exists(m, asList(m.userids).exists(u, text(u) == me_)))"
         }
       ],
-      "output": "cel.bind(me_, text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), {'person_id': me_, 'cohort_id': text(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0].id), 'cohort': text(first([get(objects(r.cohorts.body).filter(c, text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())[0], 'name'), ''])), 'changed': has(r.change)})",
+      "output": "cel.bind(me_, text((objects(r.person.body) + (has(r.person_email) ? objects(r.person_email.body) : []) + (has(r.person_number) ? objects(r.person_number.body) : []))[0].id), {'person_id': me_, 'cohort_id': text(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0].id), 'cohort': text(first([get(objects(r.cohorts.body).filter(c, (text(input.cohort).trim().startsWith('id:') ? text(c.id) == text(input.cohort).trim().substring(3) : (text(c.id) == text(input.cohort).trim() || text(first([get(c, 'name'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii() || text(first([get(c, 'idnumber'), ''])).lowerAscii() == text(input.cohort).trim().lowerAscii())))[0], 'name'), ''])), 'changed': has(r.change)})",
       "preview": {
         "read": "find_person",
         "input": "{'person': input.person}",
         "target": "before == null ? text(input.person) : before.name + ' (' + before.username + ')'",
         "rows": "[{'field': 'Cohort', 'before': text(input.cohort), 'after': ''}]"
       },
-      "undo": {"action": "add_to_cohort", "input": {"person": "'id:' + out.person_id", "cohort": "out.cohort_id"}}
+      "undo": {"action": "add_to_cohort", "input": {"person": "'id:' + out.person_id", "cohort": "'id:' + out.cohort_id"}}
     },
     "leave_cohorts": {
       "title": "Remove a person from every cohort",
@@ -8053,6 +8443,96 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Moodle account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/') + '/login/index.php'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the username and the email address are free",
+          "action": "check_login",
+          "input": {"username": "input.login", "email": "input.email"},
+          "taken": "out.taken == 'username' ? input.login : out.taken == 'email' ? input.email : ''"
+        },
+        {
+          "key": "courses",
+          "title": "Look up the courses of the colleague",
+          "action": "person_courses",
+          "input": {"person": "'id:' + input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Courses of the colleague that have not ended",
+            "rows": "cel.bind(cs, out.courses.filter(c, !c.ended).map(c, {'course': c.course}), size(cs) > 200 ? [{'course': 'There are more than 200: only the first 200 are used'}] + cs : cs)",
+            "columns": [{"label": "Course", "value": "row.course"}]
+          }
+        },
+        {
+          "key": "roles",
+          "title": "See their role in each course",
+          "action": "person_roles",
+          "input": {"person": "'id:' + input.colleague.id", "course": "'id:' + item.course_id"},
+          "when": "input.colleague.found && steps.courses.ok",
+          "each": "steps.courses.out.courses.filter(c, !c.ended)",
+          "optional": true
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_person",
+          "input": {
+            "username": "input.login",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : '-'",
+            "email": "input.email",
+            "password": "input.password"
+          },
+          "undo": {"action": "turn_off_person", "input": {"person": "'id:' + out.person_id"}}
+        },
+        {
+          "key": "cohorts",
+          "title": "Add them to the same cohorts",
+          "action": "add_to_cohort",
+          "input": {"person": "'id:' + steps.create.out.person_id", "cohort": "'id:' + item"},
+          "when": "input.colleague.found",
+          "each": "input.colleague.groups",
+          "optional": true
+        },
+        {
+          "key": "enrol",
+          "title": "Enrol them in the same courses",
+          "action": "enrol",
+          "input": {"person": "'id:' + steps.create.out.person_id", "course": "item.course", "role": "item.role"},
+          "when": "input.colleague.found && steps.roles.ran",
+          "each": "steps.roles.out.filter(x, x != null && 'roles' in x).filter(x, size(x.roles.filter(o, o.role != 'manager')) > 0).map(x, {'name': x.course + ' (' + x.roles.filter(o, o.role != 'manager').map(o, o.role).join(', ') + ')', 'course': 'id:' + x.course_id, 'role': x.roles.filter(o, o.role != 'manager').map(o, o.role_id).join(',')})",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Make them a manager of the same courses",
+          "action": "enrol",
+          "input": {"person": "'id:' + steps.create.out.person_id", "course": "item.course", "role": "item.role"},
+          "when": "input.colleague.found && steps.roles.ran",
+          "each": "steps.roles.out.filter(x, x != null && 'roles' in x).filter(x, x.roles.exists(o, o.role == 'manager')).map(x, {'name': x.course + ' (' + x.roles.filter(o, o.role == 'manager').map(o, o.role).join(', ') + ')', 'course': 'id:' + x.course_id, 'role': x.roles.filter(o, o.role == 'manager').map(o, o.role_id).join(',')})",
+          "optional": true,
+          "off": true,
+          "admin": true
+        },
+        {
+          "key": "admin_cohorts",
+          "title": "Add them to the administrator cohorts",
+          "action": "add_to_cohort",
+          "input": {"person": "'id:' + steps.create.out.person_id", "cohort": "'id:' + item"},
+          "when": "input.colleague.found",
+          "each": "input.colleague.admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
     }
   ],
   "watches": [
@@ -8157,7 +8637,6 @@
       "Site administration → Server → Web services → Manage tokens → Create token.": "Site administration → Server → Web services → Manage tokens → Create token.",
       "The short way reads courses, deadlines and grades, and sends messages and announcements: under Site administration → Mobile app → Mobile settings, turn on Enable web services for mobile devices. Then create a token for a teacher, with the service Moodle mobile web service, and go to the last step.": "Calea scurtă citește cursuri, termene și note și trimite mesaje și anunțuri: în Site administration → Mobile app → Mobile settings, pornește Enable web services for mobile devices. Apoi creează un token pentru un profesor, cu serviciul Moodle mobile web service, și treci la ultimul pas.",
       "The full way also manages people, cohorts, courses and enrolments. Under Site administration → General → Advanced features, turn on Enable web services. Under Server → Web services → Manage protocols, turn on REST.": "Calea completă gestionează și persoane, cohorte, cursuri și înscrieri. În Site administration → General → Advanced features, pornește Enable web services. În Server → Web services → Manage protocols, pornește REST.",
-      "Under Server → Web services → External services, add a service called incentru, tick Enabled and save. Then choose Functions, and add: core_webservice_get_site_info, core_user_get_users_by_field, core_course_search_courses, core_course_get_courses_by_field, core_enrol_get_enrolled_users, core_enrol_get_users_courses, mod_assign_get_assignments, mod_assign_list_participants, mod_quiz_get_quizzes_by_courses, gradereport_user_get_grade_items, mod_forum_get_forums_by_courses, mod_forum_get_forum_discussions, core_message_send_instant_messages, core_message_delete_message_for_all_users, mod_forum_add_discussion, mod_forum_delete_post, core_user_get_users, core_user_create_users, core_user_update_users, core_cohort_get_cohorts, core_cohort_get_cohort_members, core_cohort_add_cohort_members, core_cohort_delete_cohort_members, core_course_get_categories, core_course_create_courses, core_course_update_courses, core_course_duplicate_course, core_course_delete_courses, enrol_manual_enrol_users, enrol_manual_unenrol_users.": "În Server → Web services → External services, adaugă un serviciu numit incentru, bifează Enabled și salvează. Apoi alege Functions și adaugă: core_webservice_get_site_info, core_user_get_users_by_field, core_course_search_courses, core_course_get_courses_by_field, core_enrol_get_enrolled_users, core_enrol_get_users_courses, mod_assign_get_assignments, mod_assign_list_participants, mod_quiz_get_quizzes_by_courses, gradereport_user_get_grade_items, mod_forum_get_forums_by_courses, mod_forum_get_forum_discussions, core_message_send_instant_messages, core_message_delete_message_for_all_users, mod_forum_add_discussion, mod_forum_delete_post, core_user_get_users, core_user_create_users, core_user_update_users, core_cohort_get_cohorts, core_cohort_get_cohort_members, core_cohort_add_cohort_members, core_cohort_delete_cohort_members, core_course_get_categories, core_course_create_courses, core_course_update_courses, core_course_duplicate_course, core_course_delete_courses, enrol_manual_enrol_users, enrol_manual_unenrol_users.",
       "Make a user for incentru and give it the system role Manager, under Users → Permissions → Assign system roles. Under Define roles, allow the Manager role the right webservice/rest:use.": "Creează un utilizator pentru incentru și dă-i rolul de sistem Manager, în Users → Permissions → Assign system roles. În Define roles, permite rolului Manager dreptul webservice/rest:use.",
       "Under Server → Web services → Manage tokens, choose Create token, choose the user and the service, and clear Valid until, or the token ends after 30 days. Copy the token straight away, because Moodle shows it only once, and paste it here with the address of your site.": "În Server → Web services → Manage tokens, alege Create token, alege utilizatorul și serviciul și golește Valid until, altfel tokenul expiră după 30 de zile. Copiază tokenul imediat, pentru că Moodle îl arată o singură dată, și lipește-l aici împreună cu adresa site-ului tău.",
       "Moodle did not accept the token, or the token may not do this.": "Moodle nu a acceptat tokenul sau tokenul nu are voie să facă asta.",
@@ -8415,7 +8894,25 @@
       "Deletes an announcement of a course and the replies to it. Other forum posts are refused.": "Șterge un anunț dintr-un curs și răspunsurile la el. Alte mesaje din forum sunt refuzate.",
       "Which courses": "Ce cursuri",
       "The cohort whose people to list.": "Cohorta ale cărei persoane să fie listate.",
-      "Make a token in Moodle": "Creează un token în Moodle"
+      "Make a token in Moodle": "Creează un token în Moodle",
+      "a Moodle site": "un site Moodle",
+      "Check if a username is free": "Verifică dacă un nume de utilizator e liber",
+      "See the roles of a person in a course": "Vezi rolurile unei persoane într-un curs",
+      "Under Server → Web services → External services, add a service called incentru, tick Enabled and save. Then choose Functions, and add: core_webservice_get_site_info, core_user_get_users_by_field, core_course_search_courses, core_course_get_courses_by_field, core_enrol_get_enrolled_users, core_enrol_get_users_courses, mod_assign_get_assignments, mod_assign_list_participants, mod_quiz_get_quizzes_by_courses, gradereport_user_get_grade_items, mod_forum_get_forums_by_courses, mod_forum_get_forum_discussions, core_message_send_instant_messages, core_message_delete_message_for_all_users, mod_forum_add_discussion, mod_forum_delete_post, core_user_get_users, core_user_create_users, core_user_update_users, core_cohort_get_cohorts, core_cohort_get_cohort_members, core_cohort_add_cohort_members, core_cohort_delete_cohort_members, core_course_get_categories, core_course_create_courses, core_course_update_courses, core_course_duplicate_course, core_course_delete_courses, enrol_manual_enrol_users, enrol_manual_unenrol_users, core_user_get_course_user_profiles.": "În Server → Web services → External services, adaugă un serviciu numit incentru, bifează Enabled și salvează. Apoi alege Functions și adaugă: core_webservice_get_site_info, core_user_get_users_by_field, core_course_search_courses, core_course_get_courses_by_field, core_enrol_get_enrolled_users, core_enrol_get_users_courses, mod_assign_get_assignments, mod_assign_list_participants, mod_quiz_get_quizzes_by_courses, gradereport_user_get_grade_items, mod_forum_get_forums_by_courses, mod_forum_get_forum_discussions, core_message_send_instant_messages, core_message_delete_message_for_all_users, mod_forum_add_discussion, mod_forum_delete_post, core_user_get_users, core_user_create_users, core_user_update_users, core_cohort_get_cohorts, core_cohort_get_cohort_members, core_cohort_add_cohort_members, core_cohort_delete_cohort_members, core_course_get_categories, core_course_create_courses, core_course_update_courses, core_course_duplicate_course, core_course_delete_courses, enrol_manual_enrol_users, enrol_manual_unenrol_users, core_user_get_course_user_profiles.",
+      "Make their Moodle account": "Fă-i contul Moodle",
+      "Password": "Parola",
+      "set": "setată",
+      "The username you want to give.": "Numele de utilizator pe care vrei să-l dai.",
+      "The email address you want to give.": "Adresa de e-mail pe care vrei să o dai.",
+      "A first password, which they change when they sign in. Left empty, Moodle makes one and emails it to them.": "O primă parolă, pe care persoana o schimbă la conectare. Dacă rămâne goală, Moodle face una și i-o trimite pe e-mail.",
+      "Check that the username and the email address are free": "Verifică dacă numele de utilizator și adresa de e-mail sunt libere",
+      "Look up the courses of the colleague": "Caută cursurile colegului",
+      "Courses of the colleague that have not ended": "Cursurile colegului care nu s-au încheiat",
+      "See their role in each course": "Vezi rolul lui în fiecare curs",
+      "Add them to the same cohorts": "Adaugă-l în aceleași cohorte",
+      "Enrol them in the same courses": "Înscrie-l la aceleași cursuri",
+      "Make them a manager of the same courses": "Fă-l manager al acelorași cursuri",
+      "Add them to the administrator cohorts": "Adaugă-l în cohortele de administratori"
     }
   }
 }
