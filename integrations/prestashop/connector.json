@@ -171,7 +171,9 @@
       "email": "personal",
       "delivery_address": "personal",
       "phone": "personal",
-      "text": "text"
+      "text": "text",
+      "with_tax": "organisational",
+      "shop_id": "identifier"
     }
   },
   "base_url": "trimRight(text(conn.base_url), '/') + '/api'",
@@ -595,7 +597,7 @@
     },
     "orders_to_ship": {
       "title": "Orders to ship",
-      "description": "Lists the orders that are paid and not shipped, the oldest first, with how many days ago each was placed.",
+      "description": "Lists the orders that are paid and not shipped, the oldest first, with how many days ago each was placed. It reads up to 1000 of them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -610,9 +612,9 @@
           "limit": {
             "type": "integer",
             "title": "How many",
-            "description": "how many to return; 100 when empty",
+            "description": "how many to read, the oldest first; 1000 when empty",
             "minimum": 1,
-            "maximum": 100
+            "maximum": 1000
           }
         }
       },
@@ -646,7 +648,7 @@
           "more": {"type": "boolean"}
         }
       },
-      "defaults": {"min_days": 0, "limit": 100},
+      "defaults": {"min_days": 0, "limit": 1000},
       "vars": [
         {
           "name": "adm",
@@ -669,9 +671,10 @@
             "display": "'[id,reference,id_customer,current_state,date_add,date_upd,total_paid_tax_incl,id_currency,payment,shipping_number]'",
             "filter[current_state]": "'[' + objects(get(r.states.body, 'order_states', [])).filter(s, text(get(s, 'paid')) in ['1', 'true'] && !(text(get(s, 'shipped')) in ['1', 'true'])).map(s, s.id).map(i, text(i)).distinct().join('|') + ']'",
             "sort": "'[id_ASC]'",
-            "limit": "string(input.limit)"
+            "limit": "string(page.offset) + ',' + string(page.size)"
           },
-          "when": "size(objects(get(r.states.body, 'order_states', [])).filter(s, text(get(s, 'paid')) in ['1', 'true'] && !(text(get(s, 'shipped')) in ['1', 'true']))) > 0"
+          "when": "size(objects(get(r.states.body, 'order_states', [])).filter(s, text(get(s, 'paid')) in ['1', 'true'] && !(text(get(s, 'shipped')) in ['1', 'true']))) > 0",
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'orders', []))", "size": "100", "limit": "input.limit"}
         },
         {
           "name": "currencies",
@@ -686,12 +689,12 @@
           "query": {
             "output_format": "'JSON'",
             "display": "'[id,firstname,lastname,email]'",
-            "filter[id]": "'[' + (has(r.list) ? objects(get(r.list.body, 'orders', [])) : []).map(o, get(o, 'id_customer')).map(i, text(i)).distinct().join('|') + ']'"
+            "filter[id]": "'[' + lists.range(math.least(50, size(r.list.items) - int(item) * 50)).map(j, r.list.items[int(item) * 50 + j]).map(o, get(o, 'id_customer')).map(i, text(i)).distinct().join('|') + ']'"
           },
-          "when": "size((has(r.list) ? objects(get(r.list.body, 'orders', [])) : [])) > 0"
+          "for_each": "lists.range((size((has(r.list) ? r.list.items : [])) + 49) / 50)"
         }
       ],
-      "output": "cel.bind(states, objects(get(r.states.body, 'order_states', [])), cel.bind(money, (has(r.currencies) ? objects(get(r.currencies.body, 'currencies', [])) : []), cel.bind(people, (has(r.buyers) ? objects(get(r.buyers.body, 'customers', [])) : []), cel.bind(srv, cel.bind(p, text(get(r.states.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? dyn(timestamp(p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')) : null)), cel.bind(os, (has(r.list) ? objects(get(r.list.body, 'orders', [])) : []).map(o, cel.bind(st, states.filter(z, text(get(z, 'id')) == text(get(o, 'current_state'))), cel.bind(cu, people.filter(z, text(get(z, 'id')) == text(get(o, 'id_customer'))), cel.bind(cc, money.filter(z, text(get(z, 'id')) == text(get(o, 'id_currency'))), {'order_id': text(get(o, 'id')), 'reference': text(get(o, 'reference')), 'state': size(st) > 0 ? cel.bind(nm, get(st[0], 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)) : '', 'paid': size(st) > 0 && text(get(st[0], 'paid')) in ['1', 'true'], 'shipped': size(st) > 0 && text(get(st[0], 'shipped')) in ['1', 'true'], 'customer': size(cu) > 0 ? (text(get(cu[0], 'firstname')) + ' ' + text(get(cu[0], 'lastname'))).trim() : '', 'email': size(cu) > 0 ? text(get(cu[0], 'email')) : '', 'total': (text(get(o, 'total_paid_tax_incl')) == '' ? 0.0 : double(text(get(o, 'total_paid_tax_incl')))), 'currency': size(cc) > 0 ? text(get(cc[0], 'iso_code')) : '', 'payment': text(get(o, 'payment')), 'tracking_number': text(get(o, 'shipping_number')), 'placed': cel.bind(dt, text(get(o, 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'updated': cel.bind(dt, text(get(o, 'date_upd')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'waiting_days': srv == null || cel.bind(dt, text(get(o, 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)) == null ? null : dyn(math.greatest(0, (srv - timestamp(text(get(o, 'date_add')).replace(' ', 'T') + 'Z')).getHours() / 24)), 'link': v.adm == '' ? '' : v.adm + '/sell/orders/' + text(get(o, 'id')) + '/view'})))).filter(o, o.waiting_days == null || o.waiting_days >= int(input.min_days)), {'orders': os, 'count': size(os), 'more': size((has(r.list) ? objects(get(r.list.body, 'orders', [])) : [])) >= int(input.limit)})))))"
+      "output": "cel.bind(states, objects(get(r.states.body, 'order_states', [])), cel.bind(money, (has(r.currencies) ? objects(get(r.currencies.body, 'currencies', [])) : []), cel.bind(srv, cel.bind(p, text(get(r.states.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? dyn(timestamp(p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')) : null)), cel.bind(os, r.buyers.map(c, cel.bind(people, objects(get(c.body, 'customers', [])), lists.range(math.least(50, size(r.list.items) - int(c.item) * 50)).map(j, r.list.items[int(c.item) * 50 + j]).map(o, cel.bind(st, states.filter(z, text(get(z, 'id')) == text(get(o, 'current_state'))), cel.bind(cu, people.filter(z, text(get(z, 'id')) == text(get(o, 'id_customer'))), cel.bind(cc, money.filter(z, text(get(z, 'id')) == text(get(o, 'id_currency'))), {'order_id': text(get(o, 'id')), 'reference': text(get(o, 'reference')), 'state': size(st) > 0 ? cel.bind(nm, get(st[0], 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)) : '', 'paid': size(st) > 0 && text(get(st[0], 'paid')) in ['1', 'true'], 'shipped': size(st) > 0 && text(get(st[0], 'shipped')) in ['1', 'true'], 'customer': size(cu) > 0 ? (text(get(cu[0], 'firstname')) + ' ' + text(get(cu[0], 'lastname'))).trim() : '', 'email': size(cu) > 0 ? text(get(cu[0], 'email')) : '', 'total': (text(get(o, 'total_paid_tax_incl')) == '' ? 0.0 : double(text(get(o, 'total_paid_tax_incl')))), 'currency': size(cc) > 0 ? text(get(cc[0], 'iso_code')) : '', 'payment': text(get(o, 'payment')), 'tracking_number': text(get(o, 'shipping_number')), 'placed': cel.bind(dt, text(get(o, 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'updated': cel.bind(dt, text(get(o, 'date_upd')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'waiting_days': srv == null || cel.bind(dt, text(get(o, 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)) == null ? null : dyn(math.greatest(0, (srv - timestamp(text(get(o, 'date_add')).replace(' ', 'T') + 'Z')).getHours() / 24)), 'link': v.adm == '' ? '' : v.adm + '/sell/orders/' + text(get(o, 'id')) + '/view'})))))).flatten().filter(o, o.waiting_days == null || o.waiting_days >= int(input.min_days)), {'orders': os, 'count': size(os), 'more': has(r.list) && r.list.more}))))"
     },
     "list_order_states": {
       "title": "List order states",
@@ -734,7 +737,7 @@
     },
     "sales_report": {
       "title": "Report sales",
-      "description": "Adds up the shop's valid orders between two days, with tax and shipping, in the shop's own currency: the total, the number of orders, the average and the best days. Best days are left out above 2000 orders.",
+      "description": "Adds up the shop's valid orders between two days, with tax and shipping, in the shop's own currency: the total, the number of orders, the average and the ten best days. Best days are worked out for up to 3000 orders; from 6000 orders on, choose fewer days.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -789,11 +792,11 @@
             "sort": "'[id_ASC]'",
             "limit": "string(page.offset) + ',' + string(page.size)"
           },
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'orders', []))", "size": "1000", "limit": "10000"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'orders', []))", "size": "1000", "limit": "6000"},
           "after": [
             {
-              "if": "size(r.list.items) >= 10000",
-              "error": "'There are more than 10000 orders between these days: choose fewer days.'"
+              "if": "size(r.list.items) >= 6000",
+              "error": "'There are 6000 orders or more between these days: choose fewer days.'"
             }
           ]
         },
@@ -801,10 +804,10 @@
           "name": "currencies",
           "method": "GET",
           "path": "'/currencies'",
-          "query": {"output_format": "'JSON'", "display": "'[id,iso_code,conversion_rate]'"}
+          "query": {"output_format": "'JSON'", "display": "'[id,iso_code,conversion_rate]'", "filter[deleted]": "'[0]'"}
         }
       ],
-      "output": "cel.bind(os, r.list.items.map(o, {'d': text(get(o, 'date_add')).substring(0, 10), 'c': int(math.round((text(get(o, 'total_paid_tax_incl')) == '' ? 0.0 : double(text(get(o, 'total_paid_tax_incl')))) * 100.0 / cel.bind(k, (text(get(o, 'conversion_rate')) == '' ? 0.0 : double(text(get(o, 'conversion_rate')))), k == 0.0 ? 1.0 : k)))}), cel.bind(all, cel.bind(f0, os.map(o, o.c), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, f4[2 * i] + (2 * i + 1 < size(f4) ? f4[2 * i + 1] : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, f5[2 * i] + (2 * i + 1 < size(f5) ? f5[2 * i + 1] : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, f6[2 * i] + (2 * i + 1 < size(f6) ? f6[2 * i + 1] : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, f7[2 * i] + (2 * i + 1 < size(f7) ? f7[2 * i + 1] : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, f8[2 * i] + (2 * i + 1 < size(f8) ? f8[2 * i + 1] : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, f9[2 * i] + (2 * i + 1 < size(f9) ? f9[2 * i + 1] : 0)), cel.bind(f11, lists.range((size(f10) + 1) / 2).map(i, f10[2 * i] + (2 * i + 1 < size(f10) ? f10[2 * i + 1] : 0)), cel.bind(f12, lists.range((size(f11) + 1) / 2).map(i, f11[2 * i] + (2 * i + 1 < size(f11) ? f11[2 * i + 1] : 0)), cel.bind(f13, lists.range((size(f12) + 1) / 2).map(i, f12[2 * i] + (2 * i + 1 < size(f12) ? f12[2 * i + 1] : 0)), cel.bind(f14, lists.range((size(f13) + 1) / 2).map(i, f13[2 * i] + (2 * i + 1 < size(f13) ? f13[2 * i + 1] : 0)), size(f14) == 0 ? 0 : f14[0]))))))))))))))), {'sales': double(all) / 100.0, 'orders': size(os), 'average': size(os) == 0 ? null : dyn(math.round(double(all) / double(size(os))) / 100.0), 'currency': cel.bind(m, objects(get(r.currencies.body, 'currencies', [])).filter(m, (text(get(m, 'conversion_rate')) == '' ? 0.0 : double(text(get(m, 'conversion_rate')))) == 1.0), size(m) == 0 ? '' : text(get(m[0], 'iso_code'))), 'best_days': size(os) > 2000 || size(os.map(o, o.d).distinct()) > 100 ? [] : os.map(o, o.d).distinct().map(d, cel.bind(ds, os.filter(o, o.d == d).map(o, o.c), {'date': d, 'c': cel.bind(f0, ds, cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, f4[2 * i] + (2 * i + 1 < size(f4) ? f4[2 * i + 1] : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, f5[2 * i] + (2 * i + 1 < size(f5) ? f5[2 * i + 1] : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, f6[2 * i] + (2 * i + 1 < size(f6) ? f6[2 * i + 1] : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, f7[2 * i] + (2 * i + 1 < size(f7) ? f7[2 * i + 1] : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, f8[2 * i] + (2 * i + 1 < size(f8) ? f8[2 * i + 1] : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, f9[2 * i] + (2 * i + 1 < size(f9) ? f9[2 * i + 1] : 0)), cel.bind(f11, lists.range((size(f10) + 1) / 2).map(i, f10[2 * i] + (2 * i + 1 < size(f10) ? f10[2 * i + 1] : 0)), size(f11) == 0 ? 0 : f11[0])))))))))))), 'n': size(ds)})).sortBy(d, -d.c).filter(d, d.c > 0).map(d, {'date': d.date, 'sales': double(d.c) / 100.0, 'orders': d.n})}))"
+      "output": "cel.bind(os, r.list.items.map(o, cel.bind(k, cel.bind(t, text(get(o, 'conversion_rate')), t == '' ? 0.0 : double(t)), {'d': text(get(o, 'date_add')).substring(0, 10), 'c': int(math.round(cel.bind(t, text(get(o, 'total_paid_tax_incl')), t == '' ? 0.0 : double(t)) * 100.0 / (k == 0.0 ? 1.0 : k)))})), size(os) <= 3000 ? dyn(cel.bind(s, os.sortBy(o, o.d), cel.bind(starts, lists.range(size(s)).filter(i, i == 0 || s[i].d != s[i - 1].d), cel.bind(days, lists.range(size(starts)).map(n, cel.bind(a, starts[n], cel.bind(e, n + 1 < size(starts) ? starts[n + 1] : size(s), {'date': s[a].d, 'orders': e - a, 'c': cel.bind(f0, lists.range(e - a).map(j, s[a + j].c), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, f4[2 * i] + (2 * i + 1 < size(f4) ? f4[2 * i + 1] : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, f5[2 * i] + (2 * i + 1 < size(f5) ? f5[2 * i + 1] : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, f6[2 * i] + (2 * i + 1 < size(f6) ? f6[2 * i + 1] : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, f7[2 * i] + (2 * i + 1 < size(f7) ? f7[2 * i + 1] : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, f8[2 * i] + (2 * i + 1 < size(f8) ? f8[2 * i + 1] : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, f9[2 * i] + (2 * i + 1 < size(f9) ? f9[2 * i + 1] : 0)), cel.bind(f11, lists.range((size(f10) + 1) / 2).map(i, f10[2 * i] + (2 * i + 1 < size(f10) ? f10[2 * i + 1] : 0)), cel.bind(f12, lists.range((size(f11) + 1) / 2).map(i, f11[2 * i] + (2 * i + 1 < size(f11) ? f11[2 * i + 1] : 0)), size(f12) == 0 ? 0 : f12[0])))))))))))))}))), cel.bind(all, cel.bind(g0, days.map(d, d.c), cel.bind(g1, lists.range((size(g0) + 1) / 2).map(i, g0[2 * i] + (2 * i + 1 < size(g0) ? g0[2 * i + 1] : 0)), cel.bind(g2, lists.range((size(g1) + 1) / 2).map(i, g1[2 * i] + (2 * i + 1 < size(g1) ? g1[2 * i + 1] : 0)), cel.bind(g3, lists.range((size(g2) + 1) / 2).map(i, g2[2 * i] + (2 * i + 1 < size(g2) ? g2[2 * i + 1] : 0)), cel.bind(g4, lists.range((size(g3) + 1) / 2).map(i, g3[2 * i] + (2 * i + 1 < size(g3) ? g3[2 * i + 1] : 0)), cel.bind(g5, lists.range((size(g4) + 1) / 2).map(i, g4[2 * i] + (2 * i + 1 < size(g4) ? g4[2 * i + 1] : 0)), cel.bind(g6, lists.range((size(g5) + 1) / 2).map(i, g5[2 * i] + (2 * i + 1 < size(g5) ? g5[2 * i + 1] : 0)), cel.bind(g7, lists.range((size(g6) + 1) / 2).map(i, g6[2 * i] + (2 * i + 1 < size(g6) ? g6[2 * i + 1] : 0)), cel.bind(g8, lists.range((size(g7) + 1) / 2).map(i, g7[2 * i] + (2 * i + 1 < size(g7) ? g7[2 * i + 1] : 0)), cel.bind(g9, lists.range((size(g8) + 1) / 2).map(i, g8[2 * i] + (2 * i + 1 < size(g8) ? g8[2 * i + 1] : 0)), size(g9) == 0 ? 0 : g9[0])))))))))), cel.bind(best, days.filter(d, d.c > 0).sortBy(d, -d.c), {'sales': double(all) / 100.0, 'orders': size(os), 'average': size(os) == 0 ? null : dyn(math.round(double(all) / double(size(os))) / 100.0), 'currency': cel.bind(m, objects(get(r.currencies.body, 'currencies', [])).filter(m, (text(get(m, 'conversion_rate')) == '' ? 0.0 : double(text(get(m, 'conversion_rate')))) == 1.0), size(m) == 1 ? text(get(m[0], 'iso_code')) : ''), 'best_days': lists.range(math.least(10, size(best))).map(i, {'date': best[i].date, 'sales': double(best[i].c) / 100.0, 'orders': best[i].orders})})))))) : dyn(cel.bind(total, cel.bind(f0, os.map(o, o.c), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, f4[2 * i] + (2 * i + 1 < size(f4) ? f4[2 * i + 1] : 0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, f5[2 * i] + (2 * i + 1 < size(f5) ? f5[2 * i + 1] : 0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, f6[2 * i] + (2 * i + 1 < size(f6) ? f6[2 * i + 1] : 0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, f7[2 * i] + (2 * i + 1 < size(f7) ? f7[2 * i + 1] : 0)), cel.bind(f9, lists.range((size(f8) + 1) / 2).map(i, f8[2 * i] + (2 * i + 1 < size(f8) ? f8[2 * i + 1] : 0)), cel.bind(f10, lists.range((size(f9) + 1) / 2).map(i, f9[2 * i] + (2 * i + 1 < size(f9) ? f9[2 * i + 1] : 0)), cel.bind(f11, lists.range((size(f10) + 1) / 2).map(i, f10[2 * i] + (2 * i + 1 < size(f10) ? f10[2 * i + 1] : 0)), cel.bind(f12, lists.range((size(f11) + 1) / 2).map(i, f11[2 * i] + (2 * i + 1 < size(f11) ? f11[2 * i + 1] : 0)), cel.bind(f13, lists.range((size(f12) + 1) / 2).map(i, f12[2 * i] + (2 * i + 1 < size(f12) ? f12[2 * i + 1] : 0)), size(f13) == 0 ? 0 : f13[0])))))))))))))), {'sales': double(total) / 100.0, 'orders': size(os), 'average': size(os) == 0 ? null : dyn(math.round(double(total) / double(size(os))) / 100.0), 'currency': cel.bind(m, objects(get(r.currencies.body, 'currencies', [])).filter(m, (text(get(m, 'conversion_rate')) == '' ? 0.0 : double(text(get(m, 'conversion_rate')))) == 1.0), size(m) == 1 ? text(get(m[0], 'iso_code')) : ''), 'best_days': []})))"
     },
     "find_customers": {
       "title": "Find customers",
@@ -997,7 +1000,7 @@
           "when": "size(objects(get(r.list.body, 'products', []))) > 0"
         }
       ],
-      "output": "cel.bind(st, (has(r.stock) ? objects(get(r.stock.body, 'stock_availables', [])) : []), {'products': objects(get(r.list.body, 'products', [])).map(p, {'product_id': text(get(p, 'id')), 'product': cel.bind(nm, get(p, 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)), 'reference': text(get(p, 'reference')), 'price': (text(get(p, 'price')) == '' ? 0.0 : double(text(get(p, 'price')))), 'active': text(get(p, 'active')) in ['1', 'true'], 'stock': cel.bind(q, st.filter(s, text(get(s, 'id_product')) == text(get(p, 'id')) && text(get(s, 'id_product_attribute')) == '0'), size(q) == 0 ? 0 : (text(get(q[0], 'quantity')) == '' ? 0 : int(double(text(get(q[0], 'quantity')))))), 'combinations': !(text(get(p, 'id_default_combination')) in ['', '0']), 'created': cel.bind(dt, text(get(p, 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'updated': cel.bind(dt, text(get(p, 'date_upd')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'link': v.adm == '' ? '' : v.adm + '/sell/catalog/products/' + text(get(p, 'id')) + '/edit'}), 'count': size(objects(get(r.list.body, 'products', []))), 'next_page': size(objects(get(r.list.body, 'products', []))) >= int(input.limit) ? dyn(int(input.page) + 1) : null})"
+      "output": "cel.bind(st, (has(r.stock) ? objects(get(r.stock.body, 'stock_availables', [])) : []), {'products': objects(get(r.list.body, 'products', [])).map(p, {'product_id': text(get(p, 'id')), 'product': cel.bind(nm, get(p, 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)), 'reference': text(get(p, 'reference')), 'price': (text(get(p, 'price')) == '' ? 0.0 : double(text(get(p, 'price')))), 'active': text(get(p, 'active')) in ['1', 'true'], 'stock': cel.bind(q, st.filter(s, text(get(s, 'id_product')) == text(get(p, 'id')) && text(get(s, 'id_product_attribute')) == '0'), size(q) == 0 ? 0 : (text(get(q[0], 'quantity')) == '' ? 0 : int(double(text(get(q[0], 'quantity')))))), 'combinations': !(text(get(p, 'id_default_combination')) in ['', '0']), 'created': cel.bind(dt, text(get(p, 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'updated': cel.bind(dt, text(get(p, 'date_upd')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'link': v.adm == '' ? '' : v.adm + (text(get(r.list.headers, 'psws-version')).startsWith('8.') ? '/sell/catalog/products-v2/' : '/sell/catalog/products/') + text(get(p, 'id')) + '/edit'}), 'count': size(objects(get(r.list.body, 'products', []))), 'next_page': size(objects(get(r.list.body, 'products', []))) >= int(input.limit) ? dyn(int(input.page) + 1) : null})"
     },
     "get_product": {
       "title": "Read a product",
@@ -1117,16 +1120,16 @@
           "path": "'/specific_prices'",
           "query": {
             "output_format": "'JSON'",
-            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,from,to]'",
+            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,reduction_tax,id_shop,id_shop_group,from,to]'",
             "filter[id_product]": "'[' + text(input.product_id) + ']'"
           }
         }
       ],
-      "output": "cel.bind(st, objects(get(r.stock.body, 'stock_availables', [])), merge({'product_id': text(get(objects(get(r.product.body, 'products', []))[0], 'id')), 'product': cel.bind(nm, get(objects(get(r.product.body, 'products', []))[0], 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)), 'reference': text(get(objects(get(r.product.body, 'products', []))[0], 'reference')), 'price': (text(get(objects(get(r.product.body, 'products', []))[0], 'price')) == '' ? 0.0 : double(text(get(objects(get(r.product.body, 'products', []))[0], 'price')))), 'active': text(get(objects(get(r.product.body, 'products', []))[0], 'active')) in ['1', 'true'], 'stock': cel.bind(q, st.filter(s, text(get(s, 'id_product')) == text(get(objects(get(r.product.body, 'products', []))[0], 'id')) && text(get(s, 'id_product_attribute')) == '0'), size(q) == 0 ? 0 : (text(get(q[0], 'quantity')) == '' ? 0 : int(double(text(get(q[0], 'quantity')))))), 'combinations': !(text(get(objects(get(r.product.body, 'products', []))[0], 'id_default_combination')) in ['', '0']), 'created': cel.bind(dt, text(get(objects(get(r.product.body, 'products', []))[0], 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'updated': cel.bind(dt, text(get(objects(get(r.product.body, 'products', []))[0], 'date_upd')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'link': v.adm == '' ? '' : v.adm + '/sell/catalog/products/' + text(get(objects(get(r.product.body, 'products', []))[0], 'id')) + '/edit'}, {'variants': (has(r.combos) ? objects(get(r.combos.body, 'combinations', [])) : []).map(c, {'combination_id': text(c.id), 'options': cel.bind(cb, (has(r.combos) ? objects(get(r.combos.body, 'combinations', [])) : []).filter(z, text(get(z, 'id')) == text(c.id)), size(cb) == 0 ? '' : objects(get(cb[0], 'associations.product_option_values', [])).map(x, (has(r.options) ? objects(get(r.options.body, 'product_option_values', [])) : []).filter(z, text(get(z, 'id')) == text(x.id)).map(o, cel.bind(nm, o.name, type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)))).flatten().join(', ')), 'reference': text(get(c, 'reference')), 'stock': cel.bind(q, st.filter(s, text(get(s, 'id_product_attribute')) == text(c.id)), size(q) == 0 ? 0 : (text(get(q[0], 'quantity')) == '' ? 0 : int(double(text(get(q[0], 'quantity'))))))}), 'sales': objects(get(r.prices.body, 'specific_prices', [])).map(s, {'sale_id': text(s.id), 'product_id': text(get(s, 'id_product')), 'percent': text(get(s, 'reduction_type')) == 'percentage' ? dyn(math.round((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction')))) * 10000.0) / 100.0) : null, 'amount': text(get(s, 'reduction_type')) == 'amount' ? dyn((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction'))))) : null, 'from': cel.bind(dt, text(get(s, 'from')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'until': cel.bind(dt, text(get(s, 'to')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'for_everyone': ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0})}))"
+      "output": "cel.bind(st, objects(get(r.stock.body, 'stock_availables', [])), merge({'product_id': text(get(objects(get(r.product.body, 'products', []))[0], 'id')), 'product': cel.bind(nm, get(objects(get(r.product.body, 'products', []))[0], 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)), 'reference': text(get(objects(get(r.product.body, 'products', []))[0], 'reference')), 'price': (text(get(objects(get(r.product.body, 'products', []))[0], 'price')) == '' ? 0.0 : double(text(get(objects(get(r.product.body, 'products', []))[0], 'price')))), 'active': text(get(objects(get(r.product.body, 'products', []))[0], 'active')) in ['1', 'true'], 'stock': cel.bind(q, st.filter(s, text(get(s, 'id_product')) == text(get(objects(get(r.product.body, 'products', []))[0], 'id')) && text(get(s, 'id_product_attribute')) == '0'), size(q) == 0 ? 0 : (text(get(q[0], 'quantity')) == '' ? 0 : int(double(text(get(q[0], 'quantity')))))), 'combinations': !(text(get(objects(get(r.product.body, 'products', []))[0], 'id_default_combination')) in ['', '0']), 'created': cel.bind(dt, text(get(objects(get(r.product.body, 'products', []))[0], 'date_add')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'updated': cel.bind(dt, text(get(objects(get(r.product.body, 'products', []))[0], 'date_upd')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'link': v.adm == '' ? '' : v.adm + (text(get(r.product.headers, 'psws-version')).startsWith('8.') ? '/sell/catalog/products-v2/' : '/sell/catalog/products/') + text(get(objects(get(r.product.body, 'products', []))[0], 'id')) + '/edit'}, {'variants': (has(r.combos) ? objects(get(r.combos.body, 'combinations', [])) : []).map(c, {'combination_id': text(c.id), 'options': cel.bind(cb, (has(r.combos) ? objects(get(r.combos.body, 'combinations', [])) : []).filter(z, text(get(z, 'id')) == text(c.id)), size(cb) == 0 ? '' : objects(get(cb[0], 'associations.product_option_values', [])).map(x, (has(r.options) ? objects(get(r.options.body, 'product_option_values', [])) : []).filter(z, text(get(z, 'id')) == text(x.id)).map(o, cel.bind(nm, o.name, type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)))).flatten().join(', ')), 'reference': text(get(c, 'reference')), 'stock': cel.bind(q, st.filter(s, text(get(s, 'id_product_attribute')) == text(c.id)), size(q) == 0 ? 0 : (text(get(q[0], 'quantity')) == '' ? 0 : int(double(text(get(q[0], 'quantity'))))))}), 'sales': objects(get(r.prices.body, 'specific_prices', [])).filter(s, (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.prices.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : '')))).map(s, {'sale_id': text(s.id), 'product_id': text(get(s, 'id_product')), 'percent': text(get(s, 'reduction_type')) == 'percentage' ? dyn(math.round((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction')))) * 10000.0) / 100.0) : null, 'amount': text(get(s, 'reduction_type')) == 'amount' ? dyn((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction'))))) : null, 'from': cel.bind(dt, text(get(s, 'from')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'until': cel.bind(dt, text(get(s, 'to')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'for_everyone': ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0})}))"
     },
     "low_stock": {
       "title": "Find low stock",
-      "description": "Lists the products on sale in the shop, and their combinations such as a size or a colour, that have few left.",
+      "description": "Lists the products on sale in the shop, and their combinations such as a size or a colour, that have few left. It reads up to 2000 stock entries, the lowest first, and lists up to 200.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -1171,9 +1174,10 @@
             "output_format": "'JSON'",
             "display": "'[id,id_product,id_product_attribute,quantity]'",
             "filter[quantity]": "'[-1000000,' + string(input.at_most) + ']'",
-            "sort": "'[quantity_ASC]'",
-            "limit": "'200'"
-          }
+            "sort": "'[quantity_ASC,id_ASC]'",
+            "limit": "string(page.offset) + ',' + string(page.size)"
+          },
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'stock_availables', []))", "size": "200", "limit": "2000"}
         },
         {
           "name": "products",
@@ -1182,10 +1186,10 @@
           "query": {
             "output_format": "'JSON'",
             "display": "'[id,name,reference,price,active,id_default_combination,date_add,date_upd]'",
-            "filter[id]": "'[' + objects(get(r.list.body, 'stock_availables', [])).map(s, s.id_product).map(i, text(i)).distinct().join('|') + ']'",
+            "filter[id]": "'[' + lists.range(math.least(100, size(r.list.items) - int(item) * 100)).map(j, r.list.items[int(item) * 100 + j]).map(s, s.id_product).map(i, text(i)).distinct().join('|') + ']'",
             "filter[active]": "'[1]'"
           },
-          "when": "size(objects(get(r.list.body, 'stock_availables', []))) > 0"
+          "for_each": "lists.range((size(r.list.items) + 99) / 100)"
         },
         {
           "name": "combos",
@@ -1194,9 +1198,10 @@
           "query": {
             "output_format": "'JSON'",
             "display": "'full'",
-            "filter[id]": "'[' + objects(get(r.list.body, 'stock_availables', [])).filter(s, text(s.id_product_attribute) != '0').map(s, s.id_product_attribute).map(i, text(i)).distinct().join('|') + ']'"
+            "filter[id]": "'[' + lists.range(math.least(100, size(r.list.items) - int(item) * 100)).map(j, r.list.items[int(item) * 100 + j]).filter(s, text(s.id_product_attribute) != '0').map(s, s.id_product_attribute).map(i, text(i)).distinct().join('|') + ']'"
           },
-          "when": "objects(get(r.list.body, 'stock_availables', [])).exists(s, text(s.id_product_attribute) != '0')"
+          "when": "lists.range(math.least(100, size(r.list.items) - int(item) * 100)).map(j, r.list.items[int(item) * 100 + j]).exists(s, text(s.id_product_attribute) != '0')",
+          "for_each": "lists.range((size(r.list.items) + 99) / 100)"
         },
         {
           "name": "options",
@@ -1205,16 +1210,17 @@
           "query": {
             "output_format": "'JSON'",
             "display": "'[id,name]'",
-            "filter[id]": "'[' + (has(r.combos) ? objects(get(r.combos.body, 'combinations', [])) : []).map(c, objects(get(c, 'associations.product_option_values', [])).map(x, x.id)).flatten().map(i, text(i)).distinct().join('|') + ']'"
+            "filter[id]": "'[' + objects(get(item.body, 'combinations', [])).map(c, objects(get(c, 'associations.product_option_values', [])).map(x, x.id)).flatten().map(i, text(i)).distinct().join('|') + ']'"
           },
-          "when": "(has(r.combos) ? objects(get(r.combos.body, 'combinations', [])) : []).exists(c, size(asList(get(c, 'associations.product_option_values'))) > 0)"
+          "when": "size(objects(get(item.body, 'combinations', [])).map(c, objects(get(c, 'associations.product_option_values', [])).map(x, x.id)).flatten()) > 0",
+          "for_each": "r.combos"
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'stock_availables', [])).map(s, {'s': s, 'p': (has(r.products) ? objects(get(r.products.body, 'products', [])) : []).filter(z, text(get(z, 'id')) == text(s.id_product))}).filter(x, size(x.p) > 0 && (!(text(get(x.p[0], 'id_default_combination')) in ['', '0'])) == (text(x.s.id_product_attribute) != '0')), {'items': xs.map(x, cel.bind(cid, text(x.s.id_product_attribute), {'product_id': text(x.s.id_product), 'combination_id': cid == '0' ? '' : cid, 'product': cel.bind(nm, get(x.p[0], 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)), 'options': cid == '0' ? '' : cel.bind(cb, (has(r.combos) ? objects(get(r.combos.body, 'combinations', [])) : []).filter(z, text(get(z, 'id')) == text(cid)), size(cb) == 0 ? '' : objects(get(cb[0], 'associations.product_option_values', [])).map(x, (has(r.options) ? objects(get(r.options.body, 'product_option_values', [])) : []).filter(z, text(get(z, 'id')) == text(x.id)).map(o, cel.bind(nm, o.name, type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)))).flatten().join(', ')), 'reference': text(get(x.p[0], 'reference')), 'stock': (text(x.s.quantity) == '' ? 0 : int(double(text(x.s.quantity))))})), 'count': size(xs), 'more': size(objects(get(r.list.body, 'stock_availables', []))) >= 200})"
+      "output": "cel.bind(found, r.products.map(pc, cel.bind(ps, objects(get(pc.body, 'products', [])), cel.bind(single, ps.filter(z, text(get(z, 'id_default_combination')) in ['', '0']).map(z, text(get(z, 'id'))), cel.bind(multi, ps.filter(z, !(text(get(z, 'id_default_combination')) in ['', '0'])).map(z, text(get(z, 'id'))), lists.range(math.least(100, size(r.list.items) - int(pc.item) * 100)).map(j, r.list.items[int(pc.item) * 100 + j]).filter(s, text(s.id_product_attribute) == '0' ? text(s.id_product) in single : text(s.id_product) in multi).map(s, {'s': s, 'n': pc.item}))))).flatten(), cel.bind(xs, lists.range(math.least(200, size(found))).map(i, found[i]), {'items': xs.map(x, cel.bind(cid, text(x.s.id_product_attribute), cel.bind(pr, r.products.filter(z, z.item == x.n).map(z, objects(get(z.body, 'products', []))).flatten().filter(z, text(get(z, 'id')) == text(x.s.id_product)), cel.bind(cb, r.combos.filter(z, z.item == x.n).map(z, objects(get(z.body, 'combinations', []))).flatten().filter(z, text(get(z, 'id')) == cid), cel.bind(vs, r.options.filter(z, z.item.item == x.n).map(z, objects(get(z.body, 'product_option_values', []))).flatten(), {'product_id': text(x.s.id_product), 'combination_id': cid == '0' ? '' : cid, 'product': cel.bind(nm, get(pr[0], 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)), 'options': size(cb) == 0 ? '' : objects(get(cb[0], 'associations.product_option_values', [])).map(y, vs.filter(z, text(get(z, 'id')) == text(y.id)).map(v2, cel.bind(nm, get(v2, 'name'), type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)))).flatten().join(', '), 'reference': text(get(pr[0], 'reference')), 'stock': (text(x.s.quantity) == '' ? 0 : int(double(text(x.s.quantity))))}))))), 'count': size(xs), 'more': r.list.more || size(found) > 200}))"
     },
     "list_sales": {
       "title": "List sales",
-      "description": "Lists the products that are on sale, with their reductions and when each ends.",
+      "description": "Lists the products that are on sale, with their reductions and when each ends. A sale that starts later is listed with its first day.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -1260,7 +1266,7 @@
           "path": "'/specific_prices'",
           "query": {
             "output_format": "'JSON'",
-            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,from,to]'",
+            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,reduction_tax,id_shop,id_shop_group,from,to]'",
             "filter[id_product]": "'>[0]'",
             "sort": "'[id_ASC]'",
             "limit": "string((int(input.page) - 1) * int(input.limit)) + ',' + string(input.limit)"
@@ -1278,7 +1284,7 @@
           "when": "size(objects(get(r.list.body, 'specific_prices', []))) > 0"
         }
       ],
-      "output": "{'sales': objects(get(r.list.body, 'specific_prices', [])).map(s, merge({'sale_id': text(s.id), 'product_id': text(get(s, 'id_product')), 'percent': text(get(s, 'reduction_type')) == 'percentage' ? dyn(math.round((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction')))) * 10000.0) / 100.0) : null, 'amount': text(get(s, 'reduction_type')) == 'amount' ? dyn((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction'))))) : null, 'from': cel.bind(dt, text(get(s, 'from')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'until': cel.bind(dt, text(get(s, 'to')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'for_everyone': ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0}, {'product': cel.bind(p, (has(r.products) ? objects(get(r.products.body, 'products', [])) : []).filter(z, text(get(z, 'id')) == text(s.id_product)), size(p) == 0 ? '' : cel.bind(nm, p[0].name, type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)))})), 'count': size(objects(get(r.list.body, 'specific_prices', []))), 'next_page': size(objects(get(r.list.body, 'specific_prices', []))) >= int(input.limit) ? dyn(int(input.page) + 1) : null}"
+      "output": "{'sales': objects(get(r.list.body, 'specific_prices', [])).filter(s, (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.list.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : '')))).map(s, merge({'sale_id': text(s.id), 'product_id': text(get(s, 'id_product')), 'percent': text(get(s, 'reduction_type')) == 'percentage' ? dyn(math.round((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction')))) * 10000.0) / 100.0) : null, 'amount': text(get(s, 'reduction_type')) == 'amount' ? dyn((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction'))))) : null, 'from': cel.bind(dt, text(get(s, 'from')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'until': cel.bind(dt, text(get(s, 'to')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'for_everyone': ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0}, {'product': cel.bind(p, (has(r.products) ? objects(get(r.products.body, 'products', [])) : []).filter(z, text(get(z, 'id')) == text(s.id_product)), size(p) == 0 ? '' : cel.bind(nm, p[0].name, type(nm) == list ? (size(nm) == 0 ? '' : text(get(nm[0], 'value'))) : text(nm)))})), 'count': size(objects(get(r.list.body, 'specific_prices', [])).filter(s, (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.list.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : ''))))), 'next_page': size(objects(get(r.list.body, 'specific_prices', []))) >= int(input.limit) ? dyn(int(input.page) + 1) : null}"
     },
     "list_vouchers": {
       "title": "List vouchers",
@@ -1846,11 +1852,11 @@
           },
           "after": [
             {
-              "if": "(!(text(get(objects(get(r.product.body, 'products', []))[0], 'id_default_combination')) in ['', '0'])) && !present(input.combination_id)",
+              "if": "(!(text(get(objects(get(r.product.body, 'products', []))[0], 'id_default_combination')) in ['', '0'])) && !(!text(input.combination_id).matches('^0*$'))",
               "error": "'This product has combinations, such as sizes: say which one with combination_id. Read a product lists them.'"
             },
             {
-              "if": "size(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))) == 0",
+              "if": "size(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))) == 0",
               "error": "'This product has no combination ' + text(input.combination_id) + '.'",
               "code": "not_found"
             }
@@ -1859,9 +1865,9 @@
         {
           "name": "set",
           "method": "PATCH",
-          "path": "'/stock_availables/' + text(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0].id)",
+          "path": "'/stock_availables/' + text(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0].id)",
           "query": {"output_format": "'JSON'"},
-          "body": "'<prestashop><stock_available>' + '<id>' + text(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0].id) + '</id>' + '<quantity>' + string(int(input.quantity)) + '</quantity>' + '</stock_available></prestashop>'",
+          "body": "'<prestashop><stock_available>' + '<id>' + text(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0].id) + '</id>' + '<quantity>' + string(int(input.quantity)) + '</quantity>' + '</stock_available></prestashop>'",
           "content_type": "application/xml",
           "ok_status": [405],
           "after": [
@@ -1871,15 +1877,15 @@
               "code": "permission_denied"
             }
           ],
-          "when": "(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0], 'quantity')) == '' ? 0 : int(double(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0], 'quantity'))))) != int(input.quantity)"
+          "when": "(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0], 'quantity')) == '' ? 0 : int(double(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0], 'quantity'))))) != int(input.quantity)"
         }
       ],
-      "output": "{'product_id': text(input.product_id), 'combination_id': text(input.combination_id), 'stock': int(input.quantity), 'previous_stock': (text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0], 'quantity')) == '' ? 0 : int(double(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0], 'quantity'))))), 'changed': (text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0], 'quantity')) == '' ? 0 : int(double(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == (present(input.combination_id) ? text(input.combination_id) : '0'))[0], 'quantity'))))) != int(input.quantity)}",
+      "output": "{'product_id': text(input.product_id), 'combination_id': !text(input.combination_id).matches('^0*$') ? text(input.combination_id) : '', 'stock': int(input.quantity), 'previous_stock': (text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0], 'quantity')) == '' ? 0 : int(double(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0], 'quantity'))))), 'changed': (text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0], 'quantity')) == '' ? 0 : int(double(text(get(objects(get(r.stock.body, 'stock_availables', [])).filter(s, text(get(s, 'id_product_attribute')) == ((!text(input.combination_id).matches('^0*$')) ? text(input.combination_id) : '0'))[0], 'quantity'))))) != int(input.quantity)}",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id}",
-        "target": "before == null ? 'Product ' + text(input.product_id) : before.product + (present(input.combination_id) ? ' (' + before.variants.filter(x, x.combination_id == text(input.combination_id)).map(x, x.options).join('') + ')' : '')",
-        "rows": "[{'field': 'In stock', 'before': before == null ? '' : (present(input.combination_id) ? before.variants.filter(x, x.combination_id == text(input.combination_id)).map(x, string(x.stock)).join('') : string(before.stock)), 'after': string(input.quantity)}]"
+        "target": "before == null ? 'Product ' + text(input.product_id) : before.product + ((!text(input.combination_id).matches('^0*$')) ? ' (' + before.variants.filter(x, x.combination_id == text(input.combination_id)).map(x, x.options).join('') + ')' : '')",
+        "rows": "[{'field': 'In stock', 'before': before == null ? '' : ((!text(input.combination_id).matches('^0*$')) ? before.variants.filter(x, x.combination_id == text(input.combination_id)).map(x, string(x.stock)).join('') : string(before.stock)), 'after': string(input.quantity)}]"
       },
       "undo_note": "To undo it, set the previous_stock again. Sales in between are not counted then."
     },
@@ -1971,10 +1977,21 @@
           "amount": {
             "type": "number",
             "title": "Amount off",
-            "description": "the reduction as an amount with tax, in the shop's own currency, such as 5"
+            "description": "the reduction as an amount in the shop's own currency, such as 5"
           },
           "from": {"type": "string", "title": "From", "description": "the first day, such as 2026-12-01; at once when empty"},
-          "until": {"type": "string", "title": "Until", "description": "the last day, such as 2026-12-31; no end when empty"}
+          "until": {"type": "string", "title": "Until", "description": "the last day, such as 2026-12-31; no end when empty"},
+          "with_tax": {
+            "type": "boolean",
+            "title": "Amount includes tax",
+            "description": "false when the amount off is without tax; true when empty"
+          },
+          "shop_id": {
+            "type": "integer",
+            "title": "Shop",
+            "description": "in a shop with several stores, the number of the only one the sale is for; all of them when empty",
+            "minimum": 0
+          }
         },
         "required": ["product_id"]
       },
@@ -1982,7 +1999,7 @@
         "type": "object",
         "properties": {"sale_id": {"type": "string"}, "product_id": {"type": "string"}, "created": {"type": "boolean"}}
       },
-      "defaults": {"percent": null, "amount": null, "from": null, "until": null},
+      "defaults": {"percent": null, "amount": null, "from": null, "until": null, "with_tax": true, "shop_id": 0},
       "require": ["product_id"],
       "checks": [
         {"if": "!text(input.product_id).matches('^[0-9]+$')", "error": "'Give the product by its id, from Find products.'"},
@@ -2028,12 +2045,12 @@
           "path": "'/specific_prices'",
           "query": {
             "output_format": "'JSON'",
-            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,from,to]'",
+            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,reduction_tax,id_shop,id_shop_group,from,to]'",
             "filter[id_product]": "'[' + text(input.product_id) + ']'"
           },
           "after": [
             {
-              "if": "objects(get(r.prices.body, 'specific_prices', [])).exists(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0)",
+              "if": "objects(get(r.prices.body, 'specific_prices', [])).exists(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0 && (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.prices.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : ''))))",
               "error": "'This product is on sale already: end that sale first.'",
               "code": "conflict"
             }
@@ -2044,7 +2061,7 @@
           "method": "POST",
           "path": "'/specific_prices'",
           "query": {"output_format": "'JSON'"},
-          "body": "'<prestashop><specific_price>' + '<id_shop>0</id_shop><id_cart>0</id_cart>' + '<id_product>' + text(input.product_id) + '</id_product>' + '<id_product_attribute>0</id_product_attribute><id_currency>0</id_currency><id_country>0</id_country><id_group>0</id_group><id_customer>0</id_customer><price>-1</price><from_quantity>1</from_quantity>' + '<reduction>' + string(input.percent != null ? math.round(double(input.percent) * 100.0) / 10000.0 : double(input.amount)) + '</reduction>' + '<reduction_tax>1</reduction_tax>' + '<reduction_type>' + (input.percent != null ? 'percentage' : 'amount') + '</reduction_type>' + '<from>' + (present(input.from) ? (size(text(input.from)) == 10 ? text(input.from) + ' 00:00:00' : text(input.from)) : '0000-00-00 00:00:00') + '</from>' + '<to>' + (present(input.until) ? (size(text(input.until)) == 10 ? text(input.until) + ' 23:59:59' : text(input.until)) : '0000-00-00 00:00:00') + '</to>' + '</specific_price></prestashop>'",
+          "body": "'<prestashop><specific_price>' + '<id_shop>' + string(input.shop_id) + '</id_shop><id_cart>0</id_cart>' + '<id_product>' + text(input.product_id) + '</id_product>' + '<id_product_attribute>0</id_product_attribute><id_currency>0</id_currency><id_country>0</id_country><id_group>0</id_group><id_customer>0</id_customer><price>-1</price><from_quantity>1</from_quantity>' + '<reduction>' + string(input.percent != null ? math.round(double(input.percent) * 100.0) / 10000.0 : double(input.amount)) + '</reduction>' + '<reduction_tax>' + (truthy(input.with_tax) ? '1' : '0') + '</reduction_tax>' + '<reduction_type>' + (input.percent != null ? 'percentage' : 'amount') + '</reduction_type>' + '<from>' + (present(input.from) ? (size(text(input.from)) == 10 ? text(input.from) + ' 00:00:00' : text(input.from)) : '0000-00-00 00:00:00') + '</from>' + '<to>' + (present(input.until) ? (size(text(input.until)) == 10 ? text(input.until) + ' 23:59:59' : text(input.until)) : '0000-00-00 00:00:00') + '</to>' + '</specific_price></prestashop>'",
           "content_type": "application/xml",
           "ok_status": [405],
           "after": [
@@ -2061,7 +2078,7 @@
         "read": "get_product",
         "input": "{'product_id': input.product_id}",
         "target": "before == null ? 'Product ' + text(input.product_id) : before.product",
-        "rows": "[{'field': 'Reduction', 'before': '', 'after': (input.percent != null ? string(input.percent) + '%' : string(input.amount))}] + (present(input.from) ? [{'field': 'From', 'before': '', 'after': text(input.from)}] : []) + (present(input.until) ? [{'field': 'Until', 'before': '', 'after': text(input.until)}] : [])"
+        "rows": "[{'field': 'Reduction', 'before': '', 'after': (input.percent != null ? string(input.percent) + '%' : string(input.amount))}] + (present(input.from) ? [{'field': 'From', 'before': '', 'after': text(input.from)}] : []) + (present(input.until) ? [{'field': 'Until', 'before': '', 'after': text(input.until)}] : []) + (input.amount != null && !truthy(input.with_tax) ? [{'field': 'Amount includes tax', 'before': '', 'after': 'no'}] : []) + (input.shop_id != 0 ? [{'field': 'Shop', 'before': '', 'after': string(input.shop_id)}] : [])"
       },
       "undo": {"action": "end_sale", "input": {"product_id": "input.product_id"}}
     },
@@ -2083,7 +2100,9 @@
           "amount": {"type": ["number", "null"]},
           "from": {"type": ["string", "null"]},
           "until": {"type": ["string", "null"]},
-          "changed": {"type": "boolean"}
+          "changed": {"type": "boolean"},
+          "with_tax": {"type": "boolean"},
+          "shop_id": {"type": "integer"}
         }
       },
       "require": ["product_id"],
@@ -2112,12 +2131,12 @@
           "path": "'/specific_prices'",
           "query": {
             "output_format": "'JSON'",
-            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,from,to]'",
+            "display": "'[id,id_product,id_product_attribute,id_group,id_customer,id_cart,id_country,id_currency,from_quantity,price,reduction,reduction_type,reduction_tax,id_shop,id_shop_group,from,to]'",
             "filter[id_product]": "'[' + text(input.product_id) + ']'"
           },
           "after": [
             {
-              "if": "size(objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0)) > 1",
+              "if": "size(objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0 && (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.prices.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : ''))))) > 1",
               "error": "'This product has more than one sale for every customer: end them in PrestaShop.'",
               "code": "conflict"
             }
@@ -2126,9 +2145,9 @@
         {
           "name": "delete",
           "method": "DELETE",
-          "path": "'/specific_prices/' + text(objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0)[0].id)",
+          "path": "'/specific_prices/' + text(objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0 && (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.prices.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : ''))))[0].id)",
           "query": {"output_format": "'JSON'"},
-          "when": "size(objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0)) == 1",
+          "when": "size(objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0 && (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.prices.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : ''))))) == 1",
           "ok_status": [405],
           "after": [
             {
@@ -2139,7 +2158,7 @@
           ]
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0).map(s, {'sale_id': text(s.id), 'product_id': text(get(s, 'id_product')), 'percent': text(get(s, 'reduction_type')) == 'percentage' ? dyn(math.round((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction')))) * 10000.0) / 100.0) : null, 'amount': text(get(s, 'reduction_type')) == 'amount' ? dyn((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction'))))) : null, 'from': cel.bind(dt, text(get(s, 'from')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'until': cel.bind(dt, text(get(s, 'to')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'for_everyone': ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0}), size(xs) == 0 ? {'product_id': text(input.product_id), 'changed': false} : {'product_id': text(input.product_id), 'percent': xs[0].percent, 'amount': xs[0].amount, 'from': xs[0].from, 'until': xs[0].until, 'changed': true})",
+      "output": "cel.bind(xs, objects(get(r.prices.body, 'specific_prices', [])).filter(s, ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0 && (text(get(s, 'to')) == '' || text(get(s, 'to')).startsWith('0000') || text(get(s, 'to')).substring(0, 10) >= cel.bind(p, text(get(r.prices.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[2] in mon ? p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] : '')))).map(s, {'with_tax': text(get(s, 'reduction_tax')) != '0', 'shop_id': text(get(s, 'id_shop')) == '' ? 0 : int(text(get(s, 'id_shop'))), 'sale_id': text(s.id), 'product_id': text(get(s, 'id_product')), 'percent': text(get(s, 'reduction_type')) == 'percentage' ? dyn(math.round((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction')))) * 10000.0) / 100.0) : null, 'amount': text(get(s, 'reduction_type')) == 'amount' ? dyn((text(get(s, 'reduction')) == '' ? 0.0 : double(text(get(s, 'reduction'))))) : null, 'from': cel.bind(dt, text(get(s, 'from')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'until': cel.bind(dt, text(get(s, 'to')), dt == '' || dt.startsWith('0000') ? null : dyn(dt)), 'for_everyone': ['id_group', 'id_customer', 'id_cart', 'id_country', 'id_currency', 'id_product_attribute', 'id_shop_group'].all(k, text(get(s, k)) in ['', '0']) && text(get(s, 'from_quantity')) in ['', '0', '1'] && double(text(first([get(s, 'price'), '-1']))) < 0.0}), size(xs) == 0 ? {'product_id': text(input.product_id), 'changed': false} : {'product_id': text(input.product_id), 'percent': xs[0].percent, 'amount': xs[0].amount, 'from': xs[0].from, 'until': xs[0].until, 'with_tax': xs[0].with_tax, 'shop_id': xs[0].shop_id, 'changed': true})",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id}",
@@ -2153,7 +2172,9 @@
           "percent": "out.percent",
           "amount": "out.amount",
           "from": "out.from",
-          "until": "out.until"
+          "until": "out.until",
+          "with_tax": "out.with_tax",
+          "shop_id": "out.shop_id"
         }
       }
     },
@@ -2528,8 +2549,15 @@
           "name": "currencies",
           "method": "GET",
           "path": "'/currencies'",
-          "query": {"output_format": "'JSON'", "display": "'[id,iso_code,conversion_rate]'"},
-          "when": "input.amount != null"
+          "query": {"output_format": "'JSON'", "display": "'[id,iso_code,conversion_rate]'", "filter[deleted]": "'[0]'"},
+          "when": "input.amount != null",
+          "after": [
+            {
+              "if": "size(objects(get(r.currencies.body, 'currencies', [])).filter(m, (text(get(m, 'conversion_rate')) == '' ? 0.0 : double(text(get(m, 'conversion_rate')))) == 1.0)) != 1",
+              "error": "'It is not clear which currency is the shop\\'s own, so make this voucher with a percent, or in PrestaShop.'",
+              "code": "conflict"
+            }
+          ]
         },
         {
           "name": "create",
@@ -2971,6 +2999,14 @@
               {"label": "Placed", "value": "row.placed"}
             ]
           }
+        },
+        {
+          "key": "cut",
+          "title": "Say that the list is cut",
+          "action": "orders_to_ship",
+          "input": {},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {"label": "Not everything is listed", "value": "'Only the oldest 1000 paid orders that are not shipped were read.'"}
         }
       ]
     },
@@ -3033,6 +3069,14 @@
               {"label": "Days", "value": "string(row.waiting_days)"}
             ]
           }
+        },
+        {
+          "key": "cut",
+          "title": "Say that the list is cut",
+          "action": "orders_to_ship",
+          "input": {"min_days": "int(input.days)"},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {"label": "Not everything is listed", "value": "'Only the oldest 1000 paid orders that are not shipped were read.'"}
         }
       ]
     },
@@ -3058,6 +3102,14 @@
               {"label": "In stock", "value": "row.stock"}
             ]
           }
+        },
+        {
+          "key": "cut",
+          "title": "Say that the list is cut",
+          "action": "low_stock",
+          "input": {"at_most": "int(input.at_most)"},
+          "when": "steps.find.ok && steps.find.out.more",
+          "show": {"label": "Not everything is listed", "value": "'There are more: only the lowest are listed.'"}
         }
       ]
     },
@@ -3183,7 +3235,7 @@
             "percent": "input.percent",
             "until": "input.until",
             "uses": "int(input.uses)",
-            "customer": "input.person.found ? dyn(input.person.email) : null"
+            "customer": "input.person.email != '' ? dyn(input.person.email) : (input.person.name != '' ? dyn(input.person.name) : null)"
           }
         }
       ]
@@ -3246,7 +3298,7 @@
           "action": "sales_report",
           "input": {"from": "input.period.from", "to": "input.period.to"},
           "show": {
-            "label": "Best days",
+            "label": "Best days, up to 3000 orders",
             "rows": "out.best_days",
             "columns": [
               {"label": "Day", "value": "row.date"},
@@ -3302,10 +3354,10 @@
       "title": "Open customer messages",
       "read": {
         "action": "customer_messages",
-        "input": {},
+        "input": {"limit": "100"},
         "items": "out.conversations.filter(c, c.from_customer).map(c, {'id': c.conversation_id, 'title': c.email})"
       },
-      "says": "Customers of {system} who wait for an answer: {count}"
+      "says": "Customers of {system} who wait for an answer, among the newest 100 open conversations: {count}"
     }
   ],
   "translations": {
@@ -3449,7 +3501,6 @@
       "Average order": "Comanda medie",
       "Currency": "Monedă",
       "Find the best days": "Găsește cele mai bune zile",
-      "Best days": "Cele mai bune zile",
       "Day": "Zi",
       "Change the state of an order": "Schimbă starea unei comenzi",
       "To undo it, give the order its previous_state back. An invoice, a payment or an email that was already made stays.": "Ca să anulezi, dă-i comenzii înapoi starea din previous_state. O factură, o plată sau un email făcute deja rămân.",
@@ -3489,8 +3540,13 @@
       "Vouchers": "Vouchere",
       "Uses left": "Folosiri rămase",
       "Open customer messages": "Mesaje deschise de la clienți",
-      "Customers of {system} who wait for an answer: {count}": "Clienți ai {system} care așteaptă un răspuns: {count}",
-      "For changes, tick also: Add (POST) for order_histories, specific_prices, customers, cart_rules and employees; Patch (PATCH) for order_carriers, stock_availables, products, customers and cart_rules; Modify (PUT) for employees; Delete (DELETE) for specific_prices.": "Pentru modificări, bifează și: Add (POST) pentru order_histories, specific_prices, customers, cart_rules și employees; Patch (PATCH) pentru order_carriers, stock_availables, products, customers și cart_rules; Modify (PUT) pentru employees; Delete (DELETE) pentru specific_prices."
+      "For changes, tick also: Add (POST) for order_histories, specific_prices, customers, cart_rules and employees; Patch (PATCH) for order_carriers, stock_availables, products, customers and cart_rules; Modify (PUT) for employees; Delete (DELETE) for specific_prices.": "Pentru modificări, bifează și: Add (POST) pentru order_histories, specific_prices, customers, cart_rules și employees; Patch (PATCH) pentru order_carriers, stock_availables, products, customers și cart_rules; Modify (PUT) pentru employees; Delete (DELETE) pentru specific_prices.",
+      "Say that the list is cut": "Spune că lista este tăiată",
+      "Not everything is listed": "Nu este listat totul",
+      "Best days, up to 3000 orders": "Cele mai bune zile, până la 3000 de comenzi",
+      "Shop": "Magazin",
+      "Amount includes tax": "Suma include taxa",
+      "Customers of {system} who wait for an answer, among the newest 100 open conversations: {count}": "Clienți din {system} care așteaptă un răspuns, dintre cele mai noi 100 de conversații deschise: {count}"
     }
   }
 }

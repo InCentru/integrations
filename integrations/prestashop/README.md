@@ -57,12 +57,12 @@ Key `prestashop`, declarative module, version 1.0.0, published by incentru. Capa
 | `list_employees` (List employees) | reads | Lists the people who can sign in to the back office, or finds one by email address or id. |
 | `list_order_states` (List order states) | reads | Lists the states an order can have, and whether each counts as paid or shipped. |
 | `list_people` (List people) | reads | Lists everyone with an account in the shop: the employees, on the first page, and the customers. An employee who is a customer too is listed once. |
-| `list_sales` (List sales) | reads | Lists the products that are on sale, with their reductions and when each ends. |
+| `list_sales` (List sales) | reads | Lists the products that are on sale, with their reductions and when each ends. A sale that starts later is listed with its first day. |
 | `list_vouchers` (List vouchers) | reads | Lists the vouchers customers can use, or finds one by its code. |
-| `low_stock` (Find low stock) | reads | Lists the products on sale in the shop, and their combinations such as a size or a colour, that have few left. |
-| `orders_to_ship` (Orders to ship) | reads | Lists the orders that are paid and not shipped, the oldest first, with how many days ago each was placed. |
+| `low_stock` (Find low stock) | reads | Lists the products on sale in the shop, and their combinations such as a size or a colour, that have few left. It reads up to 2000 stock entries, the lowest first, and lists up to 200. |
+| `orders_to_ship` (Orders to ship) | reads | Lists the orders that are paid and not shipped, the oldest first, with how many days ago each was placed. It reads up to 1000 of them. |
 | `put_on_sale` (Put a product on sale) | changes | Gives a product a reduction for every customer, by a percent or an amount, until a day or until the sale is ended. |
-| `sales_report` (Report sales) | reads | Adds up the shop's valid orders between two days, with tax and shipping, in the shop's own currency: the total, the number of orders, the average and the best days. Best days are left out above 2000 orders. |
+| `sales_report` (Report sales) | reads | Adds up the shop's valid orders between two days, with tax and shipping, in the shop's own currency: the total, the number of orders, the average and the ten best days. Best days are worked out for up to 3000 orders; from 6000 orders on, choose fewer days. |
 | `set_stock` (Set the stock) | changes | Sets how many of a product the shop has left, or of one of its combinations, such as a size or a colour. |
 | `set_tracking` (Set the tracking number) | changes | Writes the tracking number of the parcel on an order. |
 | `turn_off_customer` (Turn a customer's account off) | changes | Stops a customer from signing in to the shop. Their orders stay. |
@@ -76,9 +76,9 @@ Key `prestashop`, declarative module, version 1.0.0, published by incentru. Capa
 **Privacy defaults** on this connector's connections
 
 - personal: `customer`, `delivery_address`, `email`, `name`, `phone`
-- identifier: `combination_id`, `conversation_id`, `customer_id`, `employee_id`, `link`, `order_id`, `person_id`, `product_id`, `sale_id`, `state_id`, `voucher_id`
+- identifier: `combination_id`, `conversation_id`, `customer_id`, `employee_id`, `link`, `order_id`, `person_id`, `product_id`, `sale_id`, `shop_id`, `state_id`, `voucher_id`
 - text: `text`
-- organisational: `active`, `amount`, `average`, `best_days`, `changed`, `code`, `combinations`, `count`, `created`, `currency`, `customer_is_told`, `date`, `for_everyone`, `from_customer`, `from`, `guest`, `history`, `items`, `kind`, `left`, `lines`, `messages`, `more`, `next_page`, `options`, `orders`, `paid`, `payment`, `percent`, `placed`, `previous_active`, `previous_number`, `previous_price`, `previous_state`, `previous_stock`, `price`, `product_reference`, `product`, `profile_id`, `quantity`, `reference`, `sales`, `shipped`, `state`, `states`, `status`, `stock`, `super_admin`, `total`, `tracking_number`, `until`, `updated`, `variants`, `voucher`, `waiting_days`
+- organisational: `active`, `amount`, `average`, `best_days`, `changed`, `code`, `combinations`, `count`, `created`, `currency`, `customer_is_told`, `date`, `for_everyone`, `from_customer`, `from`, `guest`, `history`, `items`, `kind`, `left`, `lines`, `messages`, `more`, `next_page`, `options`, `orders`, `paid`, `payment`, `percent`, `placed`, `previous_active`, `previous_number`, `previous_price`, `previous_state`, `previous_stock`, `price`, `product_reference`, `product`, `profile_id`, `quantity`, `reference`, `sales`, `shipped`, `state`, `states`, `status`, `stock`, `super_admin`, `total`, `tracking_number`, `until`, `updated`, `variants`, `voucher`, `waiting_days`, `with_tax`
 - holds text people outside an AI session can write
 - privacy control **Customer messages** (`message_text`): sets `text` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`
