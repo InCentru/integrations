@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 13,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -32,15 +32,14 @@
       },
       {
         "key": "password",
-        "label": "App password",
+        "label": "Password",
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on.",
-        "placeholder": "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
-        "where": "Profile picture (top right) → Personal settings → Security: at the bottom, type incentru as the app name and click Create new app password.",
+        "help": "The account's own password lets incentru do everything the account may do, but Nextcloud refuses it when two-factor sign-in is on. An app password works with two-factor sign-in too, and can read everything and share files, but Nextcloud doesn't let it change people, groups or apps.",
+        "where": "For an app password: profile picture (top right) → Personal settings → Security. At the bottom, type incentru as the app name and click Create new app password.",
         "link": {
-          "label": "Make one in Nextcloud",
+          "label": "Make an app password",
           "url": "{base_url}/index.php/settings/user/security"
         }
       },
@@ -70,22 +69,35 @@
         "help": "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities."
       }
     ],
+    "sign_in": {
+      "type": "nextcloud",
+      "address": "{base_url}",
+      "note": "The password this makes can't change people, groups or apps. For that, type the account's own password instead.",
+      "store": {
+        "username": "username",
+        "password": "password"
+      }
+    },
     "setup": [
-      "Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.",
-      "Sign in as that account, click the profile picture at the top right and open Personal settings → Security.",
-      "At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.",
-      "Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address."
+      "To read, check and share files: sign in to Nextcloud with the button and approve incentru.",
+      "To also change people, groups and apps: make a Nextcloud account for incentru with a long password and without two-factor sign-in, then type its username and password. Nextcloud doesn't let an app password make these changes.",
+      "The account must be in the admin group. A subadmin can manage only the people of its own groups."
     ],
     "problems": {
       "denied": {
         "title": "Nextcloud did not accept the username and password, or the account may not do this.",
-        "fix": "Make a new app password under Personal settings → Security and paste it here with the account's username. For managing users or groups the account must be an administrator, or a subadmin of those groups."
+        "fix": "Check the username and password. If two-factor sign-in is on, only an app password works: make one under Personal settings → Security. To change people, groups or apps, use the account's own password: Nextcloud doesn't let an app password do that. The account must also be an administrator, or a subadmin of those groups."
       },
       "not_found": {
         "title": "This address doesn't answer as a Nextcloud server.",
         "fix": "Use the address you open Nextcloud at, such as https://files.example.org. If Nextcloud lives in a sub-folder, include it in the address."
       }
     }
+  },
+  "recognise": {
+    "is": "a Nextcloud server",
+    "path": "/status.php",
+    "if": "get(body, 'installed', false) == true && 'extendedSupport' in body"
   },
   "capabilities": ["test"],
   "privacy": {"outside_content": true, "preset": "hide-people"},
@@ -1929,11 +1941,28 @@
   "verify_tls": "conn.verify_tls != false",
   "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
   "auth": [{"type": "basic", "username": "text(conn.username)", "password": "text(conn.password)"}],
-  "error_message": "cel.bind(m, get(body, 'ocs.meta.message'), type(m) == string && m != '' ? m : (get(body, 'ocs.meta.statuscode') != null ? 'status ' + text(get(body, 'ocs.meta.statuscode')) + ' (for groups: 102 means the group does not exist, 103 the person does not)' : ''))",
+  "error_message": "cel.bind(m, get(body, 'ocs.meta.message'), type(m) == string && m != '' ? (m == 'Password confirmation is required' ? 'Nextcloud does not let an app password change people, groups or apps. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.' : m) : (get(body, 'ocs.meta.statuscode') != null ? 'status ' + text(get(body, 'ocs.meta.statuscode')) + ' (for groups: 102 means the group does not exist, 103 the person does not)' : ''))",
   "headers": {"OCS-APIRequest": "'true'"},
   "test": {
-    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'ocs.data.id'), 'groups': get(r.me.body, 'ocs.data.groups', [])}"
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/user'"
+      },
+      {
+        "name": "confirm",
+        "method": "PUT",
+        "path": "'/users/' + seg(text(get(r.me.body, 'ocs.data.id')))",
+        "form": {
+          "key": "'incentru-check'",
+          "value": "''"
+        },
+        "ok_status": [400, 403],
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(who, text(get(r.me.body, 'ocs.data.id')), cel.bind(groups, asList(get(r.me.body, 'ocs.data.groups', [])), cel.bind(admin, 'admin' in groups, cel.bind(sub, size(asList(get(r.me.body, 'ocs.data.subadmin', []))) > 0, cel.bind(st, has(r.confirm) ? int(r.confirm.status) : 0, cel.bind(app, st == 403 && get(r.confirm.body, 'ocs.meta.message') == 'Password confirmation is required', {'ok': true, 'username': get(r.me.body, 'ocs.data.id'), 'groups': get(r.me.body, 'ocs.data.groups', []), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Nextcloud', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + who}] + (app || st == 400 ? [probe('allow.accounts', !app && (admin || sub), 'Can change people', app ? \"Can't change people: this is an app password\" : \"Can't change people: the account is not an administrator or a subadmin\", app ? 'This is an app password, and Nextcloud does not let one change people. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.' : 'Add ' + who + ' to the admin group, or make it a subadmin of the groups it should manage.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user', 'add_to_group', 'remove_from_group']), probe('allow.server', !app && admin, 'Can create groups and turn apps on and off', app ? \"Can't create groups or turn apps on and off: this is an app password\" : \"Can't create groups or turn apps on and off: the account is not an administrator\", app ? 'This is an app password, and Nextcloud does not let one change groups or apps. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.' : 'Add ' + who + ' to the admin group.', ['create_group', 'enable_app', 'disable_app', 'restore_app'])] : [])}))))))"
   },
   "tasks": [
     {
@@ -2386,23 +2415,13 @@
       "Username": "Nume de utilizator",
       "The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account.": "Numele de utilizator al unui cont de administrator sau al unui subadmin pentru grupurile pe care le gestionează. incentru acționează ca acest cont.",
       "incentru": "incentru",
-      "App password": "Parolă de aplicație",
-      "A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on.": "O parolă pe care Nextcloud o creează pentru incentru, separată de parola contului. O poți elimina mai târziu din aceeași pagină Security. Merge și parola contului, dar nu dacă autentificarea în doi pași este activată.",
-      "Profile picture (top right) → Personal settings → Security: at the bottom, type incentru as the app name and click Create new app password.": "Profile picture (top right) → Personal settings → Security: jos, scrie incentru ca nume de aplicație și apasă Create new app password.",
-      "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx": "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
-      "Make one in Nextcloud": "Creează una în Nextcloud",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Verify TLS certificate": "Verifică certificatul TLS",
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.": "Creează un cont Nextcloud pentru incentru și adaugă-l în grupul admin sau fă-l subadmin al grupurilor pe care trebuie să le gestioneze.",
-      "Sign in as that account, click the profile picture at the top right and open Personal settings → Security.": "Autentifică-te cu acel cont, apasă poza de profil din dreapta sus și deschide Personal settings → Security.",
-      "At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.": "Jos, sub lista de dispozitive și sesiuni, scrie incentru ca nume de aplicație și apasă Create new app password.",
-      "Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address.": "Copiază parola imediat, pentru că Nextcloud o arată o singură dată. Lipește-o aici împreună cu numele de utilizator și adresa serverului tău.",
       "Nextcloud did not accept the username and password, or the account may not do this.": "Nextcloud nu a acceptat numele de utilizator și parola sau este posibil ca contul să nu aibă voie să facă asta.",
-      "Make a new app password under Personal settings → Security and paste it here with the account's username. For managing users or groups the account must be an administrator, or a subadmin of those groups.": "Creează o nouă parolă de aplicație în Personal settings → Security și lipește-o aici împreună cu numele de utilizator al contului. Pentru gestionarea utilizatorilor sau a grupurilor, contul trebuie să fie administrator sau subadmin al acelor grupuri.",
       "This address doesn't answer as a Nextcloud server.": "Această adresă nu răspunde ca un server Nextcloud.",
       "Use the address you open Nextcloud at, such as https://files.example.org. If Nextcloud lives in a sub-folder, include it in the address.": "Folosește adresa la care deschizi Nextcloud, de exemplu https://files.example.org. Dacă Nextcloud se află într-un subfolder, include-l în adresă.",
       "See who is in a group": "Vezi cine face parte dintr-un grup",
@@ -2595,7 +2614,16 @@
       "everyone": "toată lumea",
       "Set the state it had before to undo it.": "Ca să anulezi, pune starea pe care o avea înainte.",
       "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud.": "O aplicație pornită doar pentru unele grupuri nu este pusă la loc: Nextcloud nu lasă niciun program să limiteze o aplicație la grupuri, așa că setează asta la Aplicații, în Nextcloud.",
-      "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud. An app that was downloaded stays installed, turned off.": "O aplicație pornită doar pentru unele grupuri nu este pusă la loc: Nextcloud nu lasă niciun program să limiteze o aplicație la grupuri, așa că setează asta la Aplicații, în Nextcloud. O aplicație descărcată rămâne instalată, oprită."
+      "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud. An app that was downloaded stays installed, turned off.": "O aplicație pornită doar pentru unele grupuri nu este pusă la loc: Nextcloud nu lasă niciun program să limiteze o aplicație la grupuri, așa că setează asta la Aplicații, în Nextcloud. O aplicație descărcată rămâne instalată, oprită.",
+      "The account's own password lets incentru do everything the account may do, but Nextcloud refuses it when two-factor sign-in is on. An app password works with two-factor sign-in too, and can read everything and share files, but Nextcloud doesn't let it change people, groups or apps.": "Parola contului îi permite lui incentru să facă tot ce are voie contul, dar Nextcloud o refuză când autentificarea în doi pași este activată. O parolă de aplicație merge și cu autentificarea în doi pași și poate citi tot și partaja fișiere, dar Nextcloud nu îi permite să modifice persoane, grupuri sau aplicații.",
+      "For an app password: profile picture (top right) → Personal settings → Security. At the bottom, type incentru as the app name and click Create new app password.": "Pentru o parolă de aplicație: profile picture (top right) → Personal settings → Security. Jos, scrie incentru ca nume de aplicație și apasă Create new app password.",
+      "Make an app password": "Creează o parolă de aplicație",
+      "The password this makes can't change people, groups or apps. For that, type the account's own password instead.": "Parola creată astfel nu poate modifica persoane, grupuri sau aplicații. Pentru asta, scrie în schimb parola contului.",
+      "a Nextcloud server": "un server Nextcloud",
+      "To read, check and share files: sign in to Nextcloud with the button and approve incentru.": "Ca să citești, să verifici și să partajezi fișiere: conectează-te la Nextcloud cu butonul și aprobă incentru.",
+      "To also change people, groups and apps: make a Nextcloud account for incentru with a long password and without two-factor sign-in, then type its username and password. Nextcloud doesn't let an app password make these changes.": "Ca să modifici și persoane, grupuri și aplicații: creează un cont Nextcloud pentru incentru, cu o parolă lungă și fără autentificare în doi pași, apoi scrie numele lui de utilizator și parola. Nextcloud nu îi permite unei parole de aplicație să facă aceste modificări.",
+      "The account must be in the admin group. A subadmin can manage only the people of its own groups.": "Contul trebuie să fie în grupul admin. Un subadmin poate gestiona doar persoanele din grupurile lui.",
+      "Check the username and password. If two-factor sign-in is on, only an app password works: make one under Personal settings → Security. To change people, groups or apps, use the account's own password: Nextcloud doesn't let an app password do that. The account must also be an administrator, or a subadmin of those groups.": "Verifică numele de utilizator și parola. Dacă autentificarea în doi pași este activată, merge doar o parolă de aplicație: creează una în Personal settings → Security. Ca să modifici persoane, grupuri sau aplicații, folosește parola contului: Nextcloud nu îi permite unei parole de aplicație să facă asta. Contul trebuie să fie și administrator sau subadmin al acelor grupuri."
     }
   },
   "watches": [

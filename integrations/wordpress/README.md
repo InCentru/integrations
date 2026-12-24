@@ -12,15 +12,13 @@ What it can't do: WordPress's REST API has no way to install updates, make backu
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to WordPress as an administrator.
-2. Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.
-3. Open Users → Profile, scroll to Application Passwords, type incentru as the name and click Add Application Password.
-4. Copy the password WordPress shows: it is shown only once. Paste it here with your username and your site's address.
-5. Your site must use an address that starts with https:// for WordPress to offer application passwords.
+1. Sign in to WordPress as an administrator and approve incentru. WordPress makes a password for incentru alone.
+2. In WordPress, Settings → Permalinks must be set to anything except Plain, and the site's address must start with https://.
+3. On a WordPress older than 7.0, use the link by the Application password field instead: approve incentru there and copy the password. It is shown only once.
 
 **Connection fields**
 

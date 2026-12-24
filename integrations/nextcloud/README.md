@@ -12,14 +12,13 @@ What it can't do: Nextcloud's API has no way to install app updates, so incentru
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.
-2. Sign in as that account, click the profile picture at the top right and open Personal settings → Security.
-3. At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.
-4. Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address.
+1. To read, check and share files: sign in to Nextcloud with the button and approve incentru.
+2. To also change people, groups and apps: make a Nextcloud account for incentru with a long password and without two-factor sign-in, then type its username and password. Nextcloud doesn't let an app password make these changes.
+3. The account must be in the admin group. A subadmin can manage only the people of its own groups.
 
 **Connection fields**
 
@@ -27,7 +26,7 @@ Key `nextcloud`, declarative module, version 1.13.0, published by incentru. Capa
 |---|---|---|---|
 | `base_url` (Server address) | url | required | The address you open Nextcloud at in your browser, without anything after the host name. |
 | `username` (Username) | string |  | The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account. |
-| `password` (App password) | string | secret | A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on. |
+| `password` (Password) | string | secret | The account's own password lets incentru do everything the account may do, but Nextcloud refuses it when two-factor sign-in is on. An app password works with two-factor sign-in too, and can read everything and share files, but Nextcloud doesn't let it change people, groups or apps. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |

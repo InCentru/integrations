@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0
+
+- Connect with one button: approve incentru in WordPress, and there is no password to copy. This needs WordPress 7.0 or newer; an older one keeps the form.
+- incentru recognises a WordPress site from its address.
+- Shorter setup steps.
+- Needs an incentru release that reads declarative language 13.
+
 ## 1.12.0
 
 - Undoing a role change, or "Someone is leaving", gives back all the roles the person had, also when they had several or none.
