@@ -1,0 +1,151 @@
+{
+  "description": "Create, assign, move, answer, tag, change, close, reopen, hand over and merge tickets",
+  "connection": {"base_url": "${ZAMMAD_URL}"},
+  "secrets": {"token": "${ZAMMAD_TOKEN}"},
+  "steps": [
+    {
+      "action": "create_ticket",
+      "input": {
+        "subject": "Test ${run} & more",
+        "text": "1 < 2 & so on",
+        "customer": "ann.example@example.org",
+        "group": "Users",
+        "agent": "ben.sample@example.org"
+      },
+      "save": {"t": "/ticket_id"},
+      "expect": {"output": {"created": true, "owner": "ben.sample@example.org"}}
+    },
+    {
+      "action": "get_ticket",
+      "input": {"ticket_id": "${t}"},
+      "expect": {
+        "output": {
+          "subject": "Test ${run} & more",
+          "state": "new",
+          "customer": "ann.example@example.org",
+          "/messages/0/text": "1 < 2 & so on",
+          "/messages/0/internal": true
+        }
+      }
+    },
+    {
+      "action": "create_ticket",
+      "input": {"subject": "Test ${run}", "text": "x", "customer": "ann.example@example.org", "group": "No such group"},
+      "expect": {"error_code": "not_found"}
+    },
+    {
+      "action": "assign_ticket",
+      "input": {"ticket_id": "${t}", "agent": "cleo.sample@example.org"},
+      "expect": {"output": {"changed": true, "owner": "cleo.sample@example.org"}}
+    },
+    {
+      "action": "assign_ticket",
+      "input": {"ticket_id": "${t}", "agent": "cleo.sample@example.org"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "assign_ticket",
+      "input": {"ticket_id": "${t}", "agent": "ann.example@example.org"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "move_ticket",
+      "input": {"ticket_id": "${t}", "group": "Example Billing"},
+      "expect": {"output": {"changed": true, "group": "Example Billing", "owner": "cleo.sample@example.org"}}
+    },
+    {
+      "action": "set_ticket",
+      "input": {"ticket_id": "${t}", "state": "pending reminder", "pending_until": "2099-01-02T09:00:00Z", "priority": "3 high"},
+      "expect": {"output": {"changed": true, "state": "pending reminder", "priority": "3 high"}}
+    },
+    {"action": "set_ticket", "input": {"ticket_id": "${t}", "priority": "urgent"}, "expect": {"error_code": "invalid_input"}},
+    {
+      "action": "restore_ticket",
+      "input": {"ticket_id": "${t}", "owner": "", "group": "Users", "state": "open", "priority": "2 normal"},
+      "expect": {"output": {"owner": "", "group": "Users", "state": "open", "priority": "2 normal"}}
+    },
+    {"action": "add_note", "input": {"ticket_id": "${t}", "text": "Only for us <b>"}, "save": {"n": "/message_id"}},
+    {
+      "action": "get_ticket",
+      "input": {"ticket_id": "${t}"},
+      "expect": {"output": {"/messages/1/text": "Only for us <b>", "/messages/1/internal": true}}
+    },
+    {"action": "delete_note", "input": {"message_id": "${n}"}, "expect": {"output": {"deleted": true}}},
+    {"action": "delete_note", "input": {"message_id": "${n}"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "reply_to_customer",
+      "input": {"ticket_id": "${t}", "text": "We are looking into it."},
+      "expect": {"output": {"sent": true, "to": "ann.example@example.org"}}
+    },
+    {
+      "action": "get_ticket",
+      "input": {"ticket_id": "${t}"},
+      "expect": {"output": {"/messages/1/how": "email", "/messages/1/internal": false, "waiting": false}}
+    },
+    {"action": "tag_ticket", "input": {"ticket_id": "${t}", "tag": "hardware"}, "expect": {"output": {"changed": true}}},
+    {"action": "tag_ticket", "input": {"ticket_id": "${t}", "tag": "hardware"}, "expect": {"output": {"changed": false}}},
+    {"action": "get_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"tags": ["hardware"]}}},
+    {"action": "list_ticket_tags", "input": {"query": "hardw"}, "expect": {"output": {"tags": ["hardware"]}}},
+    {"action": "untag_ticket", "input": {"ticket_id": "${t}", "tag": "hardware"}, "expect": {"output": {"changed": true}}},
+    {"action": "untag_ticket", "input": {"ticket_id": "${t}", "tag": "hardware"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "log_time",
+      "input": {"ticket_id": "${t}", "time": 15},
+      "save": {"e": "/entry_id"},
+      "expect": {"output": {"time": 15}}
+    },
+    {"action": "delete_time", "input": {"ticket_id": "${t}", "entry_id": "${e}"}, "expect": {"output": {"deleted": true}}},
+    {
+      "action": "close_ticket",
+      "input": {"ticket_id": "${t}", "note": "Done"},
+      "expect": {"output": {"state": "closed", "changed": true}}
+    },
+    {"action": "close_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"changed": false}}},
+    {"action": "reopen_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"state": "open", "changed": true}}},
+    {"action": "reopen_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "assign_ticket",
+      "input": {"ticket_id": "${t}", "agent": "ben.sample@example.org"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "hand_over_tickets",
+      "input": {"from_agent": "ben.sample@example.org", "to_agent": "cleo.sample@example.org", "ticket_ids": ["${t}"]},
+      "expect": {"output": {"ticket_ids": ["${t}"], "refused_ids": [], "count": 1, "changed": true}}
+    },
+    {"action": "get_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"owner": "cleo.sample@example.org"}}},
+    {
+      "action": "hand_over_tickets",
+      "input": {"from_agent": "ben.sample@example.org", "to_agent": "cleo.sample@example.org", "ticket_ids": ["${t}"]},
+      "expect": {"output": {"count": 0, "changed": false}}
+    },
+    {
+      "action": "create_ticket",
+      "input": {"subject": "Test ${run} again", "text": "x", "customer": "new.${run}@example.org", "group": "Users"},
+      "save": {"t2": "/ticket_id"},
+      "expect": {"output": {"owner": ""}}
+    },
+    {"action": "merge_tickets", "input": {"ticket_id": "${t2}", "into_ticket_id": "${t}"}, "expect": {"output": {"merged": true}}},
+    {"action": "get_ticket", "input": {"ticket_id": "${t2}"}, "expect": {"output": {"state": "merged", "open": false}}},
+    {
+      "action": "create_person",
+      "input": {"email": "billing.${run}@example.org", "last_name": "${run}", "kind": "agent", "group": "Example Billing"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "assign_ticket",
+      "input": {"ticket_id": "${t}", "agent": "billing.${run}@example.org"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "hand_over_tickets",
+      "input": {"from_agent": "cleo.sample@example.org", "to_agent": "billing.${run}@example.org", "ticket_ids": ["${t}"]},
+      "expect": {"output": {"count": 0, "refused_ids": ["${t}"], "changed": false}}
+    },
+    {"action": "get_ticket", "input": {"ticket_id": "${t}"}, "expect": {"output": {"owner": "cleo.sample@example.org"}}}
+  ],
+  "cleanup": [
+    {"action": "close_ticket", "input": {"ticket_id": "${t}"}},
+    {"action": "turn_off_person", "input": {"person": "billing.${run}@example.org"}}
+  ]
+}
