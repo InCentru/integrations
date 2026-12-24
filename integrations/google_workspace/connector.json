@@ -4,7 +4,7 @@
   "language": 11,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -413,11 +413,20 @@
         },
         "required": ["user_key"]
       },
-      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_key": "identifier", "suspended": "organisational"},
+      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "suspended": {"type": "boolean"}, "changed": {"type": "boolean"}}},
+      "classes": {"user_key": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_key"],
-      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': false}"}],
-      "output": "{'user_key': input.user_key, 'suspended': false}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_key)",
+          "ok_if": "true",
+          "optional": true
+        },
+        {"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': false}"}
+      ],
+      "output": "{'user_key': input.user_key, 'suspended': false, 'changed': !('now' in r && r.now.status < 300 && get(r.now.body, 'suspended', false) == false)}",
       "preview": {
         "read": "get_user",
         "input": "{'user_key': input.user_key}",
@@ -1632,7 +1641,7 @@
     },
     "add_shared_drive_member": {
       "title": "Add someone to a shared drive",
-      "description": "Adds a person or group to a shared drive with a role. Sends no email.",
+      "description": "Adds a person or group to a shared drive with a role, or changes the role of someone already in it. Sends no email.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1668,6 +1677,13 @@
             "title": "It is a group",
             "description": "true when email is a group's",
             "x-help": "Turn this on if the address belongs to a group."
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "End date",
+            "description": "when the access ends, such as 2027-01-31T00:00:00Z; no end if left out",
+            "x-help": "When their access ends, such as 2027-01-31T00:00:00Z. Leave empty for no end.",
+            "x-more": true
           }
         },
         "required": ["drive_id", "email"]
@@ -1678,11 +1694,25 @@
           "drive_id": {"type": "string"},
           "email": {"type": "string"},
           "role": {"type": "string"},
-          "permission_id": {"type": "string"}
+          "permission_id": {"type": "string"},
+          "previous_role": {
+            "type": "string",
+            "description": "the role they had before, or none when they were not in the shared drive"
+          },
+          "previous_expires_at": {"type": "string", "description": "when their access was going to end; empty for no end"},
+          "changed": {"type": "boolean", "description": "false when they already had this role"}
         }
       },
-      "classes": {"drive_id": "identifier", "email": "personal", "role": "organisational", "permission_id": "identifier"},
-      "defaults": {"role": "writer", "group": false},
+      "classes": {
+        "drive_id": "identifier",
+        "email": "personal",
+        "role": "organisational",
+        "permission_id": "identifier",
+        "previous_role": "organisational",
+        "previous_expires_at": "organisational",
+        "changed": "organisational"
+      },
+      "defaults": {"role": "writer", "group": false, "expires_at": null},
       "require": ["drive_id", "email"],
       "checks": [
         {
@@ -1700,25 +1730,55 @@
       ],
       "requests": [
         {
-          "name": "add",
-          "method": "POST",
+          "name": "perms",
+          "method": "GET",
           "path": "'/files/' + seg(input.drive_id) + '/permissions'",
           "query": {
             "supportsAllDrives": "'true'",
             "useDomainAdminAccess": "'true'",
-            "sendNotificationEmail": "'false'"
+            "fields": "'nextPageToken,permissions(id,type,role,emailAddress,domain,displayName,allowFileDiscovery,expirationTime,deleted)'",
+            "pageSize": "100",
+            "pageToken": "page.cursor"
           },
-          "json": "{'type': input.group == true ? 'group' : 'user', 'role': input.role, 'emailAddress': input.email}"
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'permissions', []))",
+            "next": "get(resp.body, 'nextPageToken')"
+          }
+        },
+        {
+          "name": "set",
+          "when": "r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii()).exists(p, get(p, 'role') != input.role || (present(input.expires_at) && get(p, 'expirationTime') != input.expires_at))",
+          "method": "PATCH",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions/' + seg(r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii())[0].id)",
+          "query": {"supportsAllDrives": "'true'", "useDomainAdminAccess": "'true'"},
+          "json": "compact({'role': input.role, 'expirationTime': present(input.expires_at) ? dyn(input.expires_at) : null})"
+        },
+        {
+          "name": "add",
+          "when": "size(r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii())) == 0",
+          "method": "POST",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions'",
+          "query": {"supportsAllDrives": "'true'", "useDomainAdminAccess": "'true'", "sendNotificationEmail": "'false'"},
+          "json": "compact({'type': input.group == true ? 'group' : 'user', 'role': input.role, 'emailAddress': input.email, 'expirationTime': present(input.expires_at) ? dyn(input.expires_at) : null})"
         }
       ],
-      "output": "{'drive_id': input.drive_id, 'email': input.email, 'role': input.role, 'permission_id': text(get(r.add.body, 'id'))}",
+      "output": "cel.bind(old, 'add' in r ? r.perms.items.filter(p, get(p, 'id') == get(r.add.body, 'id')) : r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii()), {'drive_id': input.drive_id, 'email': input.email, 'role': input.role, 'permission_id': text('add' in r ? get(r.add.body, 'id') : old[0].id), 'previous_role': size(old) == 0 ? 'none' : text(get(old[0], 'role')), 'previous_expires_at': size(old) == 0 ? '' : text(get(old[0], 'expirationTime')), 'changed': 'set' in r || size(old) == 0 || get(old[0], 'role') != input.role})",
       "preview": {
         "read": "list_shared_drive_members",
         "input": "{'drive_id': input.drive_id}",
         "target": "text(get(before, 'drive_title', input.drive_id))",
         "rows": "[{'field': text(input.email), 'before': cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), size(m) == 0 ? '' : text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(m[0].role), m[0].role))), 'after': text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(input.role), input.role))}]"
       },
-      "undo": "remove_shared_drive_member"
+      "undo": {
+        "action": "set_shared_drive_role",
+        "input": {
+          "drive_id": "input.drive_id",
+          "permission_id": "out.permission_id",
+          "role": "out.previous_role",
+          "expires_at": "out.previous_expires_at"
+        }
+      }
     },
     "remove_shared_drive_member": {
       "title": "Remove someone from a shared drive",
@@ -1744,9 +1804,25 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"drive_id": {"type": "string"}, "email": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "drive_id": {"type": "string"},
+          "email": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "previous_role": {"type": "string", "description": "the role they had before"},
+          "was_group": {"type": "boolean", "description": "true when it was a group"},
+          "previous_expires_at": {"type": "string", "description": "when their access was going to end; empty for no end"},
+          "changed": {"type": "boolean"}
+        }
       },
-      "classes": {"drive_id": "identifier", "email": "personal", "removed": "organisational"},
+      "classes": {
+        "drive_id": "identifier",
+        "email": "personal",
+        "removed": "organisational",
+        "previous_role": "organisational",
+        "was_group": "organisational",
+        "previous_expires_at": "organisational",
+        "changed": "organisational"
+      },
       "require": ["drive_id", "email"],
       "checks": [
         {
@@ -1790,14 +1866,147 @@
           "query": {"supportsAllDrives": "'true'", "useDomainAdminAccess": "'true'"}
         }
       ],
-      "output": "{'drive_id': input.drive_id, 'email': input.email, 'removed': true}",
+      "output": "cel.bind(old, r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii())[0], {'drive_id': input.drive_id, 'email': input.email, 'removed': true, 'previous_role': text(get(old, 'role')), 'was_group': get(old, 'type') == 'group', 'previous_expires_at': text(get(old, 'expirationTime')), 'changed': true})",
       "preview": {
         "read": "list_shared_drive_members",
         "input": "{'drive_id': input.drive_id}",
         "target": "text(get(before, 'drive_title', input.drive_id))",
         "rows": "[{'field': text(input.email), 'before': cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), size(m) == 0 ? '' : text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(m[0].role), m[0].role))), 'after': 'no access'}]"
       },
-      "undo": "add_shared_drive_member"
+      "undo": {
+        "action": "add_shared_drive_member",
+        "input": {
+          "drive_id": "input.drive_id",
+          "email": "input.email",
+          "role": "out.previous_role",
+          "group": "out.was_group",
+          "expires_at": "out.previous_expires_at"
+        }
+      }
+    },
+    "set_shared_drive_role": {
+      "title": "Set a role in a shared drive",
+      "description": "Gives a member of a shared drive exactly this role and end date, or takes them out of it. Sends no email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {
+            "type": "string",
+            "title": "Shared drive",
+            "description": "the shared drive's drive_id",
+            "x-help": "The shared drive they are in.",
+            "x-kind": "other"
+          },
+          "permission_id": {
+            "type": "string",
+            "title": "Member",
+            "description": "the member's permission_id, from list_shared_drive_members",
+            "x-help": "The number \"List who is in a shared drive\" shows for them."
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "organizer: manager, fileOrganizer: content manager; none takes them out of the shared drive",
+            "x-help": "No access takes them out of it.",
+            "enum": ["organizer", "fileOrganizer", "writer", "commenter", "reader", "none"],
+            "x-options": {
+              "organizer": "Manager",
+              "fileOrganizer": "Content manager",
+              "writer": "Contributor",
+              "commenter": "Commenter",
+              "reader": "Viewer",
+              "none": "No access"
+            }
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "End date",
+            "description": "when the access ends, such as 2027-01-31T00:00:00Z; no end if left out",
+            "x-help": "When their access ends, such as 2027-01-31T00:00:00Z. Leave empty for no end.",
+            "x-more": true
+          }
+        },
+        "required": ["drive_id", "permission_id", "role"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string"},
+          "permission_id": {"type": "string"},
+          "role": {"type": "string"},
+          "previous_role": {
+            "type": "string",
+            "description": "the role they had before, or none when they were not in the shared drive"
+          },
+          "previous_expires_at": {"type": "string", "description": "when their access was going to end; empty for no end"},
+          "changed": {"type": "boolean", "description": "false when they already had this role and end date"}
+        }
+      },
+      "classes": {
+        "drive_id": "identifier",
+        "permission_id": "identifier",
+        "role": "organisational",
+        "previous_role": "organisational",
+        "previous_expires_at": "organisational",
+        "changed": "organisational"
+      },
+      "defaults": {"expires_at": null},
+      "require": ["drive_id", "permission_id", "role"],
+      "checks": [
+        {
+          "if": "!(input.role in ['organizer', 'fileOrganizer', 'writer', 'commenter', 'reader', 'none'])",
+          "error": "'role must be organizer, fileOrganizer, writer, commenter, reader or none'"
+        }
+      ],
+      "vars": [{"name": "api", "expr": "'drive'"}, {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"}],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions/' + seg(input.permission_id)",
+          "query": {
+            "supportsAllDrives": "'true'",
+            "useDomainAdminAccess": "'true'",
+            "fields": "'id,type,role,emailAddress,expirationTime'"
+          },
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.now.status == 404.0 && input.role != 'none'",
+              "error": "'they are no longer in this shared drive, so add them again'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "drop",
+          "when": "input.role == 'none' && r.now.status != 404.0",
+          "method": "DELETE",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions/' + seg(input.permission_id)",
+          "query": {"supportsAllDrives": "'true'", "useDomainAdminAccess": "'true'"},
+          "ok_status": [404]
+        },
+        {
+          "name": "set",
+          "when": "input.role != 'none' && !(get(r.now.body, 'role') == input.role && text(get(r.now.body, 'expirationTime')) == (present(input.expires_at) ? text(input.expires_at) : ''))",
+          "method": "PATCH",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions/' + seg(input.permission_id)",
+          "query": {
+            "supportsAllDrives": "'true'",
+            "useDomainAdminAccess": "'true'",
+            "removeExpiration": "!present(input.expires_at) && text(get(r.now.body, 'expirationTime')) != '' ? dyn('true') : null"
+          },
+          "json": "compact({'role': input.role, 'expirationTime': present(input.expires_at) ? dyn(input.expires_at) : null})"
+        }
+      ],
+      "output": "{'drive_id': input.drive_id, 'permission_id': input.permission_id, 'role': input.role, 'previous_role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'previous_expires_at': r.now.status == 404.0 ? '' : text(get(r.now.body, 'expirationTime')), 'changed': 'drop' in r || 'set' in r}",
+      "preview": {
+        "read": "list_shared_drive_members",
+        "input": "{'drive_id': input.drive_id}",
+        "target": "text(get(before, 'drive_title', input.drive_id))",
+        "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(p, text(get(p, 'permission_id')) == text(input.permission_id)), cel.bind(w, {'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer', 'none': 'no access'}, [{'field': size(m) == 0 ? text(input.permission_id) : text(first([get(m[0], 'email'), input.permission_id])), 'before': size(m) == 0 ? '' : text(get(w, text(m[0].role), m[0].role)), 'after': text(get(w, text(input.role), input.role))}]))"
+      },
+      "undo_note": "Set the role and end date they had before to undo it. To bring back someone who was taken out, add them again."
     },
     "storage_per_person": {
       "title": "Show how much storage each person uses",
@@ -4199,7 +4408,6 @@
       "Lists a group's members and their role (owner, manager or member). Long lists come in pages.": "Listează membrii unui grup cu rolul lor (proprietar, manager sau membru). Listele lungi vin pe pagini.",
       "Changes one share of a Drive file to view, comment or edit. With “Organisation only”, a link anyone can open becomes a domain-only one with the same role.": "Schimbă o partajare a unui fișier din Drive: vizualizare, comentarii sau editare. Cu „Doar organizația”, linkul pentru oricine devine doar pentru domeniu, cu același rol.",
       "Shows how far a file transfer has got.": "Arată în ce stadiu este un transfer de fișiere.",
-      "Adds a person or group to a shared drive with a role. Sends no email.": "Adaugă o persoană sau un grup într-un drive partajat, cu un rol. Nu trimite e-mail.",
       "Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader.": "Listează membrii unui drive partajat și rolurile lor: organizer (manager), fileOrganizer (manager de conținut), writer (colaborator), commenter (poate comenta), reader (poate vedea).",
       "Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope.": "Listează drive-urile partajate ale organizației, cu ID-urile lor și cine le poate deschide fișierele. Cere scope-ul drive.",
       "Finds files shared by link, publicly or outside, in about six months of Drive's audit log: each file's latest change, not current shares. Needs the audit scope.": "Găsește fișiere partajate prin link, public sau în afară, în jurnalul Drive (circa șase luni): ultima schimbare, nu partajarea actuală. Cere scope-ul de audit.",
@@ -4220,7 +4428,17 @@
       "Make the account": "Fă contul",
       "Add them to the same groups": "Adaugă-l în aceleași grupuri",
       "Give them administrator rights": "Dă-i drepturi de administrator",
-      "Look up the unit of the colleague": "Caută unitatea colegului"
+      "Look up the unit of the colleague": "Caută unitatea colegului",
+      "Adds a person or group to a shared drive with a role, or changes the role of someone already in it. Sends no email.": "Adaugă o persoană sau un grup într-un drive partajat, cu un rol, sau schimbă rolul cuiva care este deja în el. Nu trimite e-mail.",
+      "Set a role in a shared drive": "Setează un rol într-un drive partajat",
+      "Gives a member of a shared drive exactly this role and end date, or takes them out of it. Sends no email.": "Dă unui membru al unui drive partajat exact acest rol și această dată de sfârșit sau îl scoate din el. Nu trimite e-mail.",
+      "Set the role and end date they had before to undo it. To bring back someone who was taken out, add them again.": "Ca să anulezi, pune rolul și data de sfârșit pe care le avea înainte. Pe cineva scos din drive, adaugă-l din nou.",
+      "End date": "Data de sfârșit",
+      "When their access ends, such as 2027-01-31T00:00:00Z. Leave empty for no end.": "Când se termină accesul, de exemplu 2027-01-31T00:00:00Z. Lasă gol pentru acces fără sfârșit.",
+      "The shared drive they are in.": "drive-ul partajat în care este.",
+      "The number \"List who is in a shared drive\" shows for them.": "Numărul afișat pentru persoana aceasta de „Listează cine are acces la un drive partajat”.",
+      "No access takes them out of it.": "Fără acces îl scoate din drive.",
+      "No access": "Fără acces"
     }
   },
   "index": {

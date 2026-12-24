@@ -4,7 +4,7 @@
   "language": 9,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -1367,12 +1367,31 @@
           "team_id": {"type": "string"},
           "user": {"type": "string"},
           "owner": {"type": "boolean"},
-          "added_to_team": {"type": "boolean"}
+          "added_to_team": {"type": "boolean"},
+          "previous_role": {
+            "type": "string",
+            "description": "what they were before: owner, member, guest, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they already were an owner"}
         }
       },
-      "classes": {"team_id": "identifier", "user": "personal", "owner": "organisational", "added_to_team": "organisational"},
+      "classes": {
+        "team_id": "identifier",
+        "user": "personal",
+        "owner": "organisational",
+        "added_to_team": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "require": ["team_id", "user"],
       "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user)",
+          "query": {"$select": "'id'"},
+          "ok_status": [403, 404]
+        },
         {
           "name": "members",
           "method": "GET",
@@ -1389,38 +1408,36 @@
               "if": "r.members.status == 403",
               "code": "permission_denied",
               "error": "'Microsoft refused to change the team members: the app needs the TeamMember.ReadWrite.All application permission, with admin consent'"
-            },
-            {
-              "if": "r.members.items.exists(m, (text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii()) && 'owner' in asList(get(m, 'roles', [])))",
-              "code": "conflict",
-              "error": "text(input.user) + ' is already an owner of this team'"
             }
           ]
         },
         {
           "name": "promote",
-          "when": "r.members.items.exists(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())",
+          "when": "cel.bind(x, cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u))), size(x) == 0 ? 'none' : cel.bind(o, asList(get(x[0], 'roles', [])), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')) in ['member', 'guest']",
           "method": "PATCH",
-          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())[0].id)",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))[0].id)",
           "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': ['owner']}"
         },
         {
           "name": "add",
-          "when": "!r.members.items.exists(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())",
+          "when": "size(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))) == 0",
           "method": "POST",
           "path": "'/teams/' + seg(input.team_id) + '/members'",
           "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': ['owner'], 'user@odata.bind': trimRight(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])), '/') + \"/users('\" + odataQuote(text(input.user)) + \"')\"}"
         }
       ],
-      "output": "{'team_id': input.team_id, 'user': input.user, 'owner': true, 'added_to_team': 'add' in r}",
+      "output": "{'team_id': input.team_id, 'user': input.user, 'owner': true, 'added_to_team': 'add' in r, 'previous_role': cel.bind(x, cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u))), size(x) == 0 ? 'none' : cel.bind(o, asList(get(x[0], 'roles', [])), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')), 'changed': 'promote' in r || 'add' in r}",
       "preview": {
         "read": "list_team_members",
         "input": "{'team_id': input.team_id}",
         "target": "text(first([get(before, 'team_name'), input.team_id]))",
         "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(x, text(get(x, 'user_id')).lowerAscii() == text(input.user).lowerAscii() || text(get(x, 'email')).lowerAscii() == text(input.user).lowerAscii()), [{'field': text(input.user), 'before': size(m) == 0 ? 'not in the team' : (get(m[0], 'owner', false) == true ? 'owner' : 'member'), 'after': 'owner'}])"
       },
-      "undo": "remove_team_owner",
-      "undo_note": "Run \"Stop someone being an owner of a team\" to undo it. A person who was not in the team stays in it as a member; remove them in Teams if they should not be there."
+      "undo": {
+        "action": "set_team_role",
+        "input": {"team_id": "input.team_id", "user": "input.user", "role": "out.previous_role"}
+      },
+      "undo_note": "Undoing gives back the role they had before; someone who was not in the team leaves it again."
     },
     "remove_team_owner": {
       "title": "Stop someone being an owner of a team",
@@ -1446,11 +1463,33 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team_id": {"type": "string"}, "user": {"type": "string"}, "owner": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "user": {"type": "string"},
+          "owner": {"type": "boolean"},
+          "previous_role": {
+            "type": "string",
+            "description": "what they were before: owner, member, guest, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they were not an owner"}
+        }
       },
-      "classes": {"team_id": "identifier", "user": "personal", "owner": "organisational"},
+      "classes": {
+        "team_id": "identifier",
+        "user": "personal",
+        "owner": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "require": ["team_id", "user"],
       "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user)",
+          "query": {"$select": "'id'"},
+          "ok_status": [403, 404]
+        },
         {
           "name": "members",
           "method": "GET",
@@ -1469,20 +1508,21 @@
               "error": "'Microsoft refused to change the team members: the app needs the TeamMember.ReadWrite.All application permission, with admin consent'"
             },
             {
-              "if": "!r.members.items.exists(m, (text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii()) && 'owner' in asList(get(m, 'roles', [])))",
+              "if": "size(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))) == 0",
               "code": "not_found",
-              "error": "text(input.user) + ' is not an owner of this team'"
+              "error": "text(input.user) + ' is not in this team'"
             }
           ]
         },
         {
           "name": "demote",
+          "when": "cel.bind(x, cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u))), size(x) == 0 ? 'none' : cel.bind(o, asList(get(x[0], 'roles', [])), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')) == 'owner'",
           "method": "PATCH",
-          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() == text(input.user).lowerAscii() || text(get(m, 'email')).lowerAscii() == text(input.user).lowerAscii())[0].id)",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))[0].id)",
           "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': []}"
         }
       ],
-      "output": "{'team_id': input.team_id, 'user': input.user, 'owner': false}",
+      "output": "{'team_id': input.team_id, 'user': input.user, 'owner': false, 'previous_role': cel.bind(x, cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u))), size(x) == 0 ? 'none' : cel.bind(o, asList(get(x[0], 'roles', [])), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')), 'changed': 'demote' in r}",
       "preview": {
         "read": "list_team_members",
         "input": "{'team_id': input.team_id}",
@@ -1490,6 +1530,120 @@
         "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(x, text(get(x, 'user_id')).lowerAscii() == text(input.user).lowerAscii() || text(get(x, 'email')).lowerAscii() == text(input.user).lowerAscii()), [{'field': text(input.user), 'before': size(m) == 0 ? 'not in the team' : (get(m[0], 'owner', false) == true ? 'owner' : 'member'), 'after': 'member'}])"
       },
       "undo": "add_team_owner"
+    },
+    "set_team_role": {
+      "title": "Set someone's role in a team",
+      "description": "Makes a person an owner or a member of a team, or takes them out of it. A guest stays a guest. Microsoft refuses to remove a team's last owner.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team where their role changes.",
+            "x-kind": "group"
+          },
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Their sign-in address, such as ada@example.org."
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "owner, member, or none to take them out of the team",
+            "x-help": "Not in the team takes them out of it.",
+            "enum": ["owner", "member", "none"],
+            "x-options": {"owner": "Owner", "member": "Member", "none": "Not in the team"}
+          }
+        },
+        "required": ["team_id", "user", "role"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "user": {"type": "string"},
+          "role": {"type": "string"},
+          "previous_role": {
+            "type": "string",
+            "description": "what they were before: owner, member, guest, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they already had this role"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "user": "personal",
+        "role": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["team_id", "user", "role"],
+      "checks": [
+        {
+          "if": "!(text(input.role) in ['owner', 'member', 'none'])",
+          "error": "\"'role' must be owner, member or none\""
+        }
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user)",
+          "query": {"$select": "'id'"},
+          "ok_status": [403, 404]
+        },
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to change the team members: the app needs the TeamMember.ReadWrite.All application permission, with admin consent'"
+            }
+          ]
+        },
+        {
+          "name": "drop",
+          "when": "input.role == 'none' && size(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))) > 0",
+          "method": "DELETE",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))[0].id)"
+        },
+        {
+          "name": "set",
+          "when": "(input.role == 'owner' && cel.bind(x, cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u))), size(x) == 0 ? 'none' : cel.bind(o, asList(get(x[0], 'roles', [])), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')) in ['member', 'guest']) || (input.role == 'member' && cel.bind(x, cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u))), size(x) == 0 ? 'none' : cel.bind(o, asList(get(x[0], 'roles', [])), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')) == 'owner')",
+          "method": "PATCH",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))[0].id)",
+          "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': input.role == 'owner' ? ['owner'] : []}"
+        },
+        {
+          "name": "add",
+          "when": "input.role != 'none' && size(cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u)))) == 0",
+          "method": "POST",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "json": "{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': input.role == 'owner' ? ['owner'] : [], 'user@odata.bind': trimRight(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])), '/') + \"/users('\" + odataQuote(text(input.user)) + \"')\"}"
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'user': input.user, 'role': input.role, 'previous_role': cel.bind(x, cel.bind(u, text(input.user).lowerAscii(), cel.bind(id, text(first([get(r.who.body, 'id'), input.user])).lowerAscii(), r.members.items.filter(m, text(get(m, 'userId')).lowerAscii() in [u, id] || text(get(m, 'email')).lowerAscii() == u))), size(x) == 0 ? 'none' : cel.bind(o, asList(get(x[0], 'roles', [])), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')), 'changed': 'drop' in r || 'set' in r || 'add' in r}",
+      "preview": {
+        "read": "list_team_members",
+        "input": "{'team_id': input.team_id}",
+        "target": "text(first([get(before, 'team_name'), input.team_id]))",
+        "rows": "cel.bind(m, objects(get(before, 'members', [])).filter(x, text(get(x, 'user_id')).lowerAscii() == text(input.user).lowerAscii() || text(get(x, 'email')).lowerAscii() == text(input.user).lowerAscii()), [{'field': text(input.user), 'before': size(m) == 0 ? 'not in the team' : (get(m[0], 'owner', false) == true ? 'owner' : 'member'), 'after': input.role == 'none' ? 'not in the team' : input.role == 'owner' ? 'owner' : 'member'}])"
+      },
+      "undo_note": "Set the role they had before to undo it."
     },
     "archive_team": {
       "title": "Archive a team",
@@ -1513,17 +1667,28 @@
         },
         "required": ["team_id"]
       },
-      "output_schema": {"type": "object", "properties": {"team_id": {"type": "string"}, "archived": {"type": "boolean"}}},
-      "classes": {"team_id": "identifier", "archived": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "team_id": {"type": "string"},
+        "archived": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the team already was archived"}
+      }},
+      "classes": {"team_id": "identifier", "archived": "organisational", "changed": "organisational"},
       "defaults": {"site_read_only": false},
       "require": ["team_id"],
       "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id)",
+          "query": {"$select": "'id,isArchived'"},
+          "ok_status": [403, 404]
+        },
         {
           "name": "archive",
           "method": "POST",
           "path": "'/teams/' + seg(input.team_id) + '/archive'",
           "json": "{'shouldSetSpoSiteReadOnlyForMembers': input.site_read_only == true}",
-          "ok_status": [403],
+          "ok_if": "resp.status == 403 || (resp.status in [400, 409, 412, 422] && get(r.now.body, 'isArchived') == true)",
           "after": [
             {
               "if": "r.archive.status == 403",
@@ -1533,7 +1698,7 @@
           ]
         }
       ],
-      "output": "{'team_id': input.team_id, 'archived': true}",
+      "output": "{'team_id': input.team_id, 'archived': true, 'changed': get(r.now.body, 'isArchived') != true}",
       "preview": {
         "read": "list_channels",
         "input": "{'team_id': input.team_id}",
@@ -1558,15 +1723,26 @@
         },
         "required": ["team_id"]
       },
-      "output_schema": {"type": "object", "properties": {"team_id": {"type": "string"}, "archived": {"type": "boolean"}}},
-      "classes": {"team_id": "identifier", "archived": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "team_id": {"type": "string"},
+        "archived": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the team already was not archived"}
+      }},
+      "classes": {"team_id": "identifier", "archived": "organisational", "changed": "organisational"},
       "require": ["team_id"],
       "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id)",
+          "query": {"$select": "'id,isArchived'"},
+          "ok_status": [403, 404]
+        },
         {
           "name": "unarchive",
           "method": "POST",
           "path": "'/teams/' + seg(input.team_id) + '/unarchive'",
-          "ok_status": [403],
+          "ok_if": "resp.status == 403 || (resp.status in [400, 409, 412, 422] && get(r.now.body, 'isArchived') == false)",
           "after": [
             {
               "if": "r.unarchive.status == 403",
@@ -1576,14 +1752,15 @@
           ]
         }
       ],
-      "output": "{'team_id': input.team_id, 'archived': false}",
+      "output": "{'team_id': input.team_id, 'archived': false, 'changed': get(r.now.body, 'isArchived') != false}",
       "preview": {
         "read": "list_channels",
         "input": "{'team_id': input.team_id}",
         "target": "text(first([get(before, 'team_name'), input.team_id]))",
         "rows": "[{'field': 'Archived', 'before': get(before, 'archived', false) == true ? 'yes' : 'no', 'after': 'no'}]"
       },
-      "undo": "archive_team"
+      "undo": "archive_team",
+      "undo_note": "Undoing archives the team again, but leaves the team's SharePoint site open to changes: incentru cannot read whether it was read-only."
     },
     "list_channels": {
       "title": "List a team's channels",
@@ -2350,7 +2527,7 @@
     {
       "key": "give_team_owner",
       "title": "Give a team an owner",
-      "description": "Make someone an owner of a team. It can be undone; someone who was not in the team stays in it as a member.",
+      "description": "Make someone an owner of a team. It can be undone; someone who was not in the team leaves it again.",
       "family": "people",
       "inputs": [
         {"key": "team", "label": "Team", "type": "group", "required": true},
@@ -2630,7 +2807,6 @@
       "Set the description again as it was to undo it.": "Setează din nou descrierea cum era ca să anulezi.",
       "Description": "Descrierea",
       "Set a person's out-of-office reply": "Setează răspunsul automat în afara biroului al unei persoane",
-      "Run \"Stop someone being an owner of a team\" to undo it. A person who was not in the team stays in it as a member; remove them in Teams if they should not be there.": "Rulează \"Nu mai fă pe cineva proprietar al unei echipe\" ca să anulezi. O persoană care nu era în echipă rămâne în ea ca membru; scoate-o din Teams dacă nu trebuie să fie acolo.",
       "Set the replies again as they were, or turn them off, to undo it.": "Setează răspunsurile din nou cum erau, sau oprește-le, ca să anulezi.",
       "Automatic replies": "Răspuns automat",
       "on": "pornite",
@@ -2687,7 +2863,6 @@
       "Name": "Nume",
       "Role": "Rol",
       "Give a team an owner": "Dă un proprietar unei echipe",
-      "Make someone an owner of a team. It can be undone; someone who was not in the team stays in it as a member.": "Fă pe cineva proprietar al unei echipe. Se poate anula; cine nu era în echipă rămâne în ea ca membru.",
       "Who becomes its owner": "Cine devine proprietar",
       "Their sign-in address, such as ann@example.org.": "Adresa de autentificare a persoanei, de exemplu ann@example.org.",
       "See who is in the team": "Vezi cine face parte din echipă",
@@ -2833,7 +3008,18 @@
       "Lists the people of the organisation, a page at a time, without guests: name, addresses and whether the account is on.": "Listează persoanele din organizație, câte o pagină, fără invitați: numele, adresele și dacă contul este activ.",
       "Lets a colleague open and change what is at the top of someone's OneDrive, up to 200 files and folders with all they hold. Skips what they can open already and shortcuts to other people's files. Nobody gets an email.": "Permite unui coleg să deschidă și să modifice ce se află la primul nivel din OneDrive-ul cuiva, cel mult 200 de fișiere și dosare, cu tot ce conțin. Sare peste ce poate deschide deja și peste scurtăturile către fișierele altora. Nimeni nu primește un e-mail.",
       "Lists what is at the top of someone's OneDrive and a colleague has no access to, checking up to 200 files and folders. Leaves out shortcuts to other people's files.": "Listează ce se află la primul nivel din OneDrive-ul cuiva și la care un coleg nu are acces, verificând cel mult 200 de fișiere și dosare. Nu include scurtăturile către fișierele altora.",
-      "Takes away the access given by \"Give a colleague access to someone's files\". Other access stays.": "Retrage accesul dat prin „Dă unui coleg acces la fișierele cuiva”. Celelalte accesuri rămân."
+      "Takes away the access given by \"Give a colleague access to someone's files\". Other access stays.": "Retrage accesul dat prin „Dă unui coleg acces la fișierele cuiva”. Celelalte accesuri rămân.",
+      "Undoing gives back the role they had before; someone who was not in the team leaves it again.": "Anularea îi dă înapoi rolul dinainte; cine nu era în echipă iese din nou din ea.",
+      "Set someone's role in a team": "Setează rolul cuiva într-o echipă",
+      "Makes a person an owner or a member of a team, or takes them out of it. A guest stays a guest. Microsoft refuses to remove a team's last owner.": "Face pe cineva proprietar sau membru al unei echipe sau îl scoate din ea. Un invitat rămâne invitat. Microsoft nu permite scoaterea ultimului proprietar.",
+      "Set the role they had before to undo it.": "Ca să anulezi, pune rolul pe care îl avea înainte.",
+      "The team where their role changes.": "Echipa în care i se schimbă rolul.",
+      "Their sign-in address, such as ada@example.org.": "Adresa cu care se autentifică, de exemplu ada@example.org.",
+      "Not in the team takes them out of it.": "„Nu este în echipă” îl scoate din ea.",
+      "Member": "Membru",
+      "Not in the team": "Nu este în echipă",
+      "Undoing archives the team again, but leaves the team's SharePoint site open to changes: incentru cannot read whether it was read-only.": "Anularea arhivează din nou echipa, dar lasă site-ul ei SharePoint deschis la modificări: incentru nu poate afla dacă era doar pentru citire.",
+      "Make someone an owner of a team. It can be undone; someone who was not in the team leaves it again.": "Fă pe cineva proprietar al unei echipe. Se poate anula; cine nu era în echipă iese din nou din ea."
     }
   },
   "index": {
