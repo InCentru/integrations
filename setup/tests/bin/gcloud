@@ -32,11 +32,12 @@ case "$*" in
     [ -d "$FAKE/projects/$3" ] || no "The caller does not have permission"
     case "$*" in
       *createTime*) echo 2026-01-02T03:04:05.678Z ;;
-      *) echo "$3 $(cat "$FAKE/projects/$3/label" 2>/dev/null || true)" ;;
+      *) jq -n --arg id "$3" --arg label "$(cat "$FAKE/projects/$3/label" 2>/dev/null || true)" \
+        '{projectId: $id} + if $label == "" then {} else {labels: ($label | split("=") | {(.[0]): .[1]})} end' ;;
     esac ;;
   "projects get-iam-policy "*)
     jq -n --arg others "$(cat "$FAKE/projects/$3/others" 2>/dev/null || true)" '{bindings: [{role: "roles/owner",
-      members: (["user:admin@example.org", "serviceAccount:service-1@gcp-sa-example.iam.gserviceaccount.com"]
+      members: (["user:admin@example.org"]
         + ($others | split("\n") | map(select(. != ""))))}]}' ;;
   "projects get-ancestors "*) echo '[{"id":"'"$3"'","type":"project"},{"id":"424242","type":"organization"}]' ;;
   "projects delete "*) rm -r "$FAKE/projects/$3" ;;
@@ -53,7 +54,7 @@ case "$*" in
     [ ! -e "$dir/account" ] || echo "incentru@$project.iam.gserviceaccount.com"
     cat "$dir/other-accounts" 2>/dev/null || true ;;
   "iam service-accounts delete "*) rm -r "$dir/account" "$dir/keys" ;;
-  "iam service-accounts keys list "*) ls "$FAKE/projects/$project/keys" 2>/dev/null || true ;;
+  "iam service-accounts keys list "*) [ -e "$dir/account" ] && ls "$dir/keys" || no "NOT_FOUND: Unknown service account" ;;
   "iam service-accounts keys create "*)
     [ ! -e "$FAKE/key-policy" ] || no "FAILED_PRECONDITION: Key creation is not allowed on this service account."
     id=key$(($(ls "$dir/keys" | wc -l) + 1))

@@ -30,9 +30,9 @@ PART_NAMES="look people files mail rooms"
 part_text() {
   case $1 in
     look) echo "Only look: people, groups, units, rooms, sign-ins and storage use. Always included." ;;
-    people) echo "People: add, change, suspend and delete people, groups and units." ;;
+    people) echo "People: add, change, suspend and delete people, set passwords, change groups and units." ;;
     files) echo "Files: read, change, share and hand over everyone's files and shared drives. Google has no smaller permission that lists them." ;;
-    mail) echo "Mail settings: see and change forwarding, delegates and out-of-office. It can't read mail." ;;
+    mail) echo "Mail settings: see and change forwarding, delegates and out-of-office. It can't read mail, but these settings decide who else gets it." ;;
     rooms) echo "Rooms and group settings: change rooms, see and change who can join and post in groups." ;;
   esac
 }
@@ -192,7 +192,7 @@ patiently() {
     if "$@" >"$TMP/out" 2>"$TMP/err"; then return 0; fi
     grep -qiE "$pattern" "$TMP/err" || return 1
     [ "$pause" != 0 ] || return 1
-    say "  Not ready yet, trying again in $pause seconds."
+    say "  Not ready yet, trying again in $pause seconds." >&2
     sleep "$pause"
   done
 }
@@ -275,15 +275,17 @@ others_with_access() {
       --project="$1" --format=json 2>/dev/null || echo '{}'
   } | jq -r --arg me "user:$ACCOUNT" '
       if .unreadable then "(this account may not see who has access)"
-      else .bindings[]?.members[] | select(ascii_downcase != ($me | ascii_downcase))
-        | select(test("^serviceAccount:.*@(gcp-sa-[a-z-]+|cloudservices|system)\\.(iam\\.)?gserviceaccount\\.com$") | not)
-      end' | sort -u
+      else .bindings[]?.members[] | select(ascii_downcase != ($me | ascii_downcase)) end' | sort -u
 }
 
 describe_project() {
   local id=$1 made keys others
   made=$(gcloud projects describe "$id" --format='value(createTime)' 2>/dev/null) || made=""
-  keys=$(user_keys "incentru@$id.iam.gserviceaccount.com" "$id" | grep -c .) || true
+  if keys=$(user_keys "incentru@$id.iam.gserviceaccount.com" "$id"); then
+    keys=$(printf %s "$keys" | grep -c .) || true
+  else
+    keys="none that this account can see"
+  fi
   say "      made on ${made%%T*}, keys of its incentru account: $keys"
   others=$(others_with_access "$id")
   [ -z "$others" ] || say "      others with access: $(echo "$others" | tr '\n' ' ')"
@@ -293,11 +295,11 @@ describe_project() {
 find_project() {
   local found id number=0 count
   if [ -n "$PROJECT" ]; then
-    gcloud projects describe "$PROJECT" --format='value(projectId,labels)' >"$TMP/out" 2>"$TMP/err" || {
+    gcloud projects describe "$PROJECT" --format=json >"$TMP/out" 2>"$TMP/err" || {
       show_error
       fail "the project $PROJECT can't be opened with the account $ACCOUNT."
     }
-    ! grep -q "$LABEL" "$TMP/out" || OWN_PROJECT=yes
+    [ "$(jq -r --arg label "$LABEL" '.labels[$label] // ""' "$TMP/out")" != 1 ] || OWN_PROJECT=yes
     say "" "The project $PROJECT:"
     describe_project "$PROJECT"
     return
@@ -322,7 +324,8 @@ find_project() {
     if [ "$ACTION" = remove ]; then
       ask "Which one? Type its number:"
     else
-      say "Use one only if you know it, and know everyone who has access to it."
+      say "Use one only if you know it, and know everyone who has access to it. Whoever manages the" \
+        "folder or organisation it is in has access too, and isn't listed here."
       ask "Type its number, or n to make a new one:"
       case $ANSWER in n | N) return 0 ;; esac
     fi
@@ -700,6 +703,7 @@ remove() {
 main() {
   read_arguments "$@"
   need_commands gcloud jq curl openssl
+  export CLOUDSDK_CORE_DISABLE_PROMPTS=1  # only this script asks questions
   make_tmp
   find_account
   if [ "$ACTION" = remove ]; then remove; else set_up; fi

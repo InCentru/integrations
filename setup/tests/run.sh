@@ -103,7 +103,6 @@ name="a project someone else has access to is shown with them"; echo "- $name"
 echo user:mallory@example.org >"$FAKE/projects/$project/others"
 run google_workspace.sh 0 '1\n\nn\n'
 shows 'others with access: user:mallory@example.org'
-hides gcp-sa-example
 never "$changes_google"
 
 name="a new project instead of the one found"; echo "- $name"
@@ -145,6 +144,13 @@ same "$(short_scopes | tr , '\n' | grep -c -e '^drive$' -e '^admin.datatransfer$
 run google_workspace.sh 0 'my-project\n' remove --project my-project
 never 'projects delete'
 calls 'service-accounts delete incentru@my-project'
+
+begin "a project the person named after the script isn't taken for one it made"
+mkdir -p "$FAKE/projects/incentru-setup/keys"
+run google_workspace.sh 0 'y\n\n\n\n' --project incentru-setup --parts look
+run google_workspace.sh 0 'incentru-setup\n' remove --project incentru-setup
+never 'projects delete'
+calls 'service-accounts delete incentru@incentru-setup'
 
 begin "a service account someone else made is left alone"
 mkdir -p "$FAKE/projects/my-project/keys"
@@ -268,9 +274,20 @@ jq --arg role "$role" '.requiredResourceAccess[0].resourceAccess += [{id: $role,
 mv "$FAKE/new" "$FAKE/apps/object-1.json"
 run microsoft.sh 0 'y\n1\n\nn\n'
 shows 'others who can use it: mallory@example.org'
+hides 'may not see everyone'
 shows '      RoleManagement.ReadWrite.Directory'
 shows '      Role other-role of the application other-api'
 never "$changes_microsoft"
+
+name="owners that can't be read, a second secret and a name with control characters"; echo "- $name"
+touch "$FAKE/hidden" "$FAKE/principal-secret"
+jq '.displayName = "incentru\u001b[8m"' "$FAKE/apps/object-1.json" >"$FAKE/new"
+mv "$FAKE/new" "$FAKE/apps/object-1.json"
+run microsoft.sh 0 'y\n1\n\nn\n'
+shows 'may not see everyone who can use it'
+shows 'under Enterprise applications: 1'
+hides $'\e'
+rm "$FAKE/hidden" "$FAKE/principal-secret"
 
 name="adding a part keeps permissions the script doesn't know"; echo "- $name"
 run microsoft.sh 0 'y\n1\n4\ny\n\ngo on\n'
@@ -296,17 +313,21 @@ shows 'There is nothing to remove'
 begin "an app the person names"
 mkdir -p "$FAKE/apps"
 touch "$FAKE/consent"
-jq -n --arg id "$app" '{id: "object-1", appId: $id, displayName: "Our app", passwordCredentials: [], tags: []}' >"$FAKE/apps/object-1.json"
+jq -n --arg id "$app" '{id: "object-1", appId: $id, displayName: "Our app", tags: [],
+  passwordCredentials: [{displayName: "other use", keyId: "secret-0", endDateTime: "2999-01-01T00:00:00Z"}]}' >"$FAKE/apps/object-1.json"
 run microsoft.sh 0 'y\ny\n\n' --app "$app" --parts teams
 same "$(value client_id)" "$app"
 same "$(names | wc -w)" 13
+shows client_secret
 run microsoft.sh 0 '' remove --app "$app"
 never "$changes_microsoft"
 shows "This script didn't make the app"
 
 begin "permissions nobody accepted yet, then accepted"
+touch "$FAKE/consent-late"
 run microsoft.sh 0 'y\n\ny\n\ngo on\n\n'
 shows "https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/adminconsent?client_id=$app"
+shows 'Not ready yet'
 shows 'Not accepted yet:'
 shows '  Reports.Read.All'
 shows client_secret

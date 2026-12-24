@@ -9,6 +9,9 @@
 #   secret-policy   making a secret is refused
 #   not-ready       the first try at making the service principal fails
 #   consent         the administrator accepted: every permission the apps ask for counts as granted
+#   consent-late    the first try at reading what was accepted fails, as on a new app
+#   hidden          the owners may not be read
+#   principal-secret  the entry under Enterprise applications has a secret of its own
 #   owners          names of the apps' owners besides the signed-in one
 set -euo pipefail
 echo "az $*" >>"$FAKE/calls"
@@ -43,12 +46,16 @@ case "$method $path" in
   "get applications(appId="*) app_of "$in_quotes" ;;
   "get servicePrincipals(appId='$graph_id')"*) cat "$(dirname "$0")/graph.json" ;;
   "get servicePrincipals(appId="*"/appRoleAssignments"*)
+    if [ -e "$FAKE/consent-late" ]; then rm "$FAKE/consent-late"; no "Resource '$in_quotes' does not exist"; fi
     if [ -e "$FAKE/consent" ]; then
       app_of "$in_quotes" | jq '{value: [.requiredResourceAccess[].resourceAccess[] | {resourceId: "graph-object", appRoleId: .id}]}'
     else echo '{"value":[]}'; fi ;;
   "get applications/"*"/owners")
+    [ ! -e "$FAKE/hidden" ] || no "Insufficient privileges to complete the operation."
     { echo admin@example.org; cat "$FAKE/owners" 2>/dev/null || true; } | jq -R '{userPrincipalName: .}' | jq -s '{value: .}' ;;
   "get servicePrincipals(appId="*"/owners" | "get applications/"*"/federatedIdentityCredentials") echo '{"value":[]}' ;;
+  "get servicePrincipals(appId="*"select=passwordCredentials"*)
+    if [ -e "$FAKE/principal-secret" ]; then echo '{"passwordCredentials":[{"keyId":"x"}]}'; else no "Resource does not exist"; fi ;;
   "get servicePrincipals(appId="*) [ -e "$FAKE/principal-$in_quotes" ] && echo '{"id":"x"}' || no "Resource does not exist" ;;
   "post applications")
     [ ! -e "$FAKE/no-apps" ] || no "Insufficient privileges to complete the operation."

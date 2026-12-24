@@ -32,7 +32,7 @@ part_text() {
     look) echo "Only look: people, groups, licences, apps, teams, devices, mailbox settings and use. Always included." ;;
     people) echo "People: add, change, suspend and delete people, reset passwords, change groups and licences." ;;
     files) echo "Files: read, change and share everyone's files in OneDrive and SharePoint." ;;
-    mail) echo "Mail settings: change forwarding and out-of-office. It can't read mail." ;;
+    mail) echo "Mail settings: change forwarding and out-of-office. It can't read mail, but forwarding decides who else gets it." ;;
     teams) echo "Teams: change members and channels, archive teams. It can't read messages." ;;
   esac
 }
@@ -180,7 +180,7 @@ patiently() {
     if "$@" >"$TMP/out" 2>"$TMP/err"; then return 0; fi
     grep -qiE "$pattern" "$TMP/err" || return 1
     [ "$pause" != 0 ] || return 1
-    say "  Not ready yet, trying again in $pause seconds."
+    say "  Not ready yet, trying again in $pause seconds." >&2
     sleep "$pause"
   done
 }
@@ -233,6 +233,9 @@ read_arguments() {
   fi
 }
 
+# What Microsoft says about something that isn't there.
+NOT_THERE='does not exist|not found|NotFound'
+
 # Calls Microsoft Graph: graph METHOD PATH [FILE WITH THE BODY]. The answer goes to standard output.
 graph() {
   if [ $# -gt 2 ]; then
@@ -265,21 +268,34 @@ show_tenant() {
   say "You are signed in as $ACCOUNT, in the directory ${name:+$name, }$TENANT."
 }
 
+# The name of the app on standard input. Its maker chose it, so nothing in it may steer the terminal.
+app_name() { jq -r '.displayName // ""' | tr -d '[:cntrl:]'; }
+
 # Shows an app's age, its secrets and certificates, and its owners. Whoever owns the app or holds a
 # secret can use everything it is allowed, so the person has to know them.
 describe_app() {
-  local object=$1 app=$2 owners path
+  local object=$1 app=$2 owners="" unread=no path
   jq -r '"      made on \((.createdDateTime // "?")[:10]), client ID \(.appId)",
     "      secrets and certificates: \((.passwordCredentials // []) + (.keyCredentials // []) | length)"
     + ((.passwordCredentials // []) | map(.startDateTime[:10]) | sort | if . == [] then "" else ", the last secret from \(last)" end)' <<<"$3"
-  owners=""
   for path in "applications/$object/owners" "servicePrincipals(appId='$app')/owners" \
     "applications/$object/federatedIdentityCredentials"; do
-    owners="$owners$(graph get "$path" 2>/dev/null |
-      jq -r --arg me "$ACCOUNT" '.value[]? | .userPrincipalName // .displayName // .name // .id
-        | select(ascii_downcase != ($me | ascii_downcase)) | "\(.) "' | tr -d '\n')" || true
+    if graph get "$path" >"$TMP/out" 2>"$TMP/err"; then
+      owners="$owners$(jq -r --arg me "$ACCOUNT" '.value[]? | .userPrincipalName // .displayName // .name // .id
+        | select(ascii_downcase != ($me | ascii_downcase)) | "\(.) "' "$TMP/out" | tr -d '[:cntrl:]')"
+    elif ! grep -qiE "$NOT_THERE" "$TMP/err"; then
+      unread=yes
+    fi
   done
+  # The entry under Enterprise applications can have secrets of its own.
+  if graph get "servicePrincipals(appId='$app')?\$select=passwordCredentials,keyCredentials" >"$TMP/out" 2>"$TMP/err"; then
+    jq -r '(.passwordCredentials // []) + (.keyCredentials // []) | length | select(. > 0)
+      | "      secrets and certificates of its entry under Enterprise applications: \(.)"' "$TMP/out"
+  elif ! grep -qiE "$NOT_THERE" "$TMP/err"; then
+    unread=yes
+  fi
   [ -z "$owners" ] || say "      others who can use it: $owners"
+  [ "$unread" = no ] || say "      (this account may not see everyone who can use it)"
 }
 
 # Finds the app of an earlier run by its tag, and asks before using it.
@@ -288,7 +304,7 @@ find_app() {
   if [ "$GIVEN_APP" = yes ]; then
     graph_read "applications(appId='$CLIENT_ID')" "$TMP/app" "this directory has no app with the client ID $CLIENT_ID that you may see."
     OBJECT_ID=$(jq -r .id "$TMP/app")
-    say "" "The app $(jq -r .displayName "$TMP/app"):"
+    say "" "The app $(app_name <"$TMP/app"):"
     describe_app "$OBJECT_ID" "$CLIENT_ID" "$(cat "$TMP/app")"
     return
   fi
@@ -299,7 +315,7 @@ find_app() {
   while [ "$number" -lt "$count" ]; do
     app=$(jq -c ".value[$number]" "$TMP/apps")
     number=$((number + 1))
-    say "  $number  $(jq -r .displayName <<<"$app")"
+    say "  $number  $(app_name <<<"$app")"
     describe_app "$(jq -r .id <<<"$app")" "$(jq -r .appId <<<"$app")" "$app"
   done
   while true; do
@@ -380,7 +396,7 @@ write_permission_list() {
 }
 
 # What Microsoft says about something made a moment ago.
-NOT_READY='does not exist|not found|NotFound|ResourceNotFound|does not reference a valid|try again|ServiceUnavailable|TooManyRequests|concurrent'
+NOT_READY="$NOT_THERE"'|does not reference a valid|try again|ServiceUnavailable|TooManyRequests|concurrent'
 
 make_app() {
   echo '{}' >"$TMP/app"
@@ -421,10 +437,11 @@ make_service_principal() {
   }
 }
 
-# Makes the secret, unless there is one that still works.
+# Makes the secret, unless there is one from this script that still works. Its name tells it from
+# secrets that something else uses.
 make_secret() {
-  if [ "$NEW_SECRET" = no ] && jq -e 'any(.passwordCredentials[]?; .endDateTime > (now | floor | todate))' "$TMP/app" >/dev/null; then
-    say "The app has a secret already, so no new one is made."
+  if [ "$NEW_SECRET" = no ] && jq -e 'any(.passwordCredentials[]?; .displayName == "incentru" and .endDateTime > (now | floor | todate))' "$TMP/app" >/dev/null; then
+    say "The app has a secret called incentru already, so no new one is made."
     return
   fi
   say "Making a client secret."
@@ -460,7 +477,8 @@ missing_consent() {
   local path="servicePrincipals(appId='$CLIENT_ID')/appRoleAssignments?\$top=999"
   : >"$TMP/granted"
   while [ -n "$path" ]; do
-    graph_read "$path" "$TMP/page" "Microsoft didn't say which permissions were accepted."
+    patiently "$NOT_READY" graph get "$path" || { show_error; fail "Microsoft didn't say which permissions were accepted."; }
+    mv "$TMP/out" "$TMP/page"
     jq -r --slurpfile graph "$TMP/graph" '.value[] | select(.resourceId == $graph[0].id) | .appRoleId' "$TMP/page" >>"$TMP/granted"
     path=$(jq -r '.["@odata.nextLink"] // ""' "$TMP/page")
     path=${path#"$GRAPH/"}
@@ -569,7 +587,7 @@ remove() {
       "called incentru and the permissions you no longer want, or the whole app."
     return
   fi
-  say "" "This deletes the app $(jq -r .displayName "$TMP/app") with its secrets and permissions." \
+  say "" "This deletes the app $(app_name <"$TMP/app") with its secrets and permissions." \
     "incentru can't reach your Microsoft 365 and Entra ID after that. For 30 days it can be brought" \
     "back, under App registrations, Deleted applications."
   ask "Type the client ID $CLIENT_ID to delete it:"

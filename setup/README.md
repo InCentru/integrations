@@ -9,7 +9,7 @@ There is nothing to install, and incentru never runs them. Each is one file you 
 | [google_workspace.sh](google_workspace.sh) | Google Workspace | [Google Cloud Shell](https://shell.cloud.google.com), or any terminal with `gcloud`, `jq`, `curl` and `openssl` |
 | [microsoft.sh](microsoft.sh) | Microsoft 365 and Entra ID | [Azure Cloud Shell](https://shell.azure.com), which needs an Azure subscription, or any terminal with `az` and `jq` |
 
-**Not run for real yet.** The scripts were checked against Google's and Microsoft's documentation, and
+**Not run for real.** The scripts were checked against Google's and Microsoft's documentation, and
 tested with stand-ins for their commands. They have not been run against a real organisation.
 
 ## Run one
@@ -59,6 +59,8 @@ All of these begin with `https://www.googleapis.com/auth/`.
 - Seeing mail settings comes with Mail settings: Google's read-only scope for them would also let
   incentru read all mail.
 - Google has no read-only scope for group settings.
+- Mail settings can't read mail, but forwarding and delegates decide who else gets it. The same goes for
+  forwarding in Microsoft 365.
 
 ### Microsoft 365 and Entra ID
 
@@ -96,7 +98,8 @@ the provider too.
 
 Whoever owns the project or the app, or has a key or secret of it, can do everything you allow it. So when
 the script finds an earlier setup, it shows its age, its keys and who else has access, and asks before
-using it. If you don't recognise it, make a new one.
+using it. Whoever manages the folder or organisation a Google project is in has access too, and isn't in
+that list. If you don't recognise a setup, make a new one.
 
 ## If your organisation blocks keys or secrets
 
