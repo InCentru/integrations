@@ -10,14 +10,14 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.13.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
 1. Sign in to the Okta Admin Console as an administrator.
 2. Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.
 3. Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
-4. Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.
+4. Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps. To give a new person the groups of a colleague, also grant okta.roles.read: with it, incentru sees which groups give administrator rights.
 5. Paste your Okta address and either the token or the app's client ID and client secret here.
 
 **Connection fields**
@@ -50,6 +50,7 @@ Key `okta`, declarative module, version 1.13.0, published by incentru. Capabilit
 | `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. Needs okta.apps.read. |
 | `list_group_members` (List the members of a group) | reads | Lists the people in one Okta group. Returns a page and a cursor for the next one. |
 | `list_groups` (List groups) | reads | Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one. |
+| `list_user_groups` (List a user's groups) | reads | Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; seeing that needs the scope okta.roles.read, or a token of an administrator who can see roles. |
 | `list_users` (List users) | reads | Lists users, found by search text or an Okta filter, optionally with their groups. Returns the users and a cursor to continue from. |
 | `person_apps` (List a person's apps) | reads | Lists the apps on a person's Okta dashboard, including those given through a group. Apps hidden from the dashboard are not listed. |
 | `remove_from_app` (Take away someone's app) | changes | Removes direct access to an app and deletes the person's profile in it for good (with provisioning, maybe the account too). Needs okta.apps.manage. |
@@ -64,7 +65,7 @@ Key `okta`, declarative module, version 1.13.0, published by incentru. Capabilit
 - personal: `city`, `country`, `email`, `firstname`, `ip`, `lastlogin`, `lastname`, `name`, `user`, `users`
 - identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`
 - text: `client`, `group`, `groups`, `reason`
-- organisational: `activated`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `sign_on`, `signed_out`, `suspended`, `time`
+- organisational: `activated`, `admin`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `must_change`, `sign_on`, `signed_out`, `suspended`, `time`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

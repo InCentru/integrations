@@ -10,7 +10,7 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.13.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -50,6 +50,7 @@ Key `entra_id`, declarative module, version 1.13.0, published by incentru. Capab
 | `list_group_members` (List a group's members) | reads | Lists the people and other items that belong to one group. |
 | `list_groups` (List groups) | reads | Lists groups, optionally those whose name or mail starts with a text or match an OData filter. |
 | `list_licenses` (List licences) | reads | Lists the licence plans the tenant has, with how many are in use. |
+| `list_user_groups` (List a user's groups) | reads | Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles. |
 | `list_users` (List users) | reads | Lists users, optionally those whose name or address starts with a text or match an OData filter. |
 | `remove_license` (Remove a licence) | changes | Takes a licence plan from a user. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
@@ -58,9 +59,9 @@ Key `entra_id`, declarative module, version 1.13.0, published by incentru. Capab
 **Privacy defaults** on this connector's connections
 
 - credential: `next_link`
-- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `user`, `userprincipalname`, `users`
+- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `name`, `user`, `userprincipalname`, `users`
 - identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `app`, `assigned`, `assignment_required`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `kind`, `label`, `licences`, `plan`, `publisher`, `removed`, `securityenabled`
+- organisational: `accountenabled`, `admin`, `app`, `assigned`, `assignment_required`, `can_add`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `isassignabletorole`, `kind`, `label`, `licences`, `more`, `must_change`, `plan`, `publisher`, `removed`, `securityenabled`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

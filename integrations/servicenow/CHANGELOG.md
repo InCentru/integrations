@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0
+
+- Joins "Someone is joining": makes the account, without a password, and adds it to the groups of a colleague. Groups with a role that has admin in its name, their own or from a group above them, are a choice of their own, off unless you turn it on. Undoing turns the account off; its user name stays taken.
+- List a user's groups, add someone to a group and take them out.
+- Creating a user can be undone.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.12.0
 
 - Every form has short labels and plain help, in English and Romanian.

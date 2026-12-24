@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -290,9 +290,14 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "user": {"type": "object"}, "created": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "user": {"type": "object"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean"}
+        }
       },
-      "classes": {"user_id": "identifier", "user": "personal"},
+      "classes": {"user_id": "identifier", "user": "personal", "must_change": "organisational"},
       "defaults": {"password": null, "enabled": true, "force_change_password": true, "fields": null},
       "require": ["display_name", "user_principal_name", "mail_nickname"],
       "checks": [
@@ -309,7 +314,7 @@
           "json": "merge({'accountEnabled': truthy(input.enabled), 'displayName': input.display_name, 'userPrincipalName': input.user_principal_name, 'mailNickname': input.mail_nickname, 'passwordProfile': {'password': input.password, 'forceChangePasswordNextSignIn': truthy(input.force_change_password)}}, obj(input.fields))"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true, 'must_change': truthy(input.force_change_password)}",
       "preview": {
         "target": "text(input.user_principal_name)",
         "rows": "[{'field': 'Name', 'before': '', 'after': text(input.display_name)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
@@ -567,7 +572,8 @@
                 "description": {"type": "string"},
                 "mail": {"type": "string"},
                 "securityEnabled": {"type": "boolean"},
-                "createdDateTime": {"type": "string"}
+                "createdDateTime": {"type": "string"},
+                "isAssignableToRole": {"type": "boolean", "description": "whether the group can hold administrator roles"}
               }
             }
           },
@@ -582,7 +588,8 @@
         "mail": "personal",
         "securityenabled": "organisational",
         "createddatetime": "organisational",
-        "next_link": "credential"
+        "next_link": "credential",
+        "isassignabletorole": "organisational"
       },
       "defaults": {"top": 100, "filter": null, "search": null, "next_link": null},
       "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
@@ -593,13 +600,13 @@
           "path": "'/groups'",
           "query": {
             "$top": "int(input.top)",
-            "$select": "'id,displayName,description,mail,mailEnabled,securityEnabled,createdDateTime'",
+            "$select": "'id,displayName,description,mail,mailEnabled,securityEnabled,isAssignableToRole,createdDateTime'",
             "$skiptoken": "v.skip",
             "$filter": "truthy(input.filter) ? input.filter : (truthy(input.search) ? cel.bind(q, odataQuote(text(input.search)), \"startswith(displayName,'\" + q + \"') or startswith(mail,'\" + q + \"')\") : '')"
           }
         }
       ],
-      "output": "cel.bind(groups, objects(get(r.list.body, 'value', [])), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'displayName': get(g, 'displayName'), 'description': get(g, 'description'), 'mail': get(g, 'mail'), 'securityEnabled': get(g, 'securityEnabled'), 'createdDateTime': get(g, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(groups)})"
+      "output": "cel.bind(groups, objects(get(r.list.body, 'value', [])), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'displayName': get(g, 'displayName'), 'description': get(g, 'description'), 'mail': get(g, 'mail'), 'securityEnabled': get(g, 'securityEnabled'), 'isAssignableToRole': get(g, 'isAssignableToRole') == true, 'createdDateTime': get(g, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(groups)})"
     },
     "get_group": {
       "title": "Get a group",
@@ -697,6 +704,61 @@
         }
       ],
       "output": "cel.bind(members, objects(get(r.list.body, 'value', [])), {'members': members, 'rows': members.map(m, {'id': get(m, 'id'), 'displayName': get(m, 'displayName'), 'userPrincipalName': get(m, 'userPrincipalName'), 'mail': get(m, 'mail')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(members)})"
+    },
+    "list_user_groups": {
+      "title": "List a user's groups",
+      "description": "Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "Whose groups to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "can_add": {"type": "boolean"},
+                "admin": {"type": "boolean"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "name": "personal",
+        "can_add": "organisational",
+        "admin": "organisational",
+        "id": "identifier",
+        "more": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/memberOf'",
+          "query": {"$top": "999"}
+        }
+      ],
+      "output": "{'groups': objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group').map(g, {'name': get(g, 'displayName'), 'can_add': !('DynamicMembership' in get(g, 'groupTypes', [])) && get(g, 'onPremisesSyncEnabled') != true && (get(g, 'mailEnabled') != true || 'Unified' in get(g, 'groupTypes', [])), 'admin': get(g, 'isAssignableToRole') == true, 'id': get(g, 'id')}), 'count': size(objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group')), 'more': '@odata.nextLink' in obj(r.list.body)}"
     },
     "group_add_member": {
       "title": "Add a group member",
@@ -1516,6 +1578,79 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Microsoft account",
+      "recipe": "someone_joining",
+      "sign_in": "'https://myapps.microsoft.com'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "list_users",
+          "input": {
+            "filter": "\"userPrincipalName eq '\" + (input.login.contains('@') ? input.login : input.email).replace(\"'\", \"''\") + \"'\""
+          },
+          "taken": "out.count > 0 ? (input.login.contains('@') ? input.login : input.email) : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {
+            "filter": "\"mail eq '\" + input.email.replace(\"'\", \"''\") + \"' or userPrincipalName eq '\" + input.email.replace(\"'\", \"''\") + \"'\""
+          },
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can add people", "value": "row.can_add ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "display_name": "(input.first_name + ' ' + input.last_name).trim()",
+            "user_principal_name": "(input.login.contains('@') ? input.login : input.email)",
+            "mail_nickname": "(input.login.contains('@') ? input.login : input.email).split('@')[0]",
+            "password": "input.password",
+            "force_change_password": "true",
+            "fields": "present(input.last_name) ? {'givenName': input.first_name, 'surname': input.last_name} : {'givenName': input.first_name}"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && !g.admin && g.id in input.colleague.groups)",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && (g.admin || g.id in input.colleague.admin_groups))",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
     }
   ],
   "index": {
@@ -1548,7 +1683,8 @@
           "id": "row.id",
           "title": "row.displayName",
           "email": "row.mail",
-          "created": "row.createdDateTime"
+          "created": "row.createdDateTime",
+          "admin": "row.isAssignableToRole"
         },
         "facts": [{"label": "Security group", "value": "string(get(row, 'securityEnabled'))"}],
         "members": {
@@ -1775,7 +1911,18 @@
       "The group to read.": "Grupul de citit.",
       "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
       "The group to add the person to.": "Grupul în care adaugi persoana.",
-      "The group to remove the person from.": "Grupul din care scoți persoana."
+      "The group to remove the person from.": "Grupul din care scoți persoana.",
+      "List a user's groups": "Listează grupurile unui utilizator",
+      "Make their Microsoft account": "Fă-i contul Microsoft",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Whose groups to list.": "Grupurile cui să fie listate.",
+      "incentru can add people": "incentru poate adăuga persoane"
     }
   },
   "watches": [

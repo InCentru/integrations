@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "okta",
   "name": "Okta",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -72,7 +72,7 @@
       "Sign in to the Okta Admin Console as an administrator.",
       "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.",
       "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
-      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.",
+      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps. To give a new person the groups of a colleague, also grant okta.roles.read: with it, incentru sees which groups give administrator rights.",
       "Paste your Okta address and either the token or the app's client ID and client secret here."
     ],
     "problems": {
@@ -258,6 +258,13 @@
             "x-help": "The first password; you can leave it empty.",
             "x-more": true
           },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Ask for new password",
+            "description": "whether Okta asks for a new password at the first sign-in; needs a password and an active user; false by default",
+            "x-help": "Has the person choose their own password when they first sign in.",
+            "x-more": true
+          },
           "activate": {
             "type": "boolean",
             "title": "Activate now",
@@ -276,10 +283,15 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "user": {"type": "object"}, "created": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "user": {"type": "object"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean"}
+        }
       },
-      "classes": {"user_id": "identifier", "user": "personal", "created": "organisational"},
-      "defaults": {"login": null, "password": null, "activate": true, "profile": null},
+      "classes": {"user_id": "identifier", "user": "personal", "created": "organisational", "must_change": "organisational"},
+      "defaults": {"login": null, "password": null, "activate": true, "profile": null, "must_change_password": false},
       "require": ["email", "first_name", "last_name"],
       "checks": [
         {
@@ -298,11 +310,14 @@
           "name": "create",
           "method": "POST",
           "path": "'/users'",
-          "query": {"activate": "truthy(input.activate) ? 'true' : 'false'"},
+          "query": {
+            "activate": "truthy(input.activate) ? 'true' : 'false'",
+            "nextLogin": "present(input.password) && truthy(input.activate) && input.must_change_password == true ? dyn('changePassword') : null"
+          },
           "json": "present(input.password) ? {'profile': v.profile, 'credentials': {'password': {'value': input.password}}} : {'profile': v.profile}"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true, 'must_change': present(input.password) && truthy(input.activate) && input.must_change_password == true}",
       "preview": {
         "target": "present(input.login) ? text(input.login) : text(input.email)",
         "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Status', 'before': '', 'after': input.activate == false ? 'staged' : 'active'}]"
@@ -768,6 +783,66 @@
         }
       ],
       "output": "cel.bind(users, r.list.items, {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': r.list.next, 'count': size(users)})"
+    },
+    "list_user_groups": {
+      "title": "List a user's groups",
+      "description": "Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; seeing that needs the scope okta.roles.read, or a token of an administrator who can see roles.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "Whose groups to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "can_add": {"type": "boolean"},
+                "admin": {"type": "boolean"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"name": "personal", "can_add": "organisational", "admin": "organisational", "id": "identifier"},
+      "require": ["user_id"],
+      "vars": [{"name": "scope", "expr": "'okta.users.read okta.groups.read okta.roles.read'"}],
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
+        {
+          "name": "roles",
+          "for_each": "objects(r.list.body).filter(g, get(g, 'type') == 'OKTA_GROUP')",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/roles'",
+          "ok_status": [401, 403],
+          "after": [
+            {
+              "if": "r.roles.exists(x, x.status >= 400.0)",
+              "error": "'to see which groups give administrator rights, incentru needs the scope okta.roles.read, or a token of an administrator who can see roles'",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'groups': objects(r.list.body).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': r.roles.exists(x, x.item.id == g.id && size(objects(x.body)) > 0), 'id': get(g, 'id')}), 'count': size(objects(r.list.body))}"
     },
     "group_add_member": {
       "title": "Add a group member",
@@ -1805,6 +1880,78 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Okta account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.org_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "list_users",
+          "input": {
+            "filter": "'profile.login eq \"' + (input.login.contains('@') ? input.login : input.email).replace('\"', '') + '\"'"
+          },
+          "taken": "out.count > 0 ? (input.login.contains('@') ? input.login : input.email) : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {"filter": "'profile.email eq \"' + input.email.replace('\"', '') + '\"'"},
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can add people", "value": "row.can_add ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "email": "input.email",
+            "login": "(input.login.contains('@') ? input.login : input.email)",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : '-'",
+            "password": "input.password",
+            "must_change_password": "true"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && !g.admin && g.id in input.colleague.groups)",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && (g.admin || g.id in input.colleague.admin_groups))",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
     }
   ],
   "translations": {
@@ -1829,7 +1976,6 @@
       "Sign in to the Okta Admin Console as an administrator.": "Conectează-te la Okta Admin Console ca administrator.",
       "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.": "Fie creează un token API: Security → API → Tokens → Create token. Tokenul acționează cu drepturile administratorului care l-a creat, așa că acel administrator are nevoie de un rol care poate gestiona utilizatori și grupuri, cum ar fi administrator de grup pentru grupurile în cauză.",
       "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.": "Fie creează o aplicație: Applications → Applications → Create App Integration → API Services. La Admin Roles dă-i un rol care poate gestiona utilizatori și grupuri, apoi deschide fila Okta API Scopes și acordă okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage.",
-      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.": "Opțional, doar pentru autentificările eșuate, accesul la aplicații și lista aplicațiilor: în fila Okta API Scopes a aplicației acordă și okta.logs.read, okta.apps.read și okta.apps.manage. Celelalte acțiuni nu le cer. Un token API nu are nevoie de scope-uri, dar administratorul lui are nevoie de un rol care poate citi System Log și gestiona aplicații.",
       "Paste your Okta address and either the token or the app's client ID and client secret here.": "Lipește aici adresa ta Okta și fie tokenul, fie ID-ul și secretul clientului aplicației.",
       "Okta did not accept the token or the app, or it may not do this.": "Okta nu a acceptat tokenul sau aplicația, sau nu are voie să facă asta.",
       "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted, and for failed sign-ins and app access also okta.logs.read, okta.apps.read and okta.apps.manage. Only a super administrator can grant scopes.": "Pentru un token: creează unul nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri. Pentru o aplicație: verifică ID-ul și secretul clientului și dacă fila Okta API Scopes listează okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage ca acordate, iar pentru autentificările eșuate și accesul la aplicații și okta.logs.read, okta.apps.read și okta.apps.manage. Doar un super administrator poate acorda scope-uri.",
@@ -2015,7 +2161,22 @@
       "Gives a person direct access to an app. Nothing changes when they already have it, directly or through a group. Needs okta.apps.manage.": "Dă unei persoane acces direct la o aplicație. Nu schimbă nimic dacă îl are deja, direct sau printr-un grup. Cere okta.apps.manage.",
       "Removes direct access to an app and deletes the person's profile in it for good (with provisioning, maybe the account too). Needs okta.apps.manage.": "Ia accesul direct la o aplicație și șterge definitiv profilul persoanei din ea (cu provisioning, poate și contul). Cere okta.apps.manage.",
       "The first day; 7 days before the last day if left empty.": "Prima zi; cu 7 zile înaintea ultimei, dacă lași gol.",
-      "Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry.": "Încheie toate sesiunile unei persoane, îi revocă tokenurile și îi uită dispozitivele (cere iar MFA). Aplicațiile care verifică singure tokenurile le acceptă până expiră."
+      "Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry.": "Încheie toate sesiunile unei persoane, îi revocă tokenurile și îi uită dispozitivele (cere iar MFA). Aplicațiile care verifică singure tokenurile le acceptă până expiră.",
+      "List a user's groups": "Listează grupurile unui utilizator",
+      "Make their Okta account": "Fă-i contul Okta",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Administrator rights": "Drepturi de administrator",
+      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps. To give a new person the groups of a colleague, also grant okta.roles.read: with it, incentru sees which groups give administrator rights.": "Opțional, doar pentru autentificările eșuate, accesul la aplicații și lista aplicațiilor: în fila Okta API Scopes a aplicației acordă și okta.logs.read, okta.apps.read și okta.apps.manage. Celelalte acțiuni nu le cer. Un token API nu are nevoie de scope-uri, dar administratorul lui are nevoie de un rol care poate citi System Log și gestiona aplicații. Ca să dea unei persoane noi grupurile unui coleg, acordă și okta.roles.read: cu el, incentru vede care grupuri dau drepturi de administrator.",
+      "Whose groups to list.": "Grupurile cui să fie listate.",
+      "incentru can add people": "incentru poate adăuga persoane",
+      "Ask for new password": "Cere o parolă nouă",
+      "Has the person choose their own password when they first sign in.": "Persoana își alege propria parolă la prima conectare."
     }
   },
   "index": {

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 11,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -274,8 +274,16 @@
         },
         "required": ["primary_email", "given_name", "family_name"]
       },
-      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}, "created": {"type": "boolean"}}},
-      "classes": {"user": "personal"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "object"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean"},
+          "login": {"type": "string", "description": "what the person signs in with"}
+        }
+      },
+      "classes": {"user": "personal", "must_change": "organisational", "login": "identifier"},
       "defaults": {"password": null, "change_password_at_next_login": null, "org_unit_path": null, "fields": null},
       "require": ["primary_email", "given_name", "family_name"],
       "checks": [
@@ -292,12 +300,12 @@
           "json": "merge(merge(merge({'primaryEmail': input.primary_email, 'name': {'givenName': input.given_name, 'familyName': input.family_name}}, truthy(input.password) ? {'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)} : {}), truthy(input.org_unit_path) ? {'orgUnitPath': input.org_unit_path} : {}), obj(input.fields))"
         }
       ],
-      "output": "{'user': obj(r.create.body), 'created': true}",
+      "output": "{'user': obj(r.create.body), 'created': true, 'must_change': truthy(input.password) && truthy(input.change_password_at_next_login), 'login': get(r.create.body, 'primaryEmail')}",
       "preview": {
         "target": "text(input.primary_email)",
         "rows": "[{'field': 'Name', 'before': '', 'after': text(input.given_name) + ' ' + text(input.family_name)}] + (present(input.org_unit_path) ? [{'field': 'Organisational unit', 'before': '', 'after': text(input.org_unit_path)}] : [])"
       },
-      "undo": "delete_user"
+      "undo": {"action": "delete_user", "input": {"user_key": "out.user.id"}}
     },
     "update_user": {
       "title": "Update a user",
@@ -3707,6 +3715,68 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Google account",
+      "recipe": "someone_joining",
+      "sign_in": "'https://accounts.google.com'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "list_users",
+          "input": {"query": "'email=' + (input.login.contains('@') ? input.login : input.email)"},
+          "taken": "out.count > 0 ? (input.login.contains('@') ? input.login : input.email) : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {"query": "'email=' + input.email"},
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "unit",
+          "title": "Look up the unit of the colleague",
+          "action": "list_users",
+          "input": {
+            "query": "'email=' + (input.colleague.found && present(input.colleague.email) ? input.colleague.email : input.email)"
+          },
+          "show": {"label": "Organisational unit", "value": "size(out.rows) > 0 ? text(out.rows[0].orgUnitPath) : '/'"}
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "primary_email": "(input.login.contains('@') ? input.login : input.email)",
+            "given_name": "input.first_name",
+            "family_name": "present(input.last_name) ? input.last_name : '-'",
+            "password": "input.password",
+            "change_password_at_next_login": "true",
+            "org_unit_path": "size(steps.unit.out.rows) > 0 ? dyn(text(steps.unit.out.rows[0].orgUnitPath)) : null"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "group_add_member",
+          "input": {"group_key": "item", "member_key": "text(steps.create.out.user.primaryEmail)"},
+          "each": "input.colleague.groups",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "input": {"group_key": "item", "member_key": "text(steps.create.out.user.primaryEmail)"},
+          "each": "input.colleague.admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
     }
   ],
   "translations": {
@@ -4141,7 +4211,14 @@
       "The group to add the person to.": "Grupul în care adaugi persoana.",
       "The group to remove the person from.": "Grupul din care scoți persoana.",
       "Gives all of one person's Drive files to another, e.g. when they leave. Runs in background; see “Check a file transfer”. Needs the admin.datatransfer scope.": "Trece toate fișierele din Drive ale unei persoane la altcineva, de exemplu când pleacă. Rulează în fundal: vezi „Verifică un transfer de fișiere”. Cere scope-ul admin.datatransfer.",
-      "Shows storage per person (total, Drive, Gmail; MB) on a day. Figures come 2-3 days late; if empty with a warning, try an earlier day. Needs the usage scope.": "Arată spațiul folosit de fiecare (total, Drive, Gmail; MB) într-o zi. Cifrele apar după 2-3 zile; dacă e gol cu avertisment, ia o zi mai veche. Cere scope-ul de utilizare."
+      "Shows storage per person (total, Drive, Gmail; MB) on a day. Figures come 2-3 days late; if empty with a warning, try an earlier day. Needs the usage scope.": "Arată spațiul folosit de fiecare (total, Drive, Gmail; MB) într-o zi. Cifrele apar după 2-3 zile; dacă e gol cu avertisment, ia o zi mai veche. Cere scope-ul de utilizare.",
+      "Make their Google account": "Fă-i contul Google",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the unit of the colleague": "Caută unitatea colegului"
     }
   },
   "index": {

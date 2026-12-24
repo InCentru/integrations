@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Joins "Someone is joining": invites the person by email to the organisation and to the teams of a colleague. Teams that give administrator rights, by their name, are left out. Undoing cancels the invitation while nobody has accepted it.
+- List the open invitations and cancel one. An invitation by email can name the teams the person joins.
+- Needs an incentru release that reads declarative language 11.
+
 ## 1.11.0
 
 - Every form has short labels and plain help, in English and Romanian.
