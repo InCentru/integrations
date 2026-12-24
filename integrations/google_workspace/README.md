@@ -22,7 +22,7 @@ The service account acts through domain-wide delegation. People, groups and orga
 | Rooms and other bookable resources | `https://www.googleapis.com/auth/admin.directory.resource.calendar` | the administrator |
 | Group settings | `https://www.googleapis.com/auth/apps.groups.settings` | the administrator |
 
-To let incentru only look, allow the four Directory API scopes and the one for rooms with `.readonly` at the end, such as `https://www.googleapis.com/auth/admin.directory.user.readonly`, together with the two `admin.reports` ones. The other parts need their scope as it is in the table, also for only looking.
+To let incentru only look, allow the four Directory API scopes and the one for rooms with `.readonly` at the end, such as `https://www.googleapis.com/auth/admin.directory.user.readonly`, together with the two `admin.reports` ones. Files and shared drives can be looked at with `https://www.googleapis.com/auth/drive.readonly`. The other parts need their scope as it is in the table, also for only looking.
 
 If you allow fewer scopes than the setup steps list, put the same list in **Allowed scopes**. incentru then asks Google for the `.readonly` form where that is the one you allowed, and the connection check says what each missing scope is for. Leave the field empty when you allowed all of them.
 
