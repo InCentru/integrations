@@ -66,7 +66,7 @@ Key `github`, declarative module, version 1.13.0, published by incentru. Capabil
 - personal: `email`, `name`
 - identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `team`, `url`, `username`
 - text: `description`, `error`, `reason`, `title`
-- organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `changed`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `member`, `more`, `package`, `prerelease`, `previous_role`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
+- organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `changed`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `member`, `more`, `owner`, `package`, `prerelease`, `previous_role`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

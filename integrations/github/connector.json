@@ -494,7 +494,11 @@
           "name": {"type": "string"},
           "member": {"type": "boolean"},
           "role": {"type": "string"},
-          "state": {"type": "string"}
+          "state": {"type": "string"},
+          "owner": {
+            "type": "boolean",
+            "description": "true for an owner of the organisation, who is always a maintainer in its teams"
+          }
         }
       },
       "classes": {
@@ -504,7 +508,8 @@
         "name": "personal",
         "member": "organisational",
         "role": "organisational",
-        "state": "organisational"
+        "state": "organisational",
+        "owner": "organisational"
       },
       "require": ["team_slug", "username"],
       "requests": [
@@ -519,9 +524,15 @@
           "method": "GET",
           "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
           "ok_status": [404]
+        },
+        {
+          "name": "org",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/memberships/' + seg(input.username)",
+          "optional": true
         }
       ],
-      "output": "{'team_slug': input.team_slug, 'team': text(get(r.team.body, 'name')), 'username': text(first([get(r.user.body, 'login'), input.username])), 'name': text(get(r.user.body, 'name')), 'member': r.now.status != 404.0, 'role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'state': r.now.status == 404.0 ? '' : text(get(r.now.body, 'state'))}"
+      "output": "{'team_slug': input.team_slug, 'team': text(get(r.team.body, 'name')), 'username': text(first([get(r.user.body, 'login'), input.username])), 'name': text(get(r.user.body, 'name')), 'member': r.now.status != 404.0, 'role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'state': r.now.status == 404.0 ? '' : text(get(r.now.body, 'state')), 'owner': 'org' in r && get(r.org.body, 'role') == 'admin'}"
     },
     "list_invitations": {
       "title": "List invitations",
@@ -819,7 +830,7 @@
         "read": "get_team_member",
         "input": "{'team_slug': input.team_slug, 'username': input.username}",
         "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
-        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': before != null && before.state == 'pending' ? 'invited' : 'yes'}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': (input.role == 'maintainer' ? 'maintainer' : 'member')}]"
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': before != null && before.state == 'pending' ? 'invited' : 'yes'}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': (input.role == 'maintainer' || (before != null && before.owner == true) ? 'maintainer' : 'member')}]"
       }
     },
     "remove_from_team": {
@@ -988,7 +999,7 @@
         "read": "get_team_member",
         "input": "{'team_slug': input.team_slug, 'username': input.username}",
         "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
-        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': input.role == 'none' ? 'no' : (before != null && before.state == 'pending' ? 'invited' : 'yes')}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': input.role == 'none' ? '' : (input.role == 'maintainer' ? 'maintainer' : 'member')}]"
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': input.role == 'none' ? 'no' : (before != null && before.state == 'pending' ? 'invited' : 'yes')}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': input.role == 'none' ? '' : (input.role == 'maintainer' || (before != null && before.owner == true) ? 'maintainer' : 'member')}]"
       }
     },
     "create_issue": {
@@ -2868,7 +2879,7 @@
       "Remove a person from a team. They stay in the organisation.": "Scoate o persoană dintr-o echipă. Rămâne în organizație.",
       "Take them out of each team": "Scoate persoana din fiecare echipă",
       "Undoing gives back the role they had before. Someone who has left the organisation since then gets a new invitation. An invitation sent by adding them stays open until you cancel it.": "Anularea îi dă înapoi rolul de dinainte. Cine a ieșit între timp din organizație primește o invitație nouă. O invitație trimisă prin adăugare rămâne deschisă până o anulezi.",
-      "Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending.": "Spune dacă o persoană este într-o echipă și cu ce rol, cu numele amândurora. O invitație încă neacceptată are starea pending.",
+      "Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending.": "Spune dacă o persoană este într-o echipă și cu ce rol și arată numele persoanei și al echipei. O invitație încă neacceptată are starea pending.",
       "Gives a person the role member or maintainer in a team, adding them if needed; none takes them out.": "Dă unei persoane rolul de membru sau de administrator al unei echipe și o adaugă dacă e nevoie; none o scoate din echipă.",
       "The team to look in.": "Echipa în care cauți.",
       "Who to look for in the team.": "Pe cine să cauți în echipă.",
