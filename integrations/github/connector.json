@@ -4,7 +4,7 @@
   "language": 11,
   "key": "github",
   "name": "GitHub",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
@@ -460,6 +460,80 @@
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
     },
+    "get_team_member": {
+      "title": "See someone's role in a team",
+      "description": "Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team to look in.",
+            "x-kind": "group"
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitHub username",
+            "x-help": "Who to look for in the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
+        "required": ["team_slug", "username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "member": {"type": "boolean"},
+          "role": {"type": "string"},
+          "state": {"type": "string"},
+          "owner": {
+            "type": "boolean",
+            "description": "true for an owner of the organisation, who is always a maintainer in its teams"
+          }
+        }
+      },
+      "classes": {
+        "team_slug": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "member": "organisational",
+        "role": "organisational",
+        "state": "organisational",
+        "owner": "organisational"
+      },
+      "require": ["team_slug", "username"],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug)"
+        },
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "org",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/memberships/' + seg(input.username)",
+          "optional": true
+        }
+      ],
+      "output": "{'team_slug': input.team_slug, 'team': text(get(r.team.body, 'name')), 'username': text(first([get(r.user.body, 'login'), input.username])), 'name': text(get(r.user.body, 'name')), 'member': r.now.status != 404.0, 'role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'state': r.now.status == 404.0 ? '' : text(get(r.now.body, 'state')), 'owner': 'org' in r && get(r.org.body, 'role') == 'admin'}"
+    },
     "list_invitations": {
       "title": "List invitations",
       "description": "Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation.",
@@ -682,6 +756,11 @@
     "add_to_team": {
       "title": "Add to a team",
       "description": "Adds a person to a team, or changes their role in it.",
+      "undo": {
+        "action": "set_team_role",
+        "input": {"team_slug": "input.team_slug", "username": "input.username", "role": "out.previous_role"}
+      },
+      "undo_note": "Undoing gives back the role they had before. Someone who has left the organisation since then gets a new invitation. An invitation sent by adding them stays open until you cancel it.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -715,13 +794,30 @@
           "team_slug": {"type": "string"},
           "username": {"type": "string"},
           "state": {"type": "string"},
-          "role": {"type": "string"}
+          "role": {"type": "string"},
+          "previous_role": {
+            "type": "string",
+            "description": "their role before: member, maintainer, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they already had this role in the team"}
         }
       },
-      "classes": {"team_slug": "identifier", "username": "identifier", "role": "organisational"},
+      "classes": {
+        "team_slug": "identifier",
+        "username": "identifier",
+        "role": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "defaults": {"role": "member"},
       "require": ["team_slug", "username"],
       "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
         {
           "name": "add",
           "method": "PUT",
@@ -729,17 +825,22 @@
           "json": "{'role': text(input.role)}"
         }
       ],
-      "output": "{'team_slug': input.team_slug, 'username': input.username, 'state': get(r.add.body, 'state'), 'role': get(r.add.body, 'role')}",
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'state': get(r.add.body, 'state'), 'role': get(r.add.body, 'role'), 'previous_role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'changed': r.now.status == 404.0 || get(r.now.body, 'role') != get(r.add.body, 'role')}",
       "preview": {
-        "read": "list_team_members",
-        "input": "{'team_slug': input.team_slug, 'per_page': 100}",
-        "target": "text(input.username) + ' · ' + text(input.team_slug)",
-        "rows": "cel.bind(m, before == null ? [] : objects(get(before, 'members', [])), [{'field': 'In the team', 'before': before == null ? '' : (m.exists(x, text(get(x, 'login')).lowerAscii() == text(input.username).lowerAscii()) ? 'yes' : (get(before, 'next_page', null) == null ? 'no' : '')), 'after': 'yes'}])"
+        "read": "get_team_member",
+        "input": "{'team_slug': input.team_slug, 'username': input.username}",
+        "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': before != null && before.state == 'pending' ? 'invited' : 'yes'}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': (input.role == 'maintainer' || (before != null && before.owner == true) ? 'maintainer' : 'member')}]"
       }
     },
     "remove_from_team": {
       "title": "Remove from a team",
       "description": "Removes a person from a team.",
+      "undo": {
+        "action": "set_team_role",
+        "input": {"team_slug": "input.team_slug", "username": "input.username", "role": "out.previous_role"}
+      },
+      "undo_note": "Undoing gives back the role they had before. Someone who has left the organisation since then gets a new invitation. An invitation sent by adding them stays open until you cancel it.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -763,22 +864,142 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team_slug": {"type": "string"}, "username": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "team_slug": {"type": "string"},
+          "username": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "previous_role": {
+            "type": "string",
+            "description": "their role before: member, maintainer, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they were not in the team"}
+        }
       },
-      "classes": {"team_slug": "identifier", "username": "identifier", "removed": "organisational"},
+      "classes": {
+        "team_slug": "identifier",
+        "username": "identifier",
+        "removed": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "require": ["team_slug", "username"],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "team",
+          "when": "r.now.status == 404.0",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug)"
+        },
+        {
+          "name": "remove",
+          "when": "r.now.status != 404.0",
           "method": "DELETE",
           "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)"
         }
       ],
-      "output": "{'team_slug': input.team_slug, 'username': input.username, 'removed': true}",
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'removed': true, 'previous_role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'changed': 'remove' in r}",
       "preview": {
-        "read": "list_team_members",
-        "input": "{'team_slug': input.team_slug, 'per_page': 100}",
-        "target": "text(input.username) + ' · ' + text(input.team_slug)",
-        "rows": "cel.bind(m, before == null ? [] : objects(get(before, 'members', [])), [{'field': 'In the team', 'before': before == null ? '' : (m.exists(x, text(get(x, 'login')).lowerAscii() == text(input.username).lowerAscii()) ? 'yes' : (get(before, 'next_page', null) == null ? 'no' : '')), 'after': 'no'}])"
+        "read": "get_team_member",
+        "input": "{'team_slug': input.team_slug, 'username': input.username}",
+        "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': 'no'}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': ''}]"
+      }
+    },
+    "set_team_role": {
+      "title": "Set someone's role in a team",
+      "description": "Gives a person the role member or maintainer in a team, adding them if needed; none takes them out.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team to change.",
+            "x-kind": "group"
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitHub username",
+            "x-help": "Whose role to set.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "member, maintainer, or none to take them out",
+            "x-help": "A maintainer can manage the team; the last choice takes them out of it.",
+            "x-options": {"member": "Member", "maintainer": "Maintainer", "none": "Not in the team"},
+            "enum": ["member", "maintainer", "none"]
+          }
+        },
+        "required": ["team_slug", "username", "role"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {"type": "string"},
+          "username": {"type": "string"},
+          "role": {"type": "string", "description": "their role now, or none"},
+          "state": {"type": "string"},
+          "previous_role": {
+            "type": "string",
+            "description": "their role before: member, maintainer, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they already had this role in the team"}
+        }
+      },
+      "classes": {
+        "team_slug": "identifier",
+        "username": "identifier",
+        "role": "organisational",
+        "state": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["team_slug", "username", "role"],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "team",
+          "when": "input.role == 'none' && r.now.status == 404.0",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug)"
+        },
+        {
+          "name": "add",
+          "method": "PUT",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "json": "{'role': text(input.role)}",
+          "when": "input.role != 'none'"
+        },
+        {
+          "name": "remove",
+          "when": "input.role == 'none' && r.now.status != 404.0",
+          "method": "DELETE",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)"
+        }
+      ],
+      "output": "cel.bind(was, r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), cel.bind(role, 'add' in r ? text(get(r.add.body, 'role')) : 'none', {'team_slug': input.team_slug, 'username': input.username, 'role': role, 'state': 'add' in r ? text(get(r.add.body, 'state')) : '', 'previous_role': was, 'changed': was != role}))",
+      "undo_note": "To undo it, set the role back to the one they had before.",
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_slug': input.team_slug, 'username': input.username}",
+        "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': input.role == 'none' ? 'no' : (before != null && before.state == 'pending' ? 'invited' : 'yes')}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': input.role == 'none' ? '' : (input.role == 'maintainer' || (before != null && before.owner == true) ? 'maintainer' : 'member')}]"
       }
     },
     "create_issue": {
@@ -2040,7 +2261,7 @@
         },
         {
           "key": "teams_out",
-          "title": "Take them out of each team (no undo)",
+          "title": "Take them out of each team",
           "action": "remove_from_team",
           "optional": true,
           "off": true,
@@ -2194,13 +2415,6 @@
           "input": {
             "team_slug": "input.team",
             "username": "input.person.login"
-          },
-          "undo": {
-            "action": "remove_from_team",
-            "input": {
-              "team_slug": "input.team_slug",
-              "username": "input.username"
-            }
           }
         }
       ]
@@ -2208,7 +2422,7 @@
     {
       "key": "remove_from_team",
       "title": "Take someone out of a team",
-      "description": "Remove a person from a team. They stay in the organisation. Adding them back needs their team role again.",
+      "description": "Remove a person from a team. They stay in the organisation.",
       "family": "people",
       "inputs": [
         {
@@ -2267,7 +2481,7 @@
         },
         {
           "key": "teams_out",
-          "title": "Take them out of each team (no undo)",
+          "title": "Take them out of each team",
           "action": "remove_from_team",
           "optional": true,
           "off": true,
@@ -2508,13 +2722,11 @@
       "As in the team's address, such as platform-team.": "Ca în adresa echipei, de exemplu platform-team.",
       "Add them to the team": "Adaugă persoana în echipă",
       "Take someone out of a team": "Scoate pe cineva dintr-o echipă",
-      "Remove a person from a team. They stay in the organisation. Adding them back needs their team role again.": "Scoate o persoană dintr-o echipă. Rămâne în organizație. Ca s-o adaugi înapoi, trebuie să-i alegi din nou rolul în echipă.",
       "Who to take out": "Pe cine scoți",
       "Take them out of the team": "Scoate persoana din echipă",
       "Remove them from the GitHub organisation": "Elimină persoana din organizația GitHub",
       "Find their teams": "Găsește echipele persoanei",
       "Their teams": "Echipele persoanei",
-      "Take them out of each team (no undo)": "Scoate persoana din fiecare echipă (fără anulare)",
       "Remove them from the organisation (no undo)": "Elimină persoana din organizație (fără anulare)",
       "Failing workflow runs": "Rulări de workflow eșuate",
       "Workflow runs in {system} that failed since yesterday: {count}": "Rulări de workflow din {system} care au eșuat de ieri încoace: {count}",
@@ -2661,7 +2873,24 @@
       "The teams to check, up to 200.": "Echipele de verificat, cel mult 200.",
       "Cancels an invitation nobody has accepted yet. Needs an owner of the organisation.": "Anulează o invitație pe care nu a acceptat-o încă nimeni. Necesită un proprietar al organizației.",
       "Reads teams and the teams above them, and says which hold an organisation role that gives administrator rights, their own or from a team above. Teams that no longer exist are left out. Needs an owner of the organisation.": "Citește echipele și echipele de deasupra lor și arată care au un rol în organizație care dă drepturi de administrator, al lor sau al unei echipe de deasupra. Echipele care nu mai există nu apar. Necesită un proprietar al organizației.",
-      "Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation.": "Listează invitațiile în organizație pe care nu le-a acceptat încă nimeni sau doar pe cea trimisă la o adresă de e-mail. Necesită un proprietar al organizației."
+      "Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation.": "Listează invitațiile în organizație pe care nu le-a acceptat încă nimeni sau doar pe cea trimisă la o adresă de e-mail. Necesită un proprietar al organizației.",
+      "See someone's role in a team": "Vezi rolul cuiva într-o echipă",
+      "Set someone's role in a team": "Setează rolul cuiva într-o echipă",
+      "Remove a person from a team. They stay in the organisation.": "Scoate o persoană dintr-o echipă. Rămâne în organizație.",
+      "Take them out of each team": "Scoate persoana din fiecare echipă",
+      "Undoing gives back the role they had before. Someone who has left the organisation since then gets a new invitation. An invitation sent by adding them stays open until you cancel it.": "Anularea îi dă înapoi rolul de dinainte. Cine a ieșit între timp din organizație primește o invitație nouă. O invitație trimisă prin adăugare rămâne deschisă până o anulezi.",
+      "Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending.": "Spune dacă o persoană este într-o echipă și cu ce rol și arată numele persoanei și al echipei. O invitație încă neacceptată are starea pending.",
+      "Gives a person the role member or maintainer in a team, adding them if needed; none takes them out.": "Dă unei persoane rolul de membru sau de administrator al unei echipe și o adaugă dacă e nevoie; none o scoate din echipă.",
+      "The team to look in.": "Echipa în care cauți.",
+      "Who to look for in the team.": "Pe cine să cauți în echipă.",
+      "The team to change.": "Echipa de schimbat.",
+      "Whose role to set.": "Cui îi setezi rolul.",
+      "A maintainer can manage the team; the last choice takes them out of it.": "Un administrator poate gestiona echipa; ultima opțiune scoate persoana din ea.",
+      "Maintainer": "Administrator al echipei",
+      "Not in the team": "Nu este în echipă",
+      "maintainer": "administrator al echipei",
+      "invited": "invitat",
+      "To undo it, set the role back to the one they had before.": "Ca să anulezi, setează din nou rolul avut înainte."
     }
   },
   "watches": [

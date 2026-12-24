@@ -12,7 +12,7 @@ Security alerts are not covered: Gitea does not have them.
 
 Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -45,6 +45,7 @@ Key `gitea`, declarative module, version 1.12.0, published by incentru. Capabili
 | `find_user` (Find a user) | reads | Finds a user by username. |
 | `get_branch_protection` (Show a branch's protection) | reads | Shows a branch's protection rule: approvals, checks, direct and force pushes, and if it covers several branches. Needs repository administrator. |
 | `get_repository` (Get a repository) | reads | Reads a repository: public or private, default branch, archived, stars and forks. In a private organisation, even a public one is seen only by members. |
+| `get_team_member` (See if someone is in a team) | reads | Says whether a user is in a team, with the names of both. |
 | `list_issues` (List issues and pull requests) | reads | Lists open and closed issues and pull requests in the organisation's repositories, or the account's, a page at a time. |
 | `list_org_members` (List organisation members) | reads | Lists the members of an organisation, a page at a time. |
 | `list_people` (List people) | reads | Lists the organisation's people, a page at a time; with none set, all users for a site administrator, else only the account. |
@@ -67,7 +68,7 @@ Key `gitea`, declarative module, version 1.12.0, published by incentru. Capabili
 - personal: `email`, `full_name`, `name`
 - identifier: `assignees`, `author`, `branch`, `default_branch`, `id`, `next_page`, `number`, `release_id`, `repository`, `rule`, `run_id`, `started_by`, `tag`, `team_id`, `team`, `url`, `username`
 - text: `description`, `title`
-- organisational: `added`, `admins_included`, `archived`, `by_wildcard`, `created`, `deleted`, `draft`, `event`, `force_pushes_allowed`, `forks`, `found`, `is_admin`, `must_change`, `organisation_private`, `permission`, `prerelease`, `protected`, `published`, `push_limited`, `pushes_allowed`, `removed`, `required_checks`, `required_reviews`, `rule_removed`, `runs`, `stars`, `started`, `state`, `suspended`, `type`, `updated`, `visibility`, `workflow`
+- organisational: `added`, `admins_included`, `archived`, `by_wildcard`, `changed`, `created`, `deleted`, `draft`, `event`, `force_pushes_allowed`, `forks`, `found`, `is_admin`, `member`, `must_change`, `organisation_private`, `permission`, `prerelease`, `protected`, `published`, `push_limited`, `pushes_allowed`, `removed`, `required_checks`, `required_reviews`, `rule_removed`, `runs`, `stars`, `started`, `state`, `suspended`, `type`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

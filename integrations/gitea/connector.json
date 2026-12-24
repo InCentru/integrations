@@ -4,7 +4,7 @@
   "language": 11,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
@@ -273,6 +273,7 @@
     "suspend_user": {
       "title": "Suspend a user",
       "description": "Stops a user from signing in. Needs a token of a site administrator.",
+      "undo": {"action": "unsuspend_user", "input": {"username": "input.username"}},
       "input_schema": {
         "type": "object",
         "properties": {
@@ -287,17 +288,21 @@
         },
         "required": ["username"]
       },
-      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"username": "identifier", "suspended": "organisational"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string"},
+          "suspended": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were suspended"}
+        }
+      },
+      "classes": {"username": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["username"],
       "requests": [
-        {
-          "method": "PATCH",
-          "path": "'/admin/users/' + seg(input.username)",
-          "json": "{'prohibit_login': true}"
-        }
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {"method": "PATCH", "path": "'/admin/users/' + seg(input.username)", "json": "{'prohibit_login': true}"}
       ],
-      "output": "{'username': input.username, 'suspended': true}",
+      "output": "{'username': input.username, 'suspended': true, 'changed': get(r.now.body, 'prohibit_login') != true}",
       "preview": {
         "read": "find_user",
         "input": "{'username': input.username}",
@@ -308,6 +313,7 @@
     "unsuspend_user": {
       "title": "Unsuspend a user",
       "description": "Lets a suspended user sign in again. Needs a token of a site administrator.",
+      "undo": {"action": "suspend_user", "input": {"username": "input.username"}},
       "input_schema": {
         "type": "object",
         "properties": {
@@ -322,17 +328,21 @@
         },
         "required": ["username"]
       },
-      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"username": "identifier", "suspended": "organisational"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string"},
+          "suspended": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they were not suspended"}
+        }
+      },
+      "classes": {"username": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["username"],
       "requests": [
-        {
-          "method": "PATCH",
-          "path": "'/admin/users/' + seg(input.username)",
-          "json": "{'prohibit_login': false}"
-        }
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {"method": "PATCH", "path": "'/admin/users/' + seg(input.username)", "json": "{'prohibit_login': false}"}
       ],
-      "output": "{'username': input.username, 'suspended': false}",
+      "output": "{'username': input.username, 'suspended': false, 'changed': get(r.now.body, 'prohibit_login') != false}",
       "preview": {
         "read": "find_user",
         "input": "{'username': input.username}",
@@ -639,6 +649,101 @@
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'login')}), 'next_page': size(ms) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
     },
+    "get_team_member": {
+      "title": "See if someone is in a team",
+      "description": "Says whether a user is in a team, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Pick the team, or give its name instead.",
+            "x-kind": "group"
+          },
+          "team": {
+            "type": "string",
+            "title": "Team name",
+            "description": "the team name, such as developers; or give team_id",
+            "x-help": "The team's name, such as developers, if you did not pick it."
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username",
+            "x-help": "Who to look for in the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "the organisation; the connection's default when not given",
+            "x-help": "Leave empty to use the one set on the connection.",
+            "x-more": true
+          }
+        },
+        "required": ["username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "full_name": {"type": "string"},
+          "member": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "full_name": "personal",
+        "member": "organisational"
+      },
+      "require": ["username"],
+      "defaults": {"team_id": null, "team": null, "organisation": null},
+      "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
+        {
+          "if": "!present(input.team_id) && !present(input.organisation) && !present(conn.organisation)",
+          "error": "'give the organisation, or set one on the connection'"
+        }
+      ],
+      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "requests": [
+        {
+          "name": "team",
+          "when": "!present(input.team_id)",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/teams/search'",
+          "query": {"q": "input.team"},
+          "after": [
+            {
+              "if": "!objects(get(r.team.body, 'data')).exists(t, get(t, 'name') == input.team)",
+              "error": "'there is no team ' + input.team + ' in ' + v.org",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "found",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id))"
+        },
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'team_id': text(r.found.body.id), 'team': text(get(r.found.body, 'name')), 'username': text(first([get(r.user.body, 'login'), input.username])), 'full_name': text(get(r.user.body, 'full_name')), 'member': r.now.status != 404.0}"
+    },
     "list_issues": {
       "title": "List issues and pull requests",
       "description": "Lists open and closed issues and pull requests in the organisation's repositories, or the account's, a page at a time.",
@@ -791,6 +896,7 @@
     "add_to_team": {
       "title": "Add a user to a team",
       "description": "Adds a user to a team of an organisation.",
+      "undo": {"action": "remove_from_team", "input": {"team_id": "out.team_id", "username": "input.username"}},
       "input_schema": {
         "type": "object",
         "properties": {
@@ -831,16 +937,23 @@
           "team_id": {"type": "string"},
           "team": {"type": "string"},
           "username": {"type": "string"},
-          "added": {"type": "boolean"}
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were in the team"}
         }
       },
-      "classes": {"team_id": "identifier", "team": "identifier", "username": "identifier", "added": "organisational"},
+      "classes": {
+        "team_id": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "added": "organisational",
+        "changed": "organisational"
+      },
       "defaults": {"team_id": null, "team": null, "organisation": null},
       "require": ["username"],
       "checks": [
         {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
         {
-          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "if": "!present(input.team_id) && !present(input.organisation) && !present(conn.organisation)",
           "error": "'give the organisation, or set one on the connection'"
         }
       ],
@@ -861,21 +974,30 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "add",
+          "when": "r.now.status == 404.0",
           "method": "PUT",
           "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)"
         }
       ],
-      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'added': true}",
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'added': true, 'changed': 'add' in r}",
       "preview": {
-        "read": "find_user",
-        "input": "{'username': input.username}",
+        "read": "get_team_member",
+        "input": "{'team_id': input.team_id, 'team': input.team, 'username': input.username, 'organisation': input.organisation}",
         "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
-        "rows": "[{'field': 'Team', 'before': '', 'after': text(first([input.team, input.team_id]))}]"
+        "rows": "[{'field': 'Team', 'before': before != null && before.member == true ? text(first([before == null ? '' : text(before.team), input.team, input.team_id])) : '', 'after': text(first([before == null ? '' : text(before.team), input.team, input.team_id]))}]"
       }
     },
     "remove_from_team": {
       "title": "Remove a user from a team",
       "description": "Removes a user from a team of an organisation. Nothing changes if they are not a member.",
+      "undo": {"action": "add_to_team", "input": {"team_id": "out.team_id", "username": "input.username"}},
       "input_schema": {
         "type": "object",
         "properties": {
@@ -916,16 +1038,23 @@
           "team_id": {"type": "string"},
           "team": {"type": "string"},
           "username": {"type": "string"},
-          "removed": {"type": "boolean"}
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they were not in the team"}
         }
       },
-      "classes": {"team_id": "identifier", "team": "identifier", "username": "identifier", "removed": "organisational"},
+      "classes": {
+        "team_id": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "removed": "organisational",
+        "changed": "organisational"
+      },
       "defaults": {"team_id": null, "team": null, "organisation": null},
       "require": ["username"],
       "checks": [
         {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
         {
-          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "if": "!present(input.team_id) && !present(input.organisation) && !present(conn.organisation)",
           "error": "'give the organisation, or set one on the connection'"
         }
       ],
@@ -946,17 +1075,25 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "remove",
+          "when": "r.now.status != 404.0",
           "method": "DELETE",
           "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
           "ok_status": [404]
         }
       ],
-      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'removed': true}",
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'removed': true, 'changed': 'remove' in r && r.remove.status != 404.0}",
       "preview": {
-        "read": "find_user",
-        "input": "{'username': input.username}",
+        "read": "get_team_member",
+        "input": "{'team_id': input.team_id, 'team': input.team, 'username': input.username, 'organisation': input.organisation}",
         "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
-        "rows": "[{'field': 'Team', 'before': text(first([input.team, input.team_id])), 'after': ''}]"
+        "rows": "[{'field': 'Team', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.team), input.team, input.team_id])), 'after': ''}]"
       }
     },
     "create_issue": {
@@ -2067,13 +2204,6 @@
           "input": {
             "team": "input.team",
             "username": "input.person.login"
-          },
-          "undo": {
-            "action": "remove_from_team",
-            "input": {
-              "team": "input.team",
-              "username": "input.username"
-            }
           }
         }
       ]
@@ -2130,8 +2260,7 @@
           "title": "Block their sign-in",
           "action": "suspend_user",
           "when": "steps.account.ok && steps.account.ran && !(steps.account.out.suspended == true)",
-          "input": {"username": "input.person.login"},
-          "undo": {"action": "unsuspend_user", "input": {"username": "input.username"}}
+          "input": {"username": "input.person.login"}
         },
         {
           "key": "remove",
@@ -2140,8 +2269,7 @@
           "optional": true,
           "when": "steps.account.ok && steps.account.ran && steps.teams.ok",
           "each": "steps.teams.out.teams.filter(t, text(t.id) in input.person.groups)",
-          "input": {"team": "item.name", "username": "input.person.login"},
-          "undo": {"action": "add_to_team", "input": {"team": "input.team", "username": "input.username"}}
+          "input": {"team": "item.name", "username": "input.person.login"}
         }
       ]
     },
@@ -2231,13 +2359,6 @@
           "input": {
             "team": "input.team",
             "username": "input.person.login"
-          },
-          "undo": {
-            "action": "add_to_team",
-            "input": {
-              "team": "input.team",
-              "username": "input.username"
-            }
           }
         }
       ]
@@ -2317,12 +2438,6 @@
           "action": "unsuspend_user",
           "input": {
             "username": "input.person.login"
-          },
-          "undo": {
-            "action": "suspend_user",
-            "input": {
-              "username": "input.username"
-            }
           }
         }
       ]
@@ -2363,12 +2478,6 @@
           "when": "input.person.found",
           "input": {
             "username": "input.person.login"
-          },
-          "undo": {
-            "action": "unsuspend_user",
-            "input": {
-              "username": "input.username"
-            }
           }
         },
         {
@@ -2381,13 +2490,6 @@
           "input": {
             "team": "item.name",
             "username": "input.person.login"
-          },
-          "undo": {
-            "action": "add_to_team",
-            "input": {
-              "team": "input.team",
-              "username": "input.username"
-            }
           }
         }
       ]
@@ -2430,8 +2532,7 @@
           "action": "add_to_team",
           "input": {"team_id": "item", "username": "steps.create.out.username"},
           "each": "input.colleague.groups",
-          "optional": true,
-          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "username": "input.username"}}
+          "optional": true
         },
         {
           "key": "admin",
@@ -2441,8 +2542,7 @@
           "each": "input.colleague.admin_groups",
           "optional": true,
           "off": true,
-          "admin": true,
-          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "username": "input.username"}}
+          "admin": true
         }
       ]
     }
@@ -2771,7 +2871,10 @@
       "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
       "Make the account": "Fă contul",
       "Add them to the same groups": "Adaugă-l în aceleași grupuri",
-      "Give them administrator rights": "Dă-i drepturi de administrator"
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "See if someone is in a team": "Vezi dacă cineva este într-o echipă",
+      "Says whether a user is in a team, with the names of both.": "Spune dacă un utilizator este într-o echipă și arată numele persoanei și al echipei.",
+      "Who to look for in the team.": "Pe cine să cauți în echipă."
     }
   },
   "watches": [

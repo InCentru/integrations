@@ -10,7 +10,7 @@ Invite and remove people in your GitHub organisation, manage teams, and open and
 
 Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,6 +42,7 @@ Key `github`, declarative module, version 1.12.0, published by incentru. Capabil
 | `failing_workflow_runs` (List failed workflow runs) | reads | Lists failed GitHub Actions runs since a day, the 20 newest per repository (default: 50 last pushed to). It says what was left out or unreadable. |
 | `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected and how: approvals, checks, admins, force push and deletion. Rulesets are not shown, so rules may still apply. |
 | `get_repository` (Get a repository) | reads | Reads a repository: public, private or internal, default branch, whether archived, and its star and fork counts. |
+| `get_team_member` (See someone's role in a team) | reads | Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending. |
 | `invite_member` (Invite a member) | changes | Invites a person to the organisation, by GitHub username or by email. |
 | `list_invitations` (List invitations) | reads | Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation. |
 | `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time. |
@@ -57,14 +58,15 @@ Key `github`, declarative module, version 1.12.0, published by incentru. Capabil
 | `remove_from_team` (Remove from a team) | changes | Removes a person from a team. |
 | `remove_member` (Remove a member) | changes | Removes a person from the organisation, with their access to its repositories. |
 | `security_alerts` (List open security alerts) | reads | Lists open security alerts (dependencies, code, secrets), up to 300 of each, never the secret itself. Kinds not checked are listed as unavailable, with why. |
+| `set_team_role` (Set someone's role in a team) | changes | Gives a person the role member or maintainer in a team, adding them if needed; none takes them out. |
 | `unprotect_branch` (Remove a branch's protection) | changes | Removes a branch's protection rules, so anyone with write access can push, force push or delete it. Rulesets stay. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `email`, `name`
-- identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `url`, `username`
+- identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `team`, `url`, `username`
 - text: `description`, `error`, `reason`, `title`
-- organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `more`, `package`, `prerelease`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
+- organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `changed`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `member`, `more`, `owner`, `package`, `prerelease`, `previous_role`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

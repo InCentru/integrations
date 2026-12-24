@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+
+- Adding someone to a team, taking them out, suspending and unsuspending can be undone wherever you run them, not only in a task.
+- Undoing leaves things as they were: someone who already was in the team stays in it, and an account that already was suspended stays suspended.
+- Before a team change, incentru shows the team's name and whether the person is in it, also when you picked the team from the list.
+- See if someone is in a team.
+- A team given by its id no longer needs an organisation.
+
 ## 1.12.0
 
 - Joins "Someone is joining": makes the account with a first password, which Gitea asks the person to change, and adds it to the teams of a colleague. Owner and administrator teams are a choice of their own, off unless you turn it on.
