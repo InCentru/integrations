@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0
+
+- Disabling or enabling an account, and adding someone to a group or taking them out, says when nothing needed to change. Undoing "Someone is leaving" no longer turns on an account that was off before.
+- Each of these can be undone when run as a single action.
+
 ## 1.11.0
 
 - Joins "Someone is joining": makes the account with a first password and adds it to the groups of a colleague. The admin group is a choice of its own, off unless you turn it on. Undoing deletes the account and its files.

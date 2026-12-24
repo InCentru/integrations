@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0
+
+- Turning an account off or on, and adding someone to a team or taking them out, says when nothing needed to change, and undoing never touches what was already there.
+- Undoing a removal from a team makes team administrators administrators again.
+- Adding someone to a team can make them a team administrator.
+- Taking someone out of a team that does not exist is an error.
+
 ## 1.11.0
 
 - Joins "Someone is joining": makes the account with a first password, the role of a colleague and their teams. The Admin role is a choice of its own, off unless you turn it on.

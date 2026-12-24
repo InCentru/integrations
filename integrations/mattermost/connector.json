@@ -4,7 +4,7 @@
   "language": 11,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
@@ -673,11 +673,24 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "deactivated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was off"}
+      }},
+      "classes": {"user_id": "identifier", "deactivated": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
-      "output": "{'user_id': input.user_id, 'deactivated': true}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'delete_at', 0) == 0",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'deactivated': true, 'changed': 'set' in r}",
+      "undo": "activate_user"
     },
     "activate_user": {
       "title": "Activate a user",
@@ -696,11 +709,25 @@
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "deactivated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was on"}
+      }},
+      "classes": {"user_id": "identifier", "deactivated": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/active'", "json": "{'active': true}"}],
-      "output": "{'user_id': input.user_id, 'deactivated': false}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'delete_at', 0) != 0",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '/active'",
+          "json": "{'active': true}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'deactivated': false, 'changed': 'set' in r}",
+      "undo": "deactivate_user"
     },
     "get_channel": {
       "title": "Get a channel",

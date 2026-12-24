@@ -10,7 +10,7 @@ Manage Grafana people, roles and teams, see firing alerts and silence them, list
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -36,7 +36,7 @@ Key `grafana`, declarative module, version 1.11.0, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
-| `add_to_team` (Add a person to a team) | changes | Adds a person to a team. Nothing changes if they are already in it. |
+| `add_to_team` (Add a person to a team) | changes | Adds a person to a team, as a member or a team administrator. Nothing changes if they are already in it. |
 | `create_user` (Create a person) | changes | Creates a user, and sets the role in the organisation when one is given. |
 | `data_source_health` (Check data sources) | reads | Checks up to 100 data sources: ok, problem (with Grafana's message), no health check or no answer, and counts the problems. |
 | `delete_user` (Delete a person) | changes | Deletes a user from Grafana, with their memberships in every organisation and team. |
@@ -60,7 +60,7 @@ Key `grafana`, declarative module, version 1.11.0, published by incentru. Capabi
 - personal: `created_by`, `email`, `name`, `team`
 - identifier: `fingerprint`, `id`, `login`, `rule_uid`, `silence_id`, `team_id`, `uid`, `url`, `user_id`
 - text: `comment`, `message`, `summary`
-- organisational: `added`, `alert`, `count`, `deleted`, `folder`, `found`, `health`, `labels`, `last_seen`, `matchers`, `member_count`, `more`, `next_page`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `tags`, `title`, `type`, `until`
+- organisational: `added`, `alert`, `changed`, `count`, `deleted`, `disabled`, `folder`, `found`, `health`, `labels`, `last_seen`, `matchers`, `member_count`, `more`, `next_page`, `previous_role`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `tags`, `title`, `type`, `until`
 - recommended preset for new connections: `hide-personal`
 
 ## Tested with
