@@ -1,0 +1,136 @@
+{
+  "description": "Add a customer, a voucher and an employee, and turn their accounts and the voucher off and on",
+  "connection": {"base_url": "${PRESTASHOP_URL}"},
+  "secrets": {"api_key": "${PRESTASHOP_KEY}"},
+  "steps": [
+    {
+      "action": "list_people",
+      "input": {},
+      "expect": {
+        "output": {
+          "/people/0/email": "ada.admin@example.org",
+          "/people/0/super_admin": true,
+          "/people/1/person_id": "employee-${PRESTASHOP_BEN_ID}",
+          "/people/1/kind": "employee"
+        }
+      }
+    },
+    {
+      "action": "find_customers",
+      "input": {"query": "ann.example@"},
+      "expect": {"output": {"count": 1, "/customers/0/customer_id": "${PRESTASHOP_ANN_ID}", "/customers/0/active": true}}
+    },
+    {"action": "find_customers", "input": {"query": "Ann Example"}, "expect": {"output": {"count": 1}}},
+    {
+      "action": "find_customers",
+      "input": {"query": "Ann"},
+      "expect": {"output": {"/customers/0/email": "ann.example@example.org"}}
+    },
+    {
+      "action": "create_customer",
+      "input": {"email": "customer.${run}@example.org", "first_name": "Dan", "last_name": "O'Example", "password": "Example-Pass-${run}"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "create_customer",
+      "input": {"email": "customer.${run}@example.org", "first_name": "Dan", "last_name": "Example", "password": "Example-Pass-${run}"},
+      "expect": {"error_code": "conflict"}
+    },
+    {"action": "turn_off_customer", "input": {"customer": "customer.${run}@example.org"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "turn_off_customer",
+      "input": {"customer": "customer.${run}@example.org"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "find_customers",
+      "input": {"query": "customer.${run}@example.org"},
+      "expect": {"output": {"/customers/0/active": false, "/customers/0/name": "Dan O'Example"}}
+    },
+    {"action": "turn_on_customer", "input": {"customer": "customer.${run}@example.org"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "create_voucher",
+      "input": {
+        "code": "TEST${run}",
+        "name": "Sorry & thanks",
+        "percent": 10,
+        "until": "2099-12-31",
+        "customer": "customer.${run}@example.org"
+      },
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "create_voucher",
+      "input": {"code": "TEST${run}", "amount": 5, "until": "2099-12-31"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "list_vouchers",
+      "input": {"code": "TEST${run}"},
+      "expect": {
+        "output": {
+          "count": 1,
+          "/vouchers/0/percent": 10,
+          "/vouchers/0/voucher": "Sorry & thanks",
+          "/vouchers/0/left": 1,
+          "/vouchers/0/active": true
+        }
+      }
+    },
+    {"action": "turn_off_voucher", "input": {"code": "TEST${run}"}, "expect": {"output": {"changed": true}}},
+    {"action": "turn_on_voucher", "input": {"code": "TEST${run}"}, "expect": {"output": {"changed": true}}},
+    {"action": "turn_off_voucher", "input": {"code": "TEST${run}"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "create_voucher",
+      "input": {"code": "FIVE${run}", "amount": 5, "until": "2099-12-31", "uses": 10},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "list_vouchers",
+      "input": {"code": "FIVE${run}"},
+      "expect": {"output": {"/vouchers/0/amount": 5, "/vouchers/0/left": 10}}
+    },
+    {"action": "turn_off_voucher", "input": {"code": "FIVE${run}"}, "expect": {"output": {"changed": true}}},
+    {
+      "action": "list_employees",
+      "input": {"employee": "ben.sample@example.org"},
+      "expect": {"output": {"count": 1, "/employees/0/profile_id": 4, "/employees/0/super_admin": false}}
+    },
+    {"action": "turn_off_employee", "input": {"employee": "ben.sample@example.org"}, "expect": {"output": {"changed": true}}},
+    {"action": "turn_off_employee", "input": {"employee": "ben.sample@example.org"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "list_employees",
+      "input": {"employee": "ben.sample@example.org"},
+      "expect": {"output": {"/employees/0/active": false, "/employees/0/profile_id": 4, "/employees/0/name": "Ben Sample"}}
+    },
+    {"action": "turn_on_employee", "input": {"employee": "ben.sample@example.org"}, "expect": {"output": {"changed": true}}},
+    {"action": "turn_off_employee", "input": {"employee": "ada.admin@example.org"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "create_employee",
+      "input": {
+        "email": "employee.${run}@example.org",
+        "first_name": "Eve",
+        "last_name": "Example",
+        "password": "Example-Pass-${run}",
+        "profile_id": 4
+      },
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "create_employee",
+      "input": {
+        "email": "employee.${run}@example.org",
+        "first_name": "Eve",
+        "last_name": "Example",
+        "password": "Example-Pass-${run}",
+        "profile_id": 4
+      },
+      "expect": {"error_code": "conflict"}
+    },
+    {"action": "turn_off_employee", "input": {"employee": "employee.${run}@example.org"}, "expect": {"output": {"changed": true}}}
+  ],
+  "cleanup": [
+    {"action": "turn_off_customer", "input": {"customer": "customer.${run}@example.org"}},
+    {"action": "turn_on_employee", "input": {"employee": "ben.sample@example.org"}}
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "description": "Find an order that waits, ship it with a tracking number, and put it back",
+  "connection": {"base_url": "${PRESTASHOP_URL}"},
+  "secrets": {"api_key": "${PRESTASHOP_KEY}"},
+  "steps": [
+    {
+      "op": "test",
+      "expect": {
+        "output": {"ok": true, "/checks/1/ok": true, "/checks/2/ok": true, "/checks/3/ok": true, "/checks/4/ok": true, "/checks/5/ok": true}
+      }
+    },
+    {
+      "action": "list_order_states",
+      "input": {},
+      "expect": {
+        "output": {"/states/1/state": "Payment accepted", "/states/1/paid": true, "/states/1/shipped": false, "/states/3/shipped": true}
+      }
+    },
+    {
+      "action": "orders_to_ship",
+      "input": {"min_days": 5},
+      "expect": {
+        "output": {
+          "count": 1,
+          "/orders/0/reference": "${PRESTASHOP_ORDER_REFERENCE}",
+          "/orders/0/state": "Payment accepted",
+          "/orders/0/paid": true
+        }
+      }
+    },
+    {
+      "action": "find_orders",
+      "input": {"state": "payment accepted", "from": "2020-01-01"},
+      "expect": {"output": {"/orders/0/paid": true}}
+    },
+    {
+      "action": "find_orders",
+      "input": {"reference": "${PRESTASHOP_ORDER_REFERENCE}"},
+      "expect": {"output": {"count": 1, "/orders/0/order_id": "1"}}
+    },
+    {"action": "find_orders", "input": {"state": "No such state"}, "expect": {"error_code": "not_found"}},
+    {"action": "find_orders", "input": {"customer": "ann.example@example.org"}, "expect": {"output": {"count": 0, "orders": []}}},
+    {"action": "find_orders", "input": {"limit": 2}, "expect": {"output": {"count": 2, "next_page": 2}}},
+    {"action": "find_orders", "input": {"changed_since": "2099-01-01T00:00:00Z"}, "expect": {"output": {"count": 0}}},
+    {
+      "action": "get_order",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}"},
+      "expect": {"output": {"order_id": "1", "state": "Payment accepted", "/lines/0/quantity": 1}}
+    },
+    {"action": "get_order", "input": {"order_id": "99999"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "set_tracking",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "tracking_number": "TRACK <1> & 2"},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "set_tracking",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "tracking_number": "TRACK-${run}"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "set_tracking",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "tracking_number": "TRACK-${run}"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "change_order_state",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "state": "Shipped"},
+      "expect": {"output": {"changed": true, "previous_state": "Payment accepted"}}
+    },
+    {
+      "action": "change_order_state",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "state": "shipped"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "get_order",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}"},
+      "expect": {"output": {"state": "Shipped", "shipped": true, "tracking_number": "TRACK-${run}"}}
+    },
+    {"action": "orders_to_ship", "input": {"min_days": 5}, "expect": {"output": {"count": 0}}},
+    {
+      "action": "change_order_state",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "state": "2"},
+      "expect": {"output": {"state": "Payment accepted"}}
+    },
+    {
+      "action": "set_tracking",
+      "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "tracking_number": ""},
+      "expect": {"output": {"tracking_number": "", "changed": true}}
+    },
+    {
+      "action": "sales_report",
+      "input": {"from": "2020-01-01", "to": "2020-12-31"},
+      "expect": {"output": {"orders": 0, "sales": 0, "average": null}}
+    },
+    {
+      "action": "customer_messages",
+      "input": {},
+      "expect": {
+        "output": {
+          "count": 1,
+          "/conversations/0/email": "ann.example@example.org",
+          "/conversations/0/text": "When does my order arrive?",
+          "/conversations/0/from_customer": true
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {"action": "change_order_state", "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "state": "2"}},
+    {"action": "set_tracking", "input": {"order_id": "${PRESTASHOP_ORDER_REFERENCE}", "tracking_number": ""}}
+  ]
+}
