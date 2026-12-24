@@ -10,7 +10,7 @@ Create and update Redmine issues, manage users and who is in each project, and l
 
 Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -53,6 +53,7 @@ Key `redmine`, declarative module, version 1.8.0, published by incentru. Capabil
 | `lock_user` (Lock a user) | changes | Locks a user so that they can no longer sign in. |
 | `remove_from_group` (Remove a user from a group) | changes | Removes a user from a group. Nothing changes if they are not in it. Needs an administrator. |
 | `remove_project_member` (Remove a project member) | changes | Removes a user from a project. Nothing changes if they are not a member. |
+| `set_user_status` (Set an account's status) | changes | Makes an account active, locked, or waiting for an administrator's approval. Only an active account can sign in. |
 | `unlock_user` (Unlock a user) | changes | Unlocks a locked user so that they can sign in again. |
 | `update_issue` (Update an issue) | changes | Adds a note to an issue, or changes its status, priority or assignee. |
 | `update_issues` (Update several issues) | changes | Changes up to 100 issues: assignee, status, project, version or a note. Those that did not take every change are listed under failed; notes are not checked. |
@@ -64,7 +65,7 @@ Key `redmine`, declarative module, version 1.8.0, published by incentru. Capabil
 - personal: `assigned_to`, `author`, `email`, `first_name`, `firstname`, `last_name`, `lastname`, `mail`, `name`, `person`
 - identifier: `assigned_to_id`, `group_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
 - text: `description`, `error`, `subject`
-- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `groups`, `is_public`, `last_active`, `locked`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
+- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `groups`, `is_public`, `last_active`, `locked`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `previous_status`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
