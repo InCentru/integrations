@@ -34,6 +34,7 @@ work with; this implies no endorsement or affiliation.
 | okta | brand | Simple Icons 16.40.0, slug `okta` | CC0-1.0 | https://www.okta.com/terms-of-use-for-okta-content/ |
 | pagerduty | brand | Simple Icons 16.40.0, slug `pagerduty` | CC0-1.0 | https://www.pagerduty.com/brand/ |
 | plausible | brand | Simple Icons 16.40.0, slug `plausibleanalytics` | CC0-1.0 | |
+| prestashop | brand | Simple Icons 16.41.0, slug `prestashop` | CC0-1.0 | https://www.prestashop-project.org/files/ip-right-policies.pdf |
 | redmine | brand | Simple Icons 16.40.0, slug `redmine`, adapted from the Redmine logo, Copyright (C) 2009 Martin Herr | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) (this file stays under that licence) | https://www.redmine.org/projects/redmine/wiki/logo |
 | servicenow | monogram | drawn for this repository | Apache-2.0 | |
 | shopify | brand | Simple Icons 16.40.0, slug `shopify` | CC0-1.0 | https://www.shopify.com/brand-assets |

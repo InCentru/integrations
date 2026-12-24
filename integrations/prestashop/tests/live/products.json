@@ -1,0 +1,139 @@
+{
+  "description": "Change stock and prices, put a product on sale and end the sale",
+  "connection": {"base_url": "${PRESTASHOP_URL}"},
+  "secrets": {"api_key": "${PRESTASHOP_KEY}"},
+  "steps": [
+    {
+      "action": "low_stock",
+      "input": {"at_most": 2},
+      "expect": {
+        "output": {"count": 1, "/items/0/product_id": "${PRESTASHOP_PRODUCT_ID}", "/items/0/stock": 2, "/items/0/combination_id": ""}
+      }
+    },
+    {
+      "action": "find_products",
+      "input": {"reference": "${PRESTASHOP_PRODUCT_REFERENCE}"},
+      "expect": {"output": {"count": 1, "/products/0/stock": 2, "/products/0/active": true}}
+    },
+    {"action": "find_products", "input": {"query": "nothing like it"}, "expect": {"output": {"count": 0, "products": []}}},
+    {
+      "action": "get_product",
+      "input": {"product_id": "1"},
+      "expect": {"output": {"combinations": true, "/variants/0/options": "S, White"}}
+    },
+    {"action": "get_product", "input": {"product_id": "99999"}, "expect": {"error_code": "not_found"}},
+    {
+      "action": "set_stock",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "quantity": 40},
+      "expect": {"output": {"changed": true, "previous_stock": 2}}
+    },
+    {"action": "get_product", "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"}, "expect": {"output": {"stock": 40}}},
+    {
+      "action": "set_stock",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "quantity": 40},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "set_stock",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "quantity": 2},
+      "expect": {"output": {"changed": true}}
+    },
+    {"action": "set_stock", "input": {"product_id": "1", "quantity": 5}, "expect": {"error_code": "invalid_input"}},
+    {"action": "get_product", "input": {"product_id": "1"}, "save": {"c": "/variants/0/combination_id", "q": "/variants/0/stock"}},
+    {
+      "action": "set_stock",
+      "input": {"product_id": "1", "combination_id": "${c}", "quantity": 7},
+      "expect": {"output": {"changed": true}}
+    },
+    {"action": "get_product", "input": {"product_id": "1"}, "expect": {"output": {"/variants/0/stock": 7}}},
+    {
+      "action": "set_stock",
+      "input": {"product_id": "1", "combination_id": "${c}", "quantity": "${q}"},
+      "expect": {"output": {"changed": true}}
+    },
+    {"action": "get_product", "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"}, "save": {"price": "/price"}},
+    {
+      "action": "update_product",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "price": 25.5, "active": false},
+      "expect": {"output": {"previous_active": true}}
+    },
+    {
+      "action": "get_product",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"},
+      "expect": {"output": {"price": 25.5, "active": false}}
+    },
+    {
+      "action": "update_product",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "price": "${price}", "active": true},
+      "expect": {"output": {"previous_price": 25.5}}
+    },
+    {
+      "action": "put_on_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "percent": 15, "until": "2099-12-31"},
+      "save": {"sale": "/sale_id"},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "put_on_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "percent": 10},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "get_product",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"},
+      "expect": {"output": {"/sales/0/percent": 15, "/sales/0/until": "2099-12-31 23:59:59", "/sales/0/for_everyone": true}}
+    },
+    {"action": "list_sales", "input": {}, "expect": {"output": {}}},
+    {
+      "action": "end_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"},
+      "expect": {"output": {"changed": true, "percent": 15}}
+    },
+    {"action": "end_sale", "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "put_on_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "amount": 2.5},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "end_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"},
+      "expect": {"output": {"amount": 2.5, "percent": null}}
+    },
+    {
+      "action": "put_on_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "amount": 2.5, "with_tax": false},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "end_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"},
+      "expect": {"output": {"amount": 2.5, "with_tax": false, "shop_id": 0}}
+    },
+    {
+      "action": "put_on_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "percent": 20, "until": "2020-01-31"},
+      "expect": {"output": {"created": true}}
+    },
+    {"action": "get_product", "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"}, "expect": {"output": {"sales": []}}},
+    {
+      "action": "put_on_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "percent": 10},
+      "expect": {"output": {"created": true}}
+    },
+    {
+      "action": "end_sale",
+      "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"},
+      "expect": {"output": {"changed": true, "percent": 10}}
+    },
+    {
+      "action": "set_stock",
+      "input": {"product_id": "1", "combination_id": "0", "quantity": 5},
+      "expect": {"error_code": "invalid_input"}
+    }
+  ],
+  "cleanup": [
+    {"action": "end_sale", "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}"}},
+    {"action": "update_product", "input": {"product_id": "${PRESTASHOP_PRODUCT_ID}", "active": true}}
+  ]
+}
