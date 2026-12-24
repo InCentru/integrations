@@ -1,0 +1,183 @@
+{
+  "description": "List devices, hand one out, refuse to hand out one that somebody has, take it back, and find warranties and licences that end",
+  "connection": {"base_url": "${GLPI_URL}"},
+  "secrets": {"user_token": "${GLPI_USER_TOKEN}"},
+  "steps": [
+    {"op": "test", "expect": {"output": {"ok": true, "login": "glpi", "profile": "Super-Admin"}}},
+    {
+      "action": "list_device_states",
+      "input": {},
+      "save": {"used": "/statuses/0/status_id", "stock": "/statuses/1/status_id"},
+      "expect": {"output": {"count": 2, "/statuses/0/status": "In use"}}
+    },
+    {
+      "action": "list_devices",
+      "input": {"person": "${GLPI_ANN_ID}"},
+      "expect": {
+        "output": {
+          "count": 3,
+          "/devices/0/device_id": "Computer:${GLPI_LAPTOP_ID}",
+          "/devices/0/assigned_to": "ann.example",
+          "/devices/0/status": "In use"
+        }
+      }
+    },
+    {
+      "action": "list_devices",
+      "input": {"type": "Computer", "query": "SN-EXAMPLE"},
+      "expect": {"output": {"count": 2, "/devices/0/model": "Example Laptop 14", "/devices/1/name": "EX-0002", "next_offset": null}}
+    },
+    {"action": "list_devices", "input": {"type": "Computer", "limit": 1}, "expect": {"output": {"count": 1, "next_offset": 1}}},
+    {
+      "action": "list_devices",
+      "input": {"type": "Computer", "limit": 1, "offset": 1},
+      "expect": {"output": {"count": 1, "/devices/0/device_id": "Computer:${GLPI_SPARE_ID}"}}
+    },
+    {
+      "action": "list_devices",
+      "input": {"type": "Computer", "nobody": true},
+      "expect": {"output": {"count": 1, "/devices/0/device_id": "Computer:${GLPI_SPARE_ID}"}}
+    },
+    {
+      "action": "list_devices",
+      "input": {"type": "Computer", "status": "${used}"},
+      "expect": {"output": {"count": 1, "/devices/0/device_id": "Computer:${GLPI_LAPTOP_ID}"}}
+    },
+    {
+      "action": "list_devices",
+      "input": {"type": "Computer", "changed_since": "2099-01-01T00:00:00Z"},
+      "expect": {"output": {"count": 0}}
+    },
+    {
+      "action": "list_devices",
+      "input": {"type": "Computer", "changed_since": "2020-01-01T00:00:00Z"},
+      "expect": {"output": {"count": 2}}
+    },
+    {
+      "action": "list_devices",
+      "input": {"query": "no such device & more=1 ${run}"},
+      "expect": {"output": {"count": 0, "devices": []}}
+    },
+    {
+      "action": "get_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}"},
+      "expect": {"output": {"person_id": null, "status": "In stock", "warranty_months": 12}}
+    },
+    {"action": "get_device", "input": {"device_id": "Computer:99999"}, "expect": {"error_code": "not_found"}},
+    {"action": "get_device", "input": {"device_id": "Table:1"}, "expect": {"error_code": "invalid_input"}},
+    {
+      "action": "give_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "person": "${GLPI_BEN_ID}", "status": "${used}"},
+      "expect": {"output": {"changed": true, "person": "ben.sample", "device": "EX-0002"}}
+    },
+    {
+      "action": "give_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "person": "${GLPI_BEN_ID}", "status": "${used}"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "get_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}"},
+      "expect": {"output": {"person_id": "${GLPI_BEN_ID}", "assigned_to": "ben.sample", "status": "In use"}}
+    },
+    {
+      "action": "give_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "person": "${GLPI_ANN_ID}"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "give_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "person": "${GLPI_BEN_ID}", "status": "${stock}"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "set_device_status",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "status": "none"},
+      "expect": {"output": {"changed": true, "previous_status_id": "${used}"}}
+    },
+    {
+      "action": "get_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}"},
+      "expect": {"output": {"status_id": null, "person_id": "${GLPI_BEN_ID}"}}
+    },
+    {
+      "action": "set_device_status",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "status": "${used}"},
+      "expect": {"output": {"changed": true, "previous_status_id": "none"}}
+    },
+    {
+      "action": "give_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "person": "99999"},
+      "expect": {"error_code": "not_found"}
+    },
+    {
+      "action": "take_back_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "status": "In stock"},
+      "expect": {"output": {"changed": true, "person_id": "${GLPI_BEN_ID}"}}
+    },
+    {
+      "action": "take_back_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "status": "In stock"},
+      "expect": {"output": {"changed": false, "person_id": null}}
+    },
+    {
+      "action": "take_back_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "status": "${used}"},
+      "expect": {"error_code": "conflict"}
+    },
+    {
+      "action": "give_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "person": "99999"},
+      "expect": {"error_code": "not_found"}
+    },
+    {
+      "action": "give_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "person": "${GLPI_BEN_ID}", "status": "99999"},
+      "expect": {"error_code": "not_found"}
+    },
+    {
+      "action": "get_device",
+      "input": {"device_id": "Computer:${GLPI_SPARE_ID}"},
+      "expect": {"output": {"person_id": null, "assigned_to": null, "status": "In stock"}}
+    },
+    {
+      "action": "warranties_ending",
+      "input": {"before": "2025-01-15"},
+      "expect": {
+        "output": {
+          "count": 1,
+          "more": false,
+          "/devices/0/device_id": "Computer:${GLPI_LAPTOP_ID}",
+          "/devices/0/warranty_ends": "2025-01-15",
+          "/devices/0/assigned_to": "ann.example"
+        }
+      }
+    },
+    {"action": "warranties_ending", "input": {"before": "2025-01-14"}, "expect": {"output": {"count": 0}}},
+    {
+      "action": "warranties_ending",
+      "input": {"before": "2099-12-31", "after": "2025-01-16"},
+      "expect": {"output": {"count": 1, "/devices/0/device_id": "Computer:${GLPI_SPARE_ID}"}}
+    },
+    {
+      "action": "list_licences",
+      "input": {},
+      "expect": {
+        "output": {
+          "count": 2,
+          "/licences/0/licence": "Example Office",
+          "/licences/0/free": 0,
+          "/licences/0/seats": 1,
+          "/licences/1/free": 5
+        }
+      }
+    },
+    {
+      "action": "list_licences",
+      "input": {"query": "Draw", "expires_before": "2099-12-31"},
+      "expect": {"output": {"count": 1, "/licences/0/software": "Example Suite"}}
+    },
+    {"action": "list_licences", "input": {"expires_before": "2020-01-01"}, "expect": {"output": {"count": 0}}}
+  ],
+  "cleanup": [{"action": "take_back_device", "input": {"device_id": "Computer:${GLPI_SPARE_ID}", "status": "In stock"}}]
+}
