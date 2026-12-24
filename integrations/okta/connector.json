@@ -403,7 +403,7 @@
         {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
           "name": "activate",
-          "when": "text(get(r.now.body, 'status')) != 'ACTIVE' || present(get(r.now.body, 'transitioningToStatus'))",
+          "when": "text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])) != 'ACTIVE'",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'",
           "query": {"sendEmail": "'false'"}
@@ -540,13 +540,13 @@
         {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
           "name": "deactivate",
-          "when": "text(get(r.now.body, 'status')) != 'DEPROVISIONED'",
+          "when": "text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])) != 'DEPROVISIONED'",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/deactivate'",
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'deactivated': true, 'previous_status': text(get(r.now.body, 'status')), 'changed': 'deactivate' in r}",
+      "output": "{'user_id': input.user_id, 'deactivated': true, 'previous_status': text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])), 'changed': 'deactivate' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -605,12 +605,24 @@
         {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
           "name": "activate",
-          "when": "text(get(r.now.body, 'status')) == 'DEPROVISIONED' || present(get(r.now.body, 'transitioningToStatus'))",
+          "when": "text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])) == 'DEPROVISIONED'",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'",
           "query": {"sendEmail": "'false'"}
         },
-        {"name": "after", "when": "'activate' in r", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "after",
+          "when": "'activate' in r || present(get(r.now.body, 'transitioningToStatus'))",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "after": [
+            {
+              "if": "input.status == 'SUSPENDED' && get(r.after.body, 'status') != 'ACTIVE' && (get(r.after.body, 'status') == 'DEPROVISIONED' || get(r.after.body, 'transitioningToStatus') == 'ACTIVE')",
+              "error": "'Okta has not finished activating them, so they are not suspended yet. Suspend the user in a moment.'",
+              "code": "conflict"
+            }
+          ]
+        },
         {
           "name": "suspend",
           "when": "input.status == 'SUSPENDED' && text(get(('after' in r ? r.after : r.now).body, 'status')) == 'ACTIVE'",
@@ -618,12 +630,12 @@
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"
         }
       ],
-      "output": "{'user_id': input.user_id, 'status': 'suspend' in r ? 'SUSPENDED' : text(get(('after' in r ? r.after : r.now).body, 'status')), 'changed': 'activate' in r || 'suspend' in r}",
+      "output": "cel.bind(u, ('after' in r ? r.after : r.now).body, {'user_id': input.user_id, 'status': 'suspend' in r ? 'SUSPENDED' : get(u, 'transitioningToStatus') == 'ACTIVE' ? 'ACTIVE' : text(get(u, 'status')), 'changed': 'activate' in r || 'suspend' in r})",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
-        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': input.status == 'SUSPENDED' ? 'suspended' : 'active'}]"
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': input.status == 'SUSPENDED' ? 'suspended' : before != null && get(before, 'user.status') == 'SUSPENDED' ? 'suspended' : 'active'}]"
       },
       "undo_note": "Deactivate the user again to undo it."
     },
