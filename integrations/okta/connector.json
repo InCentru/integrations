@@ -113,6 +113,13 @@
             "x-help": "An Okta filter, such as status eq \"ACTIVE\".",
             "x-more": true
           },
+          "expression": {
+            "type": "string",
+            "title": "Search expression",
+            "description": "an Okta search expression, such as profile.login eq \"ada@example.org\"; unlike filter it takes capital and small letters as the same; used instead of filter and search",
+            "x-help": "An Okta search that ignores capitals, such as profile.login eq \"ada@example.org\".",
+            "x-more": true
+          },
           "with_groups": {
             "type": "boolean",
             "title": "Show groups",
@@ -174,7 +181,7 @@
         "lastLogin": "personal",
         "created": "organisational"
       },
-      "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false},
+      "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false, "expression": null},
       "vars": [],
       "requests": [
         {
@@ -184,8 +191,9 @@
           "query": {
             "limit": "page.size",
             "after": "page.index == 0 ? input.after : page.cursor",
-            "filter": "present(input.filter) ? input.filter : null",
-            "q": "!present(input.filter) && present(input.search) ? input.search : null"
+            "search": "present(input.expression) ? input.expression : null",
+            "filter": "!present(input.expression) && present(input.filter) ? input.filter : null",
+            "q": "!present(input.expression) && !present(input.filter) && present(input.search) ? input.search : null"
           },
           "paginate": {
             "type": "cursor",
@@ -786,7 +794,7 @@
     },
     "list_user_groups": {
       "title": "List a user's groups",
-      "description": "Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; seeing that needs the scope okta.roles.read, or a token of an administrator who can see roles.",
+      "description": "Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; it is empty for groups Okta or an app fills, which are not looked up. It needs the scope okta.roles.read, or a token of an administrator who can see roles.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -828,7 +836,7 @@
         {
           "name": "roles",
           "for_each": "objects(r.list.body).filter(g, get(g, 'type') == 'OKTA_GROUP')",
-          "max_items": 200,
+          "max_items": 1000,
           "concurrency": 4,
           "method": "GET",
           "path": "'/groups/' + seg(item.id) + '/roles'",
@@ -838,11 +846,15 @@
               "if": "r.roles.exists(x, x.status >= 400.0)",
               "error": "'to see which groups give administrator rights, incentru needs the scope okta.roles.read, or a token of an administrator who can see roles'",
               "code": "permission_denied"
+            },
+            {
+              "if": "size(objects(r.list.body).filter(g, get(g, 'type') == 'OKTA_GROUP')) > 1000",
+              "error": "'this person is in more than 1000 groups, too many to check for administrator rights'"
             }
           ]
         }
       ],
-      "output": "{'groups': objects(r.list.body).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': r.roles.exists(x, x.item.id == g.id && size(objects(x.body)) > 0), 'id': get(g, 'id')}), 'count': size(objects(r.list.body))}"
+      "output": "cel.bind(admins, r.roles.filter(x, size(objects(x.body)) > 0).map(x, x.item.id), {'groups': objects(r.list.body).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': get(g, 'type') == 'OKTA_GROUP' ? dyn(g.id in admins) : null, 'id': get(g, 'id')}), 'count': size(objects(r.list.body))})"
     },
     "group_add_member": {
       "title": "Add a group member",
@@ -1892,7 +1904,7 @@
           "title": "Check that the login is free",
           "action": "list_users",
           "input": {
-            "filter": "'profile.login eq \"' + (input.login.contains('@') ? input.login : input.email).replace('\"', '') + '\"'"
+            "expression": "'profile.login eq \"' + (input.login.contains('@') ? input.login : input.email).replace('\"', '') + '\"'"
           },
           "taken": "out.count > 0 ? (input.login.contains('@') ? input.login : input.email) : ''"
         },
@@ -1900,7 +1912,7 @@
           "key": "email",
           "title": "Check that the email address is free",
           "action": "list_users",
-          "input": {"filter": "'profile.email eq \"' + input.email.replace('\"', '') + '\"'"},
+          "input": {"expression": "'profile.email eq \"' + input.email.replace('\"', '') + '\"'"},
           "taken": "out.count > 0 ? input.email : ''"
         },
         {
@@ -1916,7 +1928,10 @@
             "columns": [
               {"label": "Group", "value": "row.name"},
               {"label": "incentru can add people", "value": "row.can_add ? 'yes' : 'no'"},
-              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+              {
+                "label": "Administrator rights",
+                "value": "row.can_add ? (row.admin || row.id in input.colleague.admin_groups ? 'yes' : 'no') : ''"
+              }
             ]
           }
         },
@@ -1938,7 +1953,7 @@
           "title": "Add them to the same groups",
           "action": "group_add_member",
           "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
-          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && !g.admin && g.id in input.colleague.groups)",
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && g.admin == false && g.id in input.colleague.groups)",
           "optional": true
         },
         {
@@ -1946,7 +1961,7 @@
           "title": "Give them administrator rights",
           "action": "group_add_member",
           "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
-          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && (g.admin || g.id in input.colleague.admin_groups))",
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && (g.admin == true || g.id in input.colleague.admin_groups))",
           "optional": true,
           "off": true,
           "admin": true
@@ -2176,7 +2191,9 @@
       "Whose groups to list.": "Grupurile cui să fie listate.",
       "incentru can add people": "incentru poate adăuga persoane",
       "Ask for new password": "Cere o parolă nouă",
-      "Has the person choose their own password when they first sign in.": "Persoana își alege propria parolă la prima conectare."
+      "Has the person choose their own password when they first sign in.": "Persoana își alege propria parolă la prima conectare.",
+      "Search expression": "Expresie de căutare",
+      "An Okta search that ignores capitals, such as profile.login eq \"ada@example.org\".": "O căutare Okta care nu ține cont de majuscule, de exemplu profile.login eq \"ada@example.org\"."
     }
   },
   "index": {

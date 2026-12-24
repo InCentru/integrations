@@ -4,6 +4,7 @@
 
 - Joins "Someone is joining": makes the account with a first password, which Okta asks the person to change, and adds it to the groups of a colleague. Groups with administrator roles are a choice of their own, off unless you turn it on. Seeing them needs the scope okta.roles.read.
 - List a user's groups, and see which have administrator roles.
+- Find users with an Okta search expression, which takes capital and small letters as the same.
 - Creating a user can ask for a new password at the first sign-in.
 - Needs an incentru release that reads declarative language 11.
 

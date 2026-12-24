@@ -74,7 +74,7 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates. To give a new person the groups of a colleague, also add Directory.Read.All, and RoleManagement.ReadWrite.Directory only to add people to groups that can hold administrator roles.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here."
     ],
@@ -755,7 +755,14 @@
           "name": "list",
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/memberOf'",
-          "query": {"$top": "999"}
+          "query": {"$top": "999"},
+          "after": [
+            {
+              "if": "objects(get(r.list.body, 'value', [])).exists(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group' && !present(get(g, 'displayName')))",
+              "error": "'Microsoft does not show the details of the groups, so incentru cannot see which can hold administrator roles: the app needs the permission Directory.Read.All'",
+              "code": "permission_denied"
+            }
+          ]
         }
       ],
       "output": "{'groups': objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group').map(g, {'name': get(g, 'displayName'), 'can_add': !('DynamicMembership' in get(g, 'groupTypes', [])) && get(g, 'onPremisesSyncEnabled') != true && (get(g, 'mailEnabled') != true || 'Unified' in get(g, 'groupTypes', [])), 'admin': get(g, 'isAssignableToRole') == true, 'id': get(g, 'id')}), 'count': size(objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group')), 'more': '@odata.nextLink' in obj(r.list.body)}"
@@ -1838,7 +1845,6 @@
       "Turned on": "Pornită",
       "Assignment required": "Atribuire necesară",
       "Publisher": "Editor",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile, secretele și certificatele lor.",
       "List app secrets and certificates": "Listează secretele și certificatele aplicațiilor",
       "App secrets and certificates running out": "Secrete și certificate de aplicații care expiră",
       "App secrets and certificates in {system} that stop working within 30 days: {count}": "Secrete și certificate de aplicații din {system} care nu vor mai funcționa în următoarele 30 de zile: {count}",
@@ -1922,7 +1928,8 @@
       "Look up the groups of the colleague": "Caută grupurile colegului",
       "Groups of the colleague": "Grupurile colegului",
       "Whose groups to list.": "Grupurile cui să fie listate.",
-      "incentru can add people": "incentru poate adăuga persoane"
+      "incentru can add people": "incentru poate adăuga persoane",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates. To give a new person the groups of a colleague, also add Directory.Read.All, and RoleManagement.ReadWrite.Directory only to add people to groups that can hold administrator roles.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile, secretele și certificatele lor. Ca să dai unei persoane noi grupurile unui coleg, adaugă și Directory.Read.All, iar RoleManagement.ReadWrite.Directory doar ca să adaugi persoane în grupuri care pot avea roluri de administrator."
     }
   },
   "watches": [

@@ -16,7 +16,7 @@ Key `servicenow`, declarative module, version 1.13.0, published by incentru. Cap
 
 1. Sign in to ServiceNow as an administrator.
 2. Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.
-3. Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.
+3. Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give a new person the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.
 4. Paste your instance address, the user name and the password here.
 5. To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well.
 
@@ -42,7 +42,7 @@ Key `servicenow`, declarative module, version 1.13.0, published by incentru. Cap
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. An account that is already deactivated is left as it is. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
 | `get_record` (Get a record) | reads | Reads one record of any table by its record ID, with reference fields shown as readable values. |
-| `list_user_groups` (List a user's groups) | reads | Lists the active groups a user is in, and whether each gives administrator rights: it, or a group above it, has a role with admin in its name. |
+| `list_user_groups` (List a user's groups) | reads | Lists the active groups a user is in, and whether each gives administrator rights: it, or a group above it, has a role with admin in its name or a role that contains one. |
 | `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored. |
 | `reactivate_user` (Reactivate a user) | changes | Turns a deactivated account back on and unlocks it, unless you choose to keep it locked out. An account already active is left as it is. |
 | `remove_from_group` (Remove a user from a group) | changes | Removes a user from a group. Nothing changes if they are not in it. |

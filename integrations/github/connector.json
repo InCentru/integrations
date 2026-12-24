@@ -200,7 +200,7 @@
         {
           "name": "teams",
           "for_each": "present(input.email) && type(input.team_slugs) == list ? input.team_slugs : []",
-          "max_items": 100,
+          "max_items": 1000,
           "concurrency": 4,
           "method": "GET",
           "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(text(item))"
@@ -340,6 +340,73 @@
       ],
       "output": "cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'slug': get(t, 'slug'), 'description': get(t, 'description'), 'privacy': get(t, 'privacy')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ts)})"
     },
+    "check_teams": {
+      "title": "Check teams for administrator rights",
+      "description": "Reads teams and the teams above them, and says which hold an organisation role that gives administrator rights, their own or from a team above. Teams that no longer exist are left out. Needs an owner of the organisation.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slugs": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Teams",
+            "description": "the slugs of the teams to check, as list_teams gives them; at most 200",
+            "x-help": "The teams to check, up to 200.",
+            "x-kind": "group"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "slug": {"type": "string"},
+                "admin": {"type": "boolean"},
+                "above": {"type": "array", "items": {"type": "string"}}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"name": "personal", "slug": "identifier", "admin": "organisational", "above": "identifier"},
+      "defaults": {"team_slugs": null},
+      "checks": [
+        {
+          "if": "type(input.team_slugs) != list || size(input.team_slugs) == 0 || size(input.team_slugs) > 200",
+          "error": "'give between 1 and 200 teams'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "teams",
+          "for_each": "input.team_slugs",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(text(item))",
+          "ok_status": [404]
+        },
+        {"name": "roles", "method": "GET", "path": "'/orgs/' + seg(conn.organisation) + '/organization-roles'"},
+        {
+          "name": "holders",
+          "for_each": "objects(get(r.roles.body, 'roles', [])).filter(x, get(x, 'base_role') == 'admin' || text(get(x, 'name')).lowerAscii().contains('admin'))",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/organization-roles/' + seg(text(int(item.id))) + '/teams'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        }
+      ],
+      "output": "cel.bind(ts, r.teams.filter(t, t.status < 300.0).map(t, {'name': get(t.body, 'name'), 'slug': text(get(t.body, 'slug')), 'up': text(get(t.body, 'parent.slug'))}), cel.bind(admins, r.holders.map(h, h.items.map(t, text(get(t, 'slug')))).flatten(), {'teams': ts.map(t, cel.bind(b, [t.up] + ts.filter(x, x.slug == t.up).map(x, x.up), cel.bind(c, b + ts.filter(x, x.slug == b[size(b) - 1]).map(x, x.up), cel.bind(e, (c + ts.filter(x, x.slug == c[size(c) - 1]).map(x, x.up)).filter(a, a != '').distinct(), {'name': t.name, 'slug': t.slug, 'admin': t.slug in admins || e.exists(a, a in admins), 'above': e})))), 'count': size(ts)}))"
+    },
     "list_team_members": {
       "title": "List a team's members",
       "description": "Lists the members of a team, a page at a time.",
@@ -443,7 +510,15 @@
           "method": "GET",
           "path": "'/orgs/' + seg(conn.organisation) + '/invitations'",
           "query": {"per_page": "page.size", "page": "page.number"},
-          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "1000"}
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "1000"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.list.status == 404.0",
+              "error": "'GitHub shows no invitations here: the account incentru uses must be an owner of the organisation, and GitHub Enterprise Server has no invitations by email'",
+              "code": "not_found"
+            }
+          ]
         }
       ],
       "output": "cel.bind(xs, r.list.items.filter(i, !present(input.email) || text(get(i, 'email')).lowerAscii() == text(input.email).lowerAscii()), {'invitations': xs.map(i, {'email': get(i, 'email'), 'login': get(i, 'login'), 'role': get(i, 'role'), 'invited': get(i, 'created_at'), 'id': text(get(i, 'id', ''))}), 'count': size(xs), 'more': r.list.more})"
@@ -2219,7 +2294,7 @@
       "key": "joining",
       "title": "Invite them to the GitHub organisation",
       "recipe": "someone_joining",
-      "sign_in": "present(conn.base_url) && !conn.base_url.contains('api.github.com') ? origin(conn.base_url) : 'https://github.com/' + conn.organisation",
+      "sign_in": "(present(conn.base_url) ? origin(conn.base_url).replace('://api.', '://') : 'https://github.com') + '/' + conn.organisation",
       "steps": [
         {
           "key": "invited",
@@ -2231,18 +2306,18 @@
         {
           "key": "teams",
           "title": "Look up the teams of the colleague",
-          "action": "list_teams",
-          "input": {"per_page": "100"},
-          "when": "input.colleague.found",
+          "action": "check_teams",
+          "input": {"team_slugs": "input.colleague.groups + input.colleague.admin_groups"},
+          "when": "input.colleague.found && size(input.colleague.groups + input.colleague.admin_groups) > 0",
           "optional": true,
           "show": {
             "label": "Teams of the colleague",
-            "rows": "out.teams.filter(t, t.slug in input.colleague.groups || t.slug in input.colleague.admin_groups)",
+            "rows": "out.teams",
             "columns": [
               {"label": "Team", "value": "row.name"},
               {
                 "label": "In the invitation",
-                "value": "row.slug in input.colleague.groups ? 'yes' : 'no, it gives administrator rights'"
+                "value": "!row.admin && row.slug in input.colleague.groups && !row.above.exists(a, a in input.colleague.admin_groups) ? 'yes' : 'no, it gives administrator rights'"
               }
             ]
           }
@@ -2251,7 +2326,11 @@
           "key": "create",
           "title": "Invite them, with the same teams",
           "action": "invite_member",
-          "input": {"email": "input.email", "role": "'member'", "team_slugs": "input.colleague.groups"},
+          "input": {
+            "email": "input.email",
+            "role": "'member'",
+            "team_slugs": "get(steps.teams, 'out.teams', []).filter(t, !t.admin && t.slug in input.colleague.groups && !t.above.exists(a, a in input.colleague.admin_groups)).map(t, t.slug)"
+          },
           "undo": {"action": "cancel_invitation", "input": {"invitation_id": "out.invitation_id"}}
         }
       ]
@@ -2577,7 +2656,9 @@
       "Look up the teams of the colleague": "Caută echipele colegului",
       "Teams of the colleague": "Echipele colegului",
       "In the invitation": "În invitație",
-      "Invite them, with the same teams": "Invită-l, cu aceleași echipe"
+      "Invite them, with the same teams": "Invită-l, cu aceleași echipe",
+      "Check teams for administrator rights": "Verifică drepturile de administrator ale echipelor",
+      "The teams to check, up to 200.": "Echipele de verificat, cel mult 200."
     }
   },
   "watches": [

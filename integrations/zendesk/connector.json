@@ -541,16 +541,22 @@
           "name": "list",
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
-          "query": {"per_page": "'100'"}
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
         },
         {
-          "when": "!objects(get(r.list.body, 'group_memberships', [])).exists(x, text(get(x, 'group_id', '')) == input.group_id)",
+          "when": "!r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)",
           "method": "POST",
           "path": "'/group_memberships'",
           "json": "{'group_membership': {'user_id': int(input.user_id), 'group_id': int(input.group_id)}}"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true, 'changed': !objects(get(r.list.body, 'group_memberships', [])).exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true, 'changed': !r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
       "undo": "remove_from_group"
     },
     "remove_from_group": {
@@ -597,15 +603,21 @@
           "name": "list",
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
-          "query": {"per_page": "'100'"}
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
         },
         {
-          "when": "objects(get(r.list.body, 'group_memberships', [])).exists(x, text(get(x, 'group_id', '')) == input.group_id)",
+          "when": "r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)",
           "method": "DELETE",
-          "path": "'/group_memberships/' + seg(text(objects(get(r.list.body, 'group_memberships', [])).filter(x, text(get(x, 'group_id', '')) == input.group_id)[0].id))"
+          "path": "'/group_memberships/' + seg(text(r.list.items.filter(x, text(get(x, 'group_id', '')) == input.group_id)[0].id))"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': objects(get(r.list.body, 'group_memberships', [])).exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
       "undo": "add_to_group",
       "undo_note": "Undoing it puts them back in the group. The tickets Zendesk unassigned stay unassigned."
     },
@@ -898,10 +910,16 @@
           "name": "list",
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
-          "query": {"include": "'groups'", "per_page": "'100'"}
+          "query": {"include": "'groups'", "per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'groups', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
         }
       ],
-      "output": "cel.bind(gs, objects(get(r.list.body, 'groups', [])).filter(g, get(g, 'deleted') != true && objects(get(r.list.body, 'group_memberships', [])).exists(x, get(x, 'group_id') == get(g, 'id'))), {'groups': gs.map(g, {'group': get(g, 'name'), 'group_id': text(get(g, 'id', ''))}), 'count': size(gs)})"
+      "output": "cel.bind(gs, r.list.items.filter(g, get(g, 'deleted') != true), {'groups': gs.map(g, {'group': get(g, 'name'), 'group_id': text(get(g, 'id', ''))}), 'count': size(gs)})"
     },
     "list_views": {
       "title": "List views",

@@ -2,7 +2,8 @@
 
 ## 1.12.0
 
-- Joins "Someone is joining": invites the person by email to the organisation and to the teams of a colleague. Teams that give administrator rights, by their name, are left out. Undoing cancels the invitation while nobody has accepted it.
+- Joins "Someone is joining": invites the person by email to the organisation and to the teams of a colleague. Teams that give administrator rights are left out: by their name, by an organisation role such as all-repository admin, or through a team above them. GitHub Enterprise Server has no invitations by email, so leave it out of the task there. Undoing cancels the invitation while nobody has accepted it.
+- Check which teams give administrator rights.
 - List the open invitations and cancel one. An invitation by email can name the teams the person joins.
 - Needs an incentru release that reads declarative language 11.
 

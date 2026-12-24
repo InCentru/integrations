@@ -20,6 +20,10 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 "Find files shared outside the organisation" reads Google's Drive audit log, which keeps about six months: it shows the latest sharing change of each file, so check a file's shares now with "Show who can open a file" before changing them. Google fills in a day's storage figures two to three days later.
 
+## Groups with administrator rights
+
+"Someone is joining" gives a new person the groups of a colleague. Groups that give administrator rights are a choice of their own there, off unless you turn it on, but incentru knows them only by a name such as "Workspace admins". If a group with another name holds an administrator role in the Google Admin console, or is a member of a group that does, it is added with the ordinary groups. Read the list of groups before you agree, and turn that step off when one of them is in it.
+
 <!-- generated below: do not edit -->
 
 <a id="google_workspace"></a>

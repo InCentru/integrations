@@ -69,7 +69,7 @@
     "setup": [
       "Sign in to ServiceNow as an administrator.",
       "Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.",
-      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give a new person the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.",
       "Paste your instance address, the user name and the password here.",
       "To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well."
     ],
@@ -508,7 +508,7 @@
     },
     "list_user_groups": {
       "title": "List a user's groups",
-      "description": "Lists the active groups a user is in, and whether each gives administrator rights: it, or a group above it, has a role with admin in its name.",
+      "description": "Lists the active groups a user is in, and whether each gives administrator rights: it, or a group above it, has a role with admin in its name or a role that contains one.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -572,12 +572,56 @@
           ]
         },
         {
+          "name": "contained",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameISNOTEMPTY'",
+            "sysparm_fields": "'role,contains.name'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.contained.status == 403.0 || size(objects(get(r.contained.body, 'result', []))) == 0 || !present(objects(r.contained.body.result)[0][?'contains.name'].orValue(''))",
+              "error": "'to see which groups give administrator rights, the user incentru signs in with needs to read the table sys_user_role_contains'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "holding",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameINadmin,security_admin,user_admin'",
+            "sysparm_fields": "'role,role.name'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "above",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0 && size(objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct()) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'containsIN' + objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct().join(',') + '^role.nameNOT LIKEadmin'",
+            "sysparm_fields": "'role'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
           "name": "admin",
           "when": "size(objects(get(r.members.body, 'result', []))) > 0",
           "method": "GET",
           "path": "'/table/sys_group_has_role'",
           "query": {
-            "sysparm_query": "'groupIN' + objects(get(r.members.body, 'result', [])).map(g, [text(get(g, 'group')), text(g[?'group.parent'].orValue('')), text(g[?'group.parent.parent'].orValue('')), text(g[?'group.parent.parent.parent'].orValue(''))]).flatten().filter(x, x != '').distinct().join(',') + '^role.nameLIKEadmin'",
+            "sysparm_query": "'groupIN' + objects(get(r.members.body, 'result', [])).map(g, [text(get(g, 'group')), text(g[?'group.parent'].orValue('')), text(g[?'group.parent.parent'].orValue('')), text(g[?'group.parent.parent.parent'].orValue(''))]).flatten().filter(x, x != '').distinct().join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() + ('above' in r ? objects(get(r.above.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() : [])).distinct(), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
             "sysparm_fields": "'group,role.name'",
             "sysparm_limit": "'1000'",
             "sysparm_exclude_reference_link": "'true'"
@@ -1853,7 +1897,6 @@
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Sign in to ServiceNow as an administrator.": "Autentifică-te în ServiceNow ca administrator.",
       "Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.": "Deschide All → User Administration → Users și apasă New. Creează un utilizator pentru incentru cu nume de utilizator și parolă și apasă Submit.",
-      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.": "Dă-i acelui utilizator rolurile de care are nevoie: acces la citirea tabelelor pe care le interoghezi (testul citește tabelul User), itil pentru a crea și actualiza incidente și user_admin pentru a modifica utilizatori, dacă folosești acțiunile pentru utilizatori.",
       "Paste your instance address, the user name and the password here.": "Lipește aici adresa instanței, numele de utilizator și parola.",
       "To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well.": "Ca să te autentifici cu OAuth în schimb, deschide All → System OAuth → Application Registry, apasă New, alege Create an OAuth API endpoint for external clients, dă-i un nume și apasă Submit. Lipește aici și ID-ul și secretul clientului.",
       "ServiceNow did not accept the sign-in, or the account may not read the User table.": "ServiceNow nu a acceptat autentificarea sau este posibil ca contul să nu poată citi tabelul User.",
@@ -2039,7 +2082,8 @@
       "Whose groups to list.": "Grupurile cui să fie listate.",
       "Who to add to the group.": "Cine să fie adăugat în grup.",
       "Who to take out of the group.": "Cine să fie scos din grup.",
-      "Make the account, without a password": "Fă contul, fără parolă"
+      "Make the account, without a password": "Fă contul, fără parolă",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give a new person the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.": "Dă-i acelui utilizator rolurile de care are nevoie: acces la citirea tabelelor pe care le interoghezi (testul citește tabelul User), itil pentru a crea și actualiza incidente și user_admin pentru a modifica utilizatori, dacă folosești acțiunile pentru utilizatori. Ca să dai unei persoane noi grupurile unui coleg, trebuie să poată citi și tabelele sys_group_has_role și sys_user_role_contains, care arată ce grupuri dau drepturi de administrator."
     }
   },
   "index": {

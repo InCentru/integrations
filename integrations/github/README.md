@@ -35,6 +35,7 @@ Key `github`, declarative module, version 1.12.0, published by incentru. Capabil
 |---|---|---|
 | `add_to_team` (Add to a team) | changes | Adds a person to a team, or changes their role in it. |
 | `cancel_invitation` (Cancel an invitation) | changes | Cancels an invitation nobody has accepted yet. Needs an owner of the organisation. |
+| `check_teams` (Check teams for administrator rights) | reads | Reads teams and the teams above them, and says which hold an organisation role that gives administrator rights, their own or from a team above. Teams that no longer exist are left out. Needs an owner of the organisation. |
 | `comment_on_issue` (Comment on an issue) | changes | Adds a comment to an issue or pull request. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a repository. |
 | `create_release` (Create a release) | changes | Creates a release, by default a draft only people with write access see. Publishing it notifies release watchers and creates the tag if missing. |
@@ -61,7 +62,7 @@ Key `github`, declarative module, version 1.12.0, published by incentru. Capabil
 **Privacy defaults** on this connector's connections
 
 - personal: `email`, `name`
-- identifier: `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `url`, `username`
+- identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `url`, `username`
 - text: `description`, `error`, `reason`, `title`
 - organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `more`, `package`, `prerelease`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
