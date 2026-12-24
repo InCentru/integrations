@@ -746,9 +746,21 @@
       "requests": [
         {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {"name": "group", "method": "GET", "path": "'/groups/' + seg(input.group_id)"},
-        {"name": "groups", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"}
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
+        }
       ],
-      "output": "{'user_id': input.user_id, 'username': text(get(r.user.body, 'profile.login')), 'name': (text(get(r.user.body, 'profile.firstName')) + ' ' + text(get(r.user.body, 'profile.lastName'))).trim(), 'group_id': input.group_id, 'group': text(get(r.group.body, 'profile.name')), 'member': objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)}"
+      "output": "{'user_id': input.user_id, 'username': text(get(r.user.body, 'profile.login')), 'name': (text(get(r.user.body, 'profile.firstName')) + ' ' + text(get(r.user.body, 'profile.lastName'))).trim(), 'group_id': input.group_id, 'group': text(get(r.group.body, 'profile.name')), 'member': objects(r.groups.items).exists(g, get(g, 'id') == input.group_id)}"
     },
     "list_group_members": {
       "title": "List the members of a group",
@@ -899,10 +911,22 @@
       "require": ["user_id"],
       "vars": [{"name": "scope", "expr": "'okta.users.read okta.groups.read okta.roles.read'"}],
       "requests": [
-        {"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
+        },
         {
           "name": "roles",
-          "for_each": "objects(r.list.body).filter(g, get(g, 'type') == 'OKTA_GROUP')",
+          "for_each": "objects(r.list.items).filter(g, get(g, 'type') == 'OKTA_GROUP')",
           "max_items": 1000,
           "concurrency": 4,
           "method": "GET",
@@ -915,13 +939,13 @@
               "code": "permission_denied"
             },
             {
-              "if": "size(objects(r.list.body).filter(g, get(g, 'type') == 'OKTA_GROUP')) > 1000",
+              "if": "size(objects(r.list.items).filter(g, get(g, 'type') == 'OKTA_GROUP')) > 1000",
               "error": "'this person is in more than 1000 groups, too many to check for administrator rights'"
             }
           ]
         }
       ],
-      "output": "cel.bind(admins, r.roles.filter(x, size(objects(x.body)) > 0).map(x, x.item.id), {'groups': objects(r.list.body).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': get(g, 'type') == 'OKTA_GROUP' ? dyn(g.id in admins) : null, 'id': get(g, 'id')}), 'count': size(objects(r.list.body))})"
+      "output": "cel.bind(admins, r.roles.filter(x, size(objects(x.body)) > 0).map(x, x.item.id), {'groups': objects(r.list.items).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': get(g, 'type') == 'OKTA_GROUP' ? dyn(g.id in admins) : null, 'id': get(g, 'id')}), 'count': size(objects(r.list.items))})"
     },
     "group_add_member": {
       "title": "Add a group member",
@@ -954,10 +978,22 @@
       "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [
-        {"name": "groups", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
+        },
         {
           "name": "add",
-          "when": "!objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)",
+          "when": "!objects(r.groups.items).exists(g, get(g, 'id') == input.group_id)",
           "method": "PUT",
           "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"
         }
@@ -1006,11 +1042,19 @@
           "name": "groups",
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/groups'",
-          "ok_status": [404]
+          "ok_status": [404],
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
         },
         {
           "name": "remove",
-          "when": "objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)",
+          "when": "objects(r.groups.items).exists(g, get(g, 'id') == input.group_id)",
           "method": "DELETE",
           "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)",
           "ok_status": [404]
@@ -1024,7 +1068,7 @@
         "rows": "[{'field': 'Group', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}]"
       },
       "undo": "group_add_member",
-      "undo_note": "Undoing adds them back by hand. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta."
+      "undo_note": "Undoing adds them back directly. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta."
     },
     "sign_out_everywhere": {
       "title": "Sign someone out everywhere",
@@ -2270,11 +2314,11 @@
       "An Okta search that ignores capitals, such as profile.login eq \"ada@example.org\".": "O căutare Okta care nu ține cont de majuscule, de exemplu profile.login eq \"ada@example.org\".",
       "Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; it is empty for groups Okta or an app fills, which are not looked up. It needs the scope okta.roles.read, or a token of an administrator who can see roles.": "Listează grupurile unui utilizator. can_add este false la grupurile completate de Okta sau de o aplicație. admin arată că grupul are roluri de administrator; este gol la grupurile completate de Okta sau de o aplicație, care nu sunt verificate. Necesită scope-ul okta.roles.read sau un token al unui administrator care poate vedea rolurile.",
       "Removes a user from a group; it is not an error when the user is not a member. If a group rule added them, the rule leaves them out from then on.": "Scoate un utilizator dintr-un grup; nu e eroare dacă nu e membru. Dacă îl adăugase o regulă de grup, regula îl lasă pe dinafară de atunci înainte.",
-      "Undoing adds them back by hand. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta.": "Anularea îl adaugă înapoi manual. Dacă îl adăugase o regulă de grup, regula îl lasă în continuare pe dinafară până îl scoți din lista ei de excepții, în Okta.",
       "See if someone is in a group": "Vezi dacă cineva este într-un grup",
-      "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup, cu numele amândurora.",
+      "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup și arată numele persoanei și al grupului.",
       "Who to look for in the group.": "Pe cine să cauți în grup.",
-      "The group to look in.": "Grupul în care cauți."
+      "The group to look in.": "Grupul în care cauți.",
+      "Undoing adds them back directly. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta.": "Anularea îl adaugă înapoi direct. Dacă îl adăugase o regulă de grup, regula îl lasă în continuare pe dinafară până îl scoți din lista ei de excepții, în Okta."
     }
   },
   "index": {
