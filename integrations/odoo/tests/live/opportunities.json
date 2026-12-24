@@ -1,0 +1,137 @@
+{
+  "description": "Move, win, lose and hand over opportunities",
+  "connection": {"base_url": "${ODOO_URL}"},
+  "secrets": {"api_key": "${ODOO_KEY}"},
+  "steps": [
+    {
+      "action": "list_opportunities",
+      "input": {"untouched_days": 30},
+      "expect": {"output": {"count": 1, "/opportunities/0/opportunity": "Forgotten renewal"}}
+    },
+    {
+      "action": "list_opportunities",
+      "input": {"closing_from": "2020-01-01", "closing_by": "2099-12-31"},
+      "expect": {"output": {"count": 1, "/opportunities/0/expected": 5000, "/opportunities/0/stage": "New"}}
+    },
+    {
+      "action": "list_opportunities",
+      "input": {"stage": "new", "person": "ben.sample@example.org"},
+      "expect": {"output": {"count": 2}}
+    },
+    {"action": "list_stages", "input": {}, "expect": {"output": {"/stages/0/stage": "New", "/stages/3/won": true}}},
+    {
+      "action": "move_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "stage": "Qualified"},
+      "expect": {"output": {"changed": true, "previous_stage": "New"}}
+    },
+    {
+      "action": "move_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "stage": "qualified"},
+      "expect": {"output": {"changed": false}}
+    },
+    {
+      "action": "move_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "stage": "Nowhere"},
+      "expect": {"error_code": "not_found"}
+    },
+    {
+      "action": "mark_won",
+      "input": {"opportunity": "Widget rollout"},
+      "expect": {"output": {"changed": true, "previous_stage": "Qualified"}}
+    },
+    {"action": "mark_won", "input": {"opportunity": "${ODOO_CLOSING_ID}"}, "expect": {"output": {"changed": false}}},
+    {"action": "list_opportunities", "input": {"state": "won"}, "expect": {"output": {"count": 1}}},
+    {"action": "mark_lost", "input": {"opportunity": "${ODOO_CLOSING_ID}"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "sales_totals",
+      "input": {"from": "2020-01-01", "to": "2099-12-31"},
+      "expect": {"output": {"won": 1, "won_value": 5000, "orders_left_out": 0}}
+    },
+    {
+      "action": "move_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "stage": "New"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "mark_lost",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "reason": "No such reason"},
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "mark_lost",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "reason": "Too expensive"},
+      "expect": {"output": {"changed": true}}
+    },
+    {"action": "list_opportunities", "input": {"state": "lost"}, "expect": {"output": {"count": 1}}},
+    {"action": "mark_won", "input": {"opportunity": "${ODOO_CLOSING_ID}"}, "expect": {"error_code": "conflict"}},
+    {
+      "action": "restore_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}"},
+      "expect": {"output": {"changed": true, "previous_reason": "Too expensive"}}
+    },
+    {"action": "restore_opportunity", "input": {"opportunity": "${ODOO_CLOSING_ID}"}, "expect": {"output": {"changed": false}}},
+    {
+      "action": "list_opportunities",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}"},
+      "expect": {"output": {"/opportunities/0/state": "open"}}
+    },
+    {
+      "action": "assign_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "person": "cleo.sample@example.org"},
+      "expect": {"output": {"changed": true, "previous_id": "${ODOO_BEN_ID}"}}
+    },
+    {
+      "action": "assign_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "person": "ben.sample@example.org"},
+      "expect": {"output": {"changed": true}}
+    },
+    {
+      "action": "assign_opportunity",
+      "input": {"opportunity": "${ODOO_CLOSING_ID}", "person": "nobody"},
+      "expect": {"error_code": "not_found"}
+    },
+    {
+      "action": "hand_over_sales",
+      "input": {"from_person": "ben.sample@example.org", "to_person": "cleo.sample@example.org"},
+      "expect": {
+        "output": {
+          "count": 3,
+          "left": 0,
+          "opportunity_ids": ["${ODOO_CLOSING_ID}", "${ODOO_IDLE_ID}"],
+          "order_ids": ["${ODOO_QUOTE_ID}"],
+          "changed": true
+        }
+      }
+    },
+    {
+      "action": "hand_over_sales",
+      "input": {"from_person": "ben.sample@example.org", "to_person": "cleo.sample@example.org"},
+      "expect": {"output": {"count": 0, "changed": false}}
+    },
+    {
+      "action": "hand_over_sales",
+      "input": {
+        "from_person": "cleo.sample@example.org",
+        "to_person": "ben.sample@example.org",
+        "opportunity_ids": [],
+        "order_ids": []
+      },
+      "expect": {"error_code": "invalid_input"}
+    },
+    {
+      "action": "hand_over_sales",
+      "input": {
+        "from_person": "cleo.sample@example.org",
+        "to_person": "ben.sample@example.org",
+        "opportunity_ids": ["${ODOO_CLOSING_ID}", "${ODOO_IDLE_ID}"],
+        "order_ids": ["${ODOO_QUOTE_ID}"]
+      },
+      "expect": {"output": {"count": 3}}
+    }
+  ],
+  "cleanup": [
+    {"action": "restore_opportunity", "input": {"opportunity": "${ODOO_CLOSING_ID}"}},
+    {"action": "move_opportunity", "input": {"opportunity": "${ODOO_CLOSING_ID}", "stage": "New"}},
+    {"action": "hand_over_sales", "input": {"from_person": "cleo.sample@example.org", "to_person": "ben.sample@example.org"}}
+  ]
+}
