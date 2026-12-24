@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person, the group or the shared drive in a form from a list instead of typing its address or id.
+- Choose a member's role, a file's access and who can post to, join or see a group from a list. Other values are refused.
+
 ## 1.15.0
 
 - More tasks run without an AI tool: find accounts nobody uses, suspend someone who left, list the people in a department and set an out-of-office reply.

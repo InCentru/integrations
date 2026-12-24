@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+
+- Every form has short labels and plain help, in English and Romanian.
+- Pick the person, the group or the app in a form from a list instead of typing its id.
+
 ## 1.12.0
 
 - Every task now runs without an AI tool: find accounts never activated, turn off someone who left, sign someone out after a lost laptop and check who can use an app.

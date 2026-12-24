@@ -10,7 +10,7 @@ Find and add people in Microsoft Entra ID, switch accounts on or off, change the
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.12.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.13.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -36,7 +36,7 @@ Key `entra_id`, declarative module, version 1.12.0, published by incentru. Capab
 
 | Action | | What it does |
 |---|---|---|
-| `app_secrets` (List app secrets and certificates) | reads | Lists the client secrets and certificates of the app registrations in the tenant, one row for each, the ones that end soonest first. With ends_before it lists only those that end on or before that day (UTC). It needs the Application.Read.All application permission. It reads at most 10000 apps. |
+| `app_secrets` (List app secrets and certificates) | reads | Lists app registrations' client secrets and certificates, soonest to end first, from up to 10000 apps. Needs Application.Read.All. |
 | `assign_license` (Assign a licence) | changes | Gives a user a licence plan. |
 | `create_user` (Create a user) | changes | Creates a user with an initial password. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Entra ID keeps it recoverable for a limited time. |
@@ -46,7 +46,7 @@ Key `entra_id`, declarative module, version 1.12.0, published by incentru. Capab
 | `get_user` (Get a user) | reads | Reads one user's record, with whether they can sign in and the licence plans they have. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
-| `list_apps` (List apps) | reads | Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission. |
+| `list_apps` (List apps) | reads | Lists the apps people sign in to, whether each is on and whether people must be assigned to it. Needs Application.Read.All. |
 | `list_group_members` (List a group's members) | reads | Lists the people and other items that belong to one group. |
 | `list_groups` (List groups) | reads | Lists groups, optionally those whose name or mail starts with a text or match an OData filter. |
 | `list_licenses` (List licences) | reads | Lists the licence plans the tenant has, with how many are in use. |

@@ -4,7 +4,7 @@
   "language": 9,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -125,15 +125,35 @@
   "actions": {
     "list_users": {
       "title": "List users",
-      "description": "Lists the realm's users, optionally matching a search text, fetching as many pages as max needs, optionally with each user's groups. Returns the full records and a short row for each.",
+      "description": "Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "search": {"type": "string", "description": "only users or groups matching this text"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return, up to 1000; 100 by default"},
-          "with_groups": {"type": "boolean", "description": "also list each user's groups, by name"}
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "only users matching this text",
+            "x-help": "Shows only users matching this text."
+          },
+          "with_groups": {
+            "type": "boolean",
+            "title": "Show groups",
+            "description": "also list each user's groups, by name",
+            "x-help": "Also list each person's groups."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return, up to 1000; 100 by default",
+            "x-help": "The most to show, up to 1000; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         }
       },
       "output_schema": {
@@ -207,7 +227,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
@@ -222,14 +251,48 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "username": {"type": "string", "description": "the login name, such as ada.example"},
-          "enabled": {"type": "boolean", "description": "whether the user may sign in; true by default"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "first_name": {"type": "string", "description": "the given name"},
-          "last_name": {"type": "string", "description": "the family name"},
-          "email_verified": {"type": "boolean", "description": "whether the email address counts as verified"},
-          "attributes": {"type": "object", "description": "custom attributes, each name with a list of values"},
-          "fields": {"type": "object", "description": "other fields of the user record to set, as Keycloak names them"}
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "such as ada.example",
+            "x-help": "The name the person signs in with, such as ada.example."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Can sign in",
+            "description": "whether the user may sign in; true by default",
+            "x-help": "Lets the person sign in; on unless you turn it off.",
+            "x-more": true
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "such as ada@example.org",
+            "x-help": "The person's email address, such as ada@example.org."
+          },
+          "first_name": {"type": "string", "title": "First name"},
+          "last_name": {"type": "string", "title": "Last name"},
+          "email_verified": {
+            "type": "boolean",
+            "title": "Email is verified",
+            "description": "whether the email address counts as verified",
+            "x-help": "Marks the email address as already checked.",
+            "x-more": true
+          },
+          "attributes": {
+            "type": "object",
+            "title": "Custom attributes",
+            "description": "custom attributes, each name with a list of values",
+            "x-help": "Your own attributes in JSON, each with a list of values.",
+            "x-more": true
+          },
+          "fields": {
+            "type": "object",
+            "title": "More details",
+            "description": "other fields of the user record to set, as Keycloak names them",
+            "x-help": "Other details in JSON, with the field names Keycloak uses.",
+            "x-more": true
+          }
         },
         "required": ["username"]
       },
@@ -274,10 +337,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
           "changes": {
             "type": "object",
-            "description": "the fields to change, as Keycloak names them, such as {\"email\": \"ada@example.org\"}"
+            "title": "Changes",
+            "description": "the fields to change, as Keycloak names them, such as {\"email\": \"ada@example.org\"}",
+            "x-help": "What to change, in JSON, such as {\"email\": \"ada@example.org\"}."
           }
         },
         "required": ["user_id"]
@@ -325,7 +397,16 @@
       "description": "Lets a user sign in again.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
@@ -364,7 +445,16 @@
       "description": "Stops a user from signing in, keeping the account.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
@@ -403,7 +493,16 @@
       "description": "Deletes a user and its data from the realm. This cannot be undone.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -426,11 +525,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "password": {"type": "string", "description": "the new password"},
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the new password",
+            "x-help": "The new password."
+          },
           "temporary": {
             "type": "boolean",
-            "description": "whether the user must change it at the next sign-in; false by default"
+            "title": "Change at next sign-in",
+            "description": "whether the user must change it at the next sign-in; false by default",
+            "x-help": "Makes the person choose a new password at the next sign-in."
           }
         },
         "required": ["user_id"]
@@ -469,9 +582,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "search": {"type": "string", "description": "only users or groups matching this text"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "only groups matching this text",
+            "x-help": "Shows only groups matching this text."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         }
       },
       "output_schema": {
@@ -507,7 +635,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string", "description": "the group id, as list_groups gives it"}},
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to read.",
+            "x-kind": "group"
+          }
+        },
         "required": ["group_id"]
       },
       "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
@@ -523,9 +659,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group whose members to list.",
+            "x-kind": "group"
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         },
         "required": ["group_id"]
       },
@@ -562,8 +714,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to add the person to.",
+            "x-kind": "group"
+          }
         },
         "required": ["user_id", "group_id"]
       },
@@ -602,8 +767,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to remove the person from.",
+            "x-kind": "group"
+          }
         },
         "required": ["user_id", "group_id"]
       },
@@ -666,8 +844,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "role_name": {"type": "string", "description": "the realm role name, as list_realm_roles gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role",
+            "description": "the realm role name, as list_realm_roles gives it",
+            "x-help": "The role's name, as “List realm roles” shows it."
+          }
         },
         "required": ["user_id", "role_name"]
       },
@@ -711,8 +901,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "role_name": {"type": "string", "description": "the realm role name, as list_realm_roles gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role",
+            "description": "the realm role name, as list_realm_roles gives it",
+            "x-help": "The role's name, as “List realm roles” shows it."
+          }
         },
         "required": ["user_id", "role_name"]
       },
@@ -786,11 +988,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "federation_id": {"type": "string", "description": "the id of the federation, as list_user_federations gives it"},
+          "federation_id": {
+            "type": "string",
+            "title": "Directory",
+            "description": "the id of the federation, as list_user_federations gives it",
+            "x-help": "The ID of the linked directory, shown by “List user federations”."
+          },
           "action": {
             "type": "string",
+            "title": "What to sync",
+            "description": "full by default; changed: only users changed since the last sync",
+            "x-help": "All users, if left empty.",
             "enum": ["full", "changed"],
-            "description": "full syncs every user; changed only those changed since the last sync. full by default"
+            "x-options": {"full": "All users", "changed": "Changed since last sync"}
           }
         },
         "required": ["federation_id"]
@@ -820,11 +1030,20 @@
     },
     "list_sessions": {
       "title": "List a person's sessions",
-      "description": "Lists a person's Keycloak sessions: the normal ones, and the offline ones (refresh tokens with offline_access, which stay valid after the browser session ends). For each it gives the address, when it started and was last used, and the apps (client IDs) signed in to. Times are UTC. The account needs the realm-management role view-users.",
+      "description": "Lists a person's sessions, normal and offline (which outlive the browser), with address, start and last use in UTC, and the apps (client IDs).",
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -875,10 +1094,19 @@
     },
     "sign_out_everywhere": {
       "title": "Sign someone out everywhere",
-      "description": "Ends all of a person's Keycloak sessions, also the offline ones (refresh tokens with offline_access), which a plain logout leaves in place. Access tokens already issued work until they expire. Offline sessions that could not be ended are listed in failed. The account needs the realm-management roles manage-users and view-users.",
+      "description": "Ends all of a person's sessions, offline ones too; issued access tokens work until they expire. Reports offline sessions it could not end.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -979,16 +1207,45 @@
     },
     "failed_sign_ins": {
       "title": "List failed sign-ins",
-      "description": "Lists failed Keycloak sign-ins, newest first, with the user name tried (also names that do not exist), the app (client ID), the address and the reason. Keycloak records them only while user events are on, and keeps them as long as the realm's expiration says (kept_days; empty means for ever); recording says whether they are being recorded now. Dates are UTC and both bounds are included. Sign-ins with a user name that does not exist have no user id, so user_id leaves them out. The account needs the realm-management role view-events.",
+      "description": "Lists failed sign-ins, newest first, in UTC. Recorded only with user events on; says if they are and for how long kept (none: for ever). Needs view-events.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "since": {"type": "string", "description": "the first day, such as 2026-12-01"},
-          "until": {"type": "string", "description": "the last day, such as 2026-12-31"},
-          "user_id": {"type": "string", "description": "only the sign-ins of this user id, as list_users gives it"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "only this user id; tries with unknown names have none",
+            "x-help": "Shows only this person's failed sign-ins; tries with unknown names are then left out.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "since": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day to look at.",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day to look at, included.",
+            "format": "date"
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         }
       },
       "output_schema": {
@@ -1067,14 +1324,29 @@
     },
     "list_clients": {
       "title": "List clients",
-      "description": "Lists the realm's clients (the apps that sign people in through Keycloak), optionally those whose client ID contains a text. Gives no secrets. The account needs the realm-management role view-clients.",
+      "description": "Lists the apps (clients) that sign people in through Keycloak, optionally by part of their client ID. Gives no secrets. Needs view-clients.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "only clients whose client ID contains this text"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "only clients whose client ID contains this text",
+            "x-help": "Shows only clients whose client ID contains this."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         }
       },
       "output_schema": {
@@ -1141,14 +1413,29 @@
     },
     "client_users": {
       "title": "List who is signed in to a client",
-      "description": "Lists the people signed in to a client (an app that signs people in through Keycloak), with their normal and offline sessions. Times are UTC. The account needs the realm-management roles view-clients and view-users.",
+      "description": "Lists who is signed in to a client (an app using Keycloak), with normal and offline sessions, in UTC. Needs view-clients.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "client_id": {"type": "string", "description": "the client ID, such as example-app, as list_clients gives it"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "client_id": {
+            "type": "string",
+            "title": "Client",
+            "description": "the client ID, such as example-app, as list_clients gives it",
+            "x-help": "The client ID as the admin console shows it, such as example-app."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         },
         "required": ["client_id"]
       },
@@ -1893,8 +2180,8 @@
       "Account": "Cont",
       "exists": "există",
       "deleted": "șters",
-      "Group": "Grup",
-      "Password": "Parolă",
+      "Group": "Grupul",
+      "Password": "Parola",
       "changed (temporary)": "schimbată (temporară)",
       "changed": "schimbată",
       "Sync": "Sincronizare",
@@ -1937,7 +2224,7 @@
       "Add a person": "Adaugă o persoană",
       "Create the account": "Creează contul",
       "First name": "Prenume",
-      "Last name": "Nume",
+      "Last name": "Nume de familie",
       "Email address": "Adresa de e-mail",
       "Sign them out everywhere": "Deconectează-i de peste tot",
       "Unlock an account": "Deblochează un cont",
@@ -1946,7 +2233,7 @@
       "Turn off the account": "Oprește contul",
       "Give someone a temporary password that they must change when they next sign in.": "Dă cuiva o parolă temporară, pe care trebuie s-o schimbe la următoarea autentificare.",
       "Create an account for a new colleague, with a first password they change when they first sign in.": "Creează un cont pentru un coleg nou, cu o primă parolă pe care o schimbă la prima autentificare.",
-      "Username": "Nume de utilizator",
+      "Username": "Numele de utilizator",
       "What they type to sign in, such as mei.chen.": "Ce scriu ca să se autentifice, de exemplu mei.chen.",
       "Set their first password": "Setează-le prima parolă",
       "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar.",
@@ -1980,7 +2267,77 @@
       "Last used (UTC)": "Ultima folosire (UTC)",
       "Stays signed in": "Rămâne conectat",
       "Many failed sign-ins": "Multe conectări eșuate",
-      "20 or more failed sign-ins since yesterday: {count}": "20 sau mai multe conectări eșuate de ieri: {count}"
+      "20 or more failed sign-ins since yesterday: {count}": "20 sau mai multe conectări eșuate de ieri: {count}",
+      "Search": "Caută",
+      "Shows only users matching this text.": "Arată doar utilizatorii care se potrivesc cu textul.",
+      "Show groups": "Arată grupurile",
+      "Also list each person's groups.": "Listează și grupurile fiecărei persoane.",
+      "How many": "Câte",
+      "The most to show, up to 1000; 100 if left empty.": "Câte să arate cel mult, până la 1000; 100, dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: how many results to skip, such as 100 for the second part.": "Doar pentru o listă lungă: câte rezultate să sară, de exemplu 100 pentru partea a doua.",
+      "Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each.": "Listează utilizatorii din realm, opțional după un text căutat sau cu grupurile lor. Returnează fișele complete și un rând scurt pentru fiecare.",
+      "Lists the realm's top-level groups, optionally matching a search text.": "Listează grupurile de nivel superior din realm, opțional după un text căutat.",
+      "Shows only groups matching this text.": "Arată doar grupurile care se potrivesc cu textul.",
+      "The most to show; 100 if left empty.": "Câte să arate cel mult; 100, dacă lași gol.",
+      "Reads one user's full record, with attributes.": "Citește fișa completă a unui utilizator, cu atributele.",
+      "Person": "Persoana",
+      "The account of the person.": "Contul persoanei.",
+      "Creates a user in the realm and returns its id. Extra fields are merged into the record.": "Creează un utilizator în realm și returnează ID-ul lui. Câmpurile suplimentare se adaugă în fișă.",
+      "The name the person signs in with, such as ada.example.": "Numele cu care se conectează persoana, de exemplu ada.example.",
+      "Can sign in": "Se poate conecta",
+      "Lets the person sign in; on unless you turn it off.": "Permite persoanei să se conecteze; e pornit dacă nu îl oprești.",
+      "The person's email address, such as ada@example.org.": "Adresa de e-mail a persoanei, de exemplu ada@example.org.",
+      "Email is verified": "E-mail verificat",
+      "Marks the email address as already checked.": "Marchează adresa de e-mail ca deja verificată.",
+      "Custom attributes": "Atribute personalizate",
+      "Your own attributes in JSON, each with a list of values.": "Atributele tale în JSON, fiecare cu o listă de valori.",
+      "More details": "Alte date",
+      "Other details in JSON, with the field names Keycloak uses.": "Alte date în JSON, cu numele de câmpuri folosite de Keycloak.",
+      "Changes fields of a user. Fields not named stay as they are; attributes are merged.": "Modifică datele unui utilizator. Câmpurile nemenționate rămân cum sunt; atributele se combină.",
+      "Changes": "Modificări",
+      "What to change, in JSON, such as {\"email\": \"ada@example.org\"}.": "Ce să schimbe, în JSON, de exemplu {\"email\": \"ada@example.org\"}.",
+      "Lets a user sign in again.": "Permite din nou unui utilizator să se conecteze.",
+      "Stops a user from signing in, keeping the account.": "Blochează conectarea unui utilizator, fără să șteargă contul.",
+      "Deletes a user and its data from the realm. This cannot be undone.": "Șterge un utilizator și datele lui din realm. Nu se poate anula.",
+      "The new password.": "Parola nouă.",
+      "Change at next sign-in": "De schimbat la conectare",
+      "Makes the person choose a new password at the next sign-in.": "Obligă persoana să își aleagă altă parolă la următoarea conectare.",
+      "Reads one group's full record.": "Citește fișa completă a unui grup.",
+      "Lists the users in one group, a page at a time. Returns a short row for each.": "Listează utilizatorii dintr-un grup, pe pagini. Returnează un rând scurt pentru fiecare.",
+      "Makes a user a member of a group. Does nothing when the user already is one.": "Face un utilizator membru al unui grup. Nu face nimic dacă este deja.",
+      "Removes a user from a group. Does nothing when the user is not a member.": "Scoate un utilizator dintr-un grup. Nu face nimic dacă nu e membru.",
+      "Lists the roles defined in the realm.": "Listează rolurile definite în realm.",
+      "Gives a user a realm role.": "Dă unui utilizator un rol de realm.",
+      "Takes a realm role away from a user.": "Ia unui utilizator un rol de realm.",
+      "Role": "Rolul",
+      "The role's name, as “List realm roles” shows it.": "Numele rolului, așa cum apare în „Listează rolurile de realm”.",
+      "Lists the external user directories (such as LDAP) the realm is linked to.": "Listează directoarele externe de utilizatori (de exemplu LDAP) legate de realm.",
+      "Starts a synchronisation of users from a linked directory and returns Keycloak's result.": "Pornește sincronizarea utilizatorilor dintr-un director legat și returnează rezultatul dat de Keycloak.",
+      "Directory": "Directorul",
+      "The ID of the linked directory, shown by “List user federations”.": "ID-ul directorului legat, afișat de „Listează federațiile de utilizatori”.",
+      "What to sync": "Ce se sincronizează",
+      "All users, if left empty.": "Toți utilizatorii, dacă lași gol.",
+      "All users": "Toți utilizatorii",
+      "Changed since last sync": "Doar cei schimbați",
+      "Lists a person's sessions, normal and offline (which outlive the browser), with address, start and last use in UTC, and the apps (client IDs).": "Listează sesiunile unei persoane, normale și offline (rămân după închiderea browserului), cu adresa, începutul și ultima folosire (UTC) și aplicațiile (client ID).",
+      "From": "De la",
+      "The first day to look at.": "Prima zi din perioadă.",
+      "To": "Până la",
+      "The last day to look at, included.": "Ultima zi din perioadă, inclusiv.",
+      "Shows only this person's failed sign-ins; tries with unknown names are then left out.": "Arată doar eșecurile acestei persoane; încercările cu nume necunoscute nu apar atunci.",
+      "Shows only clients whose client ID contains this.": "Arată doar clienții al căror client ID conține acest text.",
+      "Client": "Clientul",
+      "The client ID as the admin console shows it, such as example-app.": "Client ID-ul, așa cum apare în consola de administrare, de exemplu example-app.",
+      "Sets a user's password, optionally to be changed at the next sign-in.": "Setează parola unui utilizator; opțional, cu schimbarea ei la următoarea conectare.",
+      "Lists failed sign-ins, newest first, in UTC. Recorded only with user events on; says if they are and for how long kept (none: for ever). Needs view-events.": "Listează autentificările eșuate, întâi cele noi, în UTC. Se înregistrează doar cu user events pornite; arată dacă sunt și cât se păstrează (nimic: mereu). Cere view-events.",
+      "Ends all of a person's sessions, offline ones too; issued access tokens work until they expire. Reports offline sessions it could not end.": "Încheie toate sesiunile unei persoane, și pe cele offline. Tokenurile de acces deja emise merg până expiră. Raportează sesiunile offline pe care nu le-a putut încheia.",
+      "Lists the apps (clients) that sign people in through Keycloak, optionally by part of their client ID. Gives no secrets. Needs view-clients.": "Listează aplicațiile (clienții) care conectează oameni prin Keycloak, opțional după o parte din client ID. Nu arată secrete. Cere view-clients.",
+      "Lists who is signed in to a client (an app using Keycloak), with normal and offline sessions, in UTC. Needs view-clients.": "Listează cine este conectat la un client (o aplicație care folosește Keycloak), cu sesiunile normale și offline, în UTC. Cere view-clients.",
+      "The group to read.": "Grupul de citit.",
+      "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
+      "The group to add the person to.": "Grupul în care adaugi persoana.",
+      "The group to remove the person from.": "Grupul din care scoți persoana."
     }
   }
 }
