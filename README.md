@@ -10,7 +10,8 @@ Browse them in the marketplace: <https://marketplace.incentru.com>.
 An integration is a [declarative module](https://github.com/InCentru/incentru/blob/main/docs/connector-language.md)
 or a [WebAssembly module](https://github.com/InCentru/incentru/blob/main/docs/wasm-connectors.md),
 and nothing else: no native programs, no scripts, no external servers. Installing one never runs
-code of its own outside incentru's sandbox.
+code of its own outside incentru's sandbox. The scripts in [setup/](setup/README.md) aren't part of
+any integration: an administrator can choose to run one to connect a system with less typing.
 
 ## Install an integration
 
@@ -39,6 +40,7 @@ integrations/<key>/
   tests/*.json       fixtures: one call each, against a local server
   tests/live/*.json  live scenarios: steps against a real system
 systems/<setup>/     start.sh and stop.sh: start a system in a container for the live scenarios
+setup/               scripts an administrator runs to connect a system; never packed in a release
 scripts/             the commands the workflows run, to run them locally too
 incentru.version     the incentru version every test and release uses
 withdrawn.json       releases that should no longer be installed
@@ -79,6 +81,7 @@ integrations readme -check integrations/<key>                    # the README is
 scripts/check-forms.sh <key>                                     # every input has a short label
 integrations lint -base origin/main                              # versions and changelogs
 scripts/test-live.sh <key> [<version>]                           # live scenarios, needs docker
+scripts/check-setup.sh                                           # the setup scripts, needs shellcheck
 ```
 
 The live scenarios create and delete objects; they run only against the containers that

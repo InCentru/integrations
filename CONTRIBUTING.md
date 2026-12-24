@@ -13,7 +13,9 @@ from you.
 
 An integration is a [declarative module](https://github.com/InCentru/incentru/blob/main/docs/connector-language.md)
 or a [WebAssembly module](https://github.com/InCentru/incentru/blob/main/docs/wasm-connectors.md) and
-nothing else: no native programs, no scripts, no external servers.
+nothing else: no native programs, no scripts, no external servers. The scripts in
+[setup/](setup/README.md) are for an administrator to run by choice, and no release holds them;
+`scripts/check-setup.sh` tests them.
 
 ## Contributor License Agreement
 

@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Copyright 2026 The InCentru owners
+# SPDX-License-Identifier: Apache-2.0
+#
+# Stands in for gcloud in the tests. It logs every call to $FAKE/calls and keeps what was made in
+# $FAKE: projects/<id>/{label,account,keys/<id>,others}. Files a test creates change its answers:
+#   signed-out        nobody is signed in
+#   no-projects       making a project is refused
+#   key-policy        making a key is refused; the file holds the name of the policy in force
+#   not-ready         the first try at making the service account fails, as on a new project
+set -euo pipefail
+echo "gcloud $*" >>"$FAKE/calls"
+
+flag() { # the value of --<name>=...
+  local name=$1 argument
+  shift
+  for argument in "$@"; do case $argument in "--$name="*) echo "${argument#*=}" ;; esac; done
+}
+no() { echo "ERROR: (gcloud) $1" >&2; exit 1; }
+
+project=$(flag project "$@")
+dir=$FAKE/projects/$project
+case "$*" in
+  "config get-value account") [ -e "$FAKE/signed-out" ] && echo "(unset)" >&2 || echo admin@example.org ;;
+  "projects list "*)
+    for path in "$FAKE"/projects/*/label; do [ ! -e "$path" ] || basename "$(dirname "$path")"; done ;;
+  "projects create "*)
+    [ ! -e "$FAKE/no-projects" ] || no "PERMISSION_DENIED: Permission 'resourcemanager.projects.create' denied"
+    mkdir -p "$FAKE/projects/$3/keys"
+    flag labels "$@" >"$FAKE/projects/$3/label" ;;
+  "projects describe "*)
+    [ -d "$FAKE/projects/$3" ] || no "The caller does not have permission"
+    case "$*" in
+      *createTime*) echo 2026-01-02T03:04:05.678Z ;;
+      *) echo "$3 $(cat "$FAKE/projects/$3/label" 2>/dev/null || true)" ;;
+    esac ;;
+  "projects get-iam-policy "*)
+    jq -n --arg others "$(cat "$FAKE/projects/$3/others" 2>/dev/null || true)" '{bindings: [{role: "roles/owner",
+      members: (["user:admin@example.org", "serviceAccount:service-1@gcp-sa-example.iam.gserviceaccount.com"]
+        + ($others | split("\n") | map(select(. != ""))))}]}' ;;
+  "projects get-ancestors "*) echo '[{"id":"'"$3"'","type":"project"},{"id":"424242","type":"organization"}]' ;;
+  "projects delete "*) rm -r "$FAKE/projects/$3" ;;
+  "services enable "*) ;;
+  "iam service-accounts create "*)
+    if [ -e "$FAKE/not-ready" ]; then rm "$FAKE/not-ready"; no "PERMISSION_DENIED: Permission denied"; fi
+    flag description "$@" >"$dir/account" ;;
+  "iam service-accounts update "*) flag description "$@" >"$dir/account" ;;
+  "iam service-accounts describe "*)
+    [ -e "$dir/account" ] || no "NOT_FOUND: Unknown service account"
+    jq -n --arg description "$(cat "$dir/account")" '{description: $description, oauth2ClientId: "112233445566778899000"}' ;;
+  "iam service-accounts get-iam-policy "*) echo '{"etag":"ACAB"}' ;;
+  "iam service-accounts list "*)
+    [ ! -e "$dir/account" ] || echo "incentru@$project.iam.gserviceaccount.com"
+    cat "$dir/other-accounts" 2>/dev/null || true ;;
+  "iam service-accounts delete "*) rm -r "$dir/account" "$dir/keys" ;;
+  "iam service-accounts keys list "*) ls "$FAKE/projects/$project/keys" 2>/dev/null || true ;;
+  "iam service-accounts keys create "*)
+    [ ! -e "$FAKE/key-policy" ] || no "FAILED_PRECONDITION: Key creation is not allowed on this service account."
+    id=key$(($(ls "$dir/keys" | wc -l) + 1))
+    touch "$dir/keys/$id"
+    jq -n --arg id "$id" --arg project "$project" --rawfile key "$FAKE/key.pem" '{type: "service_account",
+      project_id: $project, private_key_id: $id, private_key: $key, client_id: "112233445566778899000",
+      client_email: "incentru@\($project).iam.gserviceaccount.com"}' >"$5" ;;
+  "iam service-accounts keys delete "*) rm "$dir/keys/$5" ;;
+  "org-policies describe "*)
+    if [ "$(cat "$FAKE/key-policy")" = "$3" ]; then echo '{"spec":{"rules":[{"enforce":true}]}}'; else echo '{"spec":{"rules":[{"enforce":false}]}}'; fi ;;
+  *) no "the stand-in doesn't know: $*" ;;
+esac
