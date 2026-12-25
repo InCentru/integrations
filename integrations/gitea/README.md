@@ -4,6 +4,14 @@ Manage Gitea users, teams, repositories, protected branches and releases, and fo
 
 Security alerts are not covered: Gitea does not have them.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They
+leave the teams the colleague is not in and join the ones the colleague is in. Owner and administrator teams
+are given only when you tick that step.
+
+Gitea gives the members of one team at a time, so with more than 500 teams Gitea is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="gitea"></a>
@@ -12,7 +20,7 @@ Security alerts are not covered: Gitea does not have them.
 
 Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 

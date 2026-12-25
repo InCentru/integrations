@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Joins "Someone changes team": takes a person out of the cohorts the colleague in their new team is not in, and adds them to that colleague's cohorts. Administrator cohorts are added only when you tick them.
+- Before a cohort change, incentru shows the name of the cohort and whether the person is in it.
+- See if someone is in a cohort.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.3.0
 
 - Joins "Someone is joining": makes the account with a first password that Moodle asks the person to change, adds it to the cohorts of a colleague and enrols it in the same running courses with the same roles. The role of manager is given only when ticked. Reading the roles needs the function `core_user_get_course_user_profiles` in the service of the token.

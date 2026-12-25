@@ -30,6 +30,15 @@ account is still made and added to the cohorts, and the courses are left out.
 Undoing it takes the person out of the courses and cohorts and turns the account off; Moodle keeps it, so the username and the
 address stay in use.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They
+leave the cohorts the colleague is not in and join the ones the colleague is in. Courses that follow a cohort enrol
+and unenrol by themselves. Courses the person was enrolled in one by one stay as they are.
+
+Moodle doesn't say which cohorts a plugin fills, such as one that copies groups from a directory. The plugin may put back what this
+task changes in them: turn off the step, or change the directory instead.
+
 <!-- generated below: do not edit -->
 
 <a id="moodle"></a>
@@ -38,7 +47,7 @@ address stay in use.
 
 Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grades, messages and announcements.
 
-Key `moodle`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `moodle`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -77,6 +86,7 @@ Key `moodle`, declarative module, version 1.3.0, published by incentru. Capabili
 | `enrol` (Enrol a person in a course) | changes | Puts a person in a course with a role. If already active with it, nothing changes; else their manual enrolment gets this end date. Moodle may message them. |
 | `enrol_cohort` (Enrol the people of a cohort in a course) | changes | Puts everybody who is in a cohort now in a course, up to 500 people. People who join the cohort later are not added. |
 | `find_person` (Find a person) | reads | Finds one person by username, email address or id, with when they last signed in. |
+| `get_cohort_member` (See if someone is in a cohort) | reads | Says whether a person is in a cohort, with the names of both. |
 | `get_course` (Read a course) | reads | Shows one course, by its short name or id. |
 | `hide_course` (Hide a course) | changes | Hides a course from students. Its work and grades stay. |
 | `hide_finished_courses` (Hide finished courses) | changes | Hides from students every course that is past its end date, up to 200 at a time. Work and grades stay. |
@@ -106,7 +116,7 @@ Key `moodle`, declarative module, version 1.3.0, published by incentru. Capabili
 
 - personal: `author`, `department`, `email`, `first_sign_in`, `grade`, `grades`, `last_opened`, `last_sign_in`, `login`, `members`, `name`, `people`, `percent`, `subject`, `text`, `total_percent`, `total`, `username`
 - identifier: `announcement_id`, `assignment_id`, `cohort_id`, `cohort_ids`, `course_id`, `course_ids`, `deadline_id`, `link`, `member_ids`, `message_id`, `new_ids`, `person_id`, `person_ids`, `role_id`, `short_name`
-- organisational: `active`, `announcements`, `assignment`, `assignments`, `category`, `changed`, `cohort`, `cohorts`, `count`, `course`, `courses`, `created`, `deadlines`, `deleted`, `due`, `end`, `ended`, `finished`, `id_number`, `item`, `kind`, `more`, `must_change`, `never`, `next_page`, `off`, `past`, `posted`, `previous_end`, `previous_role`, `role`, `roles`, `seen`, `sent`, `start`, `state`, `still_enrolled`, `submitted`, `taken`, `to_grade`, `unread`, `updated`, `visible`, `was_in_course`, `why`
+- organisational: `active`, `announcements`, `assignment`, `assignments`, `category`, `changed`, `cohort`, `cohorts`, `count`, `course`, `courses`, `created`, `deadlines`, `deleted`, `due`, `end`, `ended`, `finished`, `id_number`, `item`, `kind`, `member`, `more`, `must_change`, `never`, `next_page`, `off`, `past`, `posted`, `previous_end`, `previous_role`, `role`, `roles`, `seen`, `sent`, `start`, `state`, `still_enrolled`, `submitted`, `taken`, `to_grade`, `unread`, `updated`, `visible`, `was_in_course`, `why`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
