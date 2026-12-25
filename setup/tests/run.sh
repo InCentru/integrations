@@ -388,7 +388,7 @@ shows 'Type y or n.'
 shows "New-ServicePrincipal -AppId $app -ObjectId principal-object -DisplayName incentru"
 shows "\$id = (Get-Mailbox 'o''neil@example.org' -ErrorAction Stop).ExternalDirectoryObjectId; \$id"
 shows "New-ManagementScope -Name 'incentru sends email' -RecipientRestrictionFilter \"ExternalDirectoryObjectId -eq '\$id'\""
-shows "New-ManagementRoleAssignment -App $app -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'"
+shows "New-ManagementRoleAssignment -App principal-object -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'"
 shows "Test-ServicePrincipalAuthorization -Identity $app -Resource 'o''neil@example.org'"
 hides 'This limit does nothing yet'
 

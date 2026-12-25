@@ -102,12 +102,14 @@ sends only as that address, but the permission itself can cover more:
   New-ServicePrincipal -AppId CLIENT_ID -ObjectId OBJECT_ID -DisplayName incentru
   $id = (Get-Mailbox 'reports@example.org' -ErrorAction Stop).ExternalDirectoryObjectId; $id
   New-ManagementScope -Name 'incentru sends email' -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$id'"
-  New-ManagementRoleAssignment -App CLIENT_ID -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'
+  New-ManagementRoleAssignment -App OBJECT_ID -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'
   Test-ServicePrincipalAuthorization -Identity CLIENT_ID -Resource 'reports@example.org'
   ```
 
   - `OBJECT_ID` is the object ID shown under **Enterprise applications**, not the one under App
     registrations.
+  - On your own computer, `Install-Module ExchangeOnlineManagement` comes first. Azure Cloud Shell has it.
+  - If a command shows an error, solve that before you run the next one.
   - Run the test for a second mailbox too. `InScope` has to be `True` for yours and `False` for the other.
   - A change takes 30 minutes to 2 hours to work. The test doesn't wait for that.
   - **Don't also accept `Mail.Send` in Entra.** The two add up, so the app could send as anyone again. If
@@ -118,6 +120,8 @@ sends only as that address, but the permission itself can cover more:
     Set-ManagementScope 'incentru sends email' -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$id'"
     ```
 
+  - For a new app and the same mailbox, leave out the lines with `$id` and `New-ManagementScope`: the scope
+    is still there.
   - The script can't see this limit when you run it again. Choose Send email again to see the commands.
 
 ## What it makes, and who can use it
