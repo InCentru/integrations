@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The words of the connection check show in Romanian.
+- The check shows who the account is next to "Signed in", and its fixes are whole sentences.
+
 ## 1.16.0
 
 - For a person the connected account may not see, Nextcloud gives only the name of the account. Being an administrator is then left out instead of shown as no.
