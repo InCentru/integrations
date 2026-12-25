@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1
+
+- Undoing a new public link now removes it.
+
 ## 1.14.0
 
 - Connect with one button: approve incentru in Nextcloud, and there is no password to copy.
