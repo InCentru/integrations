@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups for administrators are added only when you tick them.
+- Pick a group from a list where you had to type its number.
+- Before a group change, incentru shows the names of the person and the group.
+- List the groups, list a group's members, and see if someone is in a group.
+- Groups show up in search.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.10.0
 
 - The connection check says whether the user can manage users and groups.
