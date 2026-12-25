@@ -573,18 +573,20 @@ may_send_as_anyone() {
 show_mailbox_limit() {
   local mailbox=${MAIL_FROM//\'/\'\'}
   say "" "Now an Exchange Administrator allows the app to send email as $MAIL_FROM, and as nobody else." \
-    "Open PowerShell, also at https://shell.azure.com, and run these one at a time. If one shows an" \
-    "error, stop there:" "" \
+    "Open PowerShell, for example at https://shell.azure.com, and run these one at a time. On your own" \
+    "computer they need Install-Module ExchangeOnlineManagement first. If one shows an error, solve" \
+    "that before you run the next one:" "" \
     "Connect-ExchangeOnline" \
     "New-ServicePrincipal -AppId $CLIENT_ID -ObjectId $PRINCIPAL_ID -DisplayName incentru" \
     "\$id = (Get-Mailbox '$mailbox' -ErrorAction Stop).ExternalDirectoryObjectId; \$id" \
     "New-ManagementScope -Name 'incentru sends email' -RecipientRestrictionFilter \"ExternalDirectoryObjectId -eq '\$id'\"" \
-    "New-ManagementRoleAssignment -App $CLIENT_ID -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'" "" \
+    "New-ManagementRoleAssignment -App $PRINCIPAL_ID -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'" "" \
     "The third one has to show an ID. Then test it, with this mailbox and with any other one:" "" \
     "Test-ServicePrincipalAuthorization -Identity $CLIENT_ID -Resource '$mailbox'" "" \
     "InScope has to be True for $MAIL_FROM and False for the other one." \
     "It takes 30 minutes to 2 hours until sending works; the test doesn't wait for that." \
-    "If you ran the commands before, for this app and this mailbox, there is nothing to do."
+    "If you ran the commands before, for this app and this mailbox, there is nothing to do. For another" \
+    "mailbox or a new app: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email"
   if may_send_as_anyone; then
     say "" "This limit does nothing yet: the app $CLIENT_ID has the permission Mail.Send, which covers every" \
       "mailbox, and the two add up. This script never takes a permission away. To do it yourself, open" \
