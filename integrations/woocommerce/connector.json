@@ -4,7 +4,7 @@
   "language": 13,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -1197,6 +1197,10 @@
                 "product_id": {
                   "type": "integer"
                 },
+                "variation_id": {
+                  "type": "integer",
+                  "description": "the option's id when the SKU is that of one size, colour or other option; otherwise 0"
+                },
                 "product": {
                   "type": "string"
                 },
@@ -1295,7 +1299,7 @@
           }
         }
       ],
-      "output": "{'products': r.list.items.map(p, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink'), 'created_gmt': get(p, 'date_created_gmt'), 'modified_gmt': get(p, 'date_modified_gmt')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+      "output": "{'products': r.list.items.map(p, {'product_id': get(p, 'type') == 'variation' ? get(p, 'parent_id') : p.id, 'variation_id': get(p, 'type') == 'variation' ? p.id : 0, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink'), 'created_gmt': get(p, 'date_created_gmt'), 'modified_gmt': get(p, 'date_modified_gmt')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_product": {
       "title": "Look at a product",
@@ -1352,6 +1356,14 @@
           },
           "sale_price": {
             "type": "string"
+          },
+          "sale_from": {
+            "type": "string",
+            "description": "when the sale price starts, in the shop's time; empty when it has no start"
+          },
+          "sale_to": {
+            "type": "string",
+            "description": "when the sale price ends, in the shop's time; empty when it has no end"
           },
           "on_sale": {
             "type": "boolean"
@@ -1462,7 +1474,7 @@
           }
         }
       ],
-      "output": "r.product.status == 404 || (int(input.variation_id) > 0 && r.variation.status == 404) ? {'found': false, 'product_id': int(input.product_id), 'variation_id': int(input.variation_id)} : cel.bind(p, r.product.body, cel.bind(v, int(input.variation_id) > 0 ? r.variation.body : null, cel.bind(s, v == null ? p : v, merge(merge({'found': true}, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), {'variation_id': v == null ? 0 : v.id, 'variation': v == null ? '' : get(v, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': first([get(s, 'sku'), get(p, 'sku')]), 'price': get(s, 'price'), 'regular_price': get(s, 'regular_price'), 'sale_price': get(s, 'sale_price'), 'on_sale': get(s, 'on_sale') == true, 'stock_status': get(s, 'stock_status'), 'manages_stock': get(s, 'manage_stock') == true, 'stock': get(s, 'manage_stock') == true ? get(s, 'stock_quantity') : get(p, 'stock_quantity'), 'categories': get(p, 'categories', []).map(c, htmlText(text(get(c, 'name')))), 'low_stock_at': first([get(s, 'low_stock_amount'), get(p, 'low_stock_amount')]), 'variations': v == null && p.type == 'variable' ? objects(r.variations.body).map(x, {'variation_id': x.id, 'variation': get(x, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(x, 'sku'), 'price': get(x, 'price'), 'regular_price': get(x, 'regular_price'), 'sale_price': get(x, 'sale_price'), 'on_sale': get(x, 'on_sale') == true, 'stock_status': get(x, 'stock_status'), 'manages_stock': get(x, 'manage_stock') == true, 'stock': get(x, 'stock_quantity')}) : []}))))"
+      "output": "r.product.status == 404 || (int(input.variation_id) > 0 && r.variation.status == 404) ? {'found': false, 'product_id': int(input.product_id), 'variation_id': int(input.variation_id)} : cel.bind(p, r.product.body, cel.bind(v, int(input.variation_id) > 0 ? r.variation.body : null, cel.bind(s, v == null ? p : v, merge(merge({'found': true}, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), {'variation_id': v == null ? 0 : v.id, 'variation': v == null ? '' : get(v, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': first([get(s, 'sku'), get(p, 'sku')]), 'price': get(s, 'price'), 'regular_price': get(s, 'regular_price'), 'sale_price': get(s, 'sale_price'), 'sale_from': get(s, 'date_on_sale_from'), 'sale_to': get(s, 'date_on_sale_to'), 'on_sale': get(s, 'on_sale') == true, 'stock_status': get(s, 'stock_status'), 'manages_stock': get(s, 'manage_stock') == true, 'stock': get(s, 'manage_stock') == true ? get(s, 'stock_quantity') : get(p, 'stock_quantity'), 'categories': get(p, 'categories', []).map(c, htmlText(text(get(c, 'name')))), 'low_stock_at': first([get(s, 'low_stock_amount'), get(p, 'low_stock_amount')]), 'variations': v == null && p.type == 'variable' ? objects(r.variations.body).map(x, {'variation_id': x.id, 'variation': get(x, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(x, 'sku'), 'price': get(x, 'price'), 'regular_price': get(x, 'regular_price'), 'sale_price': get(x, 'sale_price'), 'on_sale': get(x, 'on_sale') == true, 'stock_status': get(x, 'stock_status'), 'manages_stock': get(x, 'manage_stock') == true, 'stock': get(x, 'stock_quantity')}) : []}))))"
     },
     "low_stock": {
       "title": "List what is running low",
@@ -1619,9 +1631,13 @@
           },
           "stock_status": {
             "type": "string"
-          }
+          },
+          "previous_stock": {"type": "integer", "description": "how many were in stock before; null when the stock was not tracked"},
+          "change": {"type": "integer", "description": "by how many the stock changed; null when it was not tracked before"},
+          "changed": {"type": "boolean", "description": "false when the stock already was this number"}
         }
       },
+      "classes": {"changed": "organisational"},
       "defaults": {
         "variation_id": 0
       },
@@ -1678,14 +1694,119 @@
           "json": "{'manage_stock': true, 'stock_quantity': int(input.quantity)}"
         }
       ],
-      "output": "{'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'stock': get(r.set.body, 'stock_quantity'), 'stock_status': get(r.set.body, 'stock_status')}",
+      "output": "cel.bind(t, int(input.variation_id) > 0 ? r.variation.body : r.product.body, cel.bind(was, get(t, 'manage_stock') == true ? dyn(int(first([get(t, 'stock_quantity'), 0]))) : null, cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': was, 'change': was == null ? null : dyn(now - int(was)), 'changed': was == null || now != int(was)})))",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
         "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
         "rows": "[{'field': 'In stock', 'before': before == null || before.found != true || before.manages_stock != true ? 'not tracked' : string(before.stock), 'after': string(int(input.quantity))}]"
       },
-      "undo_note": "Set the stock back to the number it had to undo it."
+      "undo_note": "Undo takes the difference back, so sales made meanwhile still count. It can't be undone when the stock was not tracked before.",
+      "undo": {
+        "action": "change_stock",
+        "input": {"product_id": "input.product_id", "variation_id": "int(first([get(input, 'variation_id'), 0]))", "by": "-int(out.change)"}
+      }
+    },
+    "change_stock": {
+      "title": "Add to or take from the stock",
+      "description": "Changes the number in stock of a product, or of one of its options, by a number, on top of sales made meanwhile. Its stock must be tracked.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "title": "Product",
+            "description": "the product's id, from Find products",
+            "x-help": "The product whose stock you change.",
+            "minimum": 1,
+            "x-kind": "product"
+          },
+          "variation_id": {
+            "type": "integer",
+            "title": "Product option",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "minimum": 0,
+            "x-more": true
+          },
+          "by": {
+            "type": "integer",
+            "title": "By how many",
+            "description": "how many to add, such as 12; a minus takes them out, such as -3",
+            "x-help": "How many to add, such as 12. Put a minus to take out, such as -3."
+          }
+        },
+        "required": ["product_id", "by"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {"type": "integer"},
+          "variation_id": {"type": "integer"},
+          "stock": {"type": "integer"},
+          "stock_status": {"type": "string"},
+          "previous_stock": {"type": "integer"},
+          "change": {"type": "integer"}
+        }
+      },
+      "defaults": {"variation_id": 0},
+      "require": ["product_id", "by"],
+      "checks": [{"if": "int(input.by) == 0", "error": "'Give how many to add, or with a minus, how many to take out.'"}],
+      "requests": [
+        {
+          "name": "product",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.product.status == 404",
+              "code": "not_found",
+              "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
+            },
+            {
+              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one with variation_id. Look at the product to see them.'"
+            },
+            {
+              "if": "int(input.variation_id) == 0 && get(r.product.body, 'manage_stock') != true",
+              "error": "text(get(r.product.body, 'name')) + ' does not track how many are in stock. Set the number in stock first.'"
+            }
+          ]
+        },
+        {
+          "name": "variation",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
+          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "code": "not_found",
+              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+            },
+            {
+              "if": "int(input.variation_id) > 0 && get(r.variation.body, 'manage_stock') != true",
+              "error": "'This option of ' + text(get(r.product.body, 'name')) + ' has no stock of its own. Set its number in stock first.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "json": "{'inventory_delta': int(input.by)}"
+        }
+      ],
+      "output": "cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': now - int(input.by), 'change': int(input.by)})",
+      "preview": {
+        "read": "get_product",
+        "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
+        "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
+        "rows": "cel.bind(on, before != null && before.found == true && before.manages_stock == true, [{'field': 'In stock', 'before': on ? string(int(first([before.stock, 0]))) : 'not tracked', 'after': on ? string(int(first([before.stock, 0])) + int(input.by)) : (int(input.by) > 0 ? '+' : '') + string(int(input.by))}])"
+      },
+      "undo_note": "To undo it, change the stock by the opposite number."
     },
     "update_product": {
       "title": "Change a product's price or status",
@@ -1762,9 +1883,24 @@
           },
           "status": {
             "type": "string"
-          }
+          },
+          "sale_from": {
+            "type": "string",
+            "description": "when the sale price starts, in the shop's time; empty when it has no start"
+          },
+          "sale_to": {
+            "type": "string",
+            "description": "when the sale price ends, in the shop's time; empty when it has no end"
+          },
+          "previous_regular_price": {"type": "string"},
+          "previous_sale_price": {"type": "string"},
+          "previous_sale_from": {"type": "string"},
+          "previous_sale_to": {"type": "string"},
+          "previous_status": {"type": "string"},
+          "changed": {"type": "boolean", "description": "false when the product already had this price and status"}
         }
       },
+      "classes": {"changed": "organisational"},
       "defaults": {
         "variation_id": 0,
         "regular_price": "",
@@ -1848,14 +1984,198 @@
           "json": "compact({'regular_price': (text(input.regular_price) != '') ? dyn(text(input.regular_price)) : null, 'sale_price': input.end_sale == true ? dyn('') : ((text(input.sale_price) != '') ? dyn(text(input.sale_price)) : null), 'date_on_sale_from': input.end_sale == true ? dyn('') : null, 'date_on_sale_to': input.end_sale == true ? dyn('') : null, 'status': (text(input.status) != '') ? dyn(text(input.status)) : null})"
         }
       ],
-      "output": "{'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'price': get(r.set.body, 'price'), 'regular_price': get(r.set.body, 'regular_price'), 'sale_price': get(r.set.body, 'sale_price'), 'on_sale': get(r.set.body, 'on_sale') == true, 'status': get(r.set.body, 'status')}",
+      "output": "cel.bind(t, int(input.variation_id) > 0 ? r.variation.body : r.product.body, cel.bind(n, r.set.body, {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true, 'previous_regular_price': text(get(t, 'regular_price')), 'previous_sale_price': text(get(t, 'sale_price')), 'previous_sale_from': text(get(t, 'date_on_sale_from')), 'previous_sale_to': text(get(t, 'date_on_sale_to')), 'previous_status': text(get(t, 'status')), 'changed': text(get(t, 'regular_price')) != text(get(n, 'regular_price')) || text(get(t, 'sale_price')) != text(get(n, 'sale_price')) || text(get(t, 'date_on_sale_from')) != text(get(n, 'date_on_sale_from')) || text(get(t, 'date_on_sale_to')) != text(get(n, 'date_on_sale_to')) || text(get(t, 'status')) != text(get(n, 'status'))}))",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
         "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
         "rows": "[(text(input.regular_price) != '') ? [{'field': 'Regular price', 'before': before == null ? '' : before.regular_price, 'after': text(input.regular_price)}] : [], (text(input.sale_price) != '') ? [{'field': 'Sale price', 'before': before == null ? '' : before.sale_price, 'after': text(input.sale_price)}] : [], input.end_sale == true ? [{'field': 'Sale price', 'before': before == null ? '' : before.sale_price, 'after': 'no sale'}] : [], (text(input.status) != '') ? [{'field': 'Status', 'before': before == null ? '' : first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review'}, text(before.status)), text(before.status)]), 'after': first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review'}, text(input.status)), text(input.status)])}] : []].flatten()"
       },
-      "undo_note": "Change the price or status back to undo it."
+      "undo_note": "Undo puts the earlier prices, sale dates and status back.",
+      "undo": {
+        "action": "restore_product",
+        "input": {
+          "product_id": "input.product_id",
+          "variation_id": "int(first([get(input, 'variation_id'), 0]))",
+          "regular_price": "out.previous_regular_price == out.regular_price ? '' : (out.previous_regular_price == '' ? 'none' : out.previous_regular_price)",
+          "sale_price": "out.previous_sale_price == out.sale_price ? '' : (out.previous_sale_price == '' ? 'none' : out.previous_sale_price)",
+          "sale_from": "out.previous_sale_from == out.sale_from ? '' : (out.previous_sale_from == '' ? 'none' : out.previous_sale_from)",
+          "sale_to": "out.previous_sale_to == out.sale_to ? '' : (out.previous_sale_to == '' ? 'none' : out.previous_sale_to)",
+          "status": "out.previous_status == out.status ? '' : out.previous_status"
+        }
+      }
+    },
+    "restore_product": {
+      "title": "Put a product's prices and status back",
+      "description": "Puts back the prices, sale dates and status a product or option had. What is empty stays as it is; none clears a price or a date.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "title": "Product",
+            "description": "the product's id, from Find products",
+            "x-help": "The product to put back as it was.",
+            "minimum": 1,
+            "x-kind": "product"
+          },
+          "variation_id": {
+            "type": "integer",
+            "title": "Product option",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "minimum": 0,
+            "x-more": true
+          },
+          "regular_price": {
+            "type": "string",
+            "title": "Regular price",
+            "description": "the regular price it had, such as 19.90; none for no price; unchanged when empty",
+            "x-help": "The regular price it had, such as 19.90. Write none for no price. Leave empty to keep it."
+          },
+          "sale_price": {
+            "type": "string",
+            "title": "Sale price",
+            "description": "the sale price it had, such as 14.90; none for no sale; unchanged when empty",
+            "x-help": "The sale price it had, such as 14.90. Write none for no sale. Leave empty to keep it."
+          },
+          "sale_from": {
+            "type": "string",
+            "title": "Sale starts",
+            "description": "when the sale price starts, in the shop's time, such as 2026-12-01T00:00:00; none for no start; unchanged when empty",
+            "x-help": "The shop's date and time, such as 2026-12-01T00:00:00. Write none for no start. Leave empty to keep it."
+          },
+          "sale_to": {
+            "type": "string",
+            "title": "Sale ends",
+            "description": "when the sale price ends, in the shop's time, such as 2026-12-31T23:59:59; none for no end; unchanged when empty",
+            "x-help": "The shop's date and time, such as 2026-12-31T23:59:59. Write none for no end. Leave empty to keep it."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "publish, draft, private, pending (waiting for review) or future (published on its date); unchanged when empty",
+            "x-help": "The status it had. Leave as it is to keep it.",
+            "enum": ["", "publish", "draft", "private", "pending", "future"],
+            "x-options": {
+              "": "No change",
+              "publish": "Published",
+              "draft": "Draft",
+              "private": "Private",
+              "pending": "Pending review",
+              "future": "Scheduled"
+            }
+          }
+        },
+        "required": ["product_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {"type": "integer"},
+          "variation_id": {"type": "integer"},
+          "price": {"type": "string"},
+          "regular_price": {"type": "string"},
+          "sale_price": {"type": "string"},
+          "on_sale": {"type": "boolean"},
+          "status": {"type": "string"},
+          "sale_from": {
+            "type": "string",
+            "description": "when the sale price starts, in the shop's time; empty when it has no start"
+          },
+          "sale_to": {
+            "type": "string",
+            "description": "when the sale price ends, in the shop's time; empty when it has no end"
+          }
+        }
+      },
+      "defaults": {"variation_id": 0, "regular_price": "", "sale_price": "", "sale_from": "", "sale_to": "", "status": ""},
+      "require": ["product_id"],
+      "checks": [
+        {
+          "if": "text(input.regular_price).trim() == '' && text(input.sale_price).trim() == '' && text(input.sale_from).trim() == '' && text(input.sale_to).trim() == '' && text(input.status).trim() == ''",
+          "error": "'Say what to put back: a price, a sale date or the status.'"
+        },
+        {
+          "if": "text(input.regular_price).trim() != '' && !text(input.regular_price).trim().matches('^([0-9]+([.][0-9]+)?|none)$')",
+          "error": "'Give the regular price as a number, such as 19.90, or none.'"
+        },
+        {
+          "if": "text(input.sale_price).trim() != '' && !text(input.sale_price).trim().matches('^([0-9]+([.][0-9]+)?|none)$')",
+          "error": "'Give the sale price as a number, such as 19.90, or none.'"
+        },
+        {
+          "if": "text(input.sale_from).trim() != '' && !text(input.sale_from).trim().matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2})?|none)$')",
+          "error": "'Give the start of the sale as a date and time, such as 2026-12-31T23:59:59, or none.'"
+        },
+        {
+          "if": "text(input.sale_to).trim() != '' && !text(input.sale_to).trim().matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2})?|none)$')",
+          "error": "'Give the end of the sale as a date and time, such as 2026-12-31T23:59:59, or none.'"
+        },
+        {
+          "if": "!(text(input.status).trim() in ['', 'publish', 'draft', 'private', 'pending', 'future'])",
+          "error": "'Give the status as publish, draft, private, pending or future.'"
+        },
+        {
+          "if": "int(input.variation_id) > 0 && text(input.status).trim() != ''",
+          "error": "'The status belongs to the whole product: leave variation_id empty to change it.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "product",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.product.status == 404",
+              "code": "not_found",
+              "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
+            },
+            {
+              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && (text(input.regular_price).trim() != '' || text(input.sale_price).trim() != '' || text(input.sale_from).trim() != '' || text(input.sale_to).trim() != '')",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one with variation_id. Look at the product to see them.'"
+            },
+            {
+              "if": "int(input.variation_id) == 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.product.body, 'regular_price')), '0']))",
+              "error": "'The sale price must be below the regular price.'"
+            }
+          ]
+        },
+        {
+          "name": "variation",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
+          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "code": "not_found",
+              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+            },
+            {
+              "if": "int(input.variation_id) > 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.variation.body, 'regular_price')), '0']))",
+              "error": "'The sale price must be below the regular price.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "json": "compact({'regular_price': text(input.regular_price).trim() == '' ? null : dyn(text(input.regular_price).trim() == 'none' ? '' : text(input.regular_price).trim()), 'sale_price': text(input.sale_price).trim() == '' ? null : dyn(text(input.sale_price).trim() == 'none' ? '' : text(input.sale_price).trim()), 'date_on_sale_from': text(input.sale_from).trim() == '' ? null : dyn(text(input.sale_from).trim() == 'none' ? '' : text(input.sale_from).trim()), 'date_on_sale_to': text(input.sale_to).trim() == '' ? null : dyn(text(input.sale_to).trim() == 'none' ? '' : text(input.sale_to).trim()), 'status': text(input.status).trim() == '' ? null : dyn(text(input.status).trim())})"
+        }
+      ],
+      "output": "cel.bind(n, r.set.body, {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true})",
+      "preview": {
+        "read": "get_product",
+        "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
+        "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
+        "rows": "[text(input.regular_price).trim() != '' ? [{'field': 'Regular price', 'before': before == null ? '' : text(get(before, 'regular_price')), 'after': text(input.regular_price).trim() == 'none' ? 'no price' : text(input.regular_price).trim()}] : [], text(input.sale_price).trim() != '' ? [{'field': 'Sale price', 'before': before == null ? '' : text(get(before, 'sale_price')), 'after': text(input.sale_price).trim() == 'none' ? 'no sale' : text(input.sale_price).trim()}] : [], text(input.sale_from).trim() != '' ? [{'field': 'Sale starts', 'before': before == null ? '' : text(get(before, 'sale_from')), 'after': text(input.sale_from).trim() == 'none' ? 'not set' : text(input.sale_from).trim()}] : [], text(input.sale_to).trim() != '' ? [{'field': 'Sale ends', 'before': before == null ? '' : text(get(before, 'sale_to')), 'after': text(input.sale_to).trim() == 'none' ? 'not set' : text(input.sale_to).trim()}] : [], text(input.status).trim() != '' ? [{'field': 'Status', 'before': before == null ? '' : first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review', 'future': 'Scheduled'}, text(before.status)), text(before.status)]), 'after': first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review', 'future': 'Scheduled'}, text(input.status).trim()), text(input.status).trim()])}] : []].flatten()"
+      },
+      "undo_note": "To undo it, change the price or status again."
     },
     "list_coupons": {
       "title": "List coupons",
@@ -3150,7 +3470,16 @@
       "modified_gmt": "organisational",
       "created_gmt": "organisational",
       "registered_gmt": "organisational",
-      "next_page": "organisational"
+      "next_page": "organisational",
+      "sale_from": "organisational",
+      "sale_to": "organisational",
+      "previous_stock": "organisational",
+      "change": "organisational",
+      "previous_regular_price": "organisational",
+      "previous_sale_price": "organisational",
+      "previous_sale_from": "organisational",
+      "previous_sale_to": "organisational",
+      "previous_status": "organisational"
     },
     "kinds": {
       "customer_name": "name",
@@ -3451,17 +3780,7 @@
           "key": "stock",
           "title": "Set the number in stock",
           "action": "set_stock",
-          "input": {
-            "product_id": "int(input.product.id)",
-            "quantity": "int(input.quantity)"
-          },
-          "undo": {
-            "action": "set_stock",
-            "input": {
-              "product_id": "input.product_id",
-              "quantity": "int(before.stock)"
-            }
-          }
+          "input": {"product_id": "int(input.product.id)", "quantity": "int(input.quantity)"}
         }
       ]
     },
@@ -3519,15 +3838,6 @@
             "product_id": "int(input.product.id)",
             "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
             "sale_price": "'%.2f'.format([double(input.price)])"
-          },
-          "undo": {
-            "action": "update_product",
-            "input": {
-              "product_id": "input.product_id",
-              "variation_id": "input.variation_id",
-              "sale_price": "text(before.sale_price)",
-              "end_sale": "text(before.sale_price) == ''"
-            }
           }
         }
       ]
@@ -3535,7 +3845,7 @@
     {
       "key": "end_sale",
       "title": "End a sale",
-      "description": "Sell a product at its regular price again. Undoing brings the sale price back, without the sale's dates.",
+      "description": "Sell a product at its regular price again. Undoing brings the sale price and the sale's dates back.",
       "family": "shop",
       "inputs": [
         {"key": "product", "label": "Product", "type": "product", "required": true},
@@ -3574,15 +3884,6 @@
             "product_id": "int(input.product.id)",
             "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
             "end_sale": "true"
-          },
-          "undo": {
-            "action": "update_product",
-            "input": {
-              "product_id": "input.product_id",
-              "variation_id": "input.variation_id",
-              "sale_price": "text(before.sale_price)",
-              "end_sale": "text(before.sale_price) == ''"
-            }
           }
         }
       ]
@@ -3908,9 +4209,7 @@
       "Refund an order": "Rambursează o comandă",
       "A refund can't be taken back.": "O rambursare nu poate fi anulată.",
       "Set how many are in stock": "Setează câte sunt în stoc",
-      "Set the stock back to the number it had to undo it.": "Setează stocul înapoi la numărul pe care îl avea, ca să anulezi modificarea.",
       "Change a product's price or status": "Schimbă prețul sau starea unui produs",
-      "Change the price or status back to undo it.": "Schimbă prețul sau starea înapoi ca să anulezi modificarea.",
       "Note emailed to the customer": "Notiță trimisă clientului pe e-mail",
       "Private note": "Notă privată",
       "Status": "Starea",
@@ -4055,7 +4354,6 @@
       "Options of the product": "Variantele produsului",
       "Set the sale price": "Setează prețul redus",
       "End a sale": "Încheie o reducere",
-      "Sell a product at its regular price again. Undoing brings the sale price back, without the sale's dates.": "Vinde din nou un produs la prețul normal. Anularea readuce prețul redus, fără datele reducerii.",
       "End the sale": "Încheie reducerea",
       "Look at an order and list the orders of the same customer, with their status and total.": "Vezi o comandă și listează comenzile aceluiași client, cu starea și totalul lor.",
       "Email": "Email",
@@ -4197,7 +4495,30 @@
       "Give your shop's address, and either the consumer key and consumer secret of a WooCommerce key, or your WordPress username and an application password.": "Dă adresa magazinului și fie consumer key și consumer secret ale unei chei WooCommerce, fie numele tău de utilizator WordPress și o parolă de aplicație.",
       "It can do what your own account can do on the site, so approve it as an administrator or a shop manager.": "Poate face ce poate face contul tău pe site, așa că aprobă ca administrator sau ca manager de magazin.",
       "a WooCommerce shop": "un magazin WooCommerce",
-      "a shop": "un magazin"
+      "a shop": "un magazin",
+      "Undo takes the difference back, so sales made meanwhile still count. It can't be undone when the stock was not tracked before.": "Anularea ia înapoi diferența, așa că vânzările făcute între timp rămân socotite. Nu se poate anula dacă stocul nu era urmărit înainte.",
+      "Add to or take from the stock": "Adaugă în stoc sau scoate din stoc",
+      "Changes the number in stock of a product, or of one of its options, by a number, on top of sales made meanwhile. Its stock must be tracked.": "Schimbă cu un număr câte bucăți sunt în stoc dintr-un produs sau dintr-o variantă, peste vânzările făcute între timp. Stocul trebuie să fie urmărit.",
+      "The product whose stock you change.": "Produsul căruia îi schimbi stocul.",
+      "By how many": "Cu câte",
+      "How many to add, such as 12. Put a minus to take out, such as -3.": "Câte adaugi, de exemplu 12. Pune minus ca să scoți, de exemplu -3.",
+      "To undo it, change the stock by the opposite number.": "Ca să anulezi, schimbă stocul cu numărul opus.",
+      "Undo puts the earlier prices, sale dates and status back.": "Anularea pune la loc prețurile, datele reducerii și starea de dinainte.",
+      "Put a product's prices and status back": "Pune la loc prețurile și starea unui produs",
+      "Puts back the prices, sale dates and status a product or option had. What is empty stays as it is; none clears a price or a date.": "Pune la loc prețurile, datele reducerii și starea pe care le avea un produs sau o variantă. Ce lași gol rămâne cum e; none șterge un preț sau o dată.",
+      "The product to put back as it was.": "Produsul pe care îl pui la loc cum era.",
+      "The regular price it had, such as 19.90. Write none for no price. Leave empty to keep it.": "Prețul obișnuit pe care îl avea, de exemplu 19.90. Scrie none pentru niciun preț. Lasă gol ca să-l păstrezi.",
+      "The sale price it had, such as 14.90. Write none for no sale. Leave empty to keep it.": "Prețul redus pe care îl avea, de exemplu 14.90. Scrie none pentru nicio reducere. Lasă gol ca să-l păstrezi.",
+      "Sale starts": "Începutul reducerii",
+      "Sale ends": "Sfârșitul reducerii",
+      "The shop's date and time, such as 2026-12-01T00:00:00. Write none for no start. Leave empty to keep it.": "Data și ora magazinului, de exemplu 2026-12-01T00:00:00. Scrie none pentru niciun început. Lasă gol ca să o păstrezi.",
+      "The shop's date and time, such as 2026-12-31T23:59:59. Write none for no end. Leave empty to keep it.": "Data și ora magazinului, de exemplu 2026-12-31T23:59:59. Scrie none pentru niciun sfârșit. Lasă gol ca să o păstrezi.",
+      "The status it had. Leave as it is to keep it.": "Starea pe care o avea. Lasă așa ca să o păstrezi.",
+      "Scheduled": "Programat",
+      "no price": "fără preț",
+      "not set": "nesetat",
+      "To undo it, change the price or status again.": "Ca să anulezi, schimbă din nou prețul sau starea.",
+      "Sell a product at its regular price again. Undoing brings the sale price and the sale's dates back.": "Vinde din nou un produs la prețul normal. Anularea readuce prețul redus și datele reducerii."
     }
   },
   "index": {
@@ -4289,18 +4610,10 @@
           "url": "row.link"
         },
         "facts": [
-          {
-            "label": "Price",
-            "value": "row.price"
-          },
-          {
-            "label": "Stock status",
-            "value": "row.stock_status"
-          },
-          {
-            "label": "Stock quantity",
-            "value": "row.manages_stock ? string(row.stock) : 'not tracked'"
-          }
+          {"label": "SKU", "value": "row.sku"},
+          {"label": "Price", "value": "row.price"},
+          {"label": "Stock status", "value": "row.stock_status"},
+          {"label": "Stock quantity", "value": "row.manages_stock ? string(row.stock) : 'not tracked'"}
         ]
       },
       {

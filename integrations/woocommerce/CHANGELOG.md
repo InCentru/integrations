@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0
+
+- Setting the number in stock can be undone. The undo takes back the difference, so sales made meanwhile still count. A product whose stock was not tracked before has no undo.
+- Changing a product's price or status can be undone, with the sale's dates.
+- New action: add to or take from the stock by a number.
+- Products are found by their SKU too, so a spreadsheet with a SKU column works.
+- Find products, given the SKU of a size or colour, shows the product and that option's id. It used to show the option's id as the product's.
+- Look at a product shows when a sale starts and ends.
+
 ## 1.10.0
 
 - Connect with one button: approve incentru in WordPress, and there is no key to copy. This needs WordPress 7.0 or newer; an older one keeps the form. Keys you already use keep working.
