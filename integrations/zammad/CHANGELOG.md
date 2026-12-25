@@ -5,6 +5,7 @@
 - Joins "Someone changes team": takes an agent out of the groups the colleague in their new team is not in, and adds them to that colleague's groups with the same access. Groups for administrators are added only when you tick them, and roles stay as they are.
 - Before a group change, incentru shows the name of the group and the access the person has now.
 - See if someone is in a group.
+- A number that is both one group's number and another group's name is refused, so the wrong group is never changed.
 - Needs an incentru release that reads declarative language 15.
 
 ## 1.2.0
