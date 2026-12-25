@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0
+
+- The connection check asks Google for each scope, also when Allowed scopes is empty, and names the ones that domain-wide delegation doesn't allow, with the page that fixes it.
+- A missing scope for people, groups or organisational units shows as a failed check of its own instead of failing the whole connection check.
+- Needs an incentru release that reads declarative language 16.
+
 ## 1.24.0
 
 - The words of the connection check show in Romanian.

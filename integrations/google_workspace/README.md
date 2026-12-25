@@ -25,7 +25,9 @@ The service account acts through domain-wide delegation. People, groups and orga
 
 To let incentru only look, allow the four Directory API scopes and the one for rooms with `.readonly` at the end, such as `https://www.googleapis.com/auth/admin.directory.user.readonly`, together with the two `admin.reports` ones. Files and shared drives can be looked at with `https://www.googleapis.com/auth/drive.readonly`. The other parts need their scope as it is in the table, also for only looking.
 
-If you allow fewer scopes than the setup steps list, put the same list in **Allowed scopes**. incentru then asks Google for the `.readonly` form where that is the one you allowed, and the connection check says what each missing scope is for. Leave the field empty when you allowed all of them, with or without the one for sending email.
+If you allow fewer scopes than the setup steps list, put the same list in **Allowed scopes**. incentru then asks Google for the `.readonly` form where that is the one you allowed. Leave the field empty when you allowed all of them, with or without the one for sending email.
+
+The connection check asks Google for each scope and names the ones that are missing. After you change the scopes in the Google Admin console, give Google a few minutes before you check again. A scope you took out can still show as allowed for up to an hour.
 
 Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings API in the service account's Google Cloud project.
 
@@ -62,7 +64,7 @@ Google gives the members of one group at a time, so with more than 500 groups Go
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.24.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.25.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
