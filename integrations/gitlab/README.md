@@ -8,7 +8,8 @@ Security alerts are not covered: GitLab reports vulnerabilities only in its Ulti
 
 Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is in,
 with the role the colleague has there. The roles of maintainer and owner are given only when you tick that step. Projects and
-subgroups the person was added to one by one stay as they are, and so do groups that are filled from LDAP or SAML.
+subgroups the person was added to one by one stay as they are, and so do groups that are filled from LDAP or SAML. When the
+colleague's access to a group ends on a day, the person's does not: set one yourself if it should.
 
 GitLab gives the members of one group at a time, so with more than 500 groups GitLab is left out of this task.
 
