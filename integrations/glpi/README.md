@@ -11,6 +11,12 @@ rights in GLPI: change it in GLPI, under Administration → Users, when the pers
 Undoing it takes the device back and moves the account to the trash of GLPI. Its login stays in use until the account is deleted
 from the trash.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is
+in, as an ordinary member. Groups for administrators are given only when you tick that step, and profiles stay as they are. Groups
+that GLPI fills from a directory, such as LDAP, are left as they are: change them there.
+
 <!-- generated below: do not edit -->
 
 <a id="glpi"></a>
@@ -19,7 +25,7 @@ from the trash.
 
 Look after your GLPI tickets, devices and licences, hand out and take back equipment, and manage people and groups.
 
-Key `glpi`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `glpi`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -56,6 +62,7 @@ Key `glpi`, declarative module, version 1.2.0, published by incentru. Capabiliti
 | `find_person` (Find a person) | reads | Finds a person by login, email address or number, with their groups. Says not found when nobody, or more than one person, matches, and whether the login or address belongs to an account in the trash. |
 | `get_device` (Look at a device) | reads | Shows one device: who has it, its status and place, and when it was bought and its warranty began, when the account may read that. |
 | `get_followup` (Read a follow-up) | reads | Shows one follow-up of a ticket: the ticket it is on and its text. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a person is in a group, whether they manage it, and the names of both. |
 | `get_ticket` (Read a ticket) | reads | Shows one ticket: its text, who asked, who works on it, its follow-ups in order and its solutions. Times are the server's local time. |
 | `give_device` (Give a device to a person) | changes | Records that a person has a device, and can set its status. A device someone else has must be taken back first. For status only, use "Change a device's status". |
 | `hand_over_tickets` (Hand over tickets) | changes | Moves tickets from one technician to another: those given, or up to 200 open ones. Other people on them stay. |
@@ -81,7 +88,7 @@ Key `glpi`, declarative module, version 1.2.0, published by incentru. Capabiliti
 - personal: `assigned_to`, `assignee`, `author`, `device`, `email`, `last_sign_in`, `name`, `person`, `requester`
 - identifier: `already_theirs`, `assignee_ids`, `device_id`, `followup_id`, `group_id`, `inventory_number`, `licence_id`, `link`, `login`, `person_id`, `person_ids`, `requester_ids`, `serial`, `ticket_id`, `ticket_ids`
 - text: `comment`, `description`, `subject`, `text`
-- organisational: `active`, `admin`, `bought`, `category`, `changed`, `closed`, `count`, `created`, `date`, `deleted`, `due`, `expires`, `found`, `free`, `group`, `groups`, `in_trash`, `licence`, `location`, `manufacturer`, `matches`, `model`, `more`, `next_offset`, `open_now`, `open`, `opened`, `previous_status_id`, `priority`, `private`, `profiles`, `seats`, `software`, `solved`, `status_id`, `status`, `statuses`, `total`, `type`, `unassigned_now`, `updated`, `used`, `warranty_ends`, `warranty_from`, `warranty_months`
+- organisational: `active`, `admin`, `bought`, `can_change`, `category`, `changed`, `closed`, `count`, `created`, `date`, `deleted`, `due`, `expires`, `found`, `free`, `group`, `groups`, `in_trash`, `licence`, `location`, `manager`, `manufacturer`, `matches`, `member`, `model`, `more`, `next_offset`, `open_now`, `open`, `opened`, `previous_status_id`, `priority`, `private`, `profiles`, `seats`, `software`, `solved`, `status_id`, `status`, `statuses`, `total`, `type`, `unassigned_now`, `updated`, `used`, `warranty_ends`, `warranty_from`, `warranty_months`, `was_delegate`, `was_manager`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `text` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`

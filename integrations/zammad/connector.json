@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 15,
   "key": "zammad",
   "name": "Zammad",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.",
@@ -908,6 +908,11 @@
           "group_access": {
             "type": "array",
             "items": {"type": "object", "properties": {"group": {"type": "string"}, "access": {"type": "string"}}}
+          },
+          "access_by_id": {
+            "type": "array",
+            "description": "the same as group_access, with the id of each group",
+            "items": {"type": "object", "properties": {"group_id": {"type": "string"}, "access": {"type": "string"}}}
           }
         }
       },
@@ -923,7 +928,7 @@
           "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}"
         }
       ],
-      "output": "size(objects(r.list.body)) == 0 ? {'found': false} : merge({'person_id': text(get(objects(r.list.body)[0], 'id')), 'login': text(get(objects(r.list.body)[0], 'login')), 'name': cel.bind(n, (text(get(objects(r.list.body)[0], 'firstname')) + ' ' + text(get(objects(r.list.body)[0], 'lastname'))).trim(), n == '' ? text(get(objects(r.list.body)[0], 'login')) : n), 'email': get(objects(r.list.body)[0], 'email'), 'active': truthy(get(objects(r.list.body)[0], 'active')), 'roles': asList(get(objects(r.list.body)[0], 'roles')).map(x, text(x)), 'groups': obj(get(objects(r.list.body)[0], 'groups')).map(g, text(g)).sort(), 'admin': 'Admin' in asList(get(objects(r.list.body)[0], 'roles')), 'organisation': get(objects(r.list.body)[0], 'organization'), 'last_sign_in': get(objects(r.list.body)[0], 'last_login'), 'created': get(objects(r.list.body)[0], 'created_at'), 'updated': get(objects(r.list.body)[0], 'updated_at'), 'link': v.web + 'user/profile/' + text(get(objects(r.list.body)[0], 'id')), 'group_access': obj(get(objects(r.list.body)[0], 'groups')).map(g, {'group': text(g), 'access': asList(obj(get(objects(r.list.body)[0], 'groups'))[g]).map(x, text(x)).sort().join(', ')})}, {'found': true})"
+      "output": "size(objects(r.list.body)) == 0 ? {'found': false} : merge({'person_id': text(get(objects(r.list.body)[0], 'id')), 'login': text(get(objects(r.list.body)[0], 'login')), 'name': cel.bind(n, (text(get(objects(r.list.body)[0], 'firstname')) + ' ' + text(get(objects(r.list.body)[0], 'lastname'))).trim(), n == '' ? text(get(objects(r.list.body)[0], 'login')) : n), 'email': get(objects(r.list.body)[0], 'email'), 'active': truthy(get(objects(r.list.body)[0], 'active')), 'roles': asList(get(objects(r.list.body)[0], 'roles')).map(x, text(x)), 'groups': obj(get(objects(r.list.body)[0], 'groups')).map(g, text(g)).sort(), 'admin': 'Admin' in asList(get(objects(r.list.body)[0], 'roles')), 'organisation': get(objects(r.list.body)[0], 'organization'), 'last_sign_in': get(objects(r.list.body)[0], 'last_login'), 'created': get(objects(r.list.body)[0], 'created_at'), 'updated': get(objects(r.list.body)[0], 'updated_at'), 'link': v.web + 'user/profile/' + text(get(objects(r.list.body)[0], 'id')), 'access_by_id': obj(get(objects(r.list.body)[0], 'group_ids')).map(g, {'group_id': text(g), 'access': asList(obj(get(objects(r.list.body)[0], 'group_ids'))[g]).map(x, text(x)).sort().join(', ')}), 'group_access': obj(get(objects(r.list.body)[0], 'groups')).map(g, {'group': text(g), 'access': asList(obj(get(objects(r.list.body)[0], 'groups'))[g]).map(x, text(x)).sort().join(', ')})}, {'found': true})"
     },
     "list_groups": {
       "title": "List groups",
@@ -951,6 +956,83 @@
       },
       "requests": [{"name": "list", "method": "GET", "path": "'/groups'", "query": {"expand": "'true'"}}],
       "output": "{'groups': objects(r.list.body).map(g, {'group_id': text(get(g, 'id')), 'group': text(get(g, 'name')), 'active': get(g, 'active') != false, 'members': asList(get(g, 'users')).map(u, text(u)), 'updated': get(g, 'updated_at')}), 'count': size(objects(r.list.body))}"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a person is in a group, what they may do with its tickets, and the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the login, email address or number of the person",
+            "x-help": "The person to look for.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name, from List groups",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["person", "group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "person_id": {"type": "string"},
+          "login": {"type": "string"},
+          "name": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they have any access to the tickets of the group"},
+          "access": {
+            "type": "string",
+            "description": "full, or a list such as change, read; empty when they are not in the group"
+          }
+        }
+      },
+      "classes": {"member": "organisational"},
+      "require": ["person", "group"],
+      "checks": [
+        {"if": "text(input.person).trim() == ''", "error": "'Give a person by login or email address.'"},
+        {"if": "text(input.group).trim() == ''", "error": "'Give a group.'"}
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "POST",
+          "path": "'/users/search'",
+          "query": {"expand": "'true'", "per_page": "'3'", "page": "1"},
+          "json": "{'condition': {'operator': 'OR', 'conditions': [dyn({'name': 'user.login', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()}), dyn({'name': 'user.email', 'operator': 'is', 'value': text(input.person).trim().lowerAscii()})] + (text(input.person).trim().matches('^[0-9]+$') ? [dyn({'name': 'user.id', 'operator': 'is', 'value': [text(input.person).trim()]})] : [])}}",
+          "after": [
+            {
+              "if": "size(objects(r.who.body)) == 0",
+              "error": "'There is nobody in Zammad with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"expand": "'true'"},
+          "after": [
+            {
+              "if": "size(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())) == 0",
+              "error": "'There is no group in Zammad called ' + text(input.group).trim() + '; List groups shows them.'",
+              "code": "not_found"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(u, objects(r.who.body)[0], cel.bind(g_, objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0], cel.bind(a, asList(get(obj(get(u, 'group_ids')), text(g_.id))).map(x, text(x)).sort().join(', '), {'person_id': text(u.id), 'login': text(get(u, 'login')), 'name': cel.bind(n, (text(get(u, 'firstname')) + ' ' + text(get(u, 'lastname'))).trim(), n == '' ? text(get(u, 'login')) : n), 'group_id': text(g_.id), 'group': text(g_.name), 'member': a != '', 'access': a})))"
     },
     "list_roles": {
       "title": "List roles",
@@ -2925,10 +3007,10 @@
       ],
       "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', '), 'access_before': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != text(input.access).split(',').map(x, x.trim()).filter(x, x != '').sort().join(', ')}",
       "preview": {
-        "read": "find_person",
-        "input": "{'person': input.person}",
-        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
-        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (before.groups.exists(g, g.lowerAscii() == text(input.group).trim().lowerAscii()) ? before.groups : before.groups + [text(input.group)]).join(', ')}, {'field': 'Access', 'before': '', 'after': text(input.access)}]"
+        "read": "get_group_member",
+        "input": "{'person': input.person, 'group': input.group}",
+        "target": "before == null ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? before.group : '', 'after': (before == null ? text(input.group) : before.group)}, {'field': 'Access', 'before': before == null ? '' : before.access, 'after': present(input.access) ? text(input.access) : 'full'}]"
       },
       "undo": {"action": "remove_from_group", "input": {"person": "input.person", "group": "input.group", "keep": "out.access_before"}}
     },
@@ -3018,10 +3100,10 @@
       ],
       "output": "{'person_id': text(objects(r.who.body)[0].id), 'group': text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].name), 'access': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : ''), 'changed': (text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id) in obj(get(objects(r.who.body)[0], 'group_ids')) ? asList(obj(get(objects(r.who.body)[0], 'group_ids'))[text(objects(r.groups.body).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).trim().lowerAscii() || text(get(g, 'id')) == text(input.group).trim())[0].id)]).map(x, text(x)).sort().join(', ') : '') != (present(input.keep) ? text(input.keep).split(',').map(x, x.trim()).filter(x, x != '').sort() : []).join(', ')}",
       "preview": {
-        "read": "find_person",
-        "input": "{'person': input.person}",
-        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
-        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (present(input.keep) && text(input.keep) != '' ? before.groups : before.groups.filter(g, g.lowerAscii() != text(input.group).trim().lowerAscii())).join(', ')}] + (present(input.keep) && text(input.keep) != '' ? [{'field': 'Access', 'before': '', 'after': text(input.keep)}] : [])"
+        "read": "get_group_member",
+        "input": "{'person': input.person, 'group': input.group}",
+        "target": "before == null ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Group', 'before': before == null || before.member ? (before == null ? text(input.group) : before.group) : '', 'after': ''}, {'field': 'Access', 'before': before == null ? '' : before.access, 'after': present(input.keep) ? text(input.keep) : ''}]"
       },
       "undo": {"action": "add_to_group", "input": {"person": "input.person", "group": "input.group", "access": "out.access"}},
       "defaults": {"keep": null}
@@ -3709,6 +3791,69 @@
           "admin": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "access",
+          "title": "Look up the access of the colleague",
+          "action": "find_person",
+          "input": {"person": "input.colleague.login"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "get(out, 'group_access', [])",
+            "columns": [{"label": "Group", "value": "row.group"}, {"label": "Access", "value": "row.access"}]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "input.person.old_groups",
+          "optional": true,
+          "input": {"person": "input.person.login", "group": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "input.person.old_admin_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"person": "input.person.login", "group": "item"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "get(steps.access, 'out.access_by_id', []).filter(a, a.group_id in input.person.new_groups).map(a, a.group_id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {
+            "person": "input.person.login",
+            "group": "item",
+            "access": "steps.access.out.access_by_id.filter(a, a.group_id == item)[0].access"
+          }
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "get(steps.access, 'out.access_by_id', []).filter(a, a.group_id in input.person.new_admin_groups).map(a, a.group_id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {
+            "person": "input.person.login",
+            "group": "item",
+            "access": "steps.access.out.access_by_id.filter(a, a.group_id == item)[0].access"
+          }
+        }
+      ]
     }
   ],
   "watches": [
@@ -4089,7 +4234,16 @@
       "Look up the access of the colleague": "Caută accesul colegului",
       "See which roles give administrator rights": "Vezi ce roluri dau drepturi de administrator",
       "Add them to the administrator groups": "Adaugă-l în grupurile de administratori",
-      "See which groups are for administrators": "Vezi ce grupuri sunt pentru administratori"
+      "See which groups are for administrators": "Vezi ce grupuri sunt pentru administratori",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a person is in a group, what they may do with its tickets, and the names of both.": "Spune dacă o persoană este într-un grup, ce poate face cu tichetele lui și numele amândurora.",
+      "The person to look for.": "Persoana de căutat.",
+      "The group to look in.": "Grupul în care să caute.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "full": "complet"
     }
   }
 }

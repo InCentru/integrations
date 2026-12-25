@@ -24,6 +24,12 @@ colleague, unless they have a record already.
 People sign in with their email address. Undoing it archives the employee record and turns the user off; Odoo keeps both, so the
 address stays in use.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is
+in. Groups with administrator rights are given only when you tick that step. Whether someone is an internal, portal or public user
+never changes. Rights that come through another group follow that group. The employee record and its department stay as they are.
+
 <!-- generated below: do not edit -->
 
 <a id="odoo"></a>
@@ -32,7 +38,7 @@ address stays in use.
 
 Work with contacts, quotations and orders, invoices and payments, opportunities, employees and users in Odoo.
 
-Key `odoo`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `odoo`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -69,6 +75,7 @@ Key `odoo`, declarative module, version 1.2.0, published by incentru. Capabiliti
 | `create_user` (Create a user) | changes | Adds a person who can sign in, and emails them an invitation unless told not to. On Odoo Online and Enterprise every user is paid for. |
 | `find_contacts` (Find contacts) | reads | Lists companies and people in the contacts, or finds them by name, email address or phone number. |
 | `get_contact` (Read a contact) | reads | Shows one contact with the address, the tax number, and what they owe and are owed when the account may see it. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a person has the rights of a group, with the names of both. |
 | `hand_over_sales` (Hand over opportunities and quotations) | changes | Makes one salesperson responsible for the open opportunities and quotations of another: the ones given, or up to 1000 of each. |
 | `installed_apps` (List installed apps) | reads | Lists the apps this Odoo has, such as CRM, Sales or Invoicing. |
 | `invoice_totals` (Add up invoices) | reads | Adds up posted invoices and supplier bills dated in a period, in company currency: invoiced and still owed. Credit notes count as minus. |
@@ -101,7 +108,7 @@ Key `odoo`, declarative module, version 1.2.0, published by incentru. Capabiliti
 
 - personal: `company`, `contact`, `customer`, `email`, `last_sign_in`, `login`, `manager`, `members`, `name`, `phone`, `salesperson`, `street`, `tax_number`, `to`, `zip`
 - identifier: `contact_id`, `employee_id`, `group_id`, `invoice_id`, `link`, `message_id`, `opportunity_id`, `opportunity_ids`, `order_id`, `order_ids`, `payment_id`, `previous_id`, `previous_stage_id`, `product_id`, `stage_id`, `user_id`
-- organisational: `active`, `admin`, `amount`, `app`, `apps`, `billed`, `bills`, `changed`, `city`, `closing`, `contract_end`, `count`, `country`, `created`, `currency`, `date`, `department`, `due`, `expected`, `group`, `groups`, `in_stock`, `invoiced`, `invoices`, `is_company`, `is_owed`, `job`, `key`, `left`, `lost`, `next_page`, `number`, `opportunity`, `ordered`, `orders_left_out`, `orders`, `overdue`, `owed`, `owes`, `previous_reason`, `previous_stage`, `previous_state`, `previous`, `price`, `probability`, `product`, `queued`, `quotations`, `reference`, `stage`, `stages`, `state`, `to_pay`, `total`, `type`, `updated`, `valid_until`, `version`, `won_value`, `won`
+- organisational: `active`, `admin`, `amount`, `app`, `apps`, `basic`, `billed`, `bills`, `changed`, `city`, `closing`, `contract_end`, `count`, `country`, `created`, `currency`, `date`, `department`, `due`, `expected`, `group`, `groups`, `in_stock`, `invoiced`, `invoices`, `is_company`, `is_owed`, `job`, `key`, `left`, `lost`, `member`, `next_page`, `number`, `opportunity`, `ordered`, `orders_left_out`, `orders`, `overdue`, `owed`, `owes`, `previous_reason`, `previous_stage`, `previous_state`, `previous`, `price`, `probability`, `product`, `queued`, `quotations`, `reference`, `stage`, `stages`, `state`, `to_pay`, `total`, `type`, `updated`, `valid_until`, `version`, `won_value`, `won`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups with administrator rights are given only when you tick them, and the kind of user, such as internal user, never changes.
+- List groups returns every group, also when there are more than 500.
+- Before a group change, incentru shows the name of the group and whether the person has it.
+- See if someone is in a group.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.2.0
 
 - Joins "Someone is joining": makes the user with a first password, adds it to the groups of a colleague, and adds an employee record in the same department when the Employees app is there. Groups that give administrator rights are added only when ticked.
