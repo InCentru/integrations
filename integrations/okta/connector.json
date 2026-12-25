@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 15,
   "key": "okta",
   "name": "Okta",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -999,6 +999,12 @@
             "x-help": "Whose groups to list.",
             "x-kind": "person",
             "x-field": "id"
+          },
+          "with_rules": {
+            "type": "boolean",
+            "title": "Check group rules",
+            "description": "true to also say which groups an active group rule fills; it needs a token of an administrator who can see group rules",
+            "x-help": "Turn on to see which groups an active group rule fills."
           }
         },
         "required": ["user_id"]
@@ -1014,15 +1020,26 @@
                 "name": {"type": "string"},
                 "can_add": {"type": "boolean"},
                 "admin": {"type": "boolean"},
-                "id": {"type": "string"}
+                "id": {"type": "string"},
+                "by_rule": {
+                  "type": "boolean",
+                  "description": "true when an active group rule fills the group; empty when with_rules was not asked for"
+                }
               }
             }
           },
           "count": {"type": "integer"}
         }
       },
-      "classes": {"name": "personal", "can_add": "organisational", "admin": "organisational", "id": "identifier"},
+      "classes": {
+        "name": "personal",
+        "can_add": "organisational",
+        "admin": "organisational",
+        "id": "identifier",
+        "by_rule": "organisational"
+      },
       "require": ["user_id"],
+      "defaults": {"with_rules": false},
       "vars": [{"name": "scope", "expr": "'okta.users.read okta.groups.read okta.roles.read'"}],
       "requests": [
         {
@@ -1057,9 +1074,32 @@
               "error": "'this person is in more than 1000 groups, too many to check for administrator rights'"
             }
           ]
+        },
+        {
+          "name": "rules",
+          "when": "input.with_rules == true",
+          "method": "GET",
+          "path": "'/groups/rules'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "ok_status": [401, 403],
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.status >= 400.0 ? [] : objects(resp.body)",
+            "next": "resp.status >= 400.0 ? null : linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.rules.status >= 400.0",
+              "error": "'to see which groups a group rule fills, incentru needs a token of an administrator who can see group rules'",
+              "code": "permission_denied"
+            },
+            {"if": "r.rules.more", "error": "'there are too many group rules to check'", "code": "permanent"}
+          ]
         }
       ],
-      "output": "cel.bind(admins, r.roles.filter(x, size(objects(x.body)) > 0).map(x, x.item.id), {'groups': objects(r.list.items).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': get(g, 'type') == 'OKTA_GROUP' ? dyn(g.id in admins) : null, 'id': get(g, 'id')}), 'count': size(objects(r.list.items))})"
+      "output": "cel.bind(ruled, 'rules' in r ? r.rules.items.filter(x, get(x, 'status') == 'ACTIVE').map(x, get(x, 'actions.assignUserToGroups.groupIds', [])).flatten() : [], cel.bind(admins, r.roles.filter(x, size(objects(x.body)) > 0).map(x, x.item.id), {'groups': objects(r.list.items).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': get(g, 'type') == 'OKTA_GROUP' ? dyn(g.id in admins) : null, 'id': get(g, 'id'), 'by_rule': 'rules' in r ? dyn(g.id in ruled) : null}), 'count': size(objects(r.list.items))}))"
     },
     "group_add_member": {
       "title": "Add a group member",
@@ -2200,6 +2240,80 @@
           "admin": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up their groups",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.person.id", "with_rules": "true"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add && row.by_rule == false ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.can_add ? (row.admin == true ? 'yes' : 'no') : ''"}
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id", "with_rules": "true"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add && row.by_rule == false ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.can_add ? (row.admin == true ? 'yes' : 'no') : ''"}
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && g.admin == false && g.id in input.person.old_groups).map(g, g.id)",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && (g.id in input.person.old_admin_groups || g.admin == true && g.id in input.person.old_groups)).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && g.admin == false && g.id in input.person.new_groups).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && (g.id in input.person.new_admin_groups || g.admin == true && g.id in input.person.new_groups)).map(g, g.id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
+      ]
     }
   ],
   "translations": {
@@ -2438,7 +2552,15 @@
       "Suspended": "Suspendat",
       "Sign in to the Okta Admin Console as an administrator made for incentru, with only the roles it needs. The token can do everything that administrator can: managing people and groups needs a role for that, failed sign-ins one that can read the System Log, and app access one that can manage apps.": "Conectează-te la Okta Admin Console cu un administrator creat pentru incentru, doar cu rolurile de care are nevoie. Tokenul poate face tot ce poate acel administrator: gestionarea persoanelor și a grupurilor cere un rol pentru asta, autentificările eșuate unul care poate citi System Log, iar accesul la aplicații unul care poate gestiona aplicații.",
       "Open Security → API → Tokens, click Create token, type incentru as the name and copy the token: Okta shows it only once.": "Deschide Security → API → Tokens, apasă Create token, scrie incentru ca nume și copiază tokenul: Okta îl arată o singură dată.",
-      "Leave the Client ID and Client secret empty. Okta gives its own API scopes only to apps that sign in with a key pair, and refuses a client secret.": "Lasă goale Client ID și Client secret. Okta acordă scope-urile propriului API doar aplicațiilor care se conectează cu o pereche de chei și refuză un secret de client."
+      "Leave the Client ID and Client secret empty. Okta gives its own API scopes only to apps that sign in with a key pair, and refuses a client secret.": "Lasă goale Client ID și Client secret. Okta acordă scope-urile propriului API doar aplicațiilor care se conectează cu o pereche de chei și refuză un secret de client.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Look up their groups": "Caută grupurile lor",
+      "incentru can change it": "incentru îl poate schimba",
+      "Check group rules": "Verifică regulile de grup",
+      "Turn on to see which groups an active group rule fills.": "Pornește ca să vezi ce grupuri completează o regulă de grup activă."
     }
   },
   "index": {

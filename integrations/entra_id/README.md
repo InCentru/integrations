@@ -25,6 +25,15 @@ A permission to change something also allows looking at it, except for licences:
 
 Resetting the password of an administrator, or disabling or deleting one, also needs a directory role for the app, such as User Administrator. Adding people to groups that can hold administrator roles needs `RoleManagement.ReadWrite.Directory`, which can make anyone an administrator.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is
+in. Groups that can hold administrator roles are given only when you tick that step. Dynamic groups, groups synced from a local
+directory and mail groups that are not Microsoft 365 groups can't be changed here and are left as they are. Licences and apps that
+come with a group follow it.
+
+Microsoft gives the members of one group at a time, so with more than 500 groups Microsoft is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="entra_id"></a>
@@ -33,7 +42,7 @@ Resetting the password of an administrator, or disabling or deleting one, also n
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.18.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.19.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 

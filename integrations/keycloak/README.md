@@ -2,6 +2,14 @@
 
 Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is
+in, subgroups included. Groups that give administrator rights, through their own roles, a parent group or their name, are given only
+when you tick that step. Roles given to the person directly stay as they are.
+
+Keycloak gives the members of one group at a time, so with more than 500 groups Keycloak is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="keycloak"></a>
@@ -10,7 +18,7 @@ Find, add, change and turn off Keycloak users, set passwords, and manage their g
 
 Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.15.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.16.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -55,7 +63,7 @@ Key `keycloak`, declarative module, version 1.15.0, published by incentru. Capab
 | `group_remove_member` (Remove a user from a group) | changes | Removes a user from a group. Does nothing when the user is not a member. |
 | `list_clients` (List clients) | reads | Lists the apps (clients) that sign people in through Keycloak, optionally by part of their client ID. Gives no secrets. Needs view-clients. |
 | `list_group_members` (List the members of a group) | reads | Lists the users in one group, a page at a time. Returns a short row for each. |
-| `list_groups` (List groups) | reads | Lists the realm's top-level groups, optionally matching a search text. |
+| `list_groups` (List groups) | reads | Lists the realm's top-level groups, optionally matching a search text, and their subgroups when you ask for them. |
 | `list_realm_roles` (List realm roles) | reads | Lists the roles defined in the realm. |
 | `list_sessions` (List a person's sessions) | reads | Lists a person's sessions, normal and offline (which outlive the browser), with address, start and last use in UTC, and the apps (client IDs). |
 | `list_user_federations` (List user federations) | reads | Lists the external user directories (such as LDAP) the realm is linked to. |

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 15,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -773,14 +773,20 @@
           "query": {"$top": "999"},
           "after": [
             {
-              "if": "objects(get(r.list.body, 'value', [])).exists(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group' && !present(get(g, 'displayName')))",
+              "if": "r.list.items.exists(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group' && !present(get(g, 'displayName')))",
               "error": "'Microsoft does not show the details of the groups, so incentru cannot see which can hold administrator roles: the app needs the permission Directory.Read.All'",
               "code": "permission_denied"
             }
-          ]
+          ],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
         }
       ],
-      "output": "{'groups': objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group').map(g, {'name': get(g, 'displayName'), 'can_add': !('DynamicMembership' in get(g, 'groupTypes', [])) && get(g, 'onPremisesSyncEnabled') != true && (get(g, 'mailEnabled') != true || 'Unified' in get(g, 'groupTypes', [])), 'admin': get(g, 'isAssignableToRole') == true, 'id': get(g, 'id')}), 'count': size(objects(get(r.list.body, 'value', [])).filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group')), 'more': '@odata.nextLink' in obj(r.list.body)}"
+      "output": "{'groups': r.list.items.filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group').map(g, {'name': get(g, 'displayName'), 'can_add': !('DynamicMembership' in get(g, 'groupTypes', [])) && get(g, 'onPremisesSyncEnabled') != true && (get(g, 'mailEnabled') != true || 'Unified' in get(g, 'groupTypes', [])), 'admin': get(g, 'isAssignableToRole') == true, 'id': get(g, 'id')}), 'count': size(r.list.items.filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group')), 'more': r.list.more}"
     },
     "get_group_member": {
       "title": "See if someone is in a group",
@@ -1742,6 +1748,80 @@
           "admin": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up their groups",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && g.admin == false && g.id in input.person.old_groups).map(g, g.id)",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && (g.id in input.person.old_admin_groups || g.admin == true && g.id in input.person.old_groups)).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && g.admin == false && g.id in input.person.new_groups).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && (g.id in input.person.new_admin_groups || g.admin == true && g.id in input.person.new_groups)).map(g, g.id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
+      ]
     }
   ],
   "index": {
@@ -2020,7 +2100,15 @@
       "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.azure.com, alege Bash și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
       "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Client secret: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: tenant_id este Directory (tenant) ID, client_id este Application (client) ID, iar client_secret este Client secret.",
       "Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.": "Fără script sau fără abonament Azure: deschide pagina cu linkul de lângă câmpul Application (client) ID, ca administrator care poate înregistra aplicații. Apasă New registration, scrie incentru ca nume și apasă Register. Copiază Application (client) ID și Directory (tenant) ID.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions. To look, add User.Read.All (people), GroupMember.Read.All (groups and their members), Directory.Read.All (the groups of a person, also to give a new person the groups of a colleague), LicenseAssignment.Read.All (licences) and Application.Read.All (apps, and when their secrets end). To change things, also add User.ReadWrite.All (people and their licences), User-PasswordProfile.ReadWrite.All (passwords) and GroupMember.ReadWrite.All (group members). Only to add people to groups that can hold administrator roles: RoleManagement.ReadWrite.Directory.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions. Ca să te uiți, adaugă User.Read.All (persoane), GroupMember.Read.All (grupuri și membrii lor), Directory.Read.All (grupurile unei persoane, și ca să dea unei persoane noi grupurile unui coleg), LicenseAssignment.Read.All (licențe) și Application.Read.All (aplicații și când li se termină secretele). Ca să faci schimbări, adaugă și User.ReadWrite.All (persoane și licențele lor), User-PasswordProfile.ReadWrite.All (parole) și GroupMember.ReadWrite.All (membrii grupurilor). Doar ca să adauge persoane în grupuri care pot avea roluri de administrator: RoleManagement.ReadWrite.Directory."
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions. To look, add User.Read.All (people), GroupMember.Read.All (groups and their members), Directory.Read.All (the groups of a person, also to give a new person the groups of a colleague), LicenseAssignment.Read.All (licences) and Application.Read.All (apps, and when their secrets end). To change things, also add User.ReadWrite.All (people and their licences), User-PasswordProfile.ReadWrite.All (passwords) and GroupMember.ReadWrite.All (group members). Only to add people to groups that can hold administrator roles: RoleManagement.ReadWrite.Directory.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions. Ca să te uiți, adaugă User.Read.All (persoane), GroupMember.Read.All (grupuri și membrii lor), Directory.Read.All (grupurile unei persoane, și ca să dea unei persoane noi grupurile unui coleg), LicenseAssignment.Read.All (licențe) și Application.Read.All (aplicații și când li se termină secretele). Ca să faci schimbări, adaugă și User.ReadWrite.All (persoane și licențele lor), User-PasswordProfile.ReadWrite.All (parole) și GroupMember.ReadWrite.All (membrii grupurilor). Doar ca să adauge persoane în grupuri care pot avea roluri de administrator: RoleManagement.ReadWrite.Directory.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Look up their groups": "Caută grupurile lor",
+      "Their groups": "Grupurile lor",
+      "Administrator rights": "Drepturi de administrator",
+      "incentru can change it": "incentru îl poate schimba"
     }
   },
   "watches": [

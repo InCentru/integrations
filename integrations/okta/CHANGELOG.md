@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that hold administrator roles are given only when you tick them. Groups that Okta, an app or an active group rule fills are left as they are.
+- List a user's groups can say which groups an active group rule fills.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.17.0
 
 - The connection check names the missing scope in its title.

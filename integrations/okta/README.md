@@ -2,6 +2,15 @@
 
 Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is
+in. Groups that hold administrator roles are given only when you tick that step. Groups that Okta, an app or an active group rule
+fills are left as they are: Okta changes those by itself when the person's profile changes. The token must be one of an
+administrator who can see roles and group rules; without that, nothing is changed. Apps that come with a group follow it.
+
+Okta gives the members of one group at a time, so with more than 500 groups Okta is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="okta"></a>
@@ -10,7 +19,7 @@ Find, add, change, suspend and delete people in Okta, reset passwords, and manag
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.17.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.18.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -65,7 +74,7 @@ Key `okta`, declarative module, version 1.17.0, published by incentru. Capabilit
 - personal: `city`, `country`, `email`, `firstname`, `ip`, `lastlogin`, `lastname`, `name`, `user`, `users`
 - identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`, `username`
 - text: `client`, `group`, `groups`, `reason`
-- organisational: `activated`, `admin`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `member`, `must_change`, `previous_status`, `sign_on`, `signed_out`, `status`, `suspended`, `time`
+- organisational: `activated`, `admin`, `by_rule`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `member`, `must_change`, `previous_status`, `sign_on`, `signed_out`, `status`, `suspended`, `time`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
