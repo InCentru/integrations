@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.0
+
+- The account address can also be an http address on this computer (127.0.0.1 or localhost); every other address must be https.
+
 ## 1.17.0
 
 - The connection check says whether the account can manage users and groups.
