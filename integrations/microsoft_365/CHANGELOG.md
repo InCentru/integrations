@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.1
+
+- The files and accesses to stop sharing have Romanian labels and help.
+
 ## 1.12.0
 
 - Send an email, with up to 5 files of 3 MB in all, so that reports and alerts can go out through Microsoft 365. It is off until you allow it and fill in the new field Send email as.

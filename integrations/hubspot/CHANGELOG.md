@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- Change a contact's details: tick the details to empty instead of writing their codes.
+
 ## 1.5.0
 
 - The connection check names the scope the key lacks for companies, deals, owners and forms.

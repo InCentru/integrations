@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2
+
+- The items of a refund have Romanian labels and help.
+
 ## 1.8.1
 
 - Undoing a shipment now cancels it. An email already sent to the customer stays sent.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Change a contact's details: tick the details to empty instead of writing their codes.
+
 ## 1.4.0
 
 - Every form has short labels and plain help, in English and Romanian.

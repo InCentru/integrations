@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1
+
+- List incidents: tick the statuses instead of writing them.
+
 ## 1.11.0
 
 - Pause alerts for maintenance until a time you choose, instead of for a number of hours.

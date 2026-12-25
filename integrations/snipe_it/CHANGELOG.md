@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1
+
+- The assets to create have Romanian labels.
+
 ## 1.14.0
 
 - The connection check names the permissions the user lacks. It leaves this out when the user gets permissions from a group, which Snipe-IT doesn't show.
