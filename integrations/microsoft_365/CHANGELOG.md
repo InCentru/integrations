@@ -2,7 +2,7 @@
 
 ## 1.12.1
 
-- The files and accesses to stop sharing have Romanian labels and help.
+- Take back access to files: the help of each file and access is translated into Romanian.
 
 ## 1.12.0
 

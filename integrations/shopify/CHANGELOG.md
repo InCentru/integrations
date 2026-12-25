@@ -2,7 +2,7 @@
 
 ## 1.8.2
 
-- The items of a refund have Romanian labels and help.
+- Refund an order: the texts of each item to refund are translated into Romanian.
 
 ## 1.8.1
 

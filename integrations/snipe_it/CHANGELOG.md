@@ -2,7 +2,7 @@
 
 ## 1.14.1
 
-- The assets to create have Romanian labels.
+- Create assets: each detail of an asset has a label, in English and Romanian.
 
 ## 1.14.0
 
