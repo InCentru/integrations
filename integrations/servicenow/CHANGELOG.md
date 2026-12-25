@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.1
+
+- When ServiceNow doesn't say whether an account is active, incentru shows "not known" instead of treating it as active.
+
 ## 1.16.0
 
 - Customer contacts and consumers are marked as people outside your organisation, so they are not counted among those who have access.
