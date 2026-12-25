@@ -17,7 +17,7 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 | Accounts | `User.Read.All` | `User.ReadWrite.All` |
 | Passwords | | `User-PasswordProfile.ReadWrite.All` |
 | Groups and their members | `GroupMember.Read.All` | `GroupMember.ReadWrite.All` |
-| The groups of a person | `Directory.Read.All` | |
+| The groups of a person, and who has an administrator role | `Directory.Read.All` | |
 | Licences | `LicenseAssignment.Read.All` | `User.ReadWrite.All` or `LicenseAssignment.ReadWrite.All` |
 | Apps, and when their secrets end | `Application.Read.All` | |
 
