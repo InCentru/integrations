@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- Shows which members sign in with a second step, when the token belongs to an owner of the organisation.
+
 ## 1.15.0
 
 - Joins "Someone changes team": takes a person out of the teams the colleague in their new team is not in, and adds them to that colleague's teams as an ordinary member. Teams that give administrator rights are given only when you tick them.

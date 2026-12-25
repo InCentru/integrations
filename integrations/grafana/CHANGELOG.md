@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.0
+
+- What Grafana doesn't tell about an account is left out instead of shown as no.
+
 ## 1.16.0
 
 - Joins "Someone changes team": takes a person out of the teams the colleague in their new team is not in, and adds them to that colleague's teams as an ordinary member.

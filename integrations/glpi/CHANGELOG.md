@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Someone with no profile, or with a profile your organisation made, no longer shows as not an administrator, because the list doesn't say what that profile allows.
+
 ## 1.3.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups as an ordinary member. Groups for administrators are added only when you tick them, and groups that the directory fills are left as they are.

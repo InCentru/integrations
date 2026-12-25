@@ -4,7 +4,7 @@
   "language": 11,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.",
@@ -289,10 +289,20 @@
               "properties": {
                 "user_id": {"type": "string"},
                 "display_name": {"type": "string"},
-                "admin": {"type": "boolean"},
-                "deactivated": {"type": "boolean"},
-                "locked": {"type": "boolean"},
-                "created": {"type": "integer"}
+                "admin": {
+                  "type": ["boolean", "null"]
+                },
+                "deactivated": {
+                  "type": ["boolean", "null"]
+                },
+                "locked": {
+                  "type": ["boolean", "null"]
+                },
+                "created": {"type": "integer"},
+                "last_seen": {
+                  "type": ["integer", "null"],
+                  "description": "when they last used the server, in milliseconds since 1970; empty when never or when an older Synapse doesn't say"
+                }
               }
             }
           },
@@ -308,7 +318,8 @@
         "deactivated": "organisational",
         "locked": "organisational",
         "created": "organisational",
-        "next_from": "identifier"
+        "next_from": "identifier",
+        "last_seen": "organisational"
       },
       "defaults": {"query": null, "limit": 100, "from": null, "deactivated": false, "locked": false},
       "requests": [
@@ -326,7 +337,7 @@
           }
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'user_id': get(u, 'name'), 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin') == true || get(u, 'admin') == 1.0, 'deactivated': get(u, 'deactivated') == true || get(u, 'deactivated') == 1.0, 'locked': get(u, 'locked') == true || get(u, 'locked') == 1.0, 'created': get(u, 'creation_ts')}), 'next_from': get(r.list.body, 'next_token'), 'total': get(r.list.body, 'total', size(us)), 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'user_id': get(u, 'name'), 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin') == null ? null : dyn(get(u, 'admin') == true || get(u, 'admin') == 1.0), 'deactivated': get(u, 'deactivated') == null ? null : dyn(get(u, 'deactivated') == true || get(u, 'deactivated') == 1.0), 'locked': get(u, 'locked') == null ? null : dyn(get(u, 'locked') == true || get(u, 'locked') == 1.0), 'created': get(u, 'creation_ts'), 'last_seen': cel.bind(t, get(u, 'last_seen_ts'), t == null || t == 0.0 ? null : dyn(t))}), 'next_from': get(r.list.body, 'next_token'), 'total': get(r.list.body, 'total', size(us)), 'count': size(us)})"
     },
     "list_rooms": {
       "title": "List rooms",
@@ -1481,7 +1492,8 @@
         "rows": "out.users",
         "next": {"input": "from", "value": "out.next_from"},
         "fields": {"id": "row.user_id", "title": "present(row.display_name) ? row.display_name : row.user_id", "login": "row.user_id",
-                   "admin": "row.admin", "off": "row.deactivated || row.locked", "created": "row.created"}
+                   "admin": "row.admin", "off": "row.deactivated == true || row.locked == true ? dyn(true) : row.deactivated == null ? null : dyn(false)", "created": "row.created",
+                  "last_sign_in": "row.last_seen"}
       },
       {
         "kind": "other", "label": "Rooms", "action": "list_rooms",

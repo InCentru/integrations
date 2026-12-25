@@ -62,7 +62,7 @@ Google gives the members of one group at a time, so with more than 500 groups Go
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.22.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.23.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -143,7 +143,7 @@ Key `google_workspace`, declarative module, version 1.22.0, published by incentr
 - personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
 - identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
 - text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `sent`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `sent`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

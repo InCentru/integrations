@@ -21,7 +21,7 @@ GitHub gives the members of one team at a time, so with more than 500 teams GitH
 
 Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -78,7 +78,7 @@ Key `github`, declarative module, version 1.15.0, published by incentru. Capabil
 - personal: `email`, `name`
 - identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_after`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `team`, `url`, `username`
 - text: `description`, `error`, `reason`, `title`
-- organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `changed`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `member`, `more`, `owner`, `package`, `prerelease`, `previous_role`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
+- organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `changed`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `member`, `more`, `owner`, `package`, `prerelease`, `previous_role`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `two_step`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

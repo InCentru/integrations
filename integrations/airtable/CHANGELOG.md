@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- When a group has access to a base too, someone who isn't a creator or owner on their own no longer shows as not an administrator, because the group's members don't show.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.

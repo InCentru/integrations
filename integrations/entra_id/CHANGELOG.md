@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.0
+
+- Shows who has an administrator role, when the app has Directory.Read.All. When a group gives such a role, it is left out for people without a role of their own, because they may be in that group.
+- When Entra ID doesn't say whether an account is on, that is left out.
+
 ## 1.19.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that can hold administrator roles are given only when you tick them. Dynamic groups, groups synced from a local directory and distribution lists are left as they are.

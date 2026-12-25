@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- For a person the connected account may not see, Nextcloud gives only the name of the account. Being an administrator is then left out instead of shown as no.
+
 ## 1.15.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. The admin group is given only when you tick it, and groups that come from a directory such as LDAP are left as they are.

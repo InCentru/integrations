@@ -46,7 +46,7 @@ incentru connector test --live --env-file <file> integrations/airtable
 
 Import rows from a spreadsheet, find, add and change records, comment on them, and see who can open your Airtable bases.
 
-Key `airtable`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `airtable`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 

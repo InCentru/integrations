@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+
+- Shows who signs in with a second step. For everyone else it is left out, because Mattermost doesn't say no.
+
 ## 1.13.0
 
 - A link opens Mattermost's bot accounts. A bot account is now the main way to connect. A user's token keeps working.

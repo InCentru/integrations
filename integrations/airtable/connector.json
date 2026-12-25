@@ -4,7 +4,7 @@
   "language": 9,
   "key": "airtable",
   "name": "Airtable",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Import rows from a spreadsheet, find, add and change records, comment on them, and see who can open your Airtable bases.",
@@ -939,7 +939,10 @@
                 "user_id": {"type": "string"},
                 "email": {"type": "string"},
                 "access": {"type": "string"},
-                "admin": {"type": "boolean"},
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "may change a base's structure or owns it; empty when a group also has access, because its members don't show"
+                },
                 "bases": {"type": "array", "items": {"type": "string"}}
               }
             }
@@ -985,7 +988,7 @@
           "query": {"include[]": "'collaborators'"}
         }
       ],
-      "output": "cel.bind(ps, r.who.map(x, (objects(get(x.body, 'individualCollaborators.workspaceCollaborators')) + objects(get(x.body, 'individualCollaborators.baseCollaborators'))).map(p, {'user_id': text(p.userId), 'email': text(get(p, 'email')), 'access': text(p.permissionLevel), 'base': text(x.body.name)})).flatten(), {'people': uniqueBy(ps, 'user_id').map(p, cel.bind(m, ps.filter(q, q.user_id == p.user_id), {'user_id': p.user_id, 'email': p.email, 'access': p.access, 'admin': m.exists(q, q.access in ['owner', 'create']), 'bases': m.map(q, q.base).distinct()})), 'count': size(uniqueBy(ps, 'user_id')), 'groups': size(r.who.map(x, asList(get(x.body, 'groupCollaborators.baseCollaborators')) + asList(get(x.body, 'groupCollaborators.workspaceCollaborators'))).flatten())})"
+      "output": "cel.bind(ps, r.who.map(x, (objects(get(x.body, 'individualCollaborators.workspaceCollaborators')) + objects(get(x.body, 'individualCollaborators.baseCollaborators'))).map(p, {'user_id': text(p.userId), 'email': text(get(p, 'email')), 'access': text(p.permissionLevel), 'base': text(x.body.name)})).flatten(), cel.bind(teams, size(r.who.map(x, asList(get(x.body, 'groupCollaborators.baseCollaborators')) + asList(get(x.body, 'groupCollaborators.workspaceCollaborators'))).flatten()), {'people': uniqueBy(ps, 'user_id').map(p, cel.bind(m, ps.filter(q, q.user_id == p.user_id), {'user_id': p.user_id, 'email': p.email, 'access': p.access, 'admin': m.exists(q, q.access in ['owner', 'create']) ? dyn(true) : teams > 0 ? null : dyn(false), 'bases': m.map(q, q.base).distinct()})), 'count': size(uniqueBy(ps, 'user_id')), 'groups': teams}))"
     },
     "named_records": {
       "title": "Read the tables named in the connection",

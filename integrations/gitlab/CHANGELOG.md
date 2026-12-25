@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0
+
+- Owners of a top-level group show as administrators. On your own GitLab server the server's administrators can't be told apart, so for everyone else this is left out.
+- Shows who signs in with a second step, when GitLab tells it: only to a group's owners, in newer versions.
+
 ## 1.15.0
 
 - The lists of users, issues and merge requests say when there are more than they read, and what they leave out is not noted as removed.

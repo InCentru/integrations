@@ -21,7 +21,7 @@ GitLab gives the members of one group at a time, so with more than 500 groups Gi
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -74,7 +74,7 @@ Key `gitlab`, declarative module, version 1.15.0, published by incentru. Capabil
 - personal: `name`
 - identifier: `assignees`, `author`, `branch`, `default_branch`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `pipeline_id`, `project_id`, `project`, `reference`, `tag`, `url`, `user_id`, `username`
 - text: `error`, `group`, `title`
-- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `changed`, `checked`, `count`, `created`, `draft`, `expires_at`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `member`, `more`, `pipelines`, `previous_expires_at`, `previous_role`, `protected`, `released`, `removed`, `role`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `synced`, `target_branch`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
+- organisational: `access_level`, `added`, `admin`, `archived`, `blocked`, `by_wildcard`, `changed`, `checked`, `count`, `created`, `draft`, `expires_at`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `member`, `more`, `pipelines`, `previous_expires_at`, `previous_role`, `protected`, `released`, `removed`, `role`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `synced`, `target_branch`, `two_step`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
