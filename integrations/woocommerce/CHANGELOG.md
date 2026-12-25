@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+
+- Setting the stock, or putting on sale, a product that has sizes, colours or other options now says in the preview that the row must name one of them, by its SKU or name, instead of saying it is ready or that there is nothing to change.
+- The message for a product with options no longer speaks of an option's number.
+
 ## 1.12.0
 
 - A spreadsheet with a SKU column finds sizes, colours and other options by their own SKU, so a stock or price list with a row per option works. An option without a SKU of its own is found by its name or number in a Product column.

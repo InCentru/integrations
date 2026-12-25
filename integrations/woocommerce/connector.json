@@ -4,7 +4,7 @@
   "language": 13,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -1408,6 +1408,13 @@
             "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
             "minimum": 0,
             "x-more": true
+          },
+          "needs_option": {
+            "type": "boolean",
+            "title": "Needs an option",
+            "description": "true to refuse a product with sizes, colours or other options when no option is given, instead of showing them all",
+            "x-help": "Turn on to stop with a message when the product has sizes, colours or other options and none is picked.",
+            "x-more": true
           }
         },
         "required": ["product_id"]
@@ -1524,7 +1531,8 @@
         }
       },
       "defaults": {
-        "variation_id": 0
+        "variation_id": 0,
+        "needs_option": false
       },
       "require": [
         "product_id"
@@ -1541,6 +1549,10 @@
             {
               "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
               "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
+              "if": "input.needs_option == true && get(r.product.body, 'type') == 'variable' && int(input.variation_id) == 0",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options: say which one, by its SKU or its name.'"
             }
           ]
         },
@@ -1768,7 +1780,7 @@
             },
             {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
-              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one with variation_id. Look at the product to see them.'"
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one, by its SKU or its name. Look at the product to see them.'"
             }
           ]
         },
@@ -1871,7 +1883,7 @@
             },
             {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
-              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one with variation_id. Look at the product to see them.'"
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one, by its SKU or its name. Look at the product to see them.'"
             },
             {
               "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && get(r.product.body, 'manage_stock') != true",
@@ -2062,7 +2074,7 @@
             },
             {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && ((text(input.regular_price) != '') || (text(input.sale_price) != '') || input.end_sale == true)",
-              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one with variation_id. Look at the product to see them.'"
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one, by its SKU or its name. Look at the product to see them.'"
             },
             {
               "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.product.body, 'regular_price')), '0']))",
@@ -2256,7 +2268,7 @@
             },
             {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && (text(input.regular_price).trim() != '' || text(input.sale_price).trim() != '' || text(input.sale_from).trim() != '' || text(input.sale_to).trim() != '')",
-              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one with variation_id. Look at the product to see them.'"
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one, by its SKU or its name. Look at the product to see them.'"
             },
             {
               "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.product.body, 'regular_price')), '0']))",
@@ -3899,9 +3911,16 @@
       ],
       "steps": [
         {
+          "key": "product",
+          "title": "Look at the product",
+          "action": "get_product",
+          "input": {"product_id": "int(input.product.id)", "needs_option": "true"}
+        },
+        {
           "key": "stock",
           "title": "Set the number in stock",
           "action": "set_stock",
+          "when": "steps.product.ok",
           "input": {"product_id": "int(input.product.id)", "quantity": "int(input.quantity)"}
         }
       ]
@@ -3937,7 +3956,7 @@
           "key": "product",
           "title": "Look at the product",
           "action": "get_product",
-          "input": {"product_id": "int(input.product.id)"},
+          "input": {"product_id": "int(input.product.id)", "needs_option": "input.option.trim() == ''"},
           "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && double(input.price) > 0.0 && vs[0].regular != '' && double(input.price) < double(vs[0].regular))",
           "show": {
             "label": "Options of the product",
@@ -4472,6 +4491,8 @@
       "Complete the orders in processing": "Finalizează comenzile în procesare",
       "Sell a product below its regular price until you end the sale. It can be undone.": "Vinde un produs sub prețul normal până închei reducerea. Se poate anula.",
       "Which option": "Ce variantă",
+      "Needs an option": "Cere o variantă",
+      "Turn on to stop with a message when the product has sizes, colours or other options and none is picked.": "Activează pentru a opri cu un mesaj când produsul are mărimi, culori sau alte variante și niciuna nu e aleasă.",
       "The size, colour or SKU, when the product has several, such as Large. Leave empty when it has only one.": "Mărimea, culoarea sau SKU-ul, când produsul are mai multe variante, de exemplu Large. Lasă gol când are una singură.",
       "In the shop's currency, such as 6.50. It must be lower than the regular price.": "În moneda magazinului, de exemplu 6.50. Trebuie să fie mai mic decât prețul normal.",
       "Look at the product": "Vezi produsul",
