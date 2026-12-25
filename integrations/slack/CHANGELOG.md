@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0
+
+- Schedule an announcement from a form: pick the channel, write the message and choose the day and time. It first shows the messages already waiting in that channel.
+- Undoing a scheduled message now cancels it.
+- Needs an incentru release that reads declarative language 14.
+
 ## 1.10.0
 
 - The link opens Slack's page for a new app with the name and every permission filled in.
