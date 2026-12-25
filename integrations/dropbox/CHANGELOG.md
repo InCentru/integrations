@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- The list of shared links says when there are more people or links than it read, and what it leaves out is not noted as removed.
+
 ## 1.8.0
 
 - When the Dropbox app lacks a permission, the error and the connection check name it.

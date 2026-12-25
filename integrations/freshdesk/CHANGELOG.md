@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0
+
+- Tickets that Freshdesk archives are no longer noted as removed.
+- When the key may not see the agents, the agents are not noted as removed from the contacts.
+- List articles says when there are more than it read.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.13.0
 
 - The setup says where Freshdesk shows the key now, and that it asks for a captcha.

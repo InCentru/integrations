@@ -4,7 +4,7 @@
   "language": 15,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -356,10 +356,12 @@
           },
           "count": {
             "type": "integer"
-          }
+          },
+          "more": {"type": "boolean", "description": "there are more groups or members than were read"}
         }
       },
       "classes": {
+        "more": "organisational",
         "id": "identifier",
         "username": "identifier",
         "name": "personal",
@@ -402,7 +404,7 @@
           }
         }
       ],
-      "output": "cel.bind(us, uniqueBy(r.members.map(t, t.items).flatten(), 'id'), {'users': us.map(x, {'id': get(x, 'id'), 'username': get(x, 'username'), 'name': get(x, 'name'), 'state': get(x, 'state')}), 'count': size(us)})"
+      "output": "cel.bind(us, uniqueBy(r.members.map(t, t.items).flatten(), 'id'), {'users': us.map(x, {'id': get(x, 'id'), 'username': get(x, 'username'), 'name': get(x, 'name'), 'state': get(x, 'state')}), 'count': size(us), 'more': size(r.groups.items) > 1000 || r.groups.more || r.members.exists(t, t.more)})"
     },
     "list_access_tokens": {
       "title": "List personal access tokens",
@@ -658,10 +660,12 @@
           },
           "count": {
             "type": "integer"
-          }
+          },
+          "more": {"type": "boolean", "description": "there are more projects or issues than were read"}
         }
       },
       "classes": {
+        "more": "organisational",
         "id": "identifier",
         "iid": "identifier",
         "title": "text",
@@ -718,7 +722,7 @@
           }
         }
       ],
-      "output": "cel.bind(xs, r.issues.map(t, t.items).flatten(), {'issues': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs)})"
+      "output": "cel.bind(xs, r.issues.map(t, t.items).flatten(), {'issues': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs), 'more': size(r.projects.items) > 1000 || r.projects.more || r.issues.exists(t, t.more)})"
     },
     "list_projects": {
       "title": "List projects",
@@ -1998,6 +2002,7 @@
           "count": {
             "type": "integer"
           },
+          "more": {"type": "boolean", "description": "there are more projects or merge requests than were read"},
           "merge_requests": {
             "type": "array",
             "items": {
@@ -2057,6 +2062,7 @@
         }
       },
       "classes": {
+        "more": "organisational",
         "id": "identifier",
         "iid": "identifier",
         "title": "text",
@@ -2115,7 +2121,7 @@
           }
         }
       ],
-      "output": "cel.bind(xs, r.mrs.map(t, t.items).flatten(), {'merge_requests': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'draft': get(x, 'draft', false), 'target_branch': get(x, 'target_branch'), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs)})"
+      "output": "cel.bind(xs, r.mrs.map(t, t.items).flatten(), {'merge_requests': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'draft': get(x, 'draft', false), 'target_branch': get(x, 'target_branch'), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs), 'more': size(r.projects.items) > 1000 || r.projects.more || r.mrs.exists(t, t.more)})"
     }
   },
   "checks": [

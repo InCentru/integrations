@@ -4,7 +4,7 @@
   "language": 9,
   "key": "notion",
   "name": "Notion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Find and read pages, add rows to databases, change values, write notes and comments, and see what changed in Notion.",
@@ -438,6 +438,7 @@
             }
           },
           "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "Notion stopped before the end of its search, so some are missing"},
           "next": {"type": ["string", "null"]}
         }
       },
@@ -463,7 +464,7 @@
           "when": "objects(get(r.list.body, 'results')).filter(o, o.object == 'page').exists(o, present(get(o, 'parent.data_source_id')) && (!present(input.since) || timestamp(text(o.last_edited_time)) >= timestamp((size(text(input.since)) == 10 ? text(input.since) + 'T00:00:00Z' : text(input.since))) - duration('60s')))"
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'results')).filter(o, o.object == 'page').filter(o, (!present(input.since) || timestamp(text(o.last_edited_time)) >= timestamp((size(text(input.since)) == 10 ? text(input.since) + 'T00:00:00Z' : text(input.since))) - duration('60s'))), {'pages': xs.map(o, cel.bind(ps, obj(get(o, 'properties')), cel.bind(st, ps.filter(k, get(ps[k], 'type') == 'status').sort(), cel.bind(own, has(r.dbs) ? objects(get(r.dbs.body, 'results')).filter(o, o.object == 'data_source').filter(d, d.id == get(o, 'parent.data_source_id')) : [], cel.bind(us, ps.filter(k, get(ps[k], 'type') == 'people').sort().map(k, objects(ps[k].people)).flatten(), cel.bind(state, size(st) > 0 ? text(get(ps[st[0]], 'status.name')) : '', cel.bind(op, state == '' || size(own) == 0 ? dyn(null) : dyn(!(state in cel.bind(q, obj(get(own[0], 'properties')), q.filter(k, get(q[k], 'type') == 'status' && size(asList(get(q[k], 'status.groups'))) > 0).map(k, cel.bind(g, q[k].status.groups[size(q[k].status.groups) - 1], q[k].status.options.filter(o, o.id in asList(get(g, 'option_ids'))).map(o, text(o.name)))).flatten()))), {'title': cel.bind(n, ps.filter(k, get(ps[k], 'type') == 'title').map(k, asList(ps[k].title).map(t, text(get(t, 'plain_text'))).join('')).join(''), n == '' ? 'Untitled' : n), 'state': state, 'open': op, 'due': op == true ? text(first(ps.filter(k, get(ps[k], 'type') == 'date' && k.lowerAscii().matches('^(due|due date|due on|deadline|termen|termen limită|scadență|scadenta|data limită)$')).sort().map(k, text(first([get(ps[k], 'date.end'), get(ps[k], 'date.start')]))).filter(x, x != ''))) : '', 'database': size(own) > 0 ? asList(get(own[0], 'title')).map(t, text(get(t, 'plain_text'))).join('') : '', 'people': us.map(u, (get(u, 'name') == null ? text(u.id) : text(u.name))).distinct(), 'emails': us.map(u, text(get(u, 'person.email'))).filter(e, e != '').distinct(), 'created': text(get(o, 'created_time')), 'edited': text(get(o, 'last_edited_time')), 'in_trash': truthy(get(o, 'in_trash')), 'link': cel.bind(l, text(get(o, 'url')), l.matches('-[0-9a-f]{32}$') ? 'https://app.notion.com/p/' + l.substring(size(l) - 32) : l), 'page_id': text(o.id)}))))))), 'count': size(xs), 'next': size(xs) < size(objects(get(r.list.body, 'results')).filter(o, o.object == 'page')) ? null : dyn(get(r.list.body, 'has_more') == true ? get(r.list.body, 'next_cursor') : null)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'results')).filter(o, o.object == 'page').filter(o, (!present(input.since) || timestamp(text(o.last_edited_time)) >= timestamp((size(text(input.since)) == 10 ? text(input.since) + 'T00:00:00Z' : text(input.since))) - duration('60s'))), {'pages': xs.map(o, cel.bind(ps, obj(get(o, 'properties')), cel.bind(st, ps.filter(k, get(ps[k], 'type') == 'status').sort(), cel.bind(own, has(r.dbs) ? objects(get(r.dbs.body, 'results')).filter(o, o.object == 'data_source').filter(d, d.id == get(o, 'parent.data_source_id')) : [], cel.bind(us, ps.filter(k, get(ps[k], 'type') == 'people').sort().map(k, objects(ps[k].people)).flatten(), cel.bind(state, size(st) > 0 ? text(get(ps[st[0]], 'status.name')) : '', cel.bind(op, state == '' || size(own) == 0 ? dyn(null) : dyn(!(state in cel.bind(q, obj(get(own[0], 'properties')), q.filter(k, get(q[k], 'type') == 'status' && size(asList(get(q[k], 'status.groups'))) > 0).map(k, cel.bind(g, q[k].status.groups[size(q[k].status.groups) - 1], q[k].status.options.filter(o, o.id in asList(get(g, 'option_ids'))).map(o, text(o.name)))).flatten()))), {'title': cel.bind(n, ps.filter(k, get(ps[k], 'type') == 'title').map(k, asList(ps[k].title).map(t, text(get(t, 'plain_text'))).join('')).join(''), n == '' ? 'Untitled' : n), 'state': state, 'open': op, 'due': op == true ? text(first(ps.filter(k, get(ps[k], 'type') == 'date' && k.lowerAscii().matches('^(due|due date|due on|deadline|termen|termen limită|scadență|scadenta|data limită)$')).sort().map(k, text(first([get(ps[k], 'date.end'), get(ps[k], 'date.start')]))).filter(x, x != ''))) : '', 'database': size(own) > 0 ? asList(get(own[0], 'title')).map(t, text(get(t, 'plain_text'))).join('') : '', 'people': us.map(u, (get(u, 'name') == null ? text(u.id) : text(u.name))).distinct(), 'emails': us.map(u, text(get(u, 'person.email'))).filter(e, e != '').distinct(), 'created': text(get(o, 'created_time')), 'edited': text(get(o, 'last_edited_time')), 'in_trash': truthy(get(o, 'in_trash')), 'link': cel.bind(l, text(get(o, 'url')), l.matches('-[0-9a-f]{32}$') ? 'https://app.notion.com/p/' + l.substring(size(l) - 32) : l), 'page_id': text(o.id)}))))))), 'count': size(xs), 'more': get(r.list.body, 'request_status.type') == 'incomplete', 'next': size(xs) < size(objects(get(r.list.body, 'results')).filter(o, o.object == 'page')) ? null : dyn(get(r.list.body, 'has_more') == true ? get(r.list.body, 'next_cursor') : null)})"
     },
     "count_pages": {
       "title": "Count new pages",
@@ -583,6 +584,7 @@
             }
           },
           "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "Notion stopped before the end of its search, so some are missing"},
           "next": {"type": ["string", "null"]}
         }
       },
@@ -595,7 +597,7 @@
           "json": "compact({'query': present(input.query) ? dyn(text(input.query)) : null, 'filter': {'property': 'object', 'value': 'data_source'}, 'page_size': int(input.limit), 'start_cursor': input.next})"
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'results')).filter(o, o.object == 'data_source'), {'databases': xs.map(o, {'database': cel.bind(n, asList(get(o, 'title')).map(t, text(get(t, 'plain_text'))).join(''), n == '' ? 'Untitled' : n), 'columns': obj(get(o, 'properties')).map(k, k).sort(), 'created': text(get(o, 'created_time')), 'edited': text(get(o, 'last_edited_time')), 'link': 'https://app.notion.com/p/' + regexReplace(text(get(o, 'parent.database_id')), '-', ''), 'database_id': text(o.id)}), 'count': size(xs), 'next': get(r.list.body, 'has_more') == true ? get(r.list.body, 'next_cursor') : null})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'results')).filter(o, o.object == 'data_source'), {'databases': xs.map(o, {'database': cel.bind(n, asList(get(o, 'title')).map(t, text(get(t, 'plain_text'))).join(''), n == '' ? 'Untitled' : n), 'columns': obj(get(o, 'properties')).map(k, k).sort(), 'created': text(get(o, 'created_time')), 'edited': text(get(o, 'last_edited_time')), 'link': 'https://app.notion.com/p/' + regexReplace(text(get(o, 'parent.database_id')), '-', ''), 'database_id': text(o.id)}), 'count': size(xs), 'more': get(r.list.body, 'request_status.type') == 'incomplete', 'next': get(r.list.body, 'has_more') == true ? get(r.list.body, 'next_cursor') : null})"
     },
     "get_database": {
       "title": "Look at a database",

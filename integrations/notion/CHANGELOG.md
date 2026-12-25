@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- The lists of pages and databases say when Notion stopped before the end of its search, and what is missing is not noted as removed.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- The list of people in every audience says when there are more than 25 audiences, and people in the others are not noted as removed.
+
 ## 1.6.0
 
 - The setup says that new Mailchimp keys end after a year, and is shorter.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- People who have started leave "New starters" without being noted as removed.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.10.0
 
 - New check: someone is about to start. It can prepare "Someone is joining" for their first day.

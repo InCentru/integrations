@@ -37,7 +37,7 @@ incentru connector test --live --env-file <file> integrations/shopify
 
 Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers.
 
-Key `shopify`, declarative module, version 1.8.2, published by incentru. Capabilities: test.
+Key `shopify`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
