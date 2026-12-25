@@ -5,13 +5,13 @@
 # Connects incentru to Google Workspace. Run it as an administrator, in Google Cloud Shell
 # (https://shell.cloud.google.com) or in any terminal with gcloud, jq, curl and openssl.
 #
-#   bash incentru.sh                       set up, or add to an earlier setup
-#   bash incentru.sh remove                take away what this script made
+#   bash incentru.sh                           set up, or add to an earlier setup
+#   bash incentru.sh remove                    take away what this script made
 #
-#   --parts look,people,files,mail,rooms   what incentru may do, without the menu
-#   --project ID                           use this Google Cloud project instead of a new one
-#   --new-key                              make another key when there is one already
-#   --help                                 show this text
+#   --parts look,people,files,mail,rooms,send  what incentru may do, without the menu
+#   --project ID                               use this Google Cloud project instead of a new one
+#   --new-key                                  make another key when there is one already
+#   --help                                     show this text
 #
 # What it makes: one Google Cloud project, one service account in it called incentru, and one key
 # for that account. It turns on the Google APIs the chosen parts need. It says what it is about to
@@ -25,7 +25,7 @@ SCOPE=https://www.googleapis.com/auth/
 DELEGATION_PAGE=https://admin.google.com/ac/owl/domainwidedelegation
 LABEL=incentru-setup
 
-PART_NAMES="look people files mail rooms"
+PART_NAMES="look people files mail rooms send"
 
 part_text() {
   case $1 in
@@ -34,6 +34,7 @@ part_text() {
     files) echo "Files: read, change, share and hand over everyone's files and shared drives. Google has no smaller permission that lists them." ;;
     mail) echo "Mail settings: see and change forwarding, delegates and out-of-office. It can't read mail, but these settings decide who else gets it." ;;
     rooms) echo "Rooms and group settings: change rooms, see and change who can join and post in groups." ;;
+    send) echo "Send email: send as an address you choose, for reports and alerts. Google can't limit this to one address: whoever has the key can send as anyone in your organisation." ;;
   esac
 }
 
@@ -50,6 +51,7 @@ part_scopes() {
     files) echo "drive admin.datatransfer" ;;
     mail) echo "gmail.settings.basic gmail.settings.sharing" ;;
     rooms) echo "admin.directory.resource.calendar apps.groups.settings" ;;
+    send) echo "gmail.send" ;;
   esac
 }
 
@@ -58,7 +60,7 @@ part_apis() {
   case $1 in
     look | people) echo "admin.googleapis.com" ;;
     files) echo "admin.googleapis.com drive.googleapis.com" ;;
-    mail) echo "gmail.googleapis.com" ;;
+    mail | send) echo "gmail.googleapis.com" ;;
     rooms) echo "admin.googleapis.com groupssettings.googleapis.com" ;;
   esac
 }
@@ -72,6 +74,8 @@ TMP=""          # a folder only this user can read, deleted at the end
 SHOWN=no        # yes once the block with the secret has been shown
 ANSWER=""
 EARLIER_PARTS="" # what an earlier run allowed
+MAIL_FROM=""     # the address incentru sends email as
+MAIL_ADDRESS="^[A-Za-z0-9.!#\$%&*+/=?^_\`{|}~'-]+@[A-Za-z0-9.-]+\$"
 
 say() { printf '%s\n' "$@"; }
 
@@ -151,14 +155,27 @@ choose_parts() {
     words=""
     for number in ${ANSWER//,/ }; do
       case $number in
-        [1-5]) words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")" ;;
+        [1-6]) words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")" ;;
         *) words=wrong; break ;;
       esac
     done
     [ "$words" = wrong ] || break
-    say "Type only numbers from 1 to 5."
+    say "Type only numbers from 1 to 6."
   done
   PARTS=$(tidy_parts "$words $before")
+}
+
+# Asks which address incentru sends email as, and puts it in MAIL_FROM. The pattern is the one
+# incentru has for its field "Send email as".
+choose_sender() {
+  say "" "incentru sends email as one mailbox of your organisation. Give the mailbox's own address, not" \
+    "another name for it."
+  while true; do
+    ask "Address to send email as, such as reports@example.org:"
+    if [[ $ANSWER =~ $MAIL_ADDRESS ]]; then break; fi
+    say "That isn't an e-mail address."
+  done
+  MAIL_FROM=$ANSWER
 }
 
 # Makes the folder for the secret: in memory where the system has such a place, readable only by
@@ -517,15 +534,21 @@ show_delegation() {
 
 base64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
+# The account incentru acts as when it uses a scope: the sender for sending, or the administrator.
+account_for() {
+  case $1 in "${SCOPE}gmail.send") echo "$MAIL_FROM" ;; *) echo "$SUBJECT" ;; esac
+}
+
 # Asks Google for access with one scope, as incentru will. Prints "ok" or what Google answered. The
 # signed request and the answer stay in $TMP: both give access.
 try_scope() {
-  local now
+  local now account
+  account=$(account_for "$1")
   now=$(date +%s)
   {
     printf '{"alg":"RS256","typ":"JWT"}' | base64url
     printf .
-    jq -cj --arg subject "$SUBJECT" --arg scope "$1" --argjson now "$now" '{iss: .client_email,
+    jq -cj --arg subject "$account" --arg scope "$1" --argjson now "$now" '{iss: .client_email,
       sub: $subject, scope: $scope, aud: "https://oauth2.googleapis.com/token", iat: $now,
       exp: ($now + 300)}' "$TMP/key.json" | base64url
   } >"$TMP/unsigned"
@@ -569,6 +592,11 @@ check_scopes() {
         ok) say "  works    $scope" ;;
         unauthorized_client:* | access_denied:*) missing=$((missing + 1)); say "  not yet  $scope" ;;
         invalid_grant:*)
+          if [ "$scope" = "${SCOPE}gmail.send" ]; then
+            say "" "Google doesn't accept $MAIL_FROM as an account to send email from: ${answer#*: }"
+            choose_sender
+            continue 2
+          fi
           say "" "Google doesn't accept $SUBJECT as the administrator: ${answer#*: }"
           choose_subject
           continue 2
@@ -593,7 +621,9 @@ make_block() {
       printf 'service_account_json: '
       jq -c . "$TMP/key.json" | sed 's/ /\\u0020/g'
     fi
-    say "subject: $SUBJECT" "scopes: ${SCOPES// /,}" "----- end -----"
+    say "subject: $SUBJECT" "scopes: ${SCOPES// /,}"
+    [ -z "$MAIL_FROM" ] || say "mail_from: $MAIL_FROM"
+    say "----- end -----"
   } >"$TMP/block"
 }
 
@@ -627,6 +657,7 @@ set_up() {
   if [ -z "$CLIENT_ID" ] && [ -s "$TMP/key.json" ]; then CLIENT_ID=$(jq -r '.client_id // ""' "$TMP/key.json"); fi
   [ -n "$CLIENT_ID" ] || fail "Google Cloud didn't give the client ID of $EMAIL. Run this script again in a few minutes."
   choose_subject
+  if has send "$PARTS"; then choose_sender; fi
   show_delegation
   check_scopes
   make_block

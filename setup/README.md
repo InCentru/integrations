@@ -53,6 +53,7 @@ All of these begin with `https://www.googleapis.com/auth/`.
 | Files | `drive`, `admin.datatransfer` |
 | Mail settings | `gmail.settings.basic`, `gmail.settings.sharing` |
 | Rooms and group settings | `admin.directory.resource.calendar`, `apps.groups.settings` |
+| Send email | `gmail.send` |
 
 - A scope that changes things takes the place of its `.readonly` one.
 - Listing shared drives comes with Files, because Google has no smaller scope for it.
@@ -73,6 +74,7 @@ These are application permissions of Microsoft Graph.
 | Files | `Files.ReadWrite.All`, `Sites.Read.All` |
 | Mail settings | `MailboxSettings.ReadWrite` |
 | Teams | `TeamMember.ReadWrite.All`, `TeamSettings.ReadWrite.All`, `ChannelSettings.ReadWrite.All` |
+| Send email | none when limited to one mailbox, otherwise `Mail.Send` |
 
 - Listing SharePoint sites and shared files comes with Files, because those permissions open the files.
 - `Group.Read.All` is left out, because it also opens the messages in groups and channels.
@@ -80,6 +82,43 @@ These are application permissions of Microsoft Graph.
   by hand only if incentru should add people to groups that can hold administrator roles.
 - To reset the password of an administrator, or to suspend or delete one, the app also needs a
   directory role such as User Administrator, which you give it by hand.
+
+### Send email
+
+With this choice reports and alerts can go out through the connection. The script asks for the address
+they come from, and gives it back in the block as `mail_from`, for the field **Send email as**. incentru
+sends only as that address, but the permission itself can cover more:
+
+- **Google** can't limit it. Whoever has the key can send email as anyone in your organisation, without
+  being able to read any. If that is too much, leave this out and use incentru's email connection with an
+  app password of the one mailbox.
+- **Microsoft** can limit it to one mailbox, in Exchange, and the script suggests that. It then leaves
+  `Mail.Send` out of the app's permissions and shows the commands an Exchange Administrator runs in
+  PowerShell. They allow sending through
+  [RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac):
+
+  ```powershell
+  Connect-ExchangeOnline
+  New-ServicePrincipal -AppId CLIENT_ID -ObjectId OBJECT_ID -DisplayName incentru
+  $id = (Get-Mailbox 'reports@example.org' -ErrorAction Stop).ExternalDirectoryObjectId; $id
+  New-ManagementScope -Name 'incentru sends email' -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$id'"
+  New-ManagementRoleAssignment -App CLIENT_ID -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'
+  Test-ServicePrincipalAuthorization -Identity CLIENT_ID -Resource 'reports@example.org'
+  ```
+
+  - `OBJECT_ID` is the object ID shown under **Enterprise applications**, not the one under App
+    registrations.
+  - Run the test for a second mailbox too. `InScope` has to be `True` for yours and `False` for the other.
+  - A change takes 30 minutes to 2 hours to work. The test doesn't wait for that.
+  - **Don't also accept `Mail.Send` in Entra.** The two add up, so the app could send as anyone again. If
+    the app has it already, the script says so, and you take it away by hand.
+  - To send from another mailbox later, run the line that begins with `$id` for it, and then:
+
+    ```powershell
+    Set-ManagementScope 'incentru sends email' -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$id'"
+    ```
+
+  - The script can't see this limit when you run it again. Choose Send email again to see the commands.
 
 ## What it makes, and who can use it
 
@@ -113,4 +152,5 @@ exception is made: it goes on from there.
 `bash incentru.sh remove` shows what it found and deletes it after you type its ID: the project, or only
 the service account when the project was yours or is used for something else; or the app. Google and
 Microsoft keep deleted ones for 30 days. The entry in the Google Admin console has to be deleted by hand,
-and the script shows which one.
+and the script shows which one. If you limited sending email in Exchange, the scope `incentru sends email`
+stays there: `Remove-ManagementScope 'incentru sends email'` deletes it.

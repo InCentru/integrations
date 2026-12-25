@@ -5,27 +5,28 @@
 # Connects incentru to Microsoft 365 and Entra ID. Run it as an administrator, in Azure Cloud Shell
 # (https://shell.azure.com, which needs an Azure subscription) or in any terminal with az and jq.
 #
-#   bash incentru.sh                       set up, or add to an earlier setup
-#   bash incentru.sh remove                take away what this script made
+#   bash incentru.sh                           set up, or add to an earlier setup
+#   bash incentru.sh remove                    take away what this script made
 #
-#   --parts look,people,files,mail,teams   what incentru may do, without the menu
-#   --app CLIENT_ID                        use this app registration instead of a new one
-#   --new-secret                           make another secret when there is one already
-#   --help                                 show this text
+#   --parts look,people,files,mail,teams,send  what incentru may do, without the menu
+#   --app CLIENT_ID                            use this app registration instead of a new one
+#   --new-secret                               make another secret when there is one already
+#   --help                                     show this text
 #
 # What it makes: one app registration called incentru in your directory, and one client secret for
 # it, valid for a year. It says what it is about to do and asks before doing it. It keeps no copy
 # of the secret: the secret is shown once, at the end.
 #
 # The app can do nothing until a Global Administrator or a Privileged Role Administrator accepts
-# its permissions on a Microsoft page. The script gives the address, then checks it.
+# its permissions on a Microsoft page. The script gives the address, then checks it. Sending email
+# from one mailbox only is allowed in Exchange instead: the script shows the commands for that.
 set -feuo pipefail
 
 GRAPH=https://graph.microsoft.com/v1.0
 GRAPH_APP=00000003-0000-0000-c000-000000000000  # Microsoft Graph's own client ID, in every directory
 TAG=incentru-setup
 
-PART_NAMES="look people files mail teams"
+PART_NAMES="look people files mail teams send"
 
 part_text() {
   case $1 in
@@ -34,6 +35,7 @@ part_text() {
     files) echo "Files: read, change and share everyone's files in OneDrive and SharePoint." ;;
     mail) echo "Mail settings: change forwarding and out-of-office. It can't read mail, but forwarding decides who else gets it." ;;
     teams) echo "Teams: change members and channels, archive teams. It can't read messages." ;;
+    send) echo "Send email: send as an address you choose, for reports and alerts. You can limit it to that one mailbox." ;;
   esac
 }
 
@@ -48,6 +50,7 @@ part_permissions() {
     files) echo "Files.ReadWrite.All Sites.Read.All" ;;
     mail) echo "MailboxSettings.ReadWrite" ;;
     teams) echo "TeamMember.ReadWrite.All TeamSettings.ReadWrite.All ChannelSettings.ReadWrite.All" ;;
+    send) echo "Mail.Send" ;;
   esac
 }
 
@@ -60,6 +63,8 @@ TMP=""          # a folder only this user can read, deleted at the end
 SHOWN=no        # yes once the block with the secret has been shown
 ANSWER=""
 EARLIER_PARTS="" # what an earlier run allowed
+MAIL_FROM=""     # the address incentru sends email as
+MAIL_ADDRESS="^[A-Za-z0-9.!#\$%&*+/=?^_\`{|}~'-]+@[A-Za-z0-9.-]+\$"
 
 say() { printf '%s\n' "$@"; }
 
@@ -139,14 +144,27 @@ choose_parts() {
     words=""
     for number in ${ANSWER//,/ }; do
       case $number in
-        [1-5]) words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")" ;;
+        [1-6]) words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")" ;;
         *) words=wrong; break ;;
       esac
     done
     [ "$words" = wrong ] || break
-    say "Type only numbers from 1 to 5."
+    say "Type only numbers from 1 to 6."
   done
   PARTS=$(tidy_parts "$words $before")
+}
+
+# Asks which address incentru sends email as, and puts it in MAIL_FROM. The pattern is the one
+# incentru has for its field "Send email as".
+choose_sender() {
+  say "" "incentru sends email as one mailbox of your organisation. Give the mailbox's own address, not" \
+    "another name for it."
+  while true; do
+    ask "Address to send email as, such as reports@example.org:"
+    if [[ $ANSWER =~ $MAIL_ADDRESS ]]; then break; fi
+    say "That isn't an e-mail address."
+  done
+  MAIL_FROM=$ANSWER
 }
 
 # Makes the folder for the secret: in memory where the system has such a place, readable only by
@@ -212,9 +230,11 @@ CLIENT_ID=""    # the app registration's client ID
 OBJECT_ID=""    # its ID in Microsoft Graph
 GIVEN_APP=no    # yes with --app
 KEY_ID=""       # the ID of the secret made in this run
+PRINCIPAL_ID="" # the ID of the app's entry under Enterprise applications
+ONE_MAILBOX=no  # yes when Exchange allows sending, from one mailbox, and not the permission Mail.Send
 PERMISSIONS=""  # the permissions the app asks for, as words
 
-usage() { sed -n '5,22s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '5,23s/^# \{0,1\}//p' "$0"; }
 
 read_arguments() {
   while [ $# -gt 0 ]; do
@@ -379,7 +399,10 @@ other_permissions() {
 
 wanted_permissions() {
   local part
-  for part in $PARTS; do part_permissions "$part" | tr -s ' \n' '\n'; done | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ $//'
+  for part in $PARTS; do
+    if [ "$part" = send ] && [ "$ONE_MAILBOX" = yes ]; then continue; fi
+    part_permissions "$part"
+  done | tr -s ' \n' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ $//'
 }
 
 # The app's whole permission list: everything it asks for already, and the chosen permissions.
@@ -429,12 +452,16 @@ add_permissions() {
 
 # The app's entry under Enterprise applications, which holds what an administrator accepted.
 make_service_principal() {
-  if graph get "servicePrincipals(appId='$CLIENT_ID')?\$select=id" >"$TMP/out" 2>"$TMP/err"; then return; fi
+  if graph get "servicePrincipals(appId='$CLIENT_ID')?\$select=id" >"$TMP/out" 2>"$TMP/err"; then
+    PRINCIPAL_ID=$(jq -r '.id // ""' "$TMP/out")
+    return
+  fi
   jq -n --arg id "$CLIENT_ID" '{appId: $id}' >"$TMP/body"
   patiently "$NOT_READY" graph post servicePrincipals "$TMP/body" || {
     show_error
     fail "the app was made, but not its entry under Enterprise applications. Run this script again in a few minutes."
   }
+  PRINCIPAL_ID=$(jq -r '.id // ""' "$TMP/out")
 }
 
 # Makes the secret, unless there is one from this script that still works. Its name tells it from
@@ -516,10 +543,61 @@ get_consent() {
   done
 }
 
+# Asks who incentru sends email as, and whether the app may send only from that mailbox.
+choose_sending() {
+  choose_sender
+  say "" "The permission Mail.Send would let the app send as anyone in your organisation. Exchange can" \
+    "allow it for this one mailbox instead. That takes a few commands in PowerShell, which this" \
+    "script shows at the end. An Exchange Administrator runs them."
+  while true; do
+    ask "Limit the app to this mailbox? [Y/n]"
+    case $ANSWER in
+      "" | y | Y | yes | Yes | YES) ONE_MAILBOX=yes; return ;;
+      n | N | no | No | NO) ONE_MAILBOX=no; return ;;
+    esac
+    say "Type y or n."
+  done
+}
+
+# Whether the app asks for Mail.Send, or an administrator accepted it. missing_consent has read what
+# was accepted.
+may_send_as_anyone() {
+  local id
+  if has Mail.Send "$(asked_permissions)"; then return 0; fi
+  id=$(jq -r '.appRoles[] | select(.value == "Mail.Send") | .id' "$TMP/graph")
+  grep -qxF -- "$id" "$TMP/granted"
+}
+
+# Shows how to allow sending from one mailbox in Exchange. In PowerShell a quote inside quotes is
+# written twice.
+show_mailbox_limit() {
+  local mailbox=${MAIL_FROM//\'/\'\'}
+  say "" "Now an Exchange Administrator allows the app to send email as $MAIL_FROM, and as nobody else." \
+    "Open PowerShell, also at https://shell.azure.com, and run these one at a time. If one shows an" \
+    "error, stop there:" "" \
+    "Connect-ExchangeOnline" \
+    "New-ServicePrincipal -AppId $CLIENT_ID -ObjectId $PRINCIPAL_ID -DisplayName incentru" \
+    "\$id = (Get-Mailbox '$mailbox' -ErrorAction Stop).ExternalDirectoryObjectId; \$id" \
+    "New-ManagementScope -Name 'incentru sends email' -RecipientRestrictionFilter \"ExternalDirectoryObjectId -eq '\$id'\"" \
+    "New-ManagementRoleAssignment -App $CLIENT_ID -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'" "" \
+    "The third one has to show an ID. Then test it, with this mailbox and with any other one:" "" \
+    "Test-ServicePrincipalAuthorization -Identity $CLIENT_ID -Resource '$mailbox'" "" \
+    "InScope has to be True for $MAIL_FROM and False for the other one." \
+    "It takes 30 minutes to 2 hours until sending works; the test doesn't wait for that." \
+    "If you ran the commands before, for this app and this mailbox, there is nothing to do."
+  if may_send_as_anyone; then
+    say "" "This limit does nothing yet: the app $CLIENT_ID has the permission Mail.Send, which covers every" \
+      "mailbox, and the two add up. This script never takes a permission away. To do it yourself, open" \
+      "https://entra.microsoft.com, App registrations, All applications, the app, API permissions." \
+      "At Mail.Send choose Revoke admin consent, then Remove permission."
+  fi
+}
+
 make_block() {
   {
     say "----- incentru: microsoft_365, entra_id -----" "tenant_id: $TENANT" "client_id: $CLIENT_ID"
     [ -z "$KEY_ID" ] || jq -r '"client_secret: \(.secretText)"' "$TMP/secret"
+    [ -z "$MAIL_FROM" ] || say "mail_from: $MAIL_FROM"
     say "----- end -----"
   } >"$TMP/block"
 }
@@ -536,6 +614,7 @@ set_up() {
   find_app
   [ -z "$CLIENT_ID" ] || EARLIER_PARTS=$(parts_of_app)
   choose_parts "$EARLIER_PARTS"
+  if has send "$PARTS"; then choose_sending; fi
   PERMISSIONS=$(wanted_permissions)
 
   say "" "This is what will happen:"
@@ -547,6 +626,11 @@ set_up() {
   say "  - a client secret for it, valid for a year, unless it has one" \
     "  - an administrator accepts these Microsoft Graph permissions, on a Microsoft page:"
   for name in $PERMISSIONS; do say "      $name"; done
+  if [ "$ONE_MAILBOX" = yes ]; then
+    say "  - an Exchange Administrator allows the app to send email as $MAIL_FROM, with commands shown at the end"
+  elif [ -n "$MAIL_FROM" ]; then
+    say "    Mail.Send lets the app send email as anyone in your organisation, not only as $MAIL_FROM"
+  fi
   if [ -n "$CLIENT_ID" ]; then
     others=$(other_permissions)
     [ -z "$others" ] || say "  - the app asks for these already, and accepting covers them too. If you don't know why, stop here:" "$others"
@@ -569,6 +653,7 @@ set_up() {
     say "The secret isn't in the block, because it can't be shown twice: keep the one incentru has. If" \
       "it is lost, run this script again with --new-secret."
   fi
+  [ "$ONE_MAILBOX" = no ] || show_mailbox_limit
   say "" "Microsoft hides people's names in its reports of mailbox and OneDrive use. To see them, open" \
     "https://admin.microsoft.com, Settings, Org settings, Reports, and turn off" \
     "\"Display concealed user, group, and site names in all reports\"."
