@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2
+
+- Refund an order: the texts of each item to refund are translated into Romanian.
+
 ## 1.8.1
 
 - Undoing a shipment now cancels it. An email already sent to the customer stays sent.

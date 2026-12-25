@@ -33,7 +33,7 @@ incentru connector test --live --env-file <file> integrations/hubspot
 
 Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions.
 
-Key `hubspot`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `hubspot`, declarative module, version 1.5.1, published by incentru. Capabilities: test.
 
 **Setup**
 

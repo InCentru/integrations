@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1
+
+- Create assets: each detail of an asset has a label, in English and Romanian.
+
 ## 1.14.0
 
 - The connection check names the permissions the user lacks. It leaves this out when the user gets permissions from a group, which Snipe-IT doesn't show.
