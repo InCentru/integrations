@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.0
+
+- Shows who has an administrator role: with an API token of an administrator who may see roles, or with an app whose scopes include okta.roles.read. For everyone else it is left out, because a role given through a group may not show.
+
 ## 1.18.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that hold administrator roles are given only when you tick them. Groups that Okta, an app or an active group rule fills are left as they are.

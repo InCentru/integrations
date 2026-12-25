@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- When Moodle doesn't say whether someone is suspended, that is left out instead of shown as no.
+
 ## 1.4.0
 
 - Joins "Someone changes team": takes a person out of the cohorts the colleague in their new team is not in, and adds them to that colleague's cohorts. Administrator cohorts are added only when you tick them.

@@ -4,7 +4,7 @@
   "language": 9,
   "key": "trello",
   "name": "Trello",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Find overdue and forgotten cards, add, move, assign and archive them, and manage who is on your Trello boards.",
@@ -234,7 +234,7 @@
           "id": "row.person_id",
           "title": "row.name",
           "login": "row.login",
-          "off": "!row.active",
+          "off": "row.active == null ? null : dyn(row.active == false)",
           "admin": "row.admin",
           "groups": "row.boards",
           "roles": "row.roles",
@@ -511,8 +511,13 @@
                 "person_id": {"type": "string"},
                 "name": {"type": "string"},
                 "login": {"type": "string"},
-                "active": {"type": "boolean"},
-                "admin": {"type": "boolean", "description": "an admin of a workspace"},
+                "active": {
+                  "type": ["boolean", "null"]
+                },
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "an admin of a workspace; empty when a workspace doesn't let the account see its members, or when they are on a board of a workspace the account isn't in"
+                },
                 "roles": {"type": "array", "items": {"type": "string"}},
                 "boards": {"type": "array", "items": {"type": "string"}},
                 "board_ids": {"type": "array", "items": {"type": "string"}},
@@ -563,7 +568,7 @@
           "ok_status": [401, 403]
         }
       ],
-      "output": "cel.bind(bs, r.full.map(x, {'id': text(x.body.id), 'name': text(x.body.name), 'who': objects(get(x.body, 'memberships')).map(m, m.idMember)}), cel.bind(ws, r.staff.filter(s, s.status == 200.0).map(s, {'name': text(s.item.displayName), 'admins': objects(s.body).filter(m, m.memberType == 'admin').map(m, m.idMember), 'all': objects(s.body).map(m, m.idMember), 'off': objects(s.body).filter(m, get(m, 'deactivated') == true).map(m, m.idMember)}), cel.bind(ps, uniqueBy(r.full.map(x, objects(get(x.body, 'members'))).flatten() + r.staff.filter(s, s.status == 200.0).map(s, objects(s.body).map(m, merge({'id': m.idMember}, obj(get(m, 'member'))))).flatten(), 'id').filter(p, text(input.query) == '' || (text(get(p, 'fullName')) + ' ' + text(get(p, 'username'))).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'people': ps.map(p, cel.bind(on, bs.filter(b, p.id in b.who), {'person_id': text(p.id), 'name': text(get(p, 'fullName')), 'login': text(get(p, 'username')), 'active': !ws.exists(w, p.id in w.off), 'admin': ws.exists(w, p.id in w.admins), 'roles': ws.filter(w, p.id in w.all).map(w, w.name + ': ' + (p.id in w.admins ? 'admin' : 'member')), 'boards': on.map(b, b.name), 'board_ids': on.map(b, b.id), 'link': 'https://trello.com/' + text(get(p, 'username'))})), 'count': size(ps), 'more': size(objects(r.boards.body)) > 100})))"
+      "output": "cel.bind(bs, r.full.map(x, {'id': text(x.body.id), 'name': text(x.body.name), 'told': r.staff.exists(s, s.status == 200.0 && text(s.item.id) == text(get(x.body, 'idOrganization'))), 'who': objects(get(x.body, 'memberships')).map(m, m.idMember)}), cel.bind(ws, r.staff.filter(s, s.status == 200.0).map(s, {'name': text(s.item.displayName), 'admins': objects(s.body).filter(m, m.memberType == 'admin').map(m, m.idMember), 'all': objects(s.body).map(m, m.idMember), 'off': objects(s.body).filter(m, get(m, 'deactivated') == true).map(m, m.idMember)}), cel.bind(every, size(objects(r.orgs.body)) <= 50 && r.staff.all(s, s.status == 200.0), cel.bind(ps, uniqueBy(r.full.map(x, objects(get(x.body, 'members'))).flatten() + r.staff.filter(s, s.status == 200.0).map(s, objects(s.body).map(m, merge({'id': m.idMember}, obj(get(m, 'member'))))).flatten(), 'id').filter(p, text(input.query) == '' || (text(get(p, 'fullName')) + ' ' + text(get(p, 'username'))).lowerAscii().contains(text(input.query).trim().lowerAscii())), {'people': ps.map(p, cel.bind(on, bs.filter(b, p.id in b.who), {'person_id': text(p.id), 'name': text(get(p, 'fullName')), 'login': text(get(p, 'username')), 'active': ws.exists(w, p.id in w.off) ? dyn(false) : (every && on.all(b, b.told)) || ws.exists(w, p.id in w.all) ? dyn(true) : null, 'admin': ws.exists(w, p.id in w.admins) ? dyn(true) : every && on.all(b, b.told) ? dyn(false) : null, 'roles': ws.filter(w, p.id in w.all).map(w, w.name + ': ' + (p.id in w.admins ? 'admin' : 'member')), 'boards': on.map(b, b.name), 'board_ids': on.map(b, b.id), 'link': 'https://trello.com/' + text(get(p, 'username'))})), 'count': size(ps), 'more': size(objects(r.boards.body)) > 100}))))"
     },
     "list_cards": {
       "title": "List cards",

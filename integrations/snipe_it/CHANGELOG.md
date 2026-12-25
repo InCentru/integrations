@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- Shows who is a super user, who has a second step set up and when each person last signed in. For someone in a permission group the first is left out, because the list doesn't give the group's rights.
+
 ## 1.15.0
 
 - Adding a person says whether they may sign in to Snipe-IT. When they may not, an incentru release that reads this shows no password for Snipe-IT in "Someone is joining" and leaves it out of the welcome message.

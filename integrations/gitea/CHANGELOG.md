@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0
+
+- Gitea tells only a site administrator who is an administrator and who is blocked. With another account these are now left out instead of shown as no.
+- Shows when each person last signed in, when Gitea tells it.
+
 ## 1.15.0
 
 - Joins "Someone changes team": takes a person out of the teams the colleague in their new team is not in, and adds them to that colleague's teams. Owner and administrator teams are added only when you tick them.

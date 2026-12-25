@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- What Slack doesn't tell about an account is left out instead of shown as no, such as the role of a deactivated person.
+
 ## 1.11.0
 
 - Schedule an announcement from a form: pick the channel, write the message and choose the day and time. It first shows the messages already waiting in that channel.

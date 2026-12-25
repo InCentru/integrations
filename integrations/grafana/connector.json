@@ -4,7 +4,7 @@
   "language": 15,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -191,8 +191,12 @@
                 "login": {"type": "string"},
                 "email": {"type": "string"},
                 "name": {"type": "string"},
-                "role": {"type": "string"},
-                "disabled": {"type": "boolean"},
+                "role": {
+                  "type": ["string", "null"]
+                },
+                "disabled": {
+                  "type": ["boolean", "null"]
+                },
                 "last_seen": {"type": "string", "description": "when they were last active; null when they have never signed in"}
               }
             }
@@ -219,7 +223,7 @@
           "query": {"query": "text(input.query)", "perpage": "int(input.per_page)", "page": "int(input.page)"}
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false), 'last_seen': text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')])).endsWith(' years') && int(text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')])).split(' ')[0]) >= 10 ? null : get(u, 'lastSeenAt')}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled'), 'last_seen': text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')])).endsWith(' years') && int(text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')])).split(' ')[0]) >= 10 ? null : get(u, 'lastSeenAt')}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
     },
     "create_user": {
       "title": "Create a person",
@@ -1428,7 +1432,7 @@
               {"label": "Name", "value": "row.name"},
               {"label": "Email", "value": "row.email"},
               {"label": "Role", "value": "row.role"},
-              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
               {
                 "label": "Last active",
                 "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
@@ -1477,7 +1481,7 @@
               {"label": "Name", "value": "row.name"},
               {"label": "Email", "value": "row.email"},
               {"label": "Role", "value": "row.role"},
-              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
               {
                 "label": "Last active",
                 "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
@@ -1520,7 +1524,7 @@
               {"label": "Name", "value": "row.name"},
               {"label": "Email", "value": "row.email"},
               {"label": "Role", "value": "row.role"},
-              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
               {
                 "label": "Last active",
                 "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
@@ -1533,7 +1537,7 @@
           "title": "Turn off the account",
           "action": "disable_user",
           "input": {"user_id": "input.person.id"},
-          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && !u.disabled)"
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && u.disabled != true)"
         },
         {
           "key": "remove",
@@ -1680,7 +1684,7 @@
               {"label": "Name", "value": "row.name"},
               {"label": "Email", "value": "row.email"},
               {"label": "Role", "value": "row.role"},
-              {"label": "Account", "value": "row.disabled ? 'turned off' : 'active'"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
               {
                 "label": "Last active",
                 "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
@@ -1694,7 +1698,7 @@
           "title": "Turn off the account",
           "action": "disable_user",
           "input": {"user_id": "input.person.id"},
-          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && !u.disabled)"
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && u.disabled != true)"
         },
         {
           "key": "remove",
@@ -2044,8 +2048,8 @@
           "email": "row.email",
           "login": "row.login",
           "off": "row.disabled",
-          "admin": "row.role == 'Admin'",
-          "roles": "[row.role]",
+          "admin": "text(row.role) == '' ? null : dyn(row.role == 'Admin')",
+          "roles": "text(row.role) == '' ? [] : [text(row.role)]",
           "last_sign_in": "row.last_seen"
         },
         "facts": [

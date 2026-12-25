@@ -4,7 +4,7 @@
   "language": 15,
   "key": "glpi",
   "name": "GLPI",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Look after your GLPI tickets, devices and licences, hand out and take back equipment, and manage people and groups.",
@@ -403,7 +403,7 @@
           "title": "row.name",
           "email": "row.email",
           "login": "row.login",
-          "off": "!row.active",
+          "off": "row.active == null ? null : dyn(row.active == false)",
           "admin": "row.admin",
           "groups": "row.groups",
           "roles": "row.profiles",
@@ -1445,10 +1445,15 @@
                 "login": {"type": "string"},
                 "name": {"type": "string"},
                 "email": {"type": ["string", "null"]},
-                "active": {"type": "boolean"},
+                "active": {
+                  "type": ["boolean", "null"]
+                },
                 "groups": {"type": "array", "items": {"type": "string"}},
                 "profiles": {"type": "array", "items": {"type": "string"}},
-                "admin": {"type": "boolean"},
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "has the profile Super-Admin or Admin; empty with no profile or one your organisation made, which may hold administrator rights"
+                },
                 "last_sign_in": {"type": ["string", "null"]},
                 "created": {"type": ["string", "null"]},
                 "updated": {"type": ["string", "null"]},
@@ -1515,7 +1520,7 @@
           }
         }
       ],
-      "output": "cel.bind(xs, r.list.items.filter(u, text(get(u, '1')) != 'glpi-system'), {'people': xs.map(u, {'person_id': text(get(u, '2')), 'login': text(get(u, '1')), 'name': cel.bind(n, (text(get(u, '9')) + ' ' + text(get(u, '34'))).trim(), n == '' ? text(get(u, '1')) : n), 'email': cel.bind(e, asList(get(u, '5')).filter(x, text(x) != '').map(x, text(x)), size(e) == 0 ? null : dyn(e[0])), 'active': truthy(get(u, '8')), 'groups': asList(get(u, '13')).filter(x, text(x) != '').map(x, text(x)), 'profiles': asList(get(u, '20')).filter(x, text(x) != '').map(x, text(x)), 'admin': asList(get(u, '20')).filter(x, text(x) != '').map(x, text(x)).exists(p, p in ['Super-Admin', 'Admin']), 'last_sign_in': get(u, '14'), 'created': get(u, '121'), 'updated': get(u, '19'), 'link': v.web + 'user.form.php?id=' + text(get(u, '2'))}), 'count': size(xs), 'next_offset': r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null})"
+      "output": "cel.bind(xs, r.list.items.filter(u, text(get(u, '1')) != 'glpi-system'), {'people': xs.map(u, {'person_id': text(get(u, '2')), 'login': text(get(u, '1')), 'name': cel.bind(n, (text(get(u, '9')) + ' ' + text(get(u, '34'))).trim(), n == '' ? text(get(u, '1')) : n), 'email': cel.bind(e, asList(get(u, '5')).filter(x, text(x) != '').map(x, text(x)), size(e) == 0 ? null : dyn(e[0])), 'active': get(u, '8') == null ? null : dyn(truthy(get(u, '8'))), 'groups': asList(get(u, '13')).filter(x, text(x) != '').map(x, text(x)), 'profiles': asList(get(u, '20')).filter(x, text(x) != '').map(x, text(x)), 'admin': cel.bind(ps, asList(get(u, '20')).filter(x, text(x) != '').map(x, text(x)), ps.exists(p, p in ['Super-Admin', 'Admin']) ? dyn(true) : size(ps) > 0 && ps.all(p, p in ['Self-Service', 'Observer', 'Hotliner', 'Technician', 'Supervisor', 'Read-Only']) ? dyn(false) : null), 'last_sign_in': get(u, '14'), 'created': get(u, '121'), 'updated': get(u, '19'), 'link': v.web + 'user.form.php?id=' + text(get(u, '2'))}), 'count': size(xs), 'next_offset': r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null})"
     },
     "find_person": {
       "title": "Find a person",
@@ -4337,7 +4342,7 @@
       "read": {
         "action": "list_people",
         "input": {"limit": "500"},
-        "items": "out.people.filter(p, p.active && p.profiles.exists(x, x != 'Self-Service') && text(p.last_sign_in) < day(now, -90) && text(p.created) < day(now, -90)).map(p, {'id': p.person_id, 'title': p.login})"
+        "items": "out.people.filter(p, p.active == true && p.profiles.exists(x, x != 'Self-Service') && text(p.last_sign_in) < day(now, -90) && text(p.created) < day(now, -90)).map(p, {'id': p.person_id, 'title': p.login})"
       },
       "says": "Technician accounts in {system} that haven't been used for 90 days: {count}"
     },

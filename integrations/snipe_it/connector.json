@@ -4,7 +4,7 @@
   "language": 11,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -642,10 +642,20 @@
                 "username": {"type": "string"},
                 "email": {"type": "string"},
                 "name": {"type": "string"},
-                "can_sign_in": {"type": "boolean"},
+                "can_sign_in": {
+                  "type": ["boolean", "null"]
+                },
                 "created_at": {"type": "string"},
                 "last_login": {
                   "type": "string"
+                },
+                "two_step": {
+                  "type": ["boolean", "null"],
+                  "description": "has a second step set up"
+                },
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "a super user; empty for someone in a permission group, whose rights the list doesn't give"
                 }
               }
             }
@@ -663,7 +673,9 @@
         "can_sign_in": "organisational",
         "created_at": "organisational",
         "next_offset": "organisational",
-        "last_login": "personal"
+        "last_login": "personal",
+        "two_step": "organisational",
+        "admin": "organisational"
       },
       "defaults": {"limit": 100, "offset": 0},
       "requests": [
@@ -674,7 +686,7 @@
           "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'created_at': get(u, 'created_at.datetime'), 'last_login': text(get(u, 'last_login.datetime'))}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated'), 'created_at': get(u, 'created_at.datetime'), 'two_step': get(u, 'two_factor_enrolled'), 'admin': cel.bind(p, get(u, 'permissions'), text(get(obj(p), 'superuser')) in ['1', 'true'] ? dyn(true) : p == null || size(objects(get(u, 'groups.rows'))) > 0 ? null : dyn(false)), 'last_login': text(get(u, 'last_login.datetime'))}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "list_user_assets": {
       "title": "List the assets of a person",
@@ -1412,7 +1424,10 @@
         "rows": "out.users",
         "next": {"input": "offset", "value": "out.next_offset"},
         "fields": {"id": "row.user_id", "title": "row.name", "email": "row.email", "login": "row.username",
-                   "off": "!row.can_sign_in", "created": "row.created_at"}
+                   "off": "row.can_sign_in == null ? null : dyn(row.can_sign_in == false)", "created": "row.created_at",
+                  "admin": "row.admin",
+                  "two_step": "row.two_step",
+                  "last_sign_in": "row.last_login == '' ? null : dyn(row.last_login)"}
       },
       {
         "kind": "licence",

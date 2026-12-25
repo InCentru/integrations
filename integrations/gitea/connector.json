@@ -4,7 +4,7 @@
   "language": 15,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
@@ -555,9 +555,19 @@
                 "username": {"type": "string"},
                 "full_name": {"type": "string"},
                 "email": {"type": "string"},
-                "is_admin": {"type": "boolean"},
-                "suspended": {"type": "boolean"},
-                "created": {"type": "string"}
+                "is_admin": {
+                  "type": ["boolean", "null"],
+                  "description": "empty when the token's account may not see it: only a site administrator sees it for others"
+                },
+                "suspended": {
+                  "type": ["boolean", "null"],
+                  "description": "empty when the token's account may not see it"
+                },
+                "created": {"type": "string"},
+                "last_sign_in": {
+                  "type": ["string", "null"],
+                  "description": "empty when never, or when the token's account may not see it"
+                }
               }
             }
           },
@@ -573,7 +583,8 @@
         "is_admin": "organisational",
         "suspended": "organisational",
         "created": "organisational",
-        "next_page": "identifier"
+        "next_page": "identifier",
+        "last_sign_in": "organisational"
       },
       "defaults": {"limit": 50, "page": 1},
       "vars": [{"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"}],
@@ -592,9 +603,16 @@
           "method": "GET",
           "path": "'/users/search'",
           "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        },
+        {
+          "name": "who",
+          "when": "v.org != ''",
+          "method": "GET",
+          "path": "'/user'",
+          "ok_status": [401, 403]
         }
       ],
-      "output": "cel.bind(us, v.org != '' ? objects(r.members.body) : (get(r.me.body, 'is_admin', false) == true ? objects(get(r.all.body, 'data')) : (int(input.page) > 1 ? [] : [r.me.body])), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'login'), 'full_name': get(u, 'full_name'), 'email': get(u, 'email'), 'is_admin': get(u, 'is_admin', false), 'suspended': get(u, 'prohibit_login', false), 'created': get(u, 'created')}), 'next_page': (v.org != '' || get(r.me.body, 'is_admin', false) == true) && size(us) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+      "output": "cel.bind(us, v.org != '' ? objects(r.members.body) : (get(r.me.body, 'is_admin', false) == true ? objects(get(r.all.body, 'data')) : (int(input.page) > 1 ? [] : [r.me.body])), cel.bind(me, v.org == '' ? obj(r.me.body) : r.who.status == 200 ? obj(r.who.body) : {}, {'users': us.map(u, cel.bind(told, get(me, 'is_admin') == true || (get(me, 'id') != null && get(me, 'id') == get(u, 'id')), {'id': get(u, 'id'), 'username': get(u, 'login'), 'full_name': get(u, 'full_name'), 'email': get(u, 'email'), 'is_admin': told ? get(u, 'is_admin') : null, 'suspended': told ? get(u, 'prohibit_login') : null, 'created': get(u, 'created'), 'last_sign_in': cel.bind(t, text(get(u, 'last_login')), !told || t == '' || t.startsWith('0001-') || t.startsWith('1970-') ? null : dyn(t))})), 'next_page': (v.org != '' || get(r.me.body, 'is_admin', false) == true) && size(us) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(us)}))"
     },
     "list_team_members": {
       "title": "List a team's members",
@@ -2621,7 +2639,8 @@
           "email": "text(row.email).contains('@noreply.') ? '' : text(row.email)",
           "off": "row.suspended",
           "admin": "row.is_admin",
-          "created": "row.created"
+          "created": "row.created",
+          "last_sign_in": "row.last_sign_in"
         }
       },
       {

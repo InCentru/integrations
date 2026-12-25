@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+
+- Shows when each person last used the server, with Synapse 1.92 or newer.
+- What the server doesn't tell about an account is left out instead of shown as no.
+
 ## 1.12.0
 
 - The connection check says when the account is not a server administrator, and what it can't do then.

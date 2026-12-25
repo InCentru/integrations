@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0
+
+- People with an administrator role other than super administrator show as administrators too.
+- Someone who never signed in no longer shows a last sign-in in 1970.
+- What Google doesn't tell about an account is left out instead of shown as no.
+
 ## 1.22.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups as an ordinary member. Groups for administrators are given only when you tick them.

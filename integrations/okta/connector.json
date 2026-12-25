@@ -4,7 +4,7 @@
   "language": 15,
   "key": "okta",
   "name": "Okta",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -135,6 +135,12 @@
             "title": "Next part",
             "description": "next_after from the previous page",
             "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "with_admins": {
+            "type": "boolean",
+            "title": "Show administrators",
+            "description": "also say who has an administrator role, when the connection may see it",
+            "x-help": "Also say who has administrator rights, when the account may see it."
           }
         }
       },
@@ -159,6 +165,10 @@
                 },
                 "created": {
                   "type": "string"
+                },
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "true for someone with an administrator role; otherwise empty, because a role given through a group may not show"
                 }
               }
             }
@@ -177,9 +187,11 @@
         "next_after": "identifier",
         "groups": "text",
         "lastLogin": "personal",
-        "created": "organisational"
+        "created": "organisational",
+        "admin": "organisational"
       },
-      "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false, "expression": null},
+      "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false, "expression": null,
+      "with_admins": false},
       "vars": [],
       "requests": [
         {
@@ -209,9 +221,27 @@
           "concurrency": 4,
           "method": "GET",
           "path": "'/users/' + seg(item.id) + '/groups'"
+        },
+        {
+          "name": "admins",
+          "when": "input.with_admins == true",
+          "method": "GET",
+          "path": "'/iam/assignees/users'",
+          "query": {
+            "limit": "page.size",
+            "after": "page.cursor"
+          },
+          "ok_status": [401, 403],
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.status == 200 ? objects(get(resp.body, 'value')) : []",
+            "next": "resp.status == 200 ? cel.bind(l, text(get(resp.body, '_links.next.href')), l == '' ? linkNext(resp, 'after') : linkNext({'headers': {'link': '<' + l + '>; rel=\"next\"'}}, 'after')) : null",
+            "size": "100",
+            "limit": "10000"
+          }
         }
       ],
-      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'lastLogin': text(get(g.item, 'lastLogin')), 'created': text(get(g.item, 'created')), 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status'), 'lastLogin': text(get(u, 'lastLogin')), 'created': text(get(u, 'created'))}), 'next_after': r.list.next, 'count': size(users)})"
+      "output": "cel.bind(adm, 'admins' in r ? r.admins.items.map(x, get(x, 'id')) : [], cel.bind(users, input.with_admins == true ? uniqueBy(uniqueBy(adm.map(i, dyn({'id': i, 'admin': true})) + r.list.items, 'id').filter(u, get(u, 'admin') != true).map(u, merge(u, {'admin': null})) + r.list.items.map(u, merge(u, {'admin': true})), 'id') : r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'lastLogin': text(get(g.item, 'lastLogin')), 'created': text(get(g.item, 'created')), 'admin': get(g.item, 'id') in adm ? dyn(true) : null, 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status'), 'lastLogin': text(get(u, 'lastLogin')), 'created': text(get(u, 'created')), 'admin': get(u, 'admin')}), 'next_after': r.list.next, 'count': size(users)}))"
     },
     "get_user": {
       "title": "Get a user",
@@ -2560,7 +2590,9 @@
       "Look up their groups": "Caută grupurile lor",
       "incentru can change it": "incentru îl poate schimba",
       "Check group rules": "Verifică regulile de grup",
-      "Turn on to see which groups an active group rule fills.": "Pornește ca să vezi ce grupuri completează o regulă de grup activă."
+      "Turn on to see which groups an active group rule fills.": "Pornește ca să vezi ce grupuri completează o regulă de grup activă.",
+      "Show administrators": "Arată administratorii",
+      "Also say who has administrator rights, when the account may see it.": "Spune și cine are drepturi de administrator, dacă există dreptul de a vedea asta."
     }
   },
   "index": {
@@ -2570,7 +2602,8 @@
         "label": "People",
         "action": "list_users",
         "input": {
-          "limit": "1000"
+          "limit": "1000",
+          "with_admins": "!present(conn.client_id) || text(conn.scopes).contains('okta.roles.read')"
         },
         "rows": "out.users",
         "next": {
@@ -2586,7 +2619,8 @@
           "off": "row.status in ['SUSPENDED', 'DEPROVISIONED']",
           "created": "get(row, 'created')",
           "updated": "get(row, 'lastUpdated')",
-          "last_sign_in": "get(row, 'lastLogin')"
+          "last_sign_in": "get(row, 'lastLogin')",
+          "admin": "get(row, 'admin')"
         },
         "facts": [
           {

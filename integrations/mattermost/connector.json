@@ -4,7 +4,7 @@
   "language": 13,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
@@ -524,7 +524,11 @@
                 "roles": {"type": "string"},
                 "create_at": {"type": "integer"},
                 "update_at": {"type": "integer"},
-                "delete_at": {"type": "integer"}
+                "delete_at": {"type": "integer"},
+                "two_step": {
+                  "type": ["boolean", "null"],
+                  "description": "true for someone with a second step set up; otherwise empty, because Mattermost doesn't say no"
+                }
               }
             }
           },
@@ -542,7 +546,8 @@
         "create_at": "organisational",
         "update_at": "organisational",
         "delete_at": "organisational",
-        "next_page": "organisational"
+        "next_page": "organisational",
+        "two_step": "organisational"
       },
       "defaults": {"page": 0, "per_page": 100},
       "requests": [
@@ -553,7 +558,7 @@
           "query": {"page": "int(input.page)", "per_page": "math.least(int(input.per_page), 200)"}
         }
       ],
-      "output": "cel.bind(us, objects(r.list.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'roles': get(u, 'roles'), 'create_at': int(get(u, 'create_at', 0)), 'update_at': int(get(u, 'update_at', 0)), 'delete_at': int(get(u, 'delete_at', 0))}), 'next_page': size(us) >= math.least(int(input.per_page), 200) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+      "output": "cel.bind(us, objects(r.list.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'roles': get(u, 'roles'), 'two_step': get(u, 'mfa_active') == true ? dyn(true) : null, 'create_at': int(get(u, 'create_at', 0)), 'update_at': int(get(u, 'update_at', 0)), 'delete_at': int(get(u, 'delete_at', 0))}), 'next_page': size(us) >= math.least(int(input.per_page), 200) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
     },
     "list_team_channels": {
       "title": "List channels of every team",
@@ -1872,7 +1877,8 @@
           "off": "row.delete_at > 0",
           "admin": "row.roles.split(' ').exists(x, x == 'system_admin')",
           "roles": "row.roles.split(' ')",
-          "created": "row.create_at", "updated": "row.update_at"
+          "created": "row.create_at", "updated": "row.update_at",
+          "two_step": "row.two_step"
         }
       },
       {

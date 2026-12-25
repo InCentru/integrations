@@ -56,7 +56,7 @@ Fill in **Send email as** and allow sending, and reports, alerts and AI tools ca
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.12.1, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 

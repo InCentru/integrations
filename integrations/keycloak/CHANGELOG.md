@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- Shows who has the realm's administrator role, when the client may see clients. For everyone else it is left out, because rights given through a group don't show.
+- Shows who has an authenticator app set up. For everyone else it is left out, because a security key doesn't show.
+
 ## 1.16.0
 
 - Joins "Someone changes team": takes a person out of the groups and subgroups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that give administrator rights are given only when you tick them.

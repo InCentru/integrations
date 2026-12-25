@@ -4,7 +4,7 @@
   "language": 15,
   "key": "github",
   "name": "GitHub",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
@@ -105,6 +105,12 @@
             "title": "Page",
             "description": "the page number, from 1; next_page of the previous page",
             "x-help": "Only for a long list: the next page to show."
+          },
+          "with_two_step": {
+            "type": "boolean",
+            "title": "Show two-step sign-in",
+            "description": "also say who signs in with a second step, which only an owner of the organisation may see",
+            "x-help": "Also say who signs in with a second step. Only an owner may see it."
           }
         }
       },
@@ -113,14 +119,20 @@
         "properties": {
           "members": {
             "type": "array",
-            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}, "admin": {"type": "boolean"}}}
+            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}, "admin": {"type": "boolean"},
+            "two_step": {
+              "type": ["boolean", "null"],
+              "description": "signs in with a second step; empty when not asked for, or when the token may not see it"
+            }}}
           },
           "next_page": {"type": "integer"},
           "count": {"type": "integer"}
         }
       },
-      "classes": {"login": "identifier", "id": "identifier", "admin": "organisational", "next_page": "identifier"},
-      "defaults": {"role": "all", "per_page": 100, "page": 1},
+      "classes": {"login": "identifier", "id": "identifier", "admin": "organisational", "next_page": "identifier",
+      "two_step": "organisational"},
+      "defaults": {"role": "all", "per_page": 100, "page": 1,
+      "with_two_step": false},
       "requests": [
         {
           "name": "list",
@@ -135,9 +147,28 @@
           "path": "'/orgs/' + seg(conn.organisation) + '/members'",
           "query": {"role": "'admin'", "per_page": "page.size", "page": "page.number"},
           "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "1000", "max_pages": 10}
+        },
+        {
+          "name": "without",
+          "when": "input.with_two_step == true",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/members'",
+          "query": {
+            "filter": "'2fa_disabled'",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_status": [403, 422],
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 200 ? objects(resp.body) : []",
+            "size": "100",
+            "limit": "5000",
+            "max_pages": 50
+          }
         }
       ],
-      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id'), 'admin': text(input.role) == 'admin' || (text(input.role) == 'all' && r.admins.items.exists(a, get(a, 'id') == get(m, 'id')))}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
+      "output": "cel.bind(ms, objects(r.list.body), cel.bind(adm, text(input.role) == 'all' ? r.admins.items.map(a, get(a, 'id')) : [], cel.bind(told, 'without' in r && r.without.status == 200, cel.bind(rows, ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id'), 'admin': text(input.role) == 'admin' || get(m, 'id') in adm, 'two_step': told && !r.without.more ? dyn(true) : null}), {'members': told ? uniqueBy(uniqueBy(r.without.items.map(x, dyn({'id': get(x, 'id'), 'without': true})) + rows, 'id').filter(x, get(x, 'without') != true) + rows.map(m, merge(m, {'two_step': false})), 'id') : rows, 'next_page': linkNext(r.list, 'page'), 'count': size(ms)}))))"
     },
     "invite_member": {
       "title": "Invite a member",
@@ -2775,9 +2806,13 @@
         "kind": "person",
         "label": "Members",
         "action": "list_members",
+        "input": {
+          "with_two_step": "true"
+        },
         "rows": "out.members",
         "next": {"input": "page", "value": "out.next_page"},
-        "fields": {"id": "row.id", "title": "row.login", "login": "row.login", "admin": "row.admin"}
+        "fields": {"id": "row.id", "title": "row.login", "login": "row.login", "admin": "row.admin",
+        "two_step": "row.two_step"}
       },
       {
         "kind": "group",
@@ -3123,7 +3158,9 @@
       "List a team's own members": "Listează membrii proprii ai unei echipe",
       "Lists the people who were added to a team itself. The members of the teams under it, whom GitHub counts as members too, are left out.": "Listează persoanele adăugate chiar în echipă. Membrii echipelor de sub ea, pe care GitHub îi numără tot ca membri, sunt lăsați afară.",
       "After": "După",
-      "Where the next page starts.": "De unde începe pagina următoare."
+      "Where the next page starts.": "De unde începe pagina următoare.",
+      "Show two-step sign-in": "Arată autentificarea în doi pași",
+      "Also say who signs in with a second step. Only an owner may see it.": "Spune și cine se autentifică în doi pași. Doar un proprietar poate vedea asta."
     }
   },
   "watches": [

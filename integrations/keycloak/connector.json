@@ -4,7 +4,7 @@
   "language": 15,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -166,6 +166,12 @@
             "title": "Next part",
             "description": "how many to skip; 0 by default",
             "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          },
+          "with_admins": {
+            "type": "boolean",
+            "title": "Show administrators",
+            "description": "also say who has the realm's administrator role, when the client may see it",
+            "x-help": "Also say who has administrator rights, when the account may see it."
           }
         }
       },
@@ -183,8 +189,14 @@
                 "email": {"type": "string"},
                 "firstName": {"type": "string"},
                 "lastName": {"type": "string"},
-                "enabled": {"type": "boolean"},
-                "groups": {"type": "array", "items": {"type": "string"}}
+                "enabled": {
+                  "type": ["boolean", "null"]
+                },
+                "groups": {"type": "array", "items": {"type": "string"}},
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "true for someone with the realm's administrator role; otherwise empty, because rights given through a group don't show"
+                }
               }
             }
           },
@@ -200,9 +212,11 @@
         "email": "personal",
         "firstname": "personal",
         "lastname": "personal",
-        "groups": "personal"
+        "groups": "personal",
+        "admin": "organisational"
       },
-      "defaults": {"search": null, "first": 0, "max": 100, "with_groups": false},
+      "defaults": {"search": null, "first": 0, "max": 100, "with_groups": false,
+      "with_admins": false},
       "requests": [
         {
           "name": "list",
@@ -230,9 +244,53 @@
           "method": "GET",
           "path": "'/users/' + seg(item.id) + '/groups'",
           "query": {"briefRepresentation": "true"}
+        },
+        {
+          "name": "console",
+          "when": "input.with_admins == true && text(conn.realm) != 'master'",
+          "method": "GET",
+          "path": "'/clients'",
+          "query": {
+            "clientId": "'realm-management'"
+          },
+          "ok_status": [403]
+        },
+        {
+          "name": "admins",
+          "when": "'console' in r && r.console.status == 200 && size(objects(r.console.body)) > 0",
+          "path": "'/clients/' + seg(objects(r.console.body)[0].id) + '/roles/realm-admin/users'",
+          "method": "GET",
+          "query": {
+            "first": "page.offset",
+            "max": "page.size"
+          },
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "offset",
+            "items": "resp.status == 200 ? objects(resp.body) : []",
+            "size": "100",
+            "limit": "10000"
+          }
+        },
+        {
+          "name": "master_admins",
+          "when": "input.with_admins == true && text(conn.realm) == 'master'",
+          "path": "'/roles/admin/users'",
+          "method": "GET",
+          "query": {
+            "first": "page.offset",
+            "max": "page.size"
+          },
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "offset",
+            "items": "resp.status == 200 ? objects(resp.body) : []",
+            "size": "100",
+            "limit": "10000"
+          }
         }
       ],
-      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'username': get(g.item, 'username'), 'email': get(g.item, 'email'), 'firstName': get(g.item, 'firstName'), 'lastName': get(g.item, 'lastName'), 'enabled': 'enabled' in g.item ? g.item.enabled : true, 'groups': objects(g.body).map(x, get(x, 'name'))}) : users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': 'enabled' in u ? u.enabled : true}), 'count': size(users), 'next_first': size(users) >= math.least(int(input.max), 1000) ? dyn(int(input.first) + size(users)) : null})"
+      "output": "cel.bind(adm, ('admins' in r ? r.admins.items : 'master_admins' in r ? r.master_admins.items : []).map(x, get(x, 'id')), cel.bind(users, input.with_admins == true ? uniqueBy(uniqueBy(adm.map(i, dyn({'id': i, 'admin': true})) + r.list.items, 'id').filter(u, get(u, 'admin') != true).map(u, merge(u, {'admin': null})) + r.list.items.map(u, merge(u, {'admin': true})), 'id') : r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'username': get(g.item, 'username'), 'email': get(g.item, 'email'), 'firstName': get(g.item, 'firstName'), 'lastName': get(g.item, 'lastName'), 'enabled': get(g.item, 'enabled'), 'admin': get(g.item, 'id') in adm ? dyn(true) : null, 'groups': objects(g.body).map(x, get(x, 'name'))}) : users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': get(u, 'enabled'), 'admin': get(u, 'admin')}), 'count': size(users), 'next_first': size(users) >= math.least(int(input.max), 1000) ? dyn(int(input.first) + size(users)) : null}))"
     },
     "get_user": {
       "title": "Get a user",
@@ -2579,15 +2637,18 @@
     "kinds": [
       {
         "kind": "person", "label": "Users", "action": "list_users",
-        "input": {"max": "1000"},
+        "input": {"max": "1000",
+        "with_admins": "true"},
         "rows": "out.users",
         "next": {"input": "first", "value": "out.next_first"},
         "fields": {
           "id": "row.id",
           "title": "(text(get(row, 'firstName')) + ' ' + text(get(row, 'lastName'))).trim() != '' ? (text(get(row, 'firstName')) + ' ' + text(get(row, 'lastName'))).trim() : row.username",
           "email": "row.email", "login": "row.username",
-          "off": "get(row, 'enabled') == false",
-          "created": "row.createdTimestamp"
+          "off": "get(row, 'enabled') == null ? null : dyn(row.enabled == false)",
+          "created": "row.createdTimestamp",
+          "admin": "get(row, 'admin')",
+          "two_step": "get(row, 'totp') == true ? dyn(true) : null"
         },
         "facts": [{"label": "Email verified", "value": "get(row, 'emailVerified') == true ? 'yes' : 'no'"}]
       },
@@ -2912,7 +2973,9 @@
       "Look up their groups": "Caută grupurile lor",
       "Their groups": "Grupurile lor",
       "With subgroups": "Cu subgrupuri",
-      "Turn on to also list the groups inside each group.": "Pornește ca să listezi și grupurile din fiecare grup."
+      "Turn on to also list the groups inside each group.": "Pornește ca să listezi și grupurile din fiecare grup.",
+      "Show administrators": "Arată administratorii",
+      "Also say who has administrator rights, when the account may see it.": "Spune și cine are drepturi de administrator, dacă există dreptul de a vedea asta."
     }
   }
 }

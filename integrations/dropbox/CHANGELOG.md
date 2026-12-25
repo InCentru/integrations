@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- When Dropbox doesn't give someone's roles, being an administrator is left out instead of shown as no.
+
 ## 1.9.0
 
 - The list of shared links says when there are more people or links than it read, and what it leaves out is not noted as removed.

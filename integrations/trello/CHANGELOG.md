@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- When a workspace doesn't let the account see its members, or the account isn't in a board's workspace, who is an admin or turned off is left out instead of shown as no.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.

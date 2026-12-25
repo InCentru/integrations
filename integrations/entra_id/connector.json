@@ -4,7 +4,7 @@
   "language": 15,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -132,6 +132,12 @@
             "title": "Next part",
             "description": "next_link from the previous call; empty for the first",
             "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "with_admins": {
+            "type": "boolean",
+            "title": "Show administrators",
+            "description": "also say who has an administrator role, when the app may see it",
+            "x-help": "Also say who has administrator rights, when the account may see it."
           }
         }
       },
@@ -148,9 +154,15 @@
                 "displayName": {"type": "string"},
                 "userPrincipalName": {"type": "string"},
                 "mail": {"type": "string"},
-                "accountEnabled": {"type": "boolean"},
+                "accountEnabled": {
+                  "type": ["boolean", "null"]
+                },
                 "jobTitle": {"type": "string"},
-                "createdDateTime": {"type": "string"}
+                "createdDateTime": {"type": "string"},
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "has an administrator role; empty when not asked for, when the app may not see it, or when a group gives such a role and the person may be in it"
+                }
               }
             }
           },
@@ -167,9 +179,11 @@
         "accountenabled": "organisational",
         "jobtitle": "personal",
         "createddatetime": "organisational",
-        "next_link": "credential"
+        "next_link": "credential",
+        "admin": "organisational"
       },
-      "defaults": {"top": 100, "filter": null, "search": null, "next_link": null},
+      "defaults": {"top": 100, "filter": null, "search": null, "next_link": null,
+      "with_admins": false},
       "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "requests": [
         {
@@ -182,9 +196,41 @@
             "$skiptoken": "v.skip",
             "$filter": "truthy(input.filter) ? input.filter : (truthy(input.search) ? cel.bind(q, odataQuote(text(input.search)), \"startswith(displayName,'\" + q + \"') or startswith(userPrincipalName,'\" + q + \"') or startswith(mail,'\" + q + \"')\") : '')"
           }
+        },
+        {
+          "name": "roles",
+          "when": "input.with_admins == true",
+          "method": "GET",
+          "path": "'/roleManagement/directory/roleAssignments'",
+          "query": {
+            "$expand": "'roleDefinition'"
+          },
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status == 403 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
+        },
+        {
+          "name": "holders",
+          "when": "input.with_admins == true",
+          "method": "GET",
+          "path": "'/roleManagement/directory/roleAssignments'",
+          "query": {
+            "$expand": "'principal'"
+          },
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status == 403 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
         }
       ],
-      "output": "cel.bind(users, objects(get(r.list.body, 'value', [])), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'displayName': get(u, 'displayName'), 'userPrincipalName': get(u, 'userPrincipalName'), 'mail': get(u, 'mail'), 'accountEnabled': get(u, 'accountEnabled'), 'jobTitle': get(u, 'jobTitle'), 'createdDateTime': get(u, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(users)})"
+      "output": "cel.bind(adm, 'roles' in r ? uniqueBy(r.roles.items.filter(x, text(get(x, 'roleDefinition.displayName')).endsWith('Administrator')).map(x, dyn({'id': get(x, 'principalId'), 'admin': true})), 'id') : [], cel.bind(sure, 'roles' in r && 'holders' in r && r.roles.status == 200 && r.holders.status == 200 && !r.roles.more && !r.holders.more && !r.holders.items.exists(x, !(text(obj(get(x, 'principal'))[?'@odata.type'].orValue('')) in ['#microsoft.graph.user', '#microsoft.graph.servicePrincipal']) && adm.exists(a, a.id == get(x, 'principalId'))), cel.bind(users, objects(get(r.list.body, 'value', [])), cel.bind(rows, users.map(u, {'id': get(u, 'id'), 'displayName': get(u, 'displayName'), 'userPrincipalName': get(u, 'userPrincipalName'), 'mail': get(u, 'mail'), 'accountEnabled': get(u, 'accountEnabled'), 'admin': sure ? dyn(false) : null, 'jobTitle': get(u, 'jobTitle'), 'createdDateTime': get(u, 'createdDateTime')}), {'users': users, 'rows': size(adm) == 0 ? rows : uniqueBy(uniqueBy(adm + rows, 'id').filter(u, get(u, 'admin') != true) + rows.map(u, merge(u, {'admin': true})), 'id'), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(users)}))))"
     },
     "get_user": {
       "title": "Get a user",
@@ -1830,7 +1876,8 @@
         "kind": "person",
         "label": "Users",
         "action": "list_users",
-        "input": {"top": "999"},
+        "input": {"top": "999",
+        "with_admins": "true"},
         "rows": "out.rows",
         "next": {"input": "next_link", "value": "out.next_link"},
         "fields": {
@@ -1838,8 +1885,9 @@
           "title": "row.displayName",
           "email": "row.mail",
           "login": "row.userPrincipalName",
-          "off": "row.accountEnabled == false",
-          "created": "row.createdDateTime"
+          "off": "row.accountEnabled == null ? null : dyn(row.accountEnabled == false)",
+          "created": "row.createdDateTime",
+          "admin": "row.admin"
         },
         "facts": [{"label": "Job title", "value": "row.jobTitle"}]
       },
@@ -2108,7 +2156,9 @@
       "Look up their groups": "Caută grupurile lor",
       "Their groups": "Grupurile lor",
       "Administrator rights": "Drepturi de administrator",
-      "incentru can change it": "incentru îl poate schimba"
+      "incentru can change it": "incentru îl poate schimba",
+      "Show administrators": "Arată administratorii",
+      "Also say who has administrator rights, when the account may see it.": "Spune și cine are drepturi de administrator, dacă există dreptul de a vedea asta."
     }
   },
   "watches": [

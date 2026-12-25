@@ -18,7 +18,7 @@ Redmine gives the members of one group at a time, so with more than 500 groups R
 
 Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -73,7 +73,7 @@ Key `redmine`, declarative module, version 1.11.0, published by incentru. Capabi
 - personal: `assigned_to`, `author`, `email`, `first_name`, `firstname`, `last_name`, `lastname`, `mail`, `name`, `person`
 - identifier: `assigned_to_id`, `group_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
 - text: `description`, `error`, `subject`
-- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `group`, `groups`, `is_public`, `last_active`, `locked`, `member`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `previous_status`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
+- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `group`, `groups`, `is_public`, `last_active`, `locked`, `member`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `previous_status`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `two_step`, `updated_on`, `updated`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

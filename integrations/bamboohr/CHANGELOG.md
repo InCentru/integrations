@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- When the key may not see someone's status, whether they are inactive is left out instead of shown as no.
+
 ## 1.11.0
 
 - People who have started leave "New starters" without being noted as removed.

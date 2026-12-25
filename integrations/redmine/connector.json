@@ -4,7 +4,7 @@
   "language": 15,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.",
@@ -1950,11 +1950,11 @@
                   "type": "string"
                 },
                 "admin": {
-                  "type": "boolean"
+                  "type": ["boolean", "null"]
                 },
                 "status": {
-                  "type": "string",
-                  "description": "active, registered or locked"
+                  "type": ["string", "null"],
+                  "description": "active, registered or locked; empty when Redmine doesn't say, as in version 5"
                 },
                 "created_on": {
                   "type": "string"
@@ -1965,6 +1965,10 @@
                 "last_active": {
                   "type": "string",
                   "description": "when the user last signed in"
+                },
+                "two_step": {
+                  "type": ["boolean", "null"],
+                  "description": "signs in with a second step; empty when Redmine doesn't say"
                 }
               }
             }
@@ -1988,7 +1992,8 @@
         "created_on": "organisational",
         "updated_on": "organisational",
         "last_active": "organisational",
-        "next_offset": "identifier"
+        "next_offset": "identifier",
+        "two_step": "organisational"
       },
       "defaults": {
         "limit": 100,
@@ -2006,7 +2011,7 @@
           }
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'id': text(get(u, 'id', '')), 'login': get(u, 'login'), 'firstname': get(u, 'firstname'), 'lastname': get(u, 'lastname'), 'mail': get(u, 'mail'), 'admin': get(u, 'admin', false) == true, 'status': get(u, 'status') == 3.0 ? 'locked' : (get(u, 'status') == 2.0 ? 'registered' : 'active'), 'created_on': get(u, 'created_on'), 'updated_on': get(u, 'updated_on'), 'last_active': get(u, 'last_login_on')}), 'next_offset': int(input.offset) + size(us) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + size(us)) : null, 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'id': text(get(u, 'id', '')), 'login': get(u, 'login'), 'firstname': get(u, 'firstname'), 'lastname': get(u, 'lastname'), 'mail': get(u, 'mail'), 'admin': get(u, 'admin'), 'two_step': 'twofa_scheme' in u ? dyn(text(get(u, 'twofa_scheme')) != '') : null, 'status': get(u, 'status') == null ? null : dyn(get(u, 'status') == 3.0 ? 'locked' : (get(u, 'status') == 2.0 ? 'registered' : 'active')), 'created_on': get(u, 'created_on'), 'updated_on': get(u, 'updated_on'), 'last_active': get(u, 'last_login_on')}), 'next_offset': int(input.offset) + size(us) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + size(us)) : null, 'count': size(us)})"
     }
   },
   "checks": [
@@ -2976,11 +2981,12 @@
           "email": "row.mail",
           "login": "row.login",
           "state": "row.status",
-          "off": "row.status == 'locked'",
+          "off": "row.status == null ? null : dyn(row.status == 'locked')",
           "admin": "row.admin",
           "created": "row.created_on",
           "updated": "row.updated_on",
-          "last_sign_in": "row.last_active"
+          "last_sign_in": "row.last_active",
+          "two_step": "row.two_step"
         },
         "facts": [
           {

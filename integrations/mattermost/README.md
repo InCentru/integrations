@@ -12,7 +12,7 @@ Scheduling a message is not covered: Mattermost offers it only with a paid licen
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -63,7 +63,7 @@ Key `mattermost`, declarative module, version 1.13.0, published by incentru. Cap
 - personal: `display_name`, `email`, `first_name`, `last_name`, `name`
 - identifier: `channel_id`, `id`, `post_id`, `team_id`, `user_id`, `username`
 - text: `header`, `purpose`
-- organisational: `active`, `added`, `archived`, `can_add`, `changed`, `channel_admin`, `checked`, `create_at`, `deactivated`, `delete_at`, `found`, `last_activity`, `more`, `never_used`, `next_page`, `posted`, `private`, `removed`, `roles`, `team`, `type`, `update_at`
+- organisational: `active`, `added`, `archived`, `can_add`, `changed`, `channel_admin`, `checked`, `create_at`, `deactivated`, `delete_at`, `found`, `last_activity`, `more`, `never_used`, `next_page`, `posted`, `private`, `removed`, `roles`, `team`, `two_step`, `type`, `update_at`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

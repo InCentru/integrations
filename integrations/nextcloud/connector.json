@@ -4,7 +4,7 @@
   "language": 15,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -182,8 +182,16 @@
                 "user_id": {"type": "string"},
                 "display_name": {"type": "string"},
                 "email": {"type": "string"},
-                "enabled": {"type": "boolean"},
-                "groups": {"type": "array", "items": {"type": "string"}},
+                "enabled": {
+                  "type": ["boolean", "null"]
+                },
+                "groups": {
+                  "type": ["array", "null"],
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "empty when the account may not see this person's details"
+                },
                 "last_login": {"type": "integer"}
               }
             }
@@ -209,7 +217,7 @@
           "query": {"search": "text(input.query)", "limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, k).sort().map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', []), 'last_login': get(u, 'lastLogin')})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
+      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, k).sort().map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups'), 'last_login': get(u, 'lastLogin')})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
     },
     "create_user": {
       "title": "Create a person",
@@ -2522,7 +2530,7 @@
         "rows": "out.users",
         "next": {"input": "offset", "value": "out.next_offset"},
         "fields": {"id": "row.user_id", "title": "first([row.display_name, row.user_id])", "email": "row.email",
-                   "login": "row.user_id", "off": "!row.enabled", "admin": "'admin' in row.groups",
+                   "login": "row.user_id", "off": "row.enabled == null ? null : dyn(row.enabled == false)", "admin": "row.groups == null ? null : dyn('admin' in row.groups)",
                    "groups": "row.groups", "last_sign_in": "row.last_login > 0 ? row.last_login : null"}
       },
       {

@@ -17,7 +17,7 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 | Accounts | `User.Read.All` | `User.ReadWrite.All` |
 | Passwords | | `User-PasswordProfile.ReadWrite.All` |
 | Groups and their members | `GroupMember.Read.All` | `GroupMember.ReadWrite.All` |
-| The groups of a person | `Directory.Read.All` | |
+| The groups of a person, and who has an administrator role | `Directory.Read.All` | |
 | Licences | `LicenseAssignment.Read.All` | `User.ReadWrite.All` or `LicenseAssignment.ReadWrite.All` |
 | Apps, and when their secrets end | `Application.Read.All` | |
 
@@ -42,7 +42,7 @@ Microsoft gives the members of one group at a time, so with more than 500 groups
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.19.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.20.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 

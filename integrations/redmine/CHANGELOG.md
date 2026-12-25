@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0
+
+- Shows who signs in with a second step.
+- Redmine 5 doesn't say who is locked, so that is left out instead of showing everyone as active.
+
 ## 1.11.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups for administrators are added only when you tick them.

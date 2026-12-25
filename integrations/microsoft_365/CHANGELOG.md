@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0
+
+- When Microsoft 365 doesn't say whether an account is on, that is left out instead of shown as no.
+
 ## 1.12.1
 
 - Take back access to files: the help of each file and access is translated into Romanian.

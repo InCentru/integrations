@@ -4,7 +4,7 @@
   "language": 15,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -180,10 +180,21 @@
                 "orgUnitPath": {"type": "string"},
                 "lastLoginTime": {"type": "string"},
                 "id": {"type": "string"},
-                "suspended": {"type": "boolean"},
-                "isAdmin": {"type": "boolean"},
-                "isEnrolledIn2Sv": {"type": "boolean"},
-                "creationTime": {"type": "string"}
+                "suspended": {
+                  "type": ["boolean", "null"]
+                },
+                "isAdmin": {
+                  "type": ["boolean", "null"],
+                  "description": "a super administrator"
+                },
+                "isEnrolledIn2Sv": {
+                  "type": ["boolean", "null"]
+                },
+                "creationTime": {"type": "string"},
+                "isDelegatedAdmin": {
+                  "type": ["boolean", "null"],
+                  "description": "has another administrator role"
+                }
               }
             }
           },
@@ -204,7 +215,8 @@
         "isadmin": "organisational",
         "isenrolledin2sv": "organisational",
         "creationtime": "personal",
-        "next_page_token": "credential"
+        "next_page_token": "credential",
+        "isdelegatedadmin": "organisational"
       },
       "defaults": {"max_results": 200, "page_token": null, "query": null, "org_unit_path": null},
       "vars": [
@@ -228,7 +240,7 @@
           }
         }
       ],
-      "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended', false), 'isAdmin': get(u, 'isAdmin', false), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id'), 'isEnrolledIn2Sv': get(u, 'isEnrolledIn2Sv', false), 'creationTime': get(u, 'creationTime')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
+      "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended'), 'isAdmin': get(u, 'isAdmin'), 'isDelegatedAdmin': get(u, 'isDelegatedAdmin'), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id'), 'isEnrolledIn2Sv': get(u, 'isEnrolledIn2Sv'), 'creationTime': get(u, 'creationTime')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",
@@ -3559,7 +3571,7 @@
           "input": {"max_results": "500"},
           "show": {
             "label": "Accounts not used since then (of the first 500, by email address)",
-            "rows": "out.rows.filter(u, !u.suspended && text(u.lastLoginTime) < input.since)",
+            "rows": "out.rows.filter(u, u.suspended != true && text(u.lastLoginTime) < input.since)",
             "columns": [
               {"label": "Name", "value": "row.fullName"},
               {"label": "Email address", "value": "row.primaryEmail"},
@@ -4757,9 +4769,9 @@
           "title": "truthy(row.fullName) ? row.fullName : row.primaryEmail",
           "email": "row.primaryEmail",
           "off": "row.suspended",
-          "admin": "row.isAdmin",
+          "admin": "row.isAdmin == true || row.isDelegatedAdmin == true ? dyn(true) : row.isAdmin == null || row.isDelegatedAdmin == null ? null : dyn(false)",
           "two_step": "row.isEnrolledIn2Sv",
-          "last_sign_in": "row.lastLoginTime",
+          "last_sign_in": "text(row.lastLoginTime).startsWith('1970') ? null : dyn(row.lastLoginTime)",
           "created": "row.creationTime"
         },
         "facts": [{"label": "Organisational unit", "value": "row.orgUnitPath"}]
@@ -4838,7 +4850,7 @@
         "input": {
           "max_results": "500"
         },
-        "items": "out.rows.filter(u, !u.isEnrolledIn2Sv && !u.suspended).map(u, {'id': string(u.id), 'title': string(u.primaryEmail)})"
+        "items": "out.rows.filter(u, u.isEnrolledIn2Sv == false && u.suspended != true).map(u, {'id': string(u.id), 'title': string(u.primaryEmail)})"
       },
       "says": "Accounts in {system} that sign in without 2-step verification: {count}"
     },
@@ -4863,7 +4875,7 @@
         "input": {
           "max_results": "500"
         },
-        "items": "out.rows.filter(u, !u.suspended && text(u.lastLoginTime) < day(now, -90) && text(u.creationTime) < day(now, -90)).map(u, {'id': string(u.id), 'title': text(u.primaryEmail)})"
+        "items": "out.rows.filter(u, u.suspended != true && text(u.lastLoginTime) < day(now, -90) && text(u.creationTime) < day(now, -90)).map(u, {'id': string(u.id), 'title': text(u.primaryEmail)})"
       },
       "says": "Accounts in {system} that haven't been used for 90 days: {count}",
       "fix": "never_signed_in"

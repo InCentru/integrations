@@ -4,7 +4,7 @@
   "language": 7,
   "key": "dropbox",
   "name": "Dropbox",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
@@ -295,7 +295,7 @@
           }
         }
       ],
-      "output": "cel.bind(sp, 'space' in r ? r.space : [], cel.bind(rows, r.page.body.members.filter(m, !present(input.status) || m.profile.status['.tag'] == input.status), {'members': rows.map(m, cel.bind(m, m, cel.bind(p, m.profile, compact({'member_id': p.team_member_id, 'email': p.email, 'name': get(p, 'name.display_name'), 'status': p.status['.tag'], 'roles': asList(get(m, 'roles', [])).map(x, x.name), 'admin': asList(get(m, 'roles', [])).exists(x, x.name.lowerAscii().contains('admin')), 'joined': get(p, 'joined_on'), 'invited': get(p, 'invited_on'), 'suspended_on': get(p, 'suspended_on'), 'used_bytes': cel.bind(s, sp.filter(x, x.item.profile.team_member_id == m.profile.team_member_id), size(s) > 0 ? get(s[0].body, 'used') : null)})))), 'next_cursor': r.page.body.has_more ? r.page.body.cursor : null, 'count': size(rows)}))"
+      "output": "cel.bind(sp, 'space' in r ? r.space : [], cel.bind(rows, r.page.body.members.filter(m, !present(input.status) || m.profile.status['.tag'] == input.status), {'members': rows.map(m, cel.bind(m, m, cel.bind(p, m.profile, compact({'member_id': p.team_member_id, 'email': p.email, 'name': get(p, 'name.display_name'), 'status': p.status['.tag'], 'roles': get(m, 'roles') == null ? null : dyn(asList(m.roles).map(x, x.name)), 'admin': get(m, 'roles') == null ? null : dyn(asList(m.roles).exists(x, x.name.lowerAscii().contains('admin'))), 'joined': get(p, 'joined_on'), 'invited': get(p, 'invited_on'), 'suspended_on': get(p, 'suspended_on'), 'used_bytes': cel.bind(s, sp.filter(x, x.item.profile.team_member_id == m.profile.team_member_id), size(s) > 0 ? get(s[0].body, 'used') : null)})))), 'next_cursor': r.page.body.has_more ? r.page.body.cursor : null, 'count': size(rows)}))"
     },
     "get_member": {
       "title": "Get a team member",
@@ -1665,8 +1665,8 @@
           "email": "row.email",
           "state": "row.status",
           "off": "row.status == 'suspended'",
-          "admin": "row.admin",
-          "roles": "row.roles",
+          "admin": "get(row, 'admin')",
+          "roles": "get(row, 'roles')",
           "created": "get(row, 'joined')"
         },
         "facts": [
