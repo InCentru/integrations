@@ -4,7 +4,7 @@
   "language": 13,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -1301,6 +1301,91 @@
       ],
       "output": "{'products': r.list.items.map(p, {'product_id': get(p, 'type') == 'variation' ? get(p, 'parent_id') : p.id, 'variation_id': get(p, 'type') == 'variation' ? p.id : 0, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink'), 'created_gmt': get(p, 'date_created_gmt'), 'modified_gmt': get(p, 'date_modified_gmt')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
+    "list_options": {
+      "title": "List product options",
+      "description": "Lists the sizes, colours and other options of every product, 100 at a time, each with its own SKU, price and stock. For one product use Look at a product; for one SKU use Find products.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read, 100 at a time; the first when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          },
+          "modified_after": {
+            "type": "string",
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {"type": "integer", "description": "the product the option belongs to"},
+                "variation_id": {"type": "integer", "description": "the option's own id"},
+                "product": {"type": "string", "description": "the product's name"},
+                "variation": {"type": "string", "description": "which option it is, such as Size: S"},
+                "sku": {"type": "string", "description": "the option's own SKU; empty when it has none and sells under its product's"},
+                "price": {"type": "string"},
+                "regular_price": {"type": "string"},
+                "sale_price": {"type": "string"},
+                "on_sale": {"type": "boolean"},
+                "status": {"type": "string"},
+                "stock_status": {"type": "string"},
+                "manages_stock": {"type": "boolean", "description": "whether the option has a stock of its own"},
+                "stock": {"type": ["integer", "null"], "description": "how many are in stock, shared with the product when the option has no stock of its own; null when not tracked"},
+                "link": {"type": "string"},
+                "created_gmt": {"type": "string"},
+                "modified_gmt": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_page": {"type": ["integer", "null"], "description": "the next page to read, null on the last page"}
+        }
+      },
+      "classes": {"options": "organisational"},
+      "defaults": {"page": 1, "modified_after": ""},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/variations'",
+          "query": {
+            "per_page": "100",
+            "page": "int(input.page)",
+            "orderby": "'id'",
+            "order": "'asc'",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''",
+            "_fields": "'id,parent_id,sku,price,regular_price,sale_price,on_sale,status,stock_status,manage_stock,stock_quantity,permalink,attributes,date_created_gmt,date_modified_gmt'"
+          }
+        },
+        {
+          "name": "parents",
+          "method": "GET",
+          "path": "'/wc/v3/products'",
+          "when": "size(objects(r.list.body)) > 0",
+          "query": {
+            "include": "objects(r.list.body).map(o, string(int(o.parent_id))).distinct().join(',')",
+            "status": "'any'",
+            "per_page": "100",
+            "_fields": "'id,name,sku'"
+          }
+        }
+      ],
+      "output": "cel.bind(all, objects(r.list.body), cel.bind(ps, size(all) > 0 ? objects(r.parents.body) : [], {'options': all.map(o, cel.bind(p, first(ps.filter(x, x.id == o.parent_id)), {'product_id': o.parent_id, 'variation_id': o.id, 'product': htmlText(text(get(p, 'name'))), 'variation': get(o, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': text(get(o, 'sku')) == text(get(p, 'sku')) ? '' : text(get(o, 'sku')), 'price': get(o, 'price'), 'regular_price': get(o, 'regular_price'), 'sale_price': get(o, 'sale_price'), 'on_sale': get(o, 'on_sale') == true, 'status': get(o, 'status'), 'stock_status': get(o, 'stock_status'), 'manages_stock': get(o, 'manage_stock') == true, 'stock': get(o, 'stock_quantity'), 'link': get(o, 'permalink'), 'created_gmt': get(o, 'date_created_gmt'), 'modified_gmt': get(o, 'date_modified_gmt')})), 'count': size(all), 'next_page': int(input.page) < int(text(get(r.list.headers, 'x-wp-totalpages', '0'))) ? dyn(int(input.page) + 1) : null}))"
+    },
     "get_product": {
       "title": "Look at a product",
       "description": "Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option.",
@@ -1311,16 +1396,16 @@
           "product_id": {
             "type": "integer",
             "title": "Product",
-            "description": "the product's id, from Find products",
-            "x-help": "The product to look at.",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, to look at.",
             "minimum": 1,
             "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
             "title": "Product option",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
             "minimum": 0,
             "x-more": true
           }
@@ -1451,13 +1536,25 @@
           "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
           "ok_status": [
             404
+          ],
+          "after": [
+            {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            }
           ]
+        },
+        {
+          "name": "parent",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(r.product.body.parent_id)))",
+          "when": "get(r.product.body, 'type') == 'variation'"
         },
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [
             404
           ]
@@ -1474,7 +1571,7 @@
           }
         }
       ],
-      "output": "r.product.status == 404 || (int(input.variation_id) > 0 && r.variation.status == 404) ? {'found': false, 'product_id': int(input.product_id), 'variation_id': int(input.variation_id)} : cel.bind(p, r.product.body, cel.bind(v, int(input.variation_id) > 0 ? r.variation.body : null, cel.bind(s, v == null ? p : v, merge(merge({'found': true}, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), {'variation_id': v == null ? 0 : v.id, 'variation': v == null ? '' : get(v, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': first([get(s, 'sku'), get(p, 'sku')]), 'price': get(s, 'price'), 'regular_price': get(s, 'regular_price'), 'sale_price': get(s, 'sale_price'), 'sale_from': get(s, 'date_on_sale_from'), 'sale_to': get(s, 'date_on_sale_to'), 'on_sale': get(s, 'on_sale') == true, 'stock_status': get(s, 'stock_status'), 'manages_stock': get(s, 'manage_stock') == true, 'stock': get(s, 'manage_stock') == true ? get(s, 'stock_quantity') : get(p, 'stock_quantity'), 'categories': get(p, 'categories', []).map(c, htmlText(text(get(c, 'name')))), 'low_stock_at': first([get(s, 'low_stock_amount'), get(p, 'low_stock_amount')]), 'variations': v == null && p.type == 'variable' ? objects(r.variations.body).map(x, {'variation_id': x.id, 'variation': get(x, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(x, 'sku'), 'price': get(x, 'price'), 'regular_price': get(x, 'regular_price'), 'sale_price': get(x, 'sale_price'), 'on_sale': get(x, 'on_sale') == true, 'stock_status': get(x, 'stock_status'), 'manages_stock': get(x, 'manage_stock') == true, 'stock': get(x, 'stock_quantity')}) : []}))))"
+      "output": "r.product.status == 404 || ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404) ? {'found': false, 'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))} : cel.bind(p, get(r.product.body, 'type') == 'variation' ? r.parent.body : r.product.body, cel.bind(v, (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? r.variation.body : null, cel.bind(s, v == null ? p : v, merge(merge({'found': true}, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), {'variation_id': v == null ? 0 : v.id, 'variation': v == null ? '' : get(v, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': first([get(s, 'sku'), get(p, 'sku')]), 'price': get(s, 'price'), 'regular_price': get(s, 'regular_price'), 'sale_price': get(s, 'sale_price'), 'sale_from': get(s, 'date_on_sale_from'), 'sale_to': get(s, 'date_on_sale_to'), 'on_sale': get(s, 'on_sale') == true, 'stock_status': get(s, 'stock_status'), 'manages_stock': get(s, 'manage_stock') == true, 'stock': get(s, 'manage_stock') == true ? get(s, 'stock_quantity') : get(p, 'stock_quantity'), 'categories': get(p, 'categories', []).map(c, htmlText(text(get(c, 'name')))), 'low_stock_at': first([get(s, 'low_stock_amount'), get(p, 'low_stock_amount')]), 'variations': v == null && p.type == 'variable' ? objects(r.variations.body).map(x, {'variation_id': x.id, 'variation': get(x, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(x, 'sku'), 'price': get(x, 'price'), 'regular_price': get(x, 'regular_price'), 'sale_price': get(x, 'sale_price'), 'on_sale': get(x, 'on_sale') == true, 'stock_status': get(x, 'stock_status'), 'manages_stock': get(x, 'manage_stock') == true, 'stock': get(x, 'stock_quantity')}) : []}))))"
     },
     "low_stock": {
       "title": "List what is running low",
@@ -1594,16 +1691,16 @@
           "product_id": {
             "type": "integer",
             "title": "Product",
-            "description": "the product's id, from Find products",
-            "x-help": "The product whose stock you set.",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, whose stock you set.",
             "minimum": 1,
             "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
             "title": "Product option",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
             "minimum": 0,
             "x-more": true
           },
@@ -1666,6 +1763,10 @@
               "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
             },
             {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
               "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one with variation_id. Look at the product to see them.'"
             }
@@ -1674,27 +1775,27 @@
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [
             404
           ],
           "after": [
             {
-              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
               "code": "not_found",
-              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
             }
           ]
         },
         {
           "name": "set",
           "method": "PUT",
-          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
           "json": "{'manage_stock': true, 'stock_quantity': int(input.quantity)}"
         }
       ],
-      "output": "cel.bind(t, int(input.variation_id) > 0 ? r.variation.body : r.product.body, cel.bind(was, get(t, 'manage_stock') == true ? dyn(int(first([get(t, 'stock_quantity'), 0]))) : null, cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': was, 'change': was == null ? null : dyn(now - int(was)), 'changed': was == null || now != int(was)})))",
+      "output": "cel.bind(t, (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? r.variation.body : r.product.body, cel.bind(was, get(t, 'manage_stock') == true ? dyn(int(first([get(t, 'stock_quantity'), 0]))) : null, cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': was, 'change': was == null ? null : dyn(now - int(was)), 'changed': was == null || now != int(was)})))",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
@@ -1704,7 +1805,7 @@
       "undo_note": "Undo takes the difference back, so sales made meanwhile still count. It can't be undone when the stock was not tracked before.",
       "undo": {
         "action": "change_stock",
-        "input": {"product_id": "input.product_id", "variation_id": "int(first([get(input, 'variation_id'), 0]))", "by": "-int(out.change)"}
+        "input": {"product_id": "int(out.product_id)", "variation_id": "int(out.variation_id)", "by": "-int(out.change)"}
       }
     },
     "change_stock": {
@@ -1716,16 +1817,16 @@
           "product_id": {
             "type": "integer",
             "title": "Product",
-            "description": "the product's id, from Find products",
-            "x-help": "The product whose stock you change.",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, whose stock you change.",
             "minimum": 1,
             "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
             "title": "Product option",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
             "minimum": 0,
             "x-more": true
           },
@@ -1765,11 +1866,15 @@
               "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
             },
             {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
               "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one with variation_id. Look at the product to see them.'"
             },
             {
-              "if": "int(input.variation_id) == 0 && get(r.product.body, 'manage_stock') != true",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && get(r.product.body, 'manage_stock') != true",
               "error": "text(get(r.product.body, 'name')) + ' does not track how many are in stock. Set the number in stock first.'"
             }
           ]
@@ -1777,29 +1882,29 @@
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [404],
           "after": [
             {
-              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
               "code": "not_found",
-              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
             },
             {
-              "if": "int(input.variation_id) > 0 && get(r.variation.body, 'manage_stock') != true",
-              "error": "'This option of ' + text(get(r.product.body, 'name')) + ' has no stock of its own. Set its number in stock first.'"
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && get(r.variation.body, 'manage_stock') != true",
+              "error": "(get(r.product.body, 'type') == 'variation' ? '' : 'This option of ') + text(get(r.product.body, 'name')) + ' has no stock of its own. Set its number in stock first.'"
             }
           ]
         },
         {
           "name": "set",
           "method": "PUT",
-          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
           "json": "{'inventory_delta': int(input.by)}"
         }
       ],
-      "output": "cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': now - int(input.by), 'change': int(input.by)})",
+      "output": "cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': now - int(input.by), 'change': int(input.by)})",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
@@ -1817,16 +1922,16 @@
           "product_id": {
             "type": "integer",
             "title": "Product",
-            "description": "the product's id, from Find products",
-            "x-help": "The product to change.",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, to change.",
             "minimum": 1,
             "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
             "title": "Product option",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
             "minimum": 0,
             "x-more": true
           },
@@ -1948,11 +2053,19 @@
               "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
             },
             {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
+              "if": "get(r.product.body, 'type') == 'variation' && text(input.status) != ''",
+              "error": "'The status belongs to the whole product: choose the product itself to change it.'"
+            },
+            {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && ((text(input.regular_price) != '') || (text(input.sale_price) != '') || input.end_sale == true)",
               "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one with variation_id. Look at the product to see them.'"
             },
             {
-              "if": "int(input.variation_id) == 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.product.body, 'regular_price')), '0']))",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.product.body, 'regular_price')), '0']))",
               "error": "'The sale price must be below the regular price.'"
             }
           ]
@@ -1960,19 +2073,19 @@
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [
             404
           ],
           "after": [
             {
-              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
               "code": "not_found",
-              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
             },
             {
-              "if": "int(input.variation_id) > 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.variation.body, 'regular_price')), '0']))",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.variation.body, 'regular_price')), '0']))",
               "error": "'The sale price must be below the regular price.'"
             }
           ]
@@ -1980,11 +2093,11 @@
         {
           "name": "set",
           "method": "PUT",
-          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
           "json": "compact({'regular_price': (text(input.regular_price) != '') ? dyn(text(input.regular_price)) : null, 'sale_price': input.end_sale == true ? dyn('') : ((text(input.sale_price) != '') ? dyn(text(input.sale_price)) : null), 'date_on_sale_from': input.end_sale == true ? dyn('') : null, 'date_on_sale_to': input.end_sale == true ? dyn('') : null, 'status': (text(input.status) != '') ? dyn(text(input.status)) : null})"
         }
       ],
-      "output": "cel.bind(t, int(input.variation_id) > 0 ? r.variation.body : r.product.body, cel.bind(n, r.set.body, {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true, 'previous_regular_price': text(get(t, 'regular_price')), 'previous_sale_price': text(get(t, 'sale_price')), 'previous_sale_from': text(get(t, 'date_on_sale_from')), 'previous_sale_to': text(get(t, 'date_on_sale_to')), 'previous_status': text(get(t, 'status')), 'changed': text(get(t, 'regular_price')) != text(get(n, 'regular_price')) || text(get(t, 'sale_price')) != text(get(n, 'sale_price')) || text(get(t, 'date_on_sale_from')) != text(get(n, 'date_on_sale_from')) || text(get(t, 'date_on_sale_to')) != text(get(n, 'date_on_sale_to')) || text(get(t, 'status')) != text(get(n, 'status'))}))",
+      "output": "cel.bind(t, (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? r.variation.body : r.product.body, cel.bind(n, r.set.body, {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true, 'previous_regular_price': text(get(t, 'regular_price')), 'previous_sale_price': text(get(t, 'sale_price')), 'previous_sale_from': text(get(t, 'date_on_sale_from')), 'previous_sale_to': text(get(t, 'date_on_sale_to')), 'previous_status': text(get(t, 'status')), 'changed': text(get(t, 'regular_price')) != text(get(n, 'regular_price')) || text(get(t, 'sale_price')) != text(get(n, 'sale_price')) || text(get(t, 'date_on_sale_from')) != text(get(n, 'date_on_sale_from')) || text(get(t, 'date_on_sale_to')) != text(get(n, 'date_on_sale_to')) || text(get(t, 'status')) != text(get(n, 'status'))}))",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
@@ -1995,8 +2108,8 @@
       "undo": {
         "action": "restore_product",
         "input": {
-          "product_id": "input.product_id",
-          "variation_id": "int(first([get(input, 'variation_id'), 0]))",
+          "product_id": "int(out.product_id)",
+          "variation_id": "int(out.variation_id)",
           "regular_price": "out.previous_regular_price == out.regular_price ? '' : (out.previous_regular_price == '' ? 'none' : out.previous_regular_price)",
           "sale_price": "out.previous_sale_price == out.sale_price ? '' : (out.previous_sale_price == '' ? 'none' : out.previous_sale_price)",
           "sale_from": "out.previous_sale_from == out.sale_from ? '' : (out.previous_sale_from == '' ? 'none' : out.previous_sale_from)",
@@ -2014,16 +2127,16 @@
           "product_id": {
             "type": "integer",
             "title": "Product",
-            "description": "the product's id, from Find products",
-            "x-help": "The product to put back as it was.",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, to put back as it was.",
             "minimum": 1,
             "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
             "title": "Product option",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
             "minimum": 0,
             "x-more": true
           },
@@ -2134,11 +2247,19 @@
               "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
             },
             {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
+              "if": "get(r.product.body, 'type') == 'variation' && text(input.status).trim() != ''",
+              "error": "'The status belongs to the whole product: choose the product itself to change it.'"
+            },
+            {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && (text(input.regular_price).trim() != '' || text(input.sale_price).trim() != '' || text(input.sale_from).trim() != '' || text(input.sale_to).trim() != '')",
               "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one with variation_id. Look at the product to see them.'"
             },
             {
-              "if": "int(input.variation_id) == 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.product.body, 'regular_price')), '0']))",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.product.body, 'regular_price')), '0']))",
               "error": "'The sale price must be below the regular price.'"
             }
           ]
@@ -2146,17 +2267,17 @@
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [404],
           "after": [
             {
-              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
               "code": "not_found",
-              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
             },
             {
-              "if": "int(input.variation_id) > 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.variation.body, 'regular_price')), '0']))",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.variation.body, 'regular_price')), '0']))",
               "error": "'The sale price must be below the regular price.'"
             }
           ]
@@ -2164,11 +2285,11 @@
         {
           "name": "set",
           "method": "PUT",
-          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
           "json": "compact({'regular_price': text(input.regular_price).trim() == '' ? null : dyn(text(input.regular_price).trim() == 'none' ? '' : text(input.regular_price).trim()), 'sale_price': text(input.sale_price).trim() == '' ? null : dyn(text(input.sale_price).trim() == 'none' ? '' : text(input.sale_price).trim()), 'date_on_sale_from': text(input.sale_from).trim() == '' ? null : dyn(text(input.sale_from).trim() == 'none' ? '' : text(input.sale_from).trim()), 'date_on_sale_to': text(input.sale_to).trim() == '' ? null : dyn(text(input.sale_to).trim() == 'none' ? '' : text(input.sale_to).trim()), 'status': text(input.status).trim() == '' ? null : dyn(text(input.status).trim())})"
         }
       ],
-      "output": "cel.bind(n, r.set.body, {'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true})",
+      "output": "cel.bind(n, r.set.body, {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true})",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
@@ -2796,7 +2917,8 @@
             "description": "only this product's reviews, from Find products; all when 0 or empty",
             "x-help": "Only this product's reviews.",
             "minimum": 0,
-            "x-kind": "product"
+            "x-kind": "product",
+            "x-list": "Products"
           },
           "max": {
             "type": "integer",
@@ -3816,10 +3938,10 @@
           "title": "Look at the product",
           "action": "get_product",
           "input": {"product_id": "int(input.product.id)"},
-          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && double(input.price) > 0.0 && vs[0].regular != '' && double(input.price) < double(vs[0].regular))",
+          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && double(input.price) > 0.0 && vs[0].regular != '' && double(input.price) < double(vs[0].regular))",
           "show": {
             "label": "Options of the product",
-            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
+            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
             "columns": [
               {"label": "Product", "value": "out.product"},
               {"label": "Option", "value": "row.name"},
@@ -3836,7 +3958,7 @@
           "when": "steps.product.ok",
           "input": {
             "product_id": "int(input.product.id)",
-            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
+            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(steps.product.out.variation), 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
             "sale_price": "'%.2f'.format([double(input.price)])"
           }
         }
@@ -3862,10 +3984,10 @@
           "title": "Look at the product",
           "action": "get_product",
           "input": {"product_id": "int(input.product.id)"},
-          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && vs[0].sale != '')",
+          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && vs[0].sale != '')",
           "show": {
             "label": "Options of the product",
-            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
+            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
             "columns": [
               {"label": "Product", "value": "out.product"},
               {"label": "Option", "value": "row.name"},
@@ -3882,7 +4004,7 @@
           "when": "steps.product.ok",
           "input": {
             "product_id": "int(input.product.id)",
-            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': '', 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
+            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(steps.product.out.variation), 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
             "end_sale": "true"
           }
         }
@@ -4205,6 +4327,8 @@
       "Look at a customer": "Uită-te la un client",
       "Look at an order": "Uită-te la o comandă",
       "Look at a product": "Uită-te la un produs",
+      "List product options": "Listează variantele de produse",
+      "Product options": "Variante de produse",
       "List what is running low": "Listează ce se epuizează",
       "Refund an order": "Rambursează o comandă",
       "A refund can't be taken back.": "O rambursare nu poate fi anulată.",
@@ -4403,15 +4527,15 @@
       "All": "Toate",
       "Out of stock": "Stoc epuizat",
       "On backorder": "La precomandă",
-      "The product to look at.": "Produsul pe care vrei să-l vezi.",
+      "The product, or one of its options, to look at.": "Produsul sau varianta la care te uiți.",
       "Product option": "Varianta produsului",
-      "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Empty means the whole product.": "Doar pentru un produs cu mărimi, culori sau alte variante: numărul variantei din „Uită-te la un produs”. Dacă lași gol, e vorba de tot produsul.",
+      "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.": "Doar pentru un produs cu mărimi, culori sau alte variante: numărul afișat pentru variantă în „Uită-te la un produs”. Lasă gol pentru tot produsul sau când ai ales deja varianta ca produs.",
       "Products to check": "Produse de verificat",
       "The most products to check. Empty means 500.": "Numărul maxim de produse verificate. Dacă lași gol: 500.",
       "Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount.": "Listează produsele publicate și variantele lor (mărimi, culori) care sunt epuizate sau au stocul sub pragul stabilit în magazin.",
-      "The product whose stock you set.": "Produsul căruia îi setezi stocul.",
+      "The product, or one of its options, whose stock you set.": "Produsul sau varianta căreia îi setezi stocul.",
       "How many are in stock now.": "Câte bucăți sunt acum în stoc.",
-      "The product to change.": "Produsul pe care îl schimbi.",
+      "The product, or one of its options, to change.": "Produsul sau varianta pe care o schimbi.",
       "Such as 19.90. Leave empty to keep it.": "De exemplu 19.90. Lasă gol ca să-l păstrezi.",
       "Below the regular price, such as 14.90. Leave empty to keep it.": "Mai mic decât prețul obișnuit, de exemplu 14.90. Lasă gol ca să-l păstrezi.",
       "The product sells at its regular price again.": "Produsul se vinde iar la prețul obișnuit.",
@@ -4499,14 +4623,14 @@
       "Undo takes the difference back, so sales made meanwhile still count. It can't be undone when the stock was not tracked before.": "Anularea ia înapoi diferența, așa că vânzările făcute între timp rămân socotite. Nu se poate anula dacă stocul nu era urmărit înainte.",
       "Add to or take from the stock": "Adaugă în stoc sau scoate din stoc",
       "Changes the number in stock of a product, or of one of its options, by a number, on top of sales made meanwhile. Its stock must be tracked.": "Schimbă cu un număr câte bucăți sunt în stoc dintr-un produs sau dintr-o variantă, peste vânzările făcute între timp. Stocul trebuie să fie urmărit.",
-      "The product whose stock you change.": "Produsul căruia îi schimbi stocul.",
+      "The product, or one of its options, whose stock you change.": "Produsul sau varianta căreia îi schimbi stocul.",
       "By how many": "Cu câte",
       "How many to add, such as 12. Put a minus to take out, such as -3.": "Câte adaugi, de exemplu 12. Pune minus ca să scoți, de exemplu -3.",
       "To undo it, change the stock by the opposite number.": "Ca să anulezi, schimbă stocul cu numărul opus.",
       "Undo puts the earlier prices, sale dates and status back.": "Anularea pune la loc prețurile, datele reducerii și starea de dinainte.",
       "Put a product's prices and status back": "Pune la loc prețurile și starea unui produs",
       "Puts back the prices, sale dates and status a product or option had. What is empty stays as it is; none clears a price or a date.": "Pune la loc prețurile, datele reducerii și starea pe care le avea un produs sau o variantă. Ce lași gol rămâne cum e; none șterge un preț sau o dată.",
-      "The product to put back as it was.": "Produsul pe care îl pui la loc cum era.",
+      "The product, or one of its options, to put back as it was.": "Produsul sau varianta pe care o pui la loc cum era.",
       "The regular price it had, such as 19.90. Write none for no price. Leave empty to keep it.": "Prețul obișnuit pe care îl avea, de exemplu 19.90. Scrie none pentru niciun preț. Lasă gol ca să-l păstrezi.",
       "The sale price it had, such as 14.90. Write none for no sale. Leave empty to keep it.": "Prețul redus pe care îl avea, de exemplu 14.90. Scrie none pentru nicio reducere. Lasă gol ca să-l păstrezi.",
       "Sale starts": "Începutul reducerii",
@@ -4651,6 +4775,37 @@
             "label": "Expires",
             "value": "row.expires != null ? row.expires : 'never'"
           }
+        ]
+      },
+      {
+        "kind": "product",
+        "label": "Product options",
+        "action": "list_options",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.options",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.variation_id)",
+          "title": "(row.product != '' ? row.product : '(no name)') + ' (' + (row.variation != '' ? row.variation : '#' + string(row.variation_id)) + ')'",
+          "state": "row.status",
+          "created": "row.created_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'",
+          "url": "row.link"
+        },
+        "facts": [
+          {"label": "SKU", "value": "row.sku"},
+          {"label": "Price", "value": "row.price"},
+          {"label": "Stock status", "value": "row.stock_status"},
+          {"label": "Stock quantity", "value": "row.stock != null ? string(int(row.stock)) : 'not tracked'"}
         ]
       }
     ]

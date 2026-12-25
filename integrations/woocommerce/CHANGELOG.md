@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- A spreadsheet with a SKU column finds sizes, colours and other options by their own SKU, so a stock or price list with a row per option works. An option without a SKU of its own is found by its name or number in a Product column.
+- Pick a size or colour in a form the way you pick a product. Setting the stock, changing a price, ending a sale and undoing them work on it.
+- New action: list the options of every product, with their SKU, price and stock.
+
 ## 1.11.0
 
 - Setting the number in stock can be undone. The undo takes back the difference, so sales made meanwhile still count. A product whose stock was not tracked before has no undo.

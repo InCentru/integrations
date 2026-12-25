@@ -4,7 +4,9 @@ Look after your WooCommerce shop's orders, shipping, customers, products, stock,
 
 ## Products and SKUs
 
-A spreadsheet with a SKU column finds products by the SKU of the product itself. The sizes, colours and other options of a product are not looked up by their own SKU there. To find one, use Find products with the option's SKU: it gives the product and the option's id, which the stock and price actions take.
+A spreadsheet with a SKU column finds products, and their sizes, colours and other options, each by its own SKU. For a product with options, give the option's SKU: each option has its own stock and price.
+
+A SKU column is looked up by SKU only. For an option without a SKU of its own, use a column called Product with the option's name, such as "Example T-shirt (Size: L)", or its number. A new product or option is found after the next refresh of the lists.
 
 <!-- generated below: do not edit -->
 
@@ -14,7 +16,7 @@ A spreadsheet with a SKU column finds products by the SKU of the product itself.
 
 Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.
 
-Key `woocommerce`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `woocommerce`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -52,6 +54,7 @@ Key `woocommerce`, declarative module, version 1.11.0, published by incentru. Ca
 | `get_product` (Look at a product) | reads | Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option. |
 | `get_review` (Read a product review) | reads | Gives one product review with its text, rating and status. |
 | `list_coupons` (List coupons) | reads | Lists the shop's coupons with their discount, expiry date and how often each was used. |
+| `list_options` (List product options) | reads | Lists the sizes, colours and other options of every product, 100 at a time, each with its own SKU, price and stock. For one product use Look at a product; for one SKU use Find products. |
 | `list_reviews` (List product reviews) | reads | Lists product reviews, newest first, by status or product. |
 | `low_stock` (List what is running low) | reads | Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount. |
 | `mark_orders_shipped` (Mark orders as shipped) | changes | Completes up to 100 orders in processing; others are skipped and listed. Customers are emailed. An optional note, for staff only, goes on each. |
@@ -69,7 +72,7 @@ Key `woocommerce`, declarative module, version 1.11.0, published by incentru. Ca
 - personal: `author`, `billing_address`, `company`, `customer_name`, `email`, `phone`, `reviewer_email`, `reviewer`, `shipping_address`, `shipping_name`
 - identifier: `customer_id`, `username`
 - text: `customer_note`, `description`, `note`, `reason`, `review`
-- organisational: `amount`, `categories`, `change`, `changed`, `checked`, `code`, `completed`, `count`, `country`, `coupon_id`, `coupons`, `created_gmt`, `created`, `currency`, `date`, `days`, `deleted`, `discount_total`, `discount_type`, `discounts`, `expires`, `found`, `free_shipping`, `individual_use`, `items_count`, `items`, `label`, `left_to_refund`, `line_id`, `link`, `low_stock_at`, `low`, `manages_stock`, `minimum_spend`, `modified_gmt`, `money_returned`, `more`, `net_sales`, `next_page`, `note_id`, `number`, `ok`, `on_sale`, `order_id`, `orders_count`, `orders`, `packing_list`, `paid`, `paying`, `payment_method`, `placed_gmt`, `placed`, `previous_regular_price`, `previous_sale_from`, `previous_sale_price`, `previous_sale_to`, `previous_status`, `previous_stock`, `price`, `product_id`, `product`, `quantity`, `rating`, `refund_id`, `refunded`, `refunds`, `registered_gmt`, `registered`, `regular_price`, `review_id`, `reviews`, `sale_from`, `sale_price`, `sale_to`, `sales`, `shipped`, `shipping_method`, `shipping_total`, `shipping`, `skipped`, `sku`, `sold_out`, `status`, `stock_status`, `stock`, `tax`, `to_customer`, `top_products`, `total_sales`, `total_tax`, `total`, `type`, `updated`, `usage_limit_per_person`, `usage_limit`, `used`, `variation_id`, `variation`, `verified`, `waiting_days`
+- organisational: `amount`, `categories`, `change`, `changed`, `checked`, `code`, `completed`, `count`, `country`, `coupon_id`, `coupons`, `created_gmt`, `created`, `currency`, `date`, `days`, `deleted`, `discount_total`, `discount_type`, `discounts`, `expires`, `found`, `free_shipping`, `individual_use`, `items_count`, `items`, `label`, `left_to_refund`, `line_id`, `link`, `low_stock_at`, `low`, `manages_stock`, `minimum_spend`, `modified_gmt`, `money_returned`, `more`, `net_sales`, `next_page`, `note_id`, `number`, `ok`, `on_sale`, `options`, `order_id`, `orders_count`, `orders`, `packing_list`, `paid`, `paying`, `payment_method`, `placed_gmt`, `placed`, `previous_regular_price`, `previous_sale_from`, `previous_sale_price`, `previous_sale_to`, `previous_status`, `previous_stock`, `price`, `product_id`, `product`, `quantity`, `rating`, `refund_id`, `refunded`, `refunds`, `registered_gmt`, `registered`, `regular_price`, `review_id`, `reviews`, `sale_from`, `sale_price`, `sale_to`, `sales`, `shipped`, `shipping_method`, `shipping_total`, `shipping`, `skipped`, `sku`, `sold_out`, `status`, `stock_status`, `stock`, `tax`, `to_customer`, `top_products`, `total_sales`, `total_tax`, `total`, `type`, `updated`, `usage_limit_per_person`, `usage_limit`, `used`, `variation_id`, `variation`, `verified`, `waiting_days`
 - `author` hides behind a `name` placeholder
 - `billing_address` hides behind a `value` placeholder
 - `company` hides behind a `value` placeholder
