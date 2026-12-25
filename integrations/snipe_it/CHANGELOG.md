@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.16.0
 
 - Shows who is a super user, who has a second step set up and when each person last signed in. For someone in a permission group the first is left out, because the list doesn't give the group's rights.

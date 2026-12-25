@@ -26,7 +26,7 @@ administrators are given only when you tick that step.
 
 Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.
 
-Key `zammad`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `zammad`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 

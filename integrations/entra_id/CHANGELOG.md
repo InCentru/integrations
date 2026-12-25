@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+- Its fixes say where in the Microsoft Entra admin center to add a permission.
+
 ## 1.20.0
 
 - Shows who has an administrator role, when the app has Directory.Read.All. When a group gives such a role, it is left out for people without a role of their own, because they may be in that group.

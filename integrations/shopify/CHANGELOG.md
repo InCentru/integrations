@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.10.0
 
 - Customers are marked as people outside your organisation, so they are not counted among those who have access.

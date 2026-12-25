@@ -21,7 +21,7 @@ Zendesk gives the members of one group at a time, so with more than 500 groups Z
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.21.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.22.0, published by incentru. Capabilities: test.
 
 **Setup**
 

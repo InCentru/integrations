@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.4.0
 
 - Customers are marked as people outside your organisation, so they are not counted among those who have access. Agents and administrators are.

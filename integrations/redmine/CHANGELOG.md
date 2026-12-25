@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.12.0
 
 - Shows who signs in with a second step.

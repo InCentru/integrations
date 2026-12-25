@@ -26,7 +26,7 @@ People sign in with their email address. Undoing it turns the account off; Prest
 
 Look after your PrestaShop shop: orders, tracking numbers, stock, prices, sales, vouchers, customers and employees.
 
-Key `prestashop`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `prestashop`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.19.0
 
 - Shows who has an administrator role: with an API token of an administrator who may see roles, or with an app whose scopes include okta.roles.read. For everyone else it is left out, because a role given through a group may not show.

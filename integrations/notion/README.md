@@ -45,7 +45,7 @@ incentru connector test --live --env-file <file> integrations/notion
 
 Find and read pages, add rows to databases, change values, write notes and comments, and see what changed in Notion.
 
-Key `notion`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `notion`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 

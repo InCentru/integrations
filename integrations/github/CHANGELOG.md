@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.16.0
 
 - Shows which members sign in with a second step, when the token belongs to an owner of the organisation.

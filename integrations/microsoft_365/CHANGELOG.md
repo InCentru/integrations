@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+- Its fixes say where in the Microsoft Entra admin center to add a permission.
+
 ## 1.13.0
 
 - When Microsoft 365 doesn't say whether an account is on, that is left out instead of shown as no.

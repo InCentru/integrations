@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.2.0
 
 - The lists of pages and databases say when Notion stopped before the end of its search, and what is missing is not noted as removed.

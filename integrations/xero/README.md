@@ -57,7 +57,7 @@ Xero gives a new refresh token each time one is used, so get a new one this way 
 
 Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts.
 
-Key `xero`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `xero`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 

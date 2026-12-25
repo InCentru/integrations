@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.17.0
 
 - What Grafana doesn't tell about an account is left out instead of shown as no.
