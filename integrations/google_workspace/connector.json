@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 15,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.21.1",
+  "version": "1.22.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -794,6 +794,21 @@
             "x-help": "Member if left empty.",
             "enum": ["", "MEMBER", "MANAGER", "OWNER"],
             "x-options": {"MEMBER": "Member", "MANAGER": "Manager", "OWNER": "Owner"}
+          },
+          "delivery_settings": {
+            "type": "string",
+            "title": "Email delivery",
+            "description": "which of the group's emails they get: ALL_MAIL, DAILY, DIGEST, DISABLED or NONE; the group's default when empty",
+            "x-help": "Which of the group's emails they get; the group's default when left empty.",
+            "enum": ["ALL_MAIL", "DAILY", "DIGEST", "DISABLED", "NONE"],
+            "x-options": {
+              "ALL_MAIL": "Every email",
+              "DAILY": "A daily summary",
+              "DIGEST": "Up to 25 emails in one",
+              "DISABLED": "Delivery turned off by Google",
+              "NONE": "No emails"
+            },
+            "x-more": true
           }
         },
         "required": ["group_key", "member_key"]
@@ -803,14 +818,14 @@
         "properties": {"group_key": {"type": "string"}, "member_key": {"type": "string"}, "changed": {"type": "boolean"}}
       },
       "classes": {"group_key": "identifier", "member_key": "identifier", "changed": "organisational"},
-      "defaults": {"role": "MEMBER"},
+      "defaults": {"role": "MEMBER", "delivery_settings": null},
       "require": ["group_key", "member_key"],
       "requests": [
         {
           "name": "add",
           "method": "POST",
           "path": "'/groups/' + seg(input.group_key) + '/members'",
-          "json": "{'email': input.member_key, 'role': input.role}",
+          "json": "merge({'email': input.member_key, 'role': input.role}, present(input.delivery_settings) ? {'delivery_settings': input.delivery_settings} : {})",
           "ok_status": [409]
         }
       ],
@@ -853,10 +868,17 @@
           "group_key": {"type": "string"},
           "member_key": {"type": "string"},
           "changed": {"type": "boolean"},
-          "role": {"type": "string", "description": "the role they had in the group"}
+          "role": {"type": "string", "description": "the role they had in the group"},
+          "delivery_settings": {"type": "string", "description": "which of the group's emails they got; empty when Google did not say"}
         }
       },
-      "classes": {"group_key": "identifier", "member_key": "identifier", "changed": "organisational", "role": "organisational"},
+      "classes": {
+        "group_key": "identifier",
+        "member_key": "identifier",
+        "changed": "organisational",
+        "role": "organisational",
+        "delivery_settings": "organisational"
+      },
       "require": ["group_key", "member_key"],
       "requests": [
         {
@@ -873,7 +895,7 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0, 'role': 'member' in r && r.member.status < 300 ? text(get(r.member.body, 'role', 'MEMBER')) : 'MEMBER'}",
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0, 'role': 'member' in r && r.member.status < 300 ? text(get(r.member.body, 'role', 'MEMBER')) : 'MEMBER', 'delivery_settings': 'member' in r && r.member.status < 300 ? text(get(r.member.body, 'delivery_settings')) : ''}",
       "preview": {
         "read": "get_group",
         "input": "{'group_key': input.group_key}",
@@ -882,7 +904,12 @@
       },
       "undo": {
         "action": "group_add_member",
-        "input": {"group_key": "input.group_key", "member_key": "input.member_key", "role": "out.role"}
+        "input": {
+          "group_key": "input.group_key",
+          "member_key": "input.member_key",
+          "role": "out.role",
+          "delivery_settings": "out.delivery_settings"
+        }
       }
     },
     "list_org_units": {
@@ -4188,6 +4215,50 @@
           "admin": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "group_remove_member",
+          "each": "input.person.old_groups",
+          "optional": true,
+          "input": {"group_key": "item", "member_key": "input.person.email"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "group_remove_member",
+          "each": "input.person.old_admin_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_key": "item", "member_key": "input.person.email"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "group_add_member",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_key": "item", "member_key": "input.person.email"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_key": "item", "member_key": "input.person.email"}
+        }
+      ]
     }
   ],
   "translations": {
@@ -4658,7 +4729,18 @@
       "Send email as": "Trimite emailuri ca",
       "Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from. It needs the scope gmail.send, which the setup steps explain.": "Doar dacă incentru trebuie să trimită emailuri, cum ar fi rapoarte și alerte: adresa căsuței de la care pleacă. Are nevoie de scope-ul gmail.send, explicat în pașii de configurare.",
       "Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as.": "Trimite un email text destinatarilor dați, cu cel mult 5 fișiere de 3 MB în total. Pleacă de la adresa din câmpul Trimite emailuri ca al conexiunii.",
-      "reports@example.org": "reports@example.org"
+      "reports@example.org": "reports@example.org",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Email delivery": "Livrarea e-mailurilor",
+      "Which of the group's emails they get; the group's default when left empty.": "Ce e-mailuri ale grupului primește; dacă lași gol, setarea implicită a grupului.",
+      "Every email": "Fiecare e-mail",
+      "A daily summary": "Un rezumat zilnic",
+      "Up to 25 emails in one": "Până la 25 de e-mailuri într-unul",
+      "Delivery turned off by Google": "Livrare oprită de Google",
+      "No emails": "Niciun e-mail"
     }
   },
   "index": {

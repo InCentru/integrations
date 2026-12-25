@@ -2,6 +2,17 @@
 
 Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the teams the colleague is not in and join the ones the colleague is in,
+as an ordinary member. Teams that give administrator rights, through an organisation role, a team above them or their name, are given
+only when you tick that step. Seeing which teams those are needs an owner of the organisation; without that, nothing is changed.
+
+On GitHub Enterprise Server, someone who was added both to a team and to a team under it counts only as a member of the team under
+it, so check the list of teams before you start.
+
+GitHub gives the members of one team at a time, so with more than 500 teams GitHub is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="github"></a>
@@ -10,7 +21,7 @@ Invite and remove people in your GitHub organisation, manage teams, and open and
 
 Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -44,6 +55,7 @@ Key `github`, declarative module, version 1.14.0, published by incentru. Capabil
 | `get_repository` (Get a repository) | reads | Reads a repository: public, private or internal, default branch, whether archived, and its star and fork counts. |
 | `get_team_member` (See someone's role in a team) | reads | Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending. |
 | `invite_member` (Invite a member) | changes | Invites a person to the organisation, by GitHub username or by email. |
+| `list_direct_team_members` (List a team's own members) | reads | Lists the people who were added to a team itself. The members of the teams under it, whom GitHub counts as members too, are left out. |
 | `list_invitations` (List invitations) | reads | Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation. |
 | `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time. |
 | `list_members` (List members) | reads | Lists the members of the organisation, a page at a time, with whether each is an owner (admin). It reads at most 1000 owners. |
@@ -64,7 +76,7 @@ Key `github`, declarative module, version 1.14.0, published by incentru. Capabil
 **Privacy defaults** on this connector's connections
 
 - personal: `email`, `name`
-- identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `team`, `url`, `username`
+- identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_after`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `team`, `url`, `username`
 - text: `description`, `error`, `reason`, `title`
 - organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `changed`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `member`, `more`, `owner`, `package`, `prerelease`, `previous_role`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write

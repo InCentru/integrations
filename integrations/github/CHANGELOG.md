@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0
+
+- Joins "Someone changes team": takes a person out of the teams the colleague in their new team is not in, and adds them to that colleague's teams as an ordinary member. Teams that give administrator rights are given only when you tick them.
+- incentru's list of teams now says who was added to each team itself. Members of a team under it no longer show as members of the team above, which may show up once as changes.
+- List the people who were added to a team itself.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.14.0
 
 - The link opens GitHub's page for a fine-grained token with the organisation and every permission filled in. Such a token works for one organisation only. Classic tokens keep working.
