@@ -47,7 +47,7 @@ incentru connector test --live --env-file <file> integrations/trello
 
 Find overdue and forgotten cards, add, move, assign and archive them, and manage who is on your Trello boards.
 
-Key `trello`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `trello`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 

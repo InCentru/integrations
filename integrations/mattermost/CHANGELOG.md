@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.14.0
 
 - Shows who signs in with a second step. For everyone else it is left out, because Mattermost doesn't say no.

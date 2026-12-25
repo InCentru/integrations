@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.23.0
 
 - People with an administrator role other than super administrator show as administrators too.

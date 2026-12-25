@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it. The day the token ends has its own line.
+
 ## 1.16.0
 
 - Owners of a top-level group show as administrators. On your own GitLab server the server's administrators can't be told apart, so for everyone else this is left out.

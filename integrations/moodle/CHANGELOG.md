@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.5.0
 
 - When Moodle doesn't say whether someone is suspended, that is left out instead of shown as no.

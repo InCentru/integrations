@@ -18,7 +18,7 @@ Grafana gives the members of one team at a time, so with more than 500 teams Gra
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
 
 **Setup**
 

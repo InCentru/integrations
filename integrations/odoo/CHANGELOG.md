@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.3.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups with administrator rights are given only when you tick them, and the kind of user, such as internal user, never changes.

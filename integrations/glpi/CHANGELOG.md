@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.4.0
 
 - Someone with no profile, or with a profile your organisation made, no longer shows as not an administrator, because the list doesn't say what that profile allows.

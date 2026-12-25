@@ -18,7 +18,7 @@ Redmine gives the members of one group at a time, so with more than 500 groups R
 
 Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 

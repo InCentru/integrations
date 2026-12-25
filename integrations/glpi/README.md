@@ -25,7 +25,7 @@ that GLPI fills from a directory, such as LDAP, are left as they are: change the
 
 Look after your GLPI tickets, devices and licences, hand out and take back equipment, and manage people and groups.
 
-Key `glpi`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `glpi`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 

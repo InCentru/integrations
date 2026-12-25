@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.3.0
 
 - Customers and guests are marked as people outside your organisation, and employees as people who work in the shop, so an employee who left shows among those who have access.

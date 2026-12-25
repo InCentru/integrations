@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.2.0
 
 - Chats without a message in the last 24 hours are no longer noted as removed.

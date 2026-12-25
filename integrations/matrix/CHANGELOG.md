@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.13.0
 
 - Shows when each person last used the server, with Synapse 1.92 or newer.

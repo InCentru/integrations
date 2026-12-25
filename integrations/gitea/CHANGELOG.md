@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.16.0
 
 - Gitea tells only a site administrator who is an administrator and who is blocked. With another account these are now left out instead of shown as no.

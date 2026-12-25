@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.8.0
 
 - The connection check names the permissions the account lacks for issues, versions and moving issues.

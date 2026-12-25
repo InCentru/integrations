@@ -38,7 +38,7 @@ never changes. Rights that come through another group follow that group. The emp
 
 Work with contacts, quotations and orders, invoices and payments, opportunities, employees and users in Odoo.
 
-Key `odoo`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `odoo`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 

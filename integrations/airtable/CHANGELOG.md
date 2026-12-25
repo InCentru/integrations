@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.2.0
 
 - When a group has access to a base too, someone who isn't a creator or owner on their own no longer shows as not an administrator, because the group's members don't show.

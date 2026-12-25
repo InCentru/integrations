@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.17.0
 
 - Shows who has the realm's administrator role, when the client may see clients. For everyone else it is left out, because rights given through a group don't show.

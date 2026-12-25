@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.10.0
 
 - When Dropbox doesn't give someone's roles, being an administrator is left out instead of shown as no.

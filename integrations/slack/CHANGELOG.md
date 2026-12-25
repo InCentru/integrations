@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+
+- The words of the connection check show in Romanian.
+- The connection check lists what is missing next to the title, and its fixes are whole sentences.
+
 ## 1.12.0
 
 - What Slack doesn't tell about an account is left out instead of shown as no, such as the role of a deactivated person.

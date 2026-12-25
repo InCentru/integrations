@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.8.0
 
 - The list of DNS records says when there are more records or domains than it read, and what it leaves out is not noted as removed.

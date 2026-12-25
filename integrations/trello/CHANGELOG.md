@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.2.0
 
 - When a workspace doesn't let the account see its members, or the account isn't in a board's workspace, who is an admin or turned off is left out instead of shown as no.

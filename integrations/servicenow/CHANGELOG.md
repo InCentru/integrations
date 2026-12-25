@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- The words of the connection check show in Romanian.
+- The connection check shows names next to the title instead of inside it.
+
 ## 1.16.1
 
 - When ServiceNow doesn't say whether an account is active, incentru shows "not known" instead of treating it as active.

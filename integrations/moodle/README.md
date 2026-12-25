@@ -47,7 +47,7 @@ task changes in them: turn off the step, or change the directory instead.
 
 Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grades, messages and announcements.
 
-Key `moodle`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `moodle`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
