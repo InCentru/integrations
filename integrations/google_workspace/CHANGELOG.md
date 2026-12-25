@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.1
+
+- Undoing a new room now deletes it, also when its ID was made from the name.
+
 ## 1.21.0
 
 - Send an email, with up to 5 files of 3 MB in all, so that reports and alerts can go out through Google Workspace. It is off until you allow the scope gmail.send and fill in the new field Send email as.

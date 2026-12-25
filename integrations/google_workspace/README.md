@@ -53,7 +53,7 @@ Fill in **Send email as** and allow the scope `https://www.googleapis.com/auth/g
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.21.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.21.1, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
