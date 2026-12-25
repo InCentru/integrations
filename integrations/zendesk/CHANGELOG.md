@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0
+
+- Customers are marked as people outside your organisation, so they are not counted among those who have access. Agents and admins are.
+- Shows which agents and admins sign in with a second step.
+- When Zendesk doesn't say whether someone is suspended, or what their role is, that is left out instead of shown as no.
+
 ## 1.20.0
 
 - Joins "Someone changes team": adds an agent to the groups the colleague in their new team is in, then takes them out of the groups the colleague is not in. Groups for administrators are added only when you tick them.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0
+
+- Customer contacts and consumers are marked as people outside your organisation, so they are not counted among those who have access.
+- Shows when each person last signed in.
+
 ## 1.15.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that give administrator rights are added only when you tick them.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Customers are marked as people outside your organisation, so they are not counted among those who have access.
+- Needs an incentru release that reads declarative language 12.
+
 ## 1.6.0
 
 - The connection check names each permission the key lacks. Whether it may also write can't be checked without changing something, so the check says only what the key can see.

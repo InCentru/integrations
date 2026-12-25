@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- People in audiences are marked as people outside your organisation, so they are not counted among those who have access.
+- Needs an incentru release that reads declarative language 12.
+
 ## 1.7.0
 
 - The list of people in every audience says when there are more than 25 audiences, and people in the others are not noted as removed.

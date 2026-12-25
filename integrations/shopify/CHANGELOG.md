@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- Customers are marked as people outside your organisation, so they are not counted among those who have access.
+
 ## 1.9.0
 
 - Orders older than 60 days are no longer noted as removed when Shopify stops listing them.

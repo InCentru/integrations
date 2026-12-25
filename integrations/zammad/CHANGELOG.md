@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Customers are marked as people outside your organisation, so they are not counted among those who have access. Agents and administrators are.
+- Someone with a role your organisation made no longer shows as not an administrator, because the list doesn't say what that role allows.
+
 ## 1.3.0
 
 - Joins "Someone changes team": takes an agent out of the groups the colleague in their new team is not in, and adds them to that colleague's groups with the same access. Groups for administrators are added only when you tick them, and roles stay as they are.

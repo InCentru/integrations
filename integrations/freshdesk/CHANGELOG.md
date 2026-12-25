@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- Contacts are marked as people outside your organisation, and agents as people who work in Freshdesk, so an agent who left shows among those who have access. The list is now called Customers and agents.
+- Shows when an agent last signed in.
+
 ## 1.14.0
 
 - Tickets that Freshdesk archives are no longer noted as removed.
