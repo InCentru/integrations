@@ -4,7 +4,7 @@
   "language": 15,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -547,7 +547,14 @@
             "type": "string",
             "title": "Group",
             "description": "the group id, as list_groups gives it",
-            "x-help": "The group's number, as \"List groups\" shows it."
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
+          },
+          "make_default": {
+            "type": "boolean",
+            "title": "Set as default group",
+            "description": "also make it the group their new tickets go to; only when they are added now",
+            "x-help": "Also make it the group their new tickets go to. Only when they are not in it yet."
           }
         },
         "required": ["user_id", "group_id"]
@@ -568,6 +575,7 @@
         "changed": "organisational"
       },
       "require": ["user_id", "group_id"],
+      "defaults": {"make_default": false},
       "requests": [
         {
           "name": "list",
@@ -582,13 +590,26 @@
           }
         },
         {
+          "name": "add",
           "when": "!r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)",
           "method": "POST",
           "path": "'/group_memberships'",
           "json": "{'group_membership': {'user_id': int(input.user_id), 'group_id': int(input.group_id)}}"
+        },
+        {
+          "name": "default",
+          "when": "input.make_default == true && 'add' in r",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships/' + seg(text(get(r.add.body, 'group_membership.id'))) + '/make_default'"
         }
       ],
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true, 'changed': !r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : (text(before.email) == '' ? before.name : before.name + ' (' + text(before.email) + ')')",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? before.group : '', 'after': before == null ? text(input.group_id) : before.group}] + (get(input, 'make_default') == true && before != null && !before.member ? [{'field': 'Their default group', 'before': 'no', 'after': 'yes'}] : [])"
+      },
       "undo": "remove_from_group"
     },
     "remove_from_group": {
@@ -609,7 +630,8 @@
             "type": "string",
             "title": "Group",
             "description": "the group id, as list_groups gives it",
-            "x-help": "The group's number, as \"List groups\" shows it."
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
           }
         },
         "required": ["user_id", "group_id"]
@@ -620,14 +642,16 @@
           "group_id": {"type": "string"},
           "user_id": {"type": "string"},
           "removed": {"type": "boolean"},
-          "changed": {"type": "boolean"}
+          "changed": {"type": "boolean"},
+          "was_default": {"type": "boolean", "description": "true when it was the group their new tickets go to"}
         }
       },
       "classes": {
         "group_id": "organisational",
         "user_id": "identifier",
         "removed": "organisational",
-        "changed": "organisational"
+        "changed": "organisational",
+        "was_default": "organisational"
       },
       "require": ["user_id", "group_id"],
       "requests": [
@@ -649,8 +673,17 @@
           "path": "'/group_memberships/' + seg(text(r.list.items.filter(x, text(get(x, 'group_id', '')) == input.group_id)[0].id))"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
-      "undo": "add_to_group",
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id), 'was_default': r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id && get(x, 'default') == true)}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : (text(before.email) == '' ? before.name : before.name + ' (' + text(before.email) + ')')",
+        "rows": "[{'field': 'Group', 'before': before == null ? text(input.group_id) : (before.member ? before.group : ''), 'after': ''}] + (before != null && before.member ? [{'field': 'Their unsolved tickets in this group', 'before': 'assigned to them', 'after': 'unassigned'}] : [])"
+      },
+      "undo": {
+        "action": "add_to_group",
+        "input": {"user_id": "input.user_id", "group_id": "input.group_id", "make_default": "out.was_default"}
+      },
       "undo_note": "Undoing it puts them back in the group. The tickets Zendesk unassigned stay unassigned."
     },
     "search_tickets": {
@@ -905,7 +938,148 @@
           }
         }
       ],
-      "output": "{'groups': r.list.items.map(g, {'group_id': get(g, 'id'), 'group': get(g, 'name'), 'description': text(get(g, 'description'))}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "cel.bind(gs, r.list.items.filter(g, get(g, 'deleted') != true), {'groups': gs.map(g, {'group_id': get(g, 'id'), 'group': get(g, 'name'), 'description': text(get(g, 'description'))}), 'count': size(gs), 'more': r.list.more})"
+    },
+    "list_group_members": {
+      "title": "List a group's members",
+      "description": "Lists the agents in a group, with their role. Long lists come in pages.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most users to list; 100 when empty",
+            "x-help": "Up to 10000; 100 when left empty.",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "to continue a list, the next_after of the previous answer",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        },
+        "required": ["group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string"},
+                "role": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_after": {"type": ["string", "null"]}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "next_after": "organisational"
+      },
+      "require": ["group_id"],
+      "defaults": {"max": 100, "after": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/users'",
+          "query": {"page[size]": "page.size", "page[after]": "page.index == 0 ? input.after : page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'users', []))",
+            "next": "get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+            "size": "math.least(int(input.max), 100)",
+            "limit": "math.least(int(input.max), 10000)"
+          }
+        }
+      ],
+      "output": "{'members': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': text(get(u, 'name')), 'email': text(get(u, 'email')), 'role': text(get(u, 'role'))}), 'count': size(r.list.items), 'next_after': r.list.next}"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether an agent is in a group, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the user id",
+            "x-help": "The person to look for."
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "name": {"type": "string"},
+          "email": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the group"},
+          "default": {"type": "boolean", "description": "true when their new tickets go to this group"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "group_id": "organisational",
+        "group": "organisational",
+        "member": "organisational",
+        "default": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {"name": "group", "method": "GET", "path": "'/groups/' + seg(input.group_id)"},
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        }
+      ],
+      "output": "cel.bind(ms, r.list.items.filter(x, text(get(x, 'group_id', '')) == input.group_id), {'user_id': text(get(r.user.body, 'user.id')), 'name': text(get(r.user.body, 'user.name')), 'email': text(get(r.user.body, 'user.email')), 'group_id': text(get(r.group.body, 'group.id')), 'group': text(get(r.group.body, 'group.name')), 'member': size(ms) > 0, 'default': ms.exists(x, get(x, 'default') == true)})"
     },
     "list_user_groups": {
       "title": "List an agent's groups",
@@ -2734,6 +2908,7 @@
   ],
   "base_url": "trimRight(text(conn.base_url), '/') + '/api/v2'",
   "timeout_s": "first([conn.timeout_s, 30])",
+  "retry": {"status": [429], "max_retries": 3, "max_wait_s": 60},
   "auth": [
     {
       "when": "present(conn.client_id) && present(conn.client_secret)",
@@ -3303,6 +3478,48 @@
           "optional": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "input.colleague.admin || 'agent' in input.colleague.roles ? input.person.old_admin_groups : []",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "input.colleague.admin || 'agent' in input.colleague.roles ? input.person.old_groups : []",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        }
+      ]
     }
   ],
   "translations": {
@@ -3593,7 +3810,6 @@
       "Groups of the colleague": "Grupurile colegului",
       "Undoing it deletes the user.": "Anularea șterge utilizatorul.",
       "A deleted user can't be brought back.": "Un utilizator șters nu mai poate fi adus înapoi.",
-      "The group's number, as \"List groups\" shows it.": "Numărul grupului, așa cum îl arată „Listează grupurile”.",
       "Whose account to delete.": "Al cui cont să fie șters.",
       "Whose groups to list.": "Grupurile cui să fie listate.",
       "Who to add to the group.": "Cine să fie adăugat în grup.",
@@ -3608,7 +3824,27 @@
       "a Zendesk helpdesk": "un serviciu de asistență Zendesk",
       "Sign in to Zendesk as the administrator incentru should act as. Tickets and changes are made as this administrator, so an administrator made for incentru keeps them apart from yours.": "Autentifică-te în Zendesk ca administratorul în numele căruia trebuie să lucreze incentru. Tichetele și modificările se fac ca acest administrator, așa că un administrator creat pentru incentru le ține separate de ale tale.",
       "In the Admin Center, open Apps and integrations → APIs → OAuth clients and click Add OAuth client. Type incentru as the name, set Client kind to Confidential and leave Scopes empty. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it.": "În Admin Center, deschide Apps and integrations → APIs → OAuth clients și apasă Add OAuth client. Scrie incentru ca nume, setează Client kind la Confidential și lasă Scopes gol. Dacă Zendesk cere un Redirect URL, scrie adresa contului: incentru nu îl folosește.",
-      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again. Paste it here with the client's Identifier.": "Apasă Save, copiază Secret-ul (Zendesk îl afișează complet o singură dată), apoi apasă din nou Save. Lipește-l aici împreună cu Identifier-ul clientului."
+      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again. Paste it here with the client's Identifier.": "Apasă Save, copiază Secret-ul (Zendesk îl afișează complet o singură dată), apoi apasă din nou Save. Lipește-l aici împreună cu Identifier-ul clientului.",
+      "List a group's members": "Listează membrii unui grup",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Pick the group, or type its number.": "Alege grupul sau scrie-i numărul.",
+      "The person to look for.": "Persoana de căutat.",
+      "Groups": "Grupuri",
+      "Set as default group": "Setează ca grup implicit",
+      "Also make it the group their new tickets go to. Only when they are not in it yet.": "Fă-l și grupul în care ajung tichetele lor noi. Doar când nu sunt încă în el.",
+      "Lists the agents in a group, with their role. Long lists come in pages.": "Listează agenții dintr-un grup, cu rolul lor. Listele lungi vin pe pagini.",
+      "Says whether an agent is in a group, with the names of both.": "Spune dacă un agent este într-un grup, cu numele amândurora.",
+      "Their unsolved tickets in this group": "Tichetele lor nerezolvate din acest grup",
+      "assigned to them": "atribuite lor",
+      "unassigned": "neatribuite",
+      "Their default group": "Grupul lor implicit",
+      "no": "nu",
+      "yes": "da"
     }
   },
   "index": {
@@ -3710,6 +3946,21 @@
             "value": "row.author_id"
           }
         ]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {"max": "1000"},
+        "rows": "out.groups",
+        "fields": {"id": "text(row.group_id)", "title": "row.group"},
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_id": "group.id", "max": "10000"},
+          "rows": "out.members",
+          "next": {"input": "after", "value": "out.next_after"},
+          "member": "row.user_id"
+        }
       }
     ]
   },

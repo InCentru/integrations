@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 15,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -69,7 +69,7 @@
     "setup": [
       "Sign in to ServiceNow as an administrator.",
       "Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.",
-      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give a new person the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give someone the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.",
       "Paste your instance address, the user name and the password here.",
       "To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well."
     ],
@@ -630,6 +630,280 @@
       ],
       "output": "{'groups': objects(get(r.members.body, 'result', [])).map(g, {'name': text(g[?'group.name'].orValue('')), 'admin': text(g[?'group.name'].orValue('')).matches(r'(?i)(^|[^\\p{L}\\p{N}])([\\p{L}\\p{N}]*admins?\\p{N}*|admin[a-hj-z][\\p{L}\\p{N}]*|[\\p{L}\\p{N}]*administra(t[eo]|do)[\\p{L}\\p{N}]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^\\p{L}\\p{N}])') || ('admin' in r && objects(get(r.admin.body, 'result', [])).exists(x, text(get(x, 'group')) in [text(get(g, 'group')), text(g[?'group.parent'].orValue('')), text(g[?'group.parent.parent'].orValue('')), text(g[?'group.parent.parent.parent'].orValue(''))])), 'id': text(get(g, 'group'))}), 'count': size(objects(get(r.members.body, 'result', [])))}"
     },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the active groups, a page at a time. It can also say who is in each group and whether the group gives administrator rights.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many groups to return; 100 when empty",
+            "x-help": "Up to 100; 100 when left empty.",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many records to skip; 0 when empty",
+            "x-help": "Only for a long list: how many records to skip."
+          },
+          "with_members": {
+            "type": "boolean",
+            "title": "With members",
+            "description": "also who is in each group and whether it gives administrator rights; needs read access to the tables sys_group_has_role and sys_user_role_contains",
+            "x-help": "Also show who is in each group, and which groups give administrator rights."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {"type": "string"},
+                "group": {"type": "string"},
+                "synced": {"type": "boolean", "description": "true when LDAP fills the group"},
+                "updated": {"type": "string"},
+                "admin": {
+                  "type": "boolean",
+                  "description": "true when the group, or one above it, has a role with admin in its name or a role that contains one"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"user": {"type": "string", "description": "the sys_id of the user"}}
+                  }
+                },
+                "members_cut": {"type": "boolean", "description": "true when the group has more people than are listed"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "group": "organisational",
+        "synced": "organisational",
+        "updated": "organisational",
+        "admin": "organisational",
+        "user": "identifier",
+        "members_cut": "organisational",
+        "next_offset": "identifier"
+      },
+      "defaults": {"limit": 100, "offset": 0, "with_members": false},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/table/sys_user_group'",
+          "query": {
+            "sysparm_query": "'active=true^ORDERBYsys_id'",
+            "sysparm_fields": "'sys_id,name,source,parent,parent.parent,parent.parent.parent,sys_updated_on'",
+            "sysparm_limit": "math.least(int(input.limit), 100)",
+            "sysparm_offset": "int(input.offset)",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "readable",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_group_has_role'",
+          "query": {
+            "sysparm_query": "'role.nameISNOTEMPTY'",
+            "sysparm_fields": "'group,role.name'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.readable.status == 403.0 || size(objects(get(r.readable.body, 'result', []))) == 0 || !present(objects(r.readable.body.result)[0][?'role.name'].orValue(''))",
+              "error": "'to see which groups give administrator rights, the user incentru signs in with needs to read the table sys_group_has_role'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "contained",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameISNOTEMPTY'",
+            "sysparm_fields": "'role,contains.name'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.contained.status == 403.0 || size(objects(get(r.contained.body, 'result', []))) == 0 || !present(objects(r.contained.body.result)[0][?'contains.name'].orValue(''))",
+              "error": "'to see which groups give administrator rights, the user incentru signs in with needs to read the table sys_user_role_contains'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "holding",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameINadmin,security_admin,user_admin'",
+            "sysparm_fields": "'role,role.name'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "above",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0 && size(objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct()) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'containsIN' + objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct().join(',') + '^role.nameNOT LIKEadmin'",
+            "sysparm_fields": "'role'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "admin",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "for_each": "[0, 25, 50, 75].filter(i, i < size(objects(get(r.list.body, 'result', []))))",
+          "max_items": 4,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/table/sys_group_has_role'",
+          "query": {
+            "sysparm_query": "'groupIN' + objects(get(r.list.body, 'result', [])).slice(int(item), math.least(int(item) + 25, size(objects(get(r.list.body, 'result', []))))).map(g, [text(get(g, 'sys_id')), text(g[?'parent'].orValue('')), text(g[?'parent.parent'].orValue('')), text(g[?'parent.parent.parent'].orValue(''))]).flatten().filter(x, x != '').distinct().join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() + ('above' in r ? objects(get(r.above.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() : [])).distinct(), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
+            "sysparm_fields": "'group'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "after": [
+            {
+              "if": "r.admin.exists(x, size(objects(get(x.body, 'result', []))) >= 1000)",
+              "error": "'the groups have too many administrator roles to tell which groups give administrator rights'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "members",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "for_each": "objects(get(r.list.body, 'result', []))",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/table/sys_user_grmember'",
+          "query": {
+            "sysparm_query": "'group=' + text(item.sys_id) + '^ORDERBYsys_id'",
+            "sysparm_fields": "'user'",
+            "sysparm_limit": "'1000'",
+            "sysparm_offset": "page.index == 0 ? '0' : page.cursor",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'result', []))",
+            "next": "linkNext(resp, 'sysparm_offset')",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.exists(x, size(x.items) > 0) && !r.members.exists(x, size(x.items) > 0 && present(get(x.items[0], 'user')))",
+              "error": "'to see who is in each group, the user incentru signs in with needs to read the field User of the table sys_user_grmember'",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(gs, objects(get(r.list.body, 'result', [])), {'groups': input.with_members == true ? [0, 25, 50, 75].filter(i, i < size(gs)).map(i, cel.bind(ids, r.admin.filter(x, int(x.item) == i).map(x, objects(get(x.body, 'result', [])).map(y, text(get(y, 'group')))).flatten(), r.members.slice(i, math.least(i + 25, size(gs))).map(x, cel.bind(g, x.item, merge({'group_id': text(get(g, 'sys_id')), 'group': text(get(g, 'name')), 'synced': text(get(g, 'source')).lowerAscii().startsWith('ldap:'), 'updated': present(get(g, 'sys_updated_on')) ? text(get(g, 'sys_updated_on')).replace(' ', 'T') + 'Z' : ''}, {'admin': [text(get(g, 'sys_id')), text(g[?'parent'].orValue('')), text(g[?'parent.parent'].orValue('')), text(g[?'parent.parent.parent'].orValue(''))].exists(p, p != '' && p in ids), 'members': x.items, 'members_cut': x.more || (size(objects(get(x.body, 'result', []))) >= 1000 && !present(get(x, 'headers.link')))}))))).flatten() : gs.map(g, {'group_id': text(get(g, 'sys_id')), 'group': text(get(g, 'name')), 'synced': text(get(g, 'source')).lowerAscii().startsWith('ldap:'), 'updated': present(get(g, 'sys_updated_on')) ? text(get(g, 'sys_updated_on')).replace(' ', 'T') + 'Z' : ''}), 'next_offset': cel.bind(n, linkNext(r.list, 'sysparm_offset'), present(n) ? dyn(int(text(n))) : (size(gs) >= math.least(int(input.limit), 100) ? dyn(int(input.offset) + size(gs)) : null)), 'count': size(gs)})"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user is in a group, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {
+            "type": "string",
+            "title": "Person",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the sys_id of the user, as find_user gives it",
+            "x-help": "The person to look for."
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's sys_id, as list_groups gives it",
+            "x-help": "Pick the group, or paste its sys_id.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["sys_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "name": {"type": "string"},
+          "login": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the group"}
+        }
+      },
+      "classes": {
+        "sys_id": "identifier",
+        "name": "personal",
+        "login": "identifier",
+        "group_id": "identifier",
+        "group": "organisational",
+        "member": "organisational"
+      },
+      "require": ["sys_id", "group_id"],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "query": {"sysparm_fields": "'sys_id,name,user_name'"}
+        },
+        {
+          "name": "group",
+          "method": "GET",
+          "path": "'/table/sys_user_group/' + seg(input.group_id)",
+          "query": {"sysparm_fields": "'sys_id,name'"}
+        },
+        {
+          "name": "have",
+          "method": "GET",
+          "path": "'/table/sys_user_grmember'",
+          "query": {
+            "sysparm_query": "'user=' + regexReplace(input.sys_id, '[^0-9a-zA-Z]', '') + '^group=' + regexReplace(input.group_id, '[^0-9a-zA-Z]', '')",
+            "sysparm_fields": "'sys_id'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        }
+      ],
+      "output": "{'sys_id': text(get(r.user.body, 'result.sys_id')), 'name': text(get(r.user.body, 'result.name')), 'login': text(get(r.user.body, 'result.user_name')), 'group_id': text(get(r.group.body, 'result.sys_id')), 'group': text(get(r.group.body, 'result.name')), 'member': size(objects(get(r.have.body, 'result', []))) > 0}"
+    },
     "create_user": {
       "title": "Create a user",
       "description": "Creates an active user account.",
@@ -828,8 +1102,9 @@
           "group_id": {
             "type": "string",
             "title": "Group",
-            "description": "the group's sys_id, as list_user_groups gives it",
-            "x-help": "The group's sys_id, as \"List a user's groups\" shows it."
+            "description": "the group's sys_id, as list_groups gives it",
+            "x-help": "Pick the group, or paste its sys_id.",
+            "x-kind": "group"
           }
         },
         "required": ["sys_id", "group_id"]
@@ -865,6 +1140,12 @@
         }
       ],
       "output": "{'group_id': input.group_id, 'sys_id': input.sys_id, 'added': true, 'changed': !(size(objects(get(r.have.body, 'result', []))) > 0)}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'sys_id': input.sys_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.sys_id) : (text(before.login) == '' ? before.name : before.name + ' (' + text(before.login) + ')')",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? before.group : '', 'after': before == null ? text(input.group_id) : before.group}]"
+      },
       "undo": "remove_from_group"
     },
     "remove_from_group": {
@@ -884,8 +1165,9 @@
           "group_id": {
             "type": "string",
             "title": "Group",
-            "description": "the group's sys_id, as list_user_groups gives it",
-            "x-help": "The group's sys_id, as \"List a user's groups\" shows it."
+            "description": "the group's sys_id, as list_groups gives it",
+            "x-help": "Pick the group, or paste its sys_id.",
+            "x-kind": "group"
           }
         },
         "required": ["sys_id", "group_id"]
@@ -920,6 +1202,12 @@
         }
       ],
       "output": "{'group_id': input.group_id, 'sys_id': input.sys_id, 'removed': true, 'changed': size(objects(get(r.have.body, 'result', []))) > 0}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'sys_id': input.sys_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.sys_id) : (text(before.login) == '' ? before.name : before.name + ' (' + text(before.login) + ')')",
+        "rows": "[{'field': 'Group', 'before': before == null ? text(input.group_id) : (before.member ? before.group : ''), 'after': ''}]"
+      },
       "undo": "add_to_group"
     },
     "update_records": {
@@ -1895,6 +2183,50 @@
           "admin": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "input.person.old_groups",
+          "optional": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "input.person.old_admin_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        }
+      ]
     }
   ],
   "translations": {
@@ -2101,15 +2433,28 @@
       "Groups of the colleague": "Grupurile colegului",
       "Administrator rights": "Drepturi de administrator",
       "Undoing it turns the account off. Its user name stays taken.": "Anularea dezactivează contul. Numele de utilizator rămâne ocupat.",
-      "The group's sys_id, as \"List a user's groups\" shows it.": "sys_id-ul grupului, așa cum îl arată „Listează grupurile unui utilizator”.",
       "Whose groups to list.": "Grupurile cui să fie listate.",
       "Who to add to the group.": "Cine să fie adăugat în grup.",
       "Who to take out of the group.": "Cine să fie scos din grup.",
       "Make the account, without a password": "Fă contul, fără parolă",
-      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give a new person the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.": "Dă-i acelui utilizator rolurile de care are nevoie: acces la citirea tabelelor pe care le interoghezi (testul citește tabelul User), itil pentru a crea și actualiza incidente și user_admin pentru a modifica utilizatori, dacă folosești acțiunile pentru utilizatori. Ca să dai unei persoane noi grupurile unui coleg, trebuie să poată citi și tabelele sys_group_has_role și sys_user_role_contains, care arată ce grupuri dau drepturi de administrator.",
       "Lists the active groups a user is in, and whether each gives administrator rights: by its name, or because it, or a group above it, has a role with admin in its name or a role that contains one.": "Listează grupurile active ale unui utilizator și arată dacă fiecare dă drepturi de administrator: prin nume sau pentru că el ori un grup de deasupra lui are un rol cu admin în nume sau un rol care conține unul.",
       "Adds a user to a group. Nothing changes if they are already in it.": "Adaugă un utilizator într-un grup. Dacă e deja în el, nu se schimbă nimic.",
-      "Removes a user from a group. Nothing changes if they are not in it.": "Scoate un utilizator dintr-un grup. Dacă nu e în el, nu se schimbă nimic."
+      "Removes a user from a group. Nothing changes if they are not in it.": "Scoate un utilizator dintr-un grup. Dacă nu e în el, nu se schimbă nimic.",
+      "List groups": "Listează grupurile",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give someone the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.": "Dă-i acelui utilizator rolurile de care are nevoie: acces la citirea tabelelor pe care le interoghezi (testul citește tabelul User), itil pentru a crea și actualiza incidente și user_admin pentru a modifica utilizatori, dacă folosești acțiunile pentru utilizatori. Ca să dai cuiva grupurile unui coleg, trebuie să poată citi și tabelele sys_group_has_role și sys_user_role_contains, care arată ce grupuri dau drepturi de administrator.",
+      "The person to look for.": "Persoana de căutat.",
+      "Groups": "Grupuri",
+      "Pick the group, or paste its sys_id.": "Alege grupul sau lipește-i sys_id-ul.",
+      "Up to 100; 100 when left empty.": "Cel mult 100; 100 dacă nu completezi.",
+      "With members": "Cu membri",
+      "Lists the active groups, a page at a time. It can also say who is in each group and whether the group gives administrator rights.": "Listează grupurile active, pe pagini. Poate spune și cine este în fiecare grup și dacă grupul dă drepturi de administrator.",
+      "Also show who is in each group, and which groups give administrator rights.": "Arată și cine este în fiecare grup și ce grupuri dau drepturi de administrator.",
+      "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup, cu numele amândurora."
     }
   },
   "index": {
@@ -2201,6 +2546,21 @@
           "url": "trimRight(text(conn.base_url), '/') + '/kb_view.do?sysparm_article=' + row.number.display_value",
           "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
           "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
+        }
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {"limit": "100", "with_members": "true"},
+        "rows": "out.groups.filter(g, !g.synced && !g.members_cut)",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {
+          "id": "row.group_id",
+          "title": "row.group",
+          "admin": "row.admin",
+          "members": "row.members.map(x, text(get(x, 'user'))).filter(x, x != '')",
+          "updated": "row.updated"
         }
       }
     ]

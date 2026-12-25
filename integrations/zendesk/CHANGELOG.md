@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.20.0
+
+- Joins "Someone changes team": adds an agent to the groups the colleague in their new team is in, then takes them out of the groups the colleague is not in. Groups for administrators are added only when you tick them.
+- Pick a group from a list where you had to type its number.
+- Before a group change, incentru shows the names of the person and the group, and says when unsolved tickets lose their assignee.
+- List a group's members, and see if someone is in a group.
+- Undoing a removal also makes the group their default again when it was.
+- Groups show up in search. Deleted groups are left out of the list of groups.
+- When Zendesk asks to slow down, incentru waits and tries again.
+
 ## 1.19.0
 
 - Tickets that Zendesk archives are no longer noted as removed.

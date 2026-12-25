@@ -2,6 +2,14 @@
 
 Create and update Redmine issues, manage users and who is in each project, and list projects.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is in.
+What they may do in projects through a group changes with it; projects they were added to by name stay as they are. Redmine doesn't mark
+groups for administrators, so incentru goes by the group's name. The key needs to be an administrator's.
+
+Redmine gives the members of one group at a time, so with more than 500 groups Redmine is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="redmine"></a>
@@ -10,7 +18,7 @@ Create and update Redmine issues, manage users and who is in each project, and l
 
 Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.10.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -40,9 +48,12 @@ Key `redmine`, declarative module, version 1.10.0, published by incentru. Capabi
 | `create_version` (Create a version) | changes | Creates a version (milestone) in a project, which its issues can then be planned for. |
 | `delete_user` (Delete a user) | changes | Deletes a user. Their issues, comments and time stay, and Redmine shows them as made by Anonymous. Needs an administrator. |
 | `find_user` (Find a user) | reads | Finds the user whose login or email is the one given. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a person is in a group, with the names of both. Needs an administrator. |
 | `get_issue` (Get an issue) | reads | Reads one issue: title, text, status, tracker, priority, author and assignee. |
 | `get_user` (Get a user) | reads | Reads one user account by its id: the name, login, email address and whether it is locked. Needs an administrator's API key. |
 | `get_version` (Get a version) | reads | Reads one version (milestone): its name, project, status and due date. |
+| `list_group_members` (List a group's members) | reads | Lists the people in a group. Needs an administrator. |
+| `list_groups` (List groups) | reads | Lists the groups people can be in. Redmine's own groups for everyone who is signed in or not signed in are left out. Needs an administrator. |
 | `list_issues` (List issues) | reads | Lists open and closed issues the key can see, a page at a time, filtered by project, assignee, version, status, due date, age or time untouched. |
 | `list_projects` (List projects) | reads | Lists the projects, a page at a time. |
 | `list_users` (List users) | reads | Lists the user accounts, active, registered and locked, a page at a time. Needs an administrator's API key. |
@@ -62,7 +73,7 @@ Key `redmine`, declarative module, version 1.10.0, published by incentru. Capabi
 - personal: `assigned_to`, `author`, `email`, `first_name`, `firstname`, `last_name`, `lastname`, `mail`, `name`, `person`
 - identifier: `assigned_to_id`, `group_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
 - text: `description`, `error`, `subject`
-- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `groups`, `is_public`, `last_active`, `locked`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `previous_status`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
+- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `group`, `groups`, `is_public`, `last_active`, `locked`, `member`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `previous_status`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `updated_on`, `updated`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 

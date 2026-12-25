@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that give administrator rights are added only when you tick them.
+- Seeing the groups needs read access to the tables sys_group_has_role and sys_user_role_contains, as "Someone is joining" does. Without it, ServiceNow is left out of the task and the rest keeps working.
+- Pick a group from a list where you had to paste its sys_id.
+- Before a group change, incentru shows the names of the person and the group.
+- List the groups, and see if someone is in a group.
+- Groups show up in search.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.14.0
 
 - The connection check says when the account may not read incidents or group members, and which role gives that.

@@ -2,6 +2,17 @@
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
+## Someone changes team
+
+Pick the agent and a colleague from their new team. They join the groups the colleague is in, then leave the ones the colleague is not in:
+an agent has to be in at least one group. When a group can't be added, they stay in the old ones. Zendesk doesn't mark groups for
+administrators, so incentru goes by the group's name. When the colleague is a customer, nothing changes.
+
+When an agent leaves a group, Zendesk unassigns the unsolved tickets they have in it. Undoing puts the agent back in the group, but the
+tickets stay unassigned. Hand them over first if someone should keep them.
+
+Zendesk gives the members of one group at a time, so with more than 500 groups Zendesk is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="zendesk"></a>
@@ -10,7 +21,7 @@ Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.19.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.20.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -43,9 +54,11 @@ Key `zendesk`, declarative module, version 1.19.0, published by incentru. Capabi
 | `delete_user` (Delete a user) | changes | Deletes a user. This cannot be undone. |
 | `find_user` (Find users) | reads | Searches users by name or email. |
 | `get_article` (Read a help article) | reads | Gives one help center article with its text. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether an agent is in a group, with the names of both. |
 | `get_job` (Check a background job) | reads | Says whether a job Zendesk runs in the background, such as assigning, tagging or merging tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and assignee. |
 | `list_articles` (List all help articles) | reads | Lists the help center articles, with whether each is a draft and when it last changed. Long lists come in pages. |
+| `list_group_members` (List a group's members) | reads | Lists the agents in a group, with their role. Long lists come in pages. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_macros` (List macros) | reads | Lists the active macros: saved sets of changes and replies agents apply to tickets. |
 | `list_tickets` (List all tickets) | reads | Lists tickets, oldest first, with the status, priority, requester and assignee of each. Long lists come in pages. |
@@ -70,7 +83,7 @@ Key `zendesk`, declarative module, version 1.19.0, published by incentru. Capabi
 - personal: `assignee_email`, `assignee_name`, `email`, `name`, `requester_email`, `requester_name`
 - identifier: `assignee_id`, `author_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
 - text: `body`, `changes`, `comment`, `description`, `error`, `message`, `reason`, `snippet`, `subject`, `tags`, `title`
-- organisational: `added`, `archived`, `article_id`, `bad`, `changed`, `deleted`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `removed`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`
+- organisational: `added`, `archived`, `article_id`, `bad`, `changed`, `default`, `deleted`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `member`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `removed`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`, `was_default`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`
