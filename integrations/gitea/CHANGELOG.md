@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- Joins "Someone changes team": takes a person out of the teams the colleague in their new team is not in, and adds them to that colleague's teams. Owner and administrator teams are added only when you tick them.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.14.0
 
 - The connection check says which permission the token lacks for managing users, teams, issues and repositories.
