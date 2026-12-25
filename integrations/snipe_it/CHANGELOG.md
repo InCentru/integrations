@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0
+
+- Adding a person says whether they may sign in to Snipe-IT. When they may not, an incentru release that reads this shows no password for Snipe-IT in "Someone is joining" and leaves it out of the welcome message.
+
 ## 1.14.1
 
 - Create assets: each detail of an asset has a label, in English and Romanian.
