@@ -2,7 +2,7 @@
 
 ## 1.7.0
 
-- Undoing a new DNS record now deletes it, and undoing a deleted one adds it again with the same values.
+- Undoing a new DNS record now deletes it, and undoing a deleted one adds it again with the same values, but with a new id and without its tags.
 - SRV, CAA and other records made of several parts can't be added again by an undo: add them again in Cloudflare.
 - Needs an incentru release that reads declarative language 9.
 
