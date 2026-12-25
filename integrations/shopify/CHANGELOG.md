@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Undoing a shipment now cancels it. An email already sent to the customer stays sent.
+
 ## 1.8.0
 
 - The connection check names each scope the app lacks.
