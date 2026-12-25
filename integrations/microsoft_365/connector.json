@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 10,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -42,6 +42,15 @@
         "secret": true,
         "help": "A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose.",
         "where": "App registrations → your app → Certificates & secrets → Client secrets → New client secret: add a description, choose when it expires, click Add, then copy the Value."
+      },
+      {
+        "key": "mail_from",
+        "label": "Send email as",
+        "type": "string",
+        "group": "simple",
+        "pattern": "^[A-Za-z0-9.!#$%&*+/=?^_`{|}~'-]+@[A-Za-z0-9.-]+$",
+        "help": "Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from, which is also the user name of that account. The setup steps say how to allow it.",
+        "placeholder": "reports@example.org"
       },
       {
         "key": "authority_host",
@@ -85,12 +94,13 @@
     ],
     "setup": [
       "The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Entra ID, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md",
-      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
-      "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.",
+      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
+      "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, client_secret the Client secret, and mail_from, if you chose to send email, Send email as.",
       "Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
       "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change owners, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All.",
       "Click Grant admin consent for your organisation.",
+      "Only if incentru should send email, such as reports and alerts: fill in Send email as with the mailbox it comes from. Then allow the app to send from that mailbox alone, in Exchange, with a few commands. The other way is the application permission Mail.Send, with admin consent, but it lets the app send as anyone in your organisation. Don't do both, because the two add up. The commands: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
       "To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off \"Display concealed user, group, and site names in all reports\"."
     ],
     "problems": {
@@ -2485,6 +2495,168 @@
       "output": "{'drive_id': input.drive_id, 'removed': size(r.drop.filter(d, d.status != 404))}",
       "undo": false,
       "undo_note": "To give the access again, use \"Give a colleague access to someone's files\"."
+    },
+    "send": {
+      "title": "Send an email",
+      "description": "Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as. Microsoft accepts the email first and delivers it later, so a wrong recipient only shows in that mailbox.",
+      "about": "message",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "title": "Recipients",
+            "x-help": "Who gets the email. At least one address.",
+            "type": ["string", "array"],
+            "items": {
+              "type": "string"
+            },
+            "description": "a recipient address, or a list of them, such as ada@example.org"
+          },
+          "subject": {
+            "title": "Subject",
+            "x-help": "What the email is about.",
+            "x-more": false,
+            "type": "string",
+            "description": "the subject line, on one line"
+          },
+          "body": {
+            "title": "Message",
+            "x-help": "The text of the email.",
+            "x-long": true,
+            "type": "string",
+            "description": "the plain-text body, at most 200,000 characters"
+          },
+          "attachments": {
+            "title": "Attachments",
+            "x-help": "Up to 5 files, 3 MB in all.",
+            "x-more": true,
+            "type": "array",
+            "maxItems": 5,
+            "description": "files to attach, at most 5 and 3 MB in all",
+            "items": {
+              "type": "object",
+              "required": ["name", "data"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "the file's name, such as report.pdf"
+                },
+                "content_type": {
+                  "type": "string",
+                  "description": "the file's media type, such as application/pdf"
+                },
+                "data": {
+                  "type": "string",
+                  "description": "the file's content in base64"
+                }
+              }
+            }
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "classes": {
+        "sent": "organisational",
+        "recipients": "personal"
+      },
+      "defaults": {
+        "subject": null,
+        "body": null,
+        "attachments": null
+      },
+      "checks": [
+        {
+          "if": "truthy(conn.mail_from) && !text(conn.mail_from).trim().matches('^[A-Za-z0-9.!#$%&*+/=?^_`{|}~\\'-]+@[A-Za-z0-9.-]+$')",
+          "error": "'Send email as has to be one email address, such as reports@example.org.'"
+        },
+        {
+          "if": "!truthy(conn.mail_from)",
+          "error": "'Fill in Send email as in the connection first.'"
+        },
+        {
+          "if": "size(asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '')) == 0",
+          "error": "'Give at least one address to send to.'"
+        },
+        {
+          "if": "asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '').exists(a, !a.matches('^[A-Za-z0-9.!#$%&*+/=?^_`{|}~\\'-]+@[A-Za-z0-9.-]+$'))",
+          "error": "'Not an email address: ' + asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '').filter(a, !a.matches('^[A-Za-z0-9.!#$%&*+/=?^_`{|}~\\'-]+@[A-Za-z0-9.-]+$'))[0]"
+        },
+        {
+          "if": "text(input.subject).matches('[\\\\x00-\\\\x1f\\\\x7f]')",
+          "error": "'The subject has to be on one line.'"
+        },
+        {
+          "if": "size(text(input.body)) > 200000",
+          "error": "'The message is longer than 200,000 characters.'"
+        },
+        {
+          "if": "size(asList(input.attachments)) > 5",
+          "error": "'An email carries at most 5 files.'"
+        },
+        {
+          "if": "asList(input.attachments).exists(a, !truthy(get(a, 'name')) || !truthy(get(a, 'data')) || text(get(a, 'name')).matches('[\\\\x00-\\\\x1f\\\\x7f]') || size(seg(get(a, 'name'))) > 900)",
+          "error": "'Each file needs a name on one line and its content.'"
+        },
+        {
+          "if": "asList(input.attachments).exists(a, truthy(get(a, 'content_type')) && !text(a.content_type).matches('^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+(; ?[A-Za-z0-9-]+=[A-Za-z0-9_.+-]+)*$'))",
+          "error": "'A file has a content_type that is not a media type.'"
+        },
+        {
+          "if": "asList(input.attachments).exists(a, regexReplace(text(a.data), '^[A-Za-z0-9+/\\\\s]+={0,2}\\\\s*$', '') != '')",
+          "error": "'The content of a file is not base64.'"
+        },
+        {
+          "if": "cel.bind(n, lists.range(5).map(i, i < size(asList(input.attachments)) ? size(text(asList(input.attachments)[i].data)) : 0), n[0] + n[1] + n[2] + n[3] + n[4] > 4000000)",
+          "error": "'The files are larger than 3 MB in all, which is the most one email can carry here.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "to",
+          "expr": "asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/users/' + seg(text(conn.mail_from).trim()) + '/sendMail'",
+          "json": "{'message': compact({'subject': text(input.subject), 'body': {'contentType': 'Text', 'content': text(input.body)}, 'toRecipients': v.to.map(a, {'emailAddress': {'address': a}}), 'attachments': size(asList(input.attachments)) == 0 ? null : dyn(asList(input.attachments).map(a, {'@odata.type': '#microsoft.graph.fileAttachment', 'name': text(a.name), 'contentType': text(first([get(a, 'content_type'), 'application/octet-stream'])), 'contentBytes': text(a.data)}))})}",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.send.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to send email as ' + text(conn.mail_from).trim() + ': accept the Mail.Send application permission, or allow this mailbox in Exchange, which takes up to 2 hours to work'"
+            },
+            {
+              "if": "r.send.status == 404",
+              "code": "not_found",
+              "error": "'Microsoft found no mailbox for ' + text(conn.mail_from).trim() + ': fill in the user name (user principal name) of an account that has a mailbox as Send email as'"
+            }
+          ]
+        }
+      ],
+      "output": "{'sent': true, 'recipients': v.to}",
+      "preview": {
+        "target": "asList(input.to).map(t, text(t)).join(', ')",
+        "rows": "[{'field': 'Recipients', 'before': '', 'after': asList(input.to).map(t, text(t)).join(', ')}, {'field': 'Subject', 'before': '', 'after': text(input.subject)}, {'field': 'Message', 'before': '', 'after': text(input.body)}] + (size(asList(input.attachments)) == 0 ? [] : [{'field': 'Files', 'before': '', 'after': asList(input.attachments).map(a, text(get(a, 'name'))).join(', ')}])"
+      },
+      "undo": false,
+      "undo_note": "An email that was sent can't be taken back."
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Microsoft 365 connection requires tenant_id'"}],
@@ -2510,7 +2682,7 @@
   "error_message": "type(get(body, 'error.message')) == string ? body.error.message : (type(get(body, 'error')) == string ? body.error : '')",
   "test": {
     "requests": [{"method": "GET", "path": "'/users'", "query": {"$top": "1", "$select": "'id'"}}],
-    "output": "cel.bind(page, 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/CallAnAPI/appId/' + seg(conn.client_id) + '/isMSAApp~/false', cel.bind(roles, 'roles' in token ? token.roles : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + ('app_displayname' in token ? text(token.app_displayname) : 'the app ' + text(conn.client_id)), 'detail': 'Tenant ' + text(conn.tenant_id)}] + ('roles' in token ? [probe('allow.people', roles.exists(p, p in ['User.Read.All', 'User.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list people', \"Can't list people: the permission User.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission User.Read.All and click Grant admin consent.', ['list_users']), probe('allow.mail_read', roles.exists(p, p in ['MailboxSettings.Read', 'MailboxSettings.ReadWrite']), 'Can see mail forwarding and out-of-office replies', \"Can't see mail forwarding and out-of-office replies: the permission MailboxSettings.Read is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission MailboxSettings.Read and click Grant admin consent.', ['list_forwarding_rules', 'find_forwarding', 'get_out_of_office']), probe('allow.mail', roles.exists(p, p in ['MailboxSettings.ReadWrite']), 'Can change mail forwarding and out-of-office replies', \"Can't change mail forwarding and out-of-office replies: the permission MailboxSettings.ReadWrite is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission MailboxSettings.ReadWrite and click Grant admin consent.', ['remove_forwarding_rule', 'set_out_of_office']), probe('allow.reports', roles.exists(p, p in ['Reports.Read.All']), 'Can read mailbox and OneDrive usage', \"Can't read mailbox and OneDrive usage: the permission Reports.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Reports.Read.All and click Grant admin consent.', ['mailbox_sizes', 'list_shared_mailboxes', 'onedrive_usage']), probe('allow.files', roles.exists(p, p in ['Files.ReadWrite.All', 'Sites.ReadWrite.All']), 'Can see and change who can open files', \"Can't see or change who can open files: the permission Files.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Files.ReadWrite.All and click Grant admin consent.', ['list_sharing_links', 'remove_sharing_link', 'share_files', 'unshared_files', 'stop_sharing_files']), probe('allow.sites', roles.exists(p, p in ['Sites.Read.All', 'Sites.ReadWrite.All']), 'Can list SharePoint sites', \"Can't list SharePoint sites: the permission Sites.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Sites.Read.All and click Grant admin consent.', ['list_sites']), probe('allow.teams', roles.exists(p, p in ['GroupMember.Read.All', 'GroupMember.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list teams', \"Can't list teams: the permission GroupMember.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission GroupMember.Read.All and click Grant admin consent.', ['list_teams']), probe('allow.team_members_read', roles.exists(p, p in ['TeamMember.Read.All', 'TeamMember.ReadWrite.All']), 'Can see who is in a team', \"Can't see who is in a team: the permission TeamMember.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission TeamMember.Read.All and click Grant admin consent.', ['list_team_members', 'get_team_member']), probe('allow.team_members', roles.exists(p, p in ['TeamMember.ReadWrite.All']), 'Can change team members and owners', \"Can't change team members and owners: the permission TeamMember.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission TeamMember.ReadWrite.All and click Grant admin consent.', ['add_team_owner', 'remove_team_owner', 'set_team_role']), probe('allow.team_settings', roles.exists(p, p in ['TeamSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can archive teams', \"Can't archive teams: the permission TeamSettings.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission TeamSettings.ReadWrite.All and click Grant admin consent.', ['archive_team', 'unarchive_team']), probe('allow.channels_read', roles.exists(p, p in ['Channel.ReadBasic.All', 'ChannelSettings.Read.All', 'ChannelSettings.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list channels', \"Can't list channels: the permission Channel.ReadBasic.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Channel.ReadBasic.All and click Grant admin consent.', ['list_channels']), probe('allow.channels', roles.exists(p, p in ['ChannelSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change channel descriptions', \"Can't change channel descriptions: the permission ChannelSettings.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission ChannelSettings.ReadWrite.All and click Grant admin consent.', ['set_channel_description']), probe('allow.devices', roles.exists(p, p in ['DeviceManagementManagedDevices.Read.All', 'DeviceManagementManagedDevices.ReadWrite.All']), 'Can list managed devices', \"Can't list managed devices: the permission DeviceManagementManagedDevices.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission DeviceManagementManagedDevices.Read.All and click Grant admin consent.', ['list_devices'])] : [])}))"
+    "output": "cel.bind(page, 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/CallAnAPI/appId/' + seg(conn.client_id) + '/isMSAApp~/false', cel.bind(roles, 'roles' in token ? token.roles : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + ('app_displayname' in token ? text(token.app_displayname) : 'the app ' + text(conn.client_id)), 'detail': 'Tenant ' + text(conn.tenant_id)}] + ('roles' in token ? [probe('allow.people', roles.exists(p, p in ['User.Read.All', 'User.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list people', \"Can't list people: the permission User.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission User.Read.All and click Grant admin consent.', ['list_users']), probe('allow.mail_read', roles.exists(p, p in ['MailboxSettings.Read', 'MailboxSettings.ReadWrite']), 'Can see mail forwarding and out-of-office replies', \"Can't see mail forwarding and out-of-office replies: the permission MailboxSettings.Read is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission MailboxSettings.Read and click Grant admin consent.', ['list_forwarding_rules', 'find_forwarding', 'get_out_of_office']), probe('allow.mail', roles.exists(p, p in ['MailboxSettings.ReadWrite']), 'Can change mail forwarding and out-of-office replies', \"Can't change mail forwarding and out-of-office replies: the permission MailboxSettings.ReadWrite is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission MailboxSettings.ReadWrite and click Grant admin consent.', ['remove_forwarding_rule', 'set_out_of_office']), probe('allow.reports', roles.exists(p, p in ['Reports.Read.All']), 'Can read mailbox and OneDrive usage', \"Can't read mailbox and OneDrive usage: the permission Reports.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Reports.Read.All and click Grant admin consent.', ['mailbox_sizes', 'list_shared_mailboxes', 'onedrive_usage']), probe('allow.files', roles.exists(p, p in ['Files.ReadWrite.All', 'Sites.ReadWrite.All']), 'Can see and change who can open files', \"Can't see or change who can open files: the permission Files.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Files.ReadWrite.All and click Grant admin consent.', ['list_sharing_links', 'remove_sharing_link', 'share_files', 'unshared_files', 'stop_sharing_files']), probe('allow.sites', roles.exists(p, p in ['Sites.Read.All', 'Sites.ReadWrite.All']), 'Can list SharePoint sites', \"Can't list SharePoint sites: the permission Sites.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Sites.Read.All and click Grant admin consent.', ['list_sites']), probe('allow.teams', roles.exists(p, p in ['GroupMember.Read.All', 'GroupMember.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list teams', \"Can't list teams: the permission GroupMember.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission GroupMember.Read.All and click Grant admin consent.', ['list_teams']), probe('allow.team_members_read', roles.exists(p, p in ['TeamMember.Read.All', 'TeamMember.ReadWrite.All']), 'Can see who is in a team', \"Can't see who is in a team: the permission TeamMember.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission TeamMember.Read.All and click Grant admin consent.', ['list_team_members', 'get_team_member']), probe('allow.team_members', roles.exists(p, p in ['TeamMember.ReadWrite.All']), 'Can change team members and owners', \"Can't change team members and owners: the permission TeamMember.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission TeamMember.ReadWrite.All and click Grant admin consent.', ['add_team_owner', 'remove_team_owner', 'set_team_role']), probe('allow.team_settings', roles.exists(p, p in ['TeamSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can archive teams', \"Can't archive teams: the permission TeamSettings.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission TeamSettings.ReadWrite.All and click Grant admin consent.', ['archive_team', 'unarchive_team']), probe('allow.channels_read', roles.exists(p, p in ['Channel.ReadBasic.All', 'ChannelSettings.Read.All', 'ChannelSettings.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list channels', \"Can't list channels: the permission Channel.ReadBasic.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission Channel.ReadBasic.All and click Grant admin consent.', ['list_channels']), probe('allow.channels', roles.exists(p, p in ['ChannelSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change channel descriptions', \"Can't change channel descriptions: the permission ChannelSettings.ReadWrite.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission ChannelSettings.ReadWrite.All and click Grant admin consent.', ['set_channel_description']), probe('allow.devices', roles.exists(p, p in ['DeviceManagementManagedDevices.Read.All', 'DeviceManagementManagedDevices.ReadWrite.All']), 'Can list managed devices', \"Can't list managed devices: the permission DeviceManagementManagedDevices.Read.All is missing\", 'Open ' + page + ' (App registrations → your app → API permissions), add the application permission DeviceManagementManagedDevices.Read.All and click Grant admin consent.', ['list_devices'])] + ('Mail.Send' in roles ? [{'key': 'allow.send', 'ok': true, 'title': 'Can send email', 'detail': 'As anyone in the organisation'}] : []) : [])}))"
   },
   "tasks": [
     {
@@ -3095,10 +3267,24 @@
       "guest": "invitat",
       "Open App registrations": "Deschide App registrations",
       "The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Entra ID, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md": "Cel mai rapid este un script pe care îl rulezi chiar tu în Azure Cloud Shell, care are nevoie de un abonament Azure. Te întreabă ce are voie să facă incentru, înregistrează aplicația, îi creează secretul și îți arată pagina pe care se acceptă permisiunile. Le poate accepta un Global Administrator sau un Privileged Role Administrator. O singură rulare acoperă și Entra ID, cu aceeași aplicație. Ce creează și cum îl ștergi: https://github.com/InCentru/integrations/blob/main/setup/README.md",
-      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.azure.com, alege Bash și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
-      "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Client secret: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: tenant_id este Directory (tenant) ID, client_id este Application (client) ID, iar client_secret este Client secret.",
+      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/microsoft.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.azure.com, alege Bash și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
       "Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.": "Fără script sau fără abonament Azure: deschide pagina cu linkul de lângă câmpul Application (client) ID, ca administrator care poate înregistra aplicații. Apasă New registration, scrie incentru ca nume și apasă Register. Copiază Application (client) ID și Directory (tenant) ID.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change owners, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă-le pe cele pentru părțile pe care le vrei. Persoane: User.Read.All. Redirecționarea e-mailului și răspunsul de absență: MailboxSettings.Read ca să le vezi, MailboxSettings.ReadWrite ca să le schimbi. Folosirea căsuțelor poștale și a OneDrive: Reports.Read.All. Fișiere partajate: Files.ReadWrite.All. Site-uri SharePoint: Sites.Read.All. Echipe: GroupMember.Read.All și Directory.Read.All (echipele și numele lor), TeamMember.Read.All ca să vezi membrii sau TeamMember.ReadWrite.All ca să schimbi proprietarii, TeamSettings.ReadWrite.All (arhivare), Channel.ReadBasic.All ca să vezi canalele și ChannelSettings.ReadWrite.All ca să le schimbi. Dispozitive: DeviceManagementManagedDevices.Read.All."
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change owners, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă-le pe cele pentru părțile pe care le vrei. Persoane: User.Read.All. Redirecționarea e-mailului și răspunsul de absență: MailboxSettings.Read ca să le vezi, MailboxSettings.ReadWrite ca să le schimbi. Folosirea căsuțelor poștale și a OneDrive: Reports.Read.All. Fișiere partajate: Files.ReadWrite.All. Site-uri SharePoint: Sites.Read.All. Echipe: GroupMember.Read.All și Directory.Read.All (echipele și numele lor), TeamMember.Read.All ca să vezi membrii sau TeamMember.ReadWrite.All ca să schimbi proprietarii, TeamSettings.ReadWrite.All (arhivare), Channel.ReadBasic.All ca să vezi canalele și ChannelSettings.ReadWrite.All ca să le schimbi. Dispozitive: DeviceManagementManagedDevices.Read.All.",
+      "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, client_secret the Client secret, and mail_from, if you chose to send email, Send email as.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Client secret: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: tenant_id este Directory (tenant) ID, client_id este Application (client) ID, client_secret este Client secret, iar mail_from, dacă ai ales trimiterea de emailuri, este Trimite emailuri ca.",
+      "Only if incentru should send email, such as reports and alerts: fill in Send email as with the mailbox it comes from. Then allow the app to send from that mailbox alone, in Exchange, with a few commands. The other way is the application permission Mail.Send, with admin consent, but it lets the app send as anyone in your organisation. Don't do both, because the two add up. The commands: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email": "Doar dacă incentru trebuie să trimită emailuri, cum ar fi rapoarte și alerte: completează Trimite emailuri ca cu adresa căsuței de la care pleacă. Apoi permite aplicației, în Exchange, să trimită doar din acea căsuță, cu câteva comenzi. Cealaltă cale este permisiunea de aplicație Mail.Send, cu admin consent, dar ea lasă aplicația să trimită în numele oricui din organizația ta. Nu le folosi pe amândouă, pentru că se adună. Comenzile: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
+      "Send an email": "Trimite un email",
+      "Recipients": "Destinatari",
+      "Subject": "Subiect",
+      "Attachments": "Atașamente",
+      "Who gets the email. At least one address.": "Cine primește emailul. Cel puțin o adresă.",
+      "What the email is about.": "Despre ce e emailul.",
+      "The text of the email.": "Textul emailului.",
+      "Up to 5 files, 3 MB in all.": "Cel mult 5 fișiere, 3 MB în total.",
+      "An email that was sent can't be taken back.": "Un email trimis nu mai poate fi luat înapoi.",
+      "Send email as": "Trimite emailuri ca",
+      "Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from, which is also the user name of that account. The setup steps say how to allow it.": "Doar dacă incentru trebuie să trimită emailuri, cum ar fi rapoarte și alerte: adresa căsuței de la care pleacă, care este și numele de utilizator al acelui cont. Pașii de configurare spun cum permiți asta.",
+      "Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as. Microsoft accepts the email first and delivers it later, so a wrong recipient only shows in that mailbox.": "Trimite un email text destinatarilor dați, cu cel mult 5 fișiere de 3 MB în total. Pleacă de la adresa din câmpul Trimite emailuri ca al conexiunii. Microsoft primește întâi emailul și îl livrează mai târziu, așa că un destinatar greșit se vede doar în acea căsuță.",
+      "reports@example.org": "reports@example.org"
     }
   },
   "index": {

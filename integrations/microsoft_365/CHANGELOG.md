@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Send an email, with up to 5 files of 3 MB in all, so that reports and alerts can go out through Microsoft 365. It is off until you allow it and fill in the new field Send email as.
+- The app can be limited to that one mailbox, in Exchange. The README and the setup script show the commands.
+- The connection check says when the app may send email as anyone in the organisation.
+
 ## 1.11.0
 
 - A script does most of the setup: it makes the app registration and its client secret, and shows the page where the permissions are accepted. The way without the script is still there.

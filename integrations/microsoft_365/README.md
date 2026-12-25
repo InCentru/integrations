@@ -25,8 +25,22 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 | Team members and owners | `TeamMember.Read.All` | `TeamMember.ReadWrite.All` |
 | Channels | `Channel.ReadBasic.All` | `ChannelSettings.ReadWrite.All` |
 | Managed devices (needs Intune) | `DeviceManagementManagedDevices.Read.All` | |
+| Sending email | | none when limited to one mailbox in Exchange, otherwise `Mail.Send` |
 
 A permission to change something also allows looking at it. Teams can be listed with `GroupMember.Read.All` alone; `Directory.Read.All` lets incentru look up the name of one team.
+
+## Send email
+
+Fill in **Send email as** and allow sending, and reports, alerts and AI tools can send email through this connection. It is off unless you do both. There are two ways to allow it:
+
+- **From one mailbox only, which is the better one.** An Exchange Administrator allows it in Exchange, through [RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac). The setup script shows the commands filled in, and [setup/README.md](../../setup/README.md#send-email) has them too. A change takes 30 minutes to 2 hours to work.
+- **From every mailbox.** The application permission `Mail.Send`, with admin consent, lets the app send email as anyone in your organisation. It doesn't let it read any. The connection test then says "Can send email, as anyone in the organisation".
+
+**Use only one of them, because the two add up.** While `Mail.Send` is accepted in Entra, a limit set in Exchange does nothing. A limit set in Exchange may not show in the connection test, so send yourself a test message.
+
+- incentru always sends as the address in **Send email as**. Give the user name (user principal name) of an account with a mailbox: that is the only address Microsoft documents here. Sent email is in the Sent Items of that mailbox.
+- One email carries plain text of up to 200,000 characters and up to 5 files, 3 MB in all.
+- Microsoft accepts an email first and delivers it later. When an address doesn't exist, the answer about it arrives in the mailbox it was sent from.
 
 ## What it does not see
 
@@ -42,18 +56,19 @@ A permission to change something also allows looking at it. Teams can be listed 
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Entra ID, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
-2. Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh
-3. Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.
+2. Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/microsoft.sh -o incentru.sh && bash incentru.sh
+3. Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, client_secret the Client secret, and mail_from, if you chose to send email, Send email as.
 4. Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
 5. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
 6. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change owners, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All.
 7. Click Grant admin consent for your organisation.
-8. To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off "Display concealed user, group, and site names in all reports".
+8. Only if incentru should send email, such as reports and alerts: fill in Send email as with the mailbox it comes from. Then allow the app to send from that mailbox alone, in Exchange, with a few commands. The other way is the application permission Mail.Send, with admin consent, but it lets the app send as anyone in your organisation. Don't do both, because the two add up. The commands: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email
+9. To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off "Display concealed user, group, and site names in all reports".
 
 **Connection fields**
 
@@ -62,6 +77,7 @@ Key `microsoft_365`, declarative module, version 1.11.0, published by incentru. 
 | `tenant_id` (Directory (tenant) ID) | string |  | The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered. |
 | `client_id` (Application (client) ID) | string |  | The ID of the app you registered for incentru to sign in as. |
 | `client_secret` (Client secret) | string | secret | A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose. |
+| `mail_from` (Send email as) | string |  | Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from, which is also the user name of that account. The setup steps say how to allow it. |
 | `authority_host` (Sign-in address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
 | `graph_base` (Microsoft Graph address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
@@ -90,6 +106,7 @@ Key `microsoft_365`, declarative module, version 1.11.0, published by incentru. 
 | `remove_forwarding_rule` (Delete a mail forwarding rule) | changes | Deletes one of a person's inbox rules, such as one forwarding mail outside. "Find mail forwarded outside the organisation" gives its id. |
 | `remove_sharing_link` (Stop a file being shared by link) | changes | Deletes one sharing link from a file or folder, so it stops working. People given access by name keep it. Take its ids from "Find files shared by link". |
 | `remove_team_owner` (Stop someone being an owner of a team) | changes | Takes away a person's owner role in a team. They stay in the team as a member. Microsoft refuses to remove a team's last owner. |
+| `send` (Send an email) | changes | Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as. Microsoft accepts the email first and delivers it later, so a wrong recipient only shows in that mailbox. |
 | `set_channel_description` (Change a channel's description) | changes | Sets the description of a channel in a team. |
 | `set_out_of_office` (Set a person's out-of-office reply) | changes | Turns a person's automatic replies off, on, or scheduled between two times, with messages for people inside and outside the organisation. |
 | `set_team_role` (Set someone's role in a team) | changes | Makes a person an owner or a member of a team, or takes them out of it. A guest stays a guest. Microsoft refuses to remove a team's last owner. |
@@ -101,10 +118,10 @@ Key `microsoft_365`, declarative module, version 1.11.0, published by incentru. 
 **Privacy defaults** on this connector's connections
 
 - credential: `link`, `next_link`
-- personal: `address`, `device_name`, `devices`, `drives`, `email`, `forwarding`, `forwards`, `job_title`, `mailboxes`, `members`, `name`, `owner_name`, `owner`, `rules`, `to_user`, `user`
+- personal: `address`, `device_name`, `devices`, `drives`, `email`, `forwarding`, `forwards`, `job_title`, `mailboxes`, `members`, `name`, `owner_name`, `owner`, `recipients`, `rules`, `to_user`, `user`
 - identifier: `channel_id`, `device_id`, `drive_id`, `item_id`, `membership_id`, `permission_id`, `rule_id`, `site_id`, `team_id`, `user_id`
 - text: `description`, `external_message`, `failed`, `internal_message`, `item_name`, `missing`, `rule_name`
-- organisational: `access`, `active_files`, `added_to_team`, `all_rules`, `allocated_bytes`, `archived`, `changed`, `channel_name`, `channels`, `checked`, `compliance`, `count`, `created`, `enabled`, `encrypted`, `end`, `expires`, `external_audience`, `files`, `folder`, `has_archive`, `items`, `kind`, `last_activity`, `last_sync`, `link_protected`, `links`, `manufacturer`, `mode`, `model`, `modified`, `more_people`, `more`, `no_onedrive`, `no_owner`, `os_version`, `os`, `outside`, `owner_count`, `ownership`, `percent_used`, `previous_role`, `quota_bytes`, `removed`, `role`, `scope`, `shared`, `site_name`, `sites`, `skipped`, `start`, `team_name`, `teams`, `time_zone`, `type`, `url`, `used_bytes`, `visibility`, `without_mailbox`
+- organisational: `access`, `active_files`, `added_to_team`, `all_rules`, `allocated_bytes`, `archived`, `changed`, `channel_name`, `channels`, `checked`, `compliance`, `count`, `created`, `enabled`, `encrypted`, `end`, `expires`, `external_audience`, `files`, `folder`, `has_archive`, `items`, `kind`, `last_activity`, `last_sync`, `link_protected`, `links`, `manufacturer`, `mode`, `model`, `modified`, `more_people`, `more`, `no_onedrive`, `no_owner`, `os_version`, `os`, `outside`, `owner_count`, `ownership`, `percent_used`, `previous_role`, `quota_bytes`, `removed`, `role`, `scope`, `sent`, `shared`, `site_name`, `sites`, `skipped`, `start`, `team_name`, `teams`, `time_zone`, `type`, `url`, `used_bytes`, `visibility`, `without_mailbox`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
