@@ -4,6 +4,13 @@ Manage Nextcloud accounts, groups, apps and your shares, and check the server, s
 
 What it can't do: Nextcloud's API has no way to install app updates, so incentru tells you which apps have updates and you install them under Apps. Nextcloud shows each account only its own shares, even to an administrator: incentru lists and changes the shares of the account it connects with, and counts everyone's shares and public links.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is
+in. The admin group is given only when you tick that step. Groups that come from a directory, such as LDAP, are left as they are:
+change them there. When incentru signs in as a group administrator, Nextcloud doesn't tell it which groups those are and refuses the
+change itself.
+
 <!-- generated below: do not edit -->
 
 <a id="nextcloud"></a>
@@ -12,7 +19,7 @@ What it can't do: Nextcloud's API has no way to install app updates, so incentru
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.14.1, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -46,9 +53,11 @@ Key `nextcloud`, declarative module, version 1.14.1, published by incentru. Capa
 | `enable_user` (Enable a person) | changes | Enables a disabled account. |
 | `find_users` (Find people) | reads | Lists the accounts matching a search text, a page at a time. |
 | `get_app` (See if an app is on) | reads | Says whether an app is installed and on, and for which groups when it is not on for everyone. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a person is in a group, with their name. |
 | `get_share` (Read a share) | reads | Gives one share of the connection's account. |
 | `get_user` (Get a person) | reads | Reads one person's account: name, email, state, groups and last login. |
 | `list_apps` (List apps) | reads | Lists installed apps and whether each is on. Nextcloud's API cannot update apps: "Check the server" shows which have updates; an administrator installs them. |
+| `list_changeable_groups` (See which groups can be changed) | reads | Lists every group and says whether people can be added to it and taken out. A group that comes from a directory, such as LDAP, is changed only there. |
 | `list_folder` (List a folder) | reads | Lists the files and folders in a folder of the connection's account, with their sizes (a folder's size includes everything in it). |
 | `list_group_members` (List the members of a group) | reads | Lists the account ids in a group. |
 | `list_groups` (List groups) | reads | Lists the groups matching a search text, a page at a time. |
@@ -66,7 +75,7 @@ Key `nextcloud`, declarative module, version 1.14.1, published by incentru. Capa
 - personal: `display_name`, `email`, `last_login`, `shared_with_name`
 - identifier: `group_id`, `groups`, `link`, `members`, `owner`, `share_id`, `shared_with`, `user_id`
 - text: `name`, `path`
-- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `changed`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `installed`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `only_groups`, `people`, `percent`, `php_version`, `previous_groups`, `previous_state`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `state`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
+- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_add`, `can_edit`, `can_remove`, `changed`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `installed`, `is_folder`, `item_type`, `kind`, `known`, `link_protected`, `member`, `modified`, `more`, `next_offset`, `only_groups`, `people`, `percent`, `php_version`, `previous_groups`, `previous_state`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `state`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

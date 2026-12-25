@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups with the colleague's role. The roles of maintainer and owner are given only when you tick them. Their memberships in projects and subgroups stay, and groups filled from LDAP or SAML are left as they are.
+- See if someone is in a group also says whether the group is filled from LDAP or SAML.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.13.0
 
 - The link opens GitLab's token page with the name and the api scope already filled in.

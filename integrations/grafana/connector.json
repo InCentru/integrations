@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 14,
+  "language": 15,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -720,7 +720,13 @@
         }
       ],
       "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'added': true, 'changed': 'add' in r && r.add.status < 400.0}",
-      "undo": {"action": "remove_from_team", "input": {"team_id": "out.team_id", "user_id": "input.user_id"}}
+      "undo": {"action": "remove_from_team", "input": {"team_id": "out.team_id", "user_id": "input.user_id"}},
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_id': get(input, 'team_id'), 'team': get(input, 'team'), 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(l, before.login == '' ? text(input.user_id) : before.login, before.name == '' ? l : before.name + ' (' + l + ')')",
+        "rows": "[{'field': 'Team', 'before': before != null && before.member ? text(first([before == null ? '' : before.team, input.team, input.team_id])) : '', 'after': text(first([before == null ? '' : before.team, input.team, input.team_id]))}, {'field': 'Role', 'before': before != null && before.member ? (before.role == 'admin' ? 'Team administrator' : 'Member') : '', 'after': before != null && before.member && !present(input.role) ? (before.role == 'admin' ? 'Team administrator' : 'Member') : (text(input.role) == 'admin' ? 'Team administrator' : 'Member')}]"
+      }
     },
     "remove_from_team": {
       "title": "Remove a person from a team",
@@ -793,7 +799,14 @@
           "name": "now",
           "method": "GET",
           "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
-          "ok_status": [403]
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "(r.now.status == 200.0 ? objects(r.now.body) : []).exists(m, int(get(m, 'userId', 0)) == int(input.user_id) && size(get(m, 'labels', [])) > 0)",
+              "error": "'Another system, such as LDAP, put this person in the team. Take them out there.'",
+              "code": "conflict"
+            }
+          ]
         },
         {
           "name": "remove",
@@ -806,7 +819,109 @@
       "undo": {
         "action": "add_to_team",
         "input": {"team_id": "out.team_id", "user_id": "input.user_id", "role": "out.previous_role"}
+      },
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_id': get(input, 'team_id'), 'team': get(input, 'team'), 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(l, before.login == '' ? text(input.user_id) : before.login, before.name == '' ? l : before.name + ' (' + l + ')')",
+        "rows": "[{'field': 'Team', 'before': before != null && !before.member ? '' : text(first([before == null ? '' : before.team, input.team, input.team_id])), 'after': ''}, {'field': 'Role', 'before': before != null && before.member ? (before.role == 'admin' ? 'Team administrator' : 'Member') : '', 'after': ''}]"
       }
+    },
+    "get_team_member": {
+      "title": "See if someone is in a team",
+      "description": "Says whether a person is in a team, with their role in it and the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "The person to look for.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Pick the team, or give its name instead.",
+            "x-kind": "group"
+          },
+          "team": {
+            "type": "string",
+            "title": "Team name",
+            "description": "the team name, such as Platform; or give team_id",
+            "x-help": "The exact name of the team, such as Platform, if you did not pick it."
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "user_id": {"type": "string"},
+          "name": {"type": "string"},
+          "login": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the team"},
+          "role": {"type": "string", "description": "admin or member; empty when they are not in the team"},
+          "synced": {
+            "type": "boolean",
+            "description": "true when another system, such as LDAP, put them in the team; only that system can take them out"
+          }
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team": "personal",
+        "user_id": "identifier",
+        "name": "personal",
+        "login": "identifier",
+        "member": "organisational",
+        "role": "organisational",
+        "synced": "organisational"
+      },
+      "require": ["user_id"],
+      "defaults": {"team_id": null, "team": null},
+      "checks": [{"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"}],
+      "requests": [
+        {
+          "name": "team",
+          "when": "!present(input.team_id)",
+          "method": "GET",
+          "path": "'/teams/search'",
+          "query": {"name": "input.team"},
+          "after": [
+            {
+              "if": "size(objects(get(r.team.body, 'teams'))) == 0",
+              "error": "'there is no team ' + input.team",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "found",
+          "method": "GET",
+          "path": "'/teams/' + seg((present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)))"
+        },
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg((present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id))) + '/members'"
+        },
+        {
+          "name": "user",
+          "when": "size(objects(r.now.body).filter(m, int(get(m, 'userId', 0)) == int(input.user_id))) == 0",
+          "method": "GET",
+          "path": "'/org/users/search'",
+          "query": {"perpage": "1000"},
+          "ok_status": [403]
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.now.body).filter(m, int(get(m, 'userId', 0)) == int(input.user_id)), cel.bind(on, size(ms) > 0, cel.bind(us, on ? ms : objects(get(r.user.body, 'orgUsers')).filter(u, int(get(u, 'userId', 0)) == int(input.user_id)), cel.bind(u, size(us) > 0 ? us[0] : {}, {'team_id': (present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)), 'team': text(get(r.found.body, 'name')), 'user_id': input.user_id, 'name': text(get(u, 'name')), 'login': text(get(u, 'login')), 'member': on, 'role': on ? (get(ms[0], 'permission', 0) == 4 ? 'admin' : 'member') : '', 'synced': on && size(get(ms[0], 'labels', [])) > 0}))))"
     },
     "firing_alerts": {
       "title": "List firing alerts",
@@ -1646,6 +1761,50 @@
           "undo": {"action": "set_role", "input": {"user_id": "input.user_id", "role": "out.previous_role"}}
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their teams",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "leave",
+          "title": "Take them out of the old teams",
+          "action": "remove_from_team",
+          "each": "input.person.old_groups",
+          "optional": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_team",
+          "each": "input.person.old_admin_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new teams",
+          "action": "add_to_team",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_team",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        }
+      ]
     }
   ],
   "translations": {
@@ -1841,7 +2000,14 @@
       "a Grafana server": "un server Grafana",
       "A token of a Grafana service account. incentru uses it when it is set, and the username and password only when it is empty.": "Un token al unui cont de serviciu Grafana. incentru îl folosește când este setat, iar numele de utilizator și parola doar când este gol.",
       "Sign in to Grafana as an administrator and open the page with the link by the token field. Type incentru as the display name, choose the role Admin and click Create. Admin is needed for people and teams; Editor is enough for alerts, silences and dashboards.": "Conectează-te în Grafana ca administrator și deschide pagina cu linkul de lângă câmpul tokenului. Scrie incentru ca nume afișat, alege rolul Admin și apasă Create. Admin este necesar pentru persoane și echipe; Editor este de ajuns pentru alerte, opriri de alerte și tablouri de bord.",
-      "Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password.": "Pentru crearea, dezactivarea și ștergerea utilizatorilor ai nevoie de un administrator de server Grafana, iar un cont de serviciu nu poate fi unul. Pentru acestea, lasă tokenul gol și scrie numele de utilizator și parola unui administrator de server."
+      "Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password.": "Pentru crearea, dezactivarea și ștergerea utilizatorilor ai nevoie de un administrator de server Grafana, iar un cont de serviciu nu poate fi unul. Pentru acestea, lasă tokenul gol și scrie numele de utilizator și parola unui administrator de server.",
+      "Change their teams": "Schimbă-i echipele",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Take them out of the old teams": "Scoate-l din echipele vechi",
+      "Add them to the new teams": "Adaugă-l în echipele noi",
+      "See if someone is in a team": "Vezi dacă cineva este într-o echipă",
+      "Says whether a person is in a team, with their role in it and the names of both.": "Spune dacă o persoană este într-o echipă, cu rolul ei și numele amândurora.",
+      "The person to look for.": "Persoana de căutat."
     }
   },
   "watches": [
