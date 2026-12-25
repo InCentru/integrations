@@ -67,6 +67,7 @@ touch "$FAKE/not-ready" "$FAKE/new-key"
 run google_workspace.sh 0 '\ny\n\n\n\n'
 same "$(value subject)" admin@example.org
 same "$(short_scopes)" "$look_scopes"
+hides mail_from
 same "$(value service_account_json | jq -r .private_key)" "$(cat "$WORK/key.pem")"
 same "$(grep -cE '^[a-z_]+: .*[[:space:]]' "$FAKE/screen")" 0
 same "$(grep -c '^token' "$FAKE/calls")" 8
@@ -199,6 +200,32 @@ calls 'keys delete key1'
 same "$(ls "$FAKE"/projects/*/keys)" ""
 hides service_account_json
 
+begin "sending email"
+echo https://www.googleapis.com/auth/gmail.send >"$FAKE/refused"
+run google_workspace.sh 0 '6\ny\n\nreports\nreports@example.org\n\n\n\n'
+calls 'services enable admin.googleapis.com gmail.googleapis.com iam.googleapis.com'
+shows "whoever has the key can send as anyone in your organisation"
+shows "That isn't an e-mail address"
+shows '  not yet  https://www.googleapis.com/auth/gmail.send'
+same "$(value mail_from)" reports@example.org
+same "$(value subject)" admin@example.org
+same "$(short_scopes)" "$look_scopes,gmail.send"
+calls '^token reports@example.org https://www.googleapis.com/auth/gmail.send$'
+same "$(grep '^token' "$FAKE/calls" | sort -u | grep -c '^token reports@')" 1
+never '^token admin@example.org .*gmail.send'
+
+name="running it again keeps sending and asks for the address"; echo "- $name"
+run google_workspace.sh 0 '1\n\ny\n\nalerts@example.org\n\n'
+same "$(value mail_from)" alerts@example.org
+hides service_account_json
+
+begin "an address to send from that doesn't exist"
+run google_workspace.sh 0 'y\n\nnobody@example.org\n\nreports@example.org\n\n' --parts send
+shows "Google doesn't accept nobody@example.org as an account to send email from"
+hides 'as the administrator'
+same "$(value mail_from)" reports@example.org
+same "$(value subject)" admin@example.org
+
 begin "answering no changes nothing"
 run google_workspace.sh 0 '1 2 3 4 5\nn\n'
 never "$changes_google"
@@ -221,7 +248,7 @@ run google_workspace.sh 1 '' --parts look,everything
 run google_workspace.sh 1 '' --project '--help me'
 run google_workspace.sh 1 '' --force
 run google_workspace.sh 0 '7\n*\nn\nn\n1\nn\n'
-shows 'Type only numbers from 1 to 5.'
+shows 'Type only numbers from 1 to 6.'
 never "$changes_google"
 run google_workspace.sh 0 '' --help
 shows '--new-key'
@@ -241,6 +268,8 @@ same "$(value tenant_id)" 11111111-1111-1111-1111-111111111111
 same "$(value client_id)" "$app"
 same "$(value client_secret)" client-secret~value
 same "$(names)" "$look_names"
+hides mail_from
+hides ExchangeOnline
 shows '----- incentru: microsoft_365, entra_id -----'
 same "$(jq -r .signInAudience "$FAKE/apps/object-1.json")" AzureADMyOrg
 
@@ -347,6 +376,55 @@ rm "$FAKE/secret-policy"
 run microsoft.sh 0 'y\n1\n\ny\n\n'
 never 'v1.0/applications --headers'
 shows client_secret
+
+begin "sending email from one mailbox"
+touch "$FAKE/consent"
+run microsoft.sh 0 "y\n6\nreports\no'neil@example.org\nmaybe\n\ny\n\n"
+same "$(names)" "$look_names"
+same "$(value mail_from)" "o'neil@example.org"
+hides '      Mail.Send'
+shows "That isn't an e-mail address"
+shows 'Type y or n.'
+shows "New-ServicePrincipal -AppId $app -ObjectId principal-object -DisplayName incentru"
+shows "\$id = (Get-Mailbox 'o''neil@example.org' -ErrorAction Stop).ExternalDirectoryObjectId; \$id"
+shows "New-ManagementScope -Name 'incentru sends email' -RecipientRestrictionFilter \"ExternalDirectoryObjectId -eq '\$id'\""
+shows "New-ManagementRoleAssignment -App principal-object -Role 'Application Mail.Send' -CustomResourceScope 'incentru sends email'"
+shows "Test-ServicePrincipalAuthorization -Identity $app -Resource 'o''neil@example.org'"
+hides 'This limit does nothing yet'
+
+name="running it again doesn't know about the limit, and shows the commands when asked"; echo "- $name"
+run microsoft.sh 0 'y\n1\n\ny\n'
+hides ExchangeOnline
+hides mail_from
+run microsoft.sh 0 'y\n1\n6\nreports@example.org\ny\ny\n'
+never "$changes_microsoft"
+shows "New-ServicePrincipal -AppId $app -ObjectId principal-object -DisplayName incentru"
+same "$(value mail_from)" reports@example.org
+
+begin "sending email from every mailbox, then limiting it"
+touch "$FAKE/consent"
+run microsoft.sh 0 'y\n6\nreports@example.org\nn\ny\n\n'
+same "$(names | tr ' ' '\n' | grep -c '^Mail.Send$')" 1
+same "$(value mail_from)" reports@example.org
+shows '      Mail.Send'
+shows 'Mail.Send lets the app send email as anyone in your organisation, not only as reports@example.org'
+hides ExchangeOnline
+run microsoft.sh 0 'y\n1\n\nreports@example.org\n\ny\n'
+never "$changes_microsoft"
+shows ExchangeOnline
+shows 'This limit does nothing yet'
+shows 'Revoke admin consent'
+
+name="a limit while Mail.Send was accepted but isn't asked for"; echo "- $name"
+send=$(jq -r '.appRoles[] | select(.value == "Mail.Send") | .id' tests/bin/graph.json)
+jq --arg id "$send" '.requiredResourceAccess[0].resourceAccess |= map(select(.id != $id))' "$FAKE/apps/object-1.json" >"$FAKE/new"
+mv "$FAKE/new" "$FAKE/apps/object-1.json"
+echo "$send" >"$FAKE/also-accepted"
+run microsoft.sh 0 'y\n1\n6\nreports@example.org\n\ny\n'
+shows 'This limit does nothing yet'
+rm "$FAKE/also-accepted"
+run microsoft.sh 0 'y\n1\n6\nreports@example.org\n\ny\n'
+hides 'This limit does nothing yet'
 
 begin "answering no changes nothing"
 run microsoft.sh 0 'n\n'

@@ -45,7 +45,7 @@ for scope in $(grep -ohE 'https://www\.googleapis\.com/auth/[a-z._]+' integratio
 done
 
 microsoft=$({ sed -n '/^part_permissions()/,/^}/p' setup/microsoft.sh; echo "$left_out"; } | grep -oE '[A-Za-z.-]+')
-for name in $(grep -ohE '\b[A-Z][A-Za-z]+(-[A-Za-z]+)*(\.[A-Za-z]+)*\.(Read|ReadWrite|ReadBasic)(\.(All|Directory))?\b' \
+for name in $(grep -ohE '\b[A-Z][A-Za-z]+(-[A-Za-z]+)*(\.[A-Za-z]+)*\.(Read|ReadWrite|ReadBasic)(\.(All|Directory))?\b|\bMail\.Send\b' \
   integrations/{microsoft_365,entra_id}/connector.json | sort -u); do
   if ! grep -qxF -- "$name" <<<"$microsoft"; then
     echo "setup/microsoft.sh doesn't ask for $name, which an integration names."
