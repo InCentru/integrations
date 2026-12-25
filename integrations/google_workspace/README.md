@@ -21,14 +21,25 @@ The service account acts through domain-wide delegation. People, groups and orga
 | Mail forwarding, delegates and out-of-office | `https://www.googleapis.com/auth/gmail.settings.basic` and `https://www.googleapis.com/auth/gmail.settings.sharing` | the person whose mailbox it is |
 | Rooms and other bookable resources | `https://www.googleapis.com/auth/admin.directory.resource.calendar` | the administrator |
 | Group settings | `https://www.googleapis.com/auth/apps.groups.settings` | the administrator |
+| Sending email | `https://www.googleapis.com/auth/gmail.send` | the address in **Send email as** |
 
 To let incentru only look, allow the four Directory API scopes and the one for rooms with `.readonly` at the end, such as `https://www.googleapis.com/auth/admin.directory.user.readonly`, together with the two `admin.reports` ones. Files and shared drives can be looked at with `https://www.googleapis.com/auth/drive.readonly`. The other parts need their scope as it is in the table, also for only looking.
 
-If you allow fewer scopes than the setup steps list, put the same list in **Allowed scopes**. incentru then asks Google for the `.readonly` form where that is the one you allowed, and the connection check says what each missing scope is for. Leave the field empty when you allowed all of them.
+If you allow fewer scopes than the setup steps list, put the same list in **Allowed scopes**. incentru then asks Google for the `.readonly` form where that is the one you allowed, and the connection check says what each missing scope is for. Leave the field empty when you allowed all of them, with or without the one for sending email.
 
 Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings API in the service account's Google Cloud project.
 
 "Find files shared outside the organisation" reads Google's Drive audit log, which keeps about six months: it shows the latest sharing change of each file, so check a file's shares now with "Show who can open a file" before changing them. Google fills in a day's storage figures two to three days later.
+
+## Send email
+
+Fill in **Send email as** and allow the scope `https://www.googleapis.com/auth/gmail.send`, and reports, alerts and AI tools can send email through this connection. It is off unless you do both: the setup script asks, and the scope is not in the line of the setup steps.
+
+- incentru always sends as the address in **Send email as**. It has to be the own address of an account in your organisation, not a group's or another name for the account. Sent email is in the Sent folder of that mailbox.
+- **Google can't limit the scope to one mailbox.** Domain-wide delegation covers the whole organisation, so whoever has the service account key can send email as anyone in it. The scope doesn't let them read any.
+- If that is too much, leave this off and connect the one mailbox with incentru's email connection and an app password of that account. That password opens only that mailbox.
+- One email carries plain text of up to 200,000 characters and up to 5 files, 3 MB in all.
+- Gmail lets one account send 2,000 emails a day, to at most 500 recipients each.
 
 ## Groups with administrator rights
 
@@ -42,18 +53,19 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.20.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.21.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
 1. The quickest way is a script that you run yourself in Google Cloud Shell, as a super administrator. It asks what incentru may do, makes the service account and its key, and shows what to allow in the Admin console. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
 2. Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/google_workspace.sh -o incentru.sh && bash incentru.sh
-3. Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, and scopes the Allowed scopes.
+3. Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.
 4. Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com
 5. Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.
 6. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings
 7. You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.
-8. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
+8. Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email
+9. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
 
 **Connection fields**
 
@@ -64,6 +76,7 @@ Key `google_workspace`, declarative module, version 1.20.0, published by incentr
 | `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account. Leave it as my_customer to use the account of the administrator above. |
 | `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. Empty means all domains. |
 | `scopes` (Allowed scopes) | string |  | Only if you allowed fewer scopes than the setup steps list: the same list here, with commas or spaces between. Leave it empty otherwise. |
+| `mail_from` (Send email as) | string |  | Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from. It needs the scope gmail.send, which the setup steps explain. |
 | `base_url` (Directory address) | url | advanced | Only to reach the Google Workspace directory through a proxy or a test server. Leave as it is otherwise. |
 | `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server. Leave as it is otherwise. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
@@ -102,6 +115,7 @@ Key `google_workspace`, declarative module, version 1.20.0, published by incentr
 | `remove_mail_delegate` (Take away someone's access to a person's mailbox) | changes | Removes a delegate from a person's Gmail mailbox. |
 | `remove_shared_drive_member` (Remove someone from a shared drive) | changes | Removes a person or group from a shared drive. They lose access to its files unless they are shared with them another way. |
 | `restore_out_of_office` (Put back a person's out-of-office reply) | changes | Puts a person's out-of-office reply back as it was: its text, days, who gets it and whether it was on. |
+| `send` (Send an email) | changes | Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as. |
 | `set_out_of_office` (Turn a person's out-of-office reply on or off) | changes | Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
 | `set_shared_drive_role` (Set a role in a shared drive) | changes | Gives a member of a shared drive exactly this role and end date, or takes them out of it. Sends no email. |
@@ -117,10 +131,10 @@ Key `google_workspace`, declarative module, version 1.20.0, published by incentr
 **Privacy defaults** on this connector's connections
 
 - credential: `next_page_token`
-- personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
+- personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
 - identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
 - text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `sent`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

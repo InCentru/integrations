@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0
+
+- Send an email, with up to 5 files of 3 MB in all, so that reports and alerts can go out through Google Workspace. It is off until you allow the scope gmail.send and fill in the new field Send email as.
+- Google can't limit sending to one mailbox: whoever has the service account key can send as anyone in the organisation. The README says what else you can do.
+- With Allowed scopes and Send email as filled in, the connection check says whether email can be sent.
+
 ## 1.20.0
 
 - A script does most of the setup: it makes the service account and its key, and shows what to allow in the Admin console. The way without the script is still there.
