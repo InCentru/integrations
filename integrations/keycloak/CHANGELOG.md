@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.0
+
+- Joins "Someone changes team": takes a person out of the groups and subgroups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that give administrator rights are given only when you tick them.
+- incentru's list of groups now has the subgroups too, each with its path, and says who is in them. The first time, they may show up as new groups.
+- List groups can include the subgroups.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.15.0
 
 - The link opens Keycloak's page for a new client in your realm.

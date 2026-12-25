@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. Groups that can hold administrator roles are given only when you tick them. Dynamic groups, groups synced from a local directory and distribution lists are left as they are.
+- List a user's groups returns every group, also when there are more than 999.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.18.0
 
 - A script does most of the setup: it makes the app registration and its client secret, and shows the page where the permissions are accepted. The way without the script is still there.

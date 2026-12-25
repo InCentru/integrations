@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 15,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -634,7 +634,7 @@
     },
     "list_groups": {
       "title": "List groups",
-      "description": "Lists the realm's top-level groups, optionally matching a search text.",
+      "description": "Lists the realm's top-level groups, optionally matching a search text, and their subgroups when you ask for them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -656,6 +656,12 @@
             "title": "Next part",
             "description": "how many to skip; 0 by default",
             "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          },
+          "subgroups": {
+            "type": "boolean",
+            "title": "With subgroups",
+            "description": "true to also list the groups inside each group, at every level",
+            "x-help": "Turn on to also list the groups inside each group."
           }
         }
       },
@@ -675,16 +681,106 @@
         }
       },
       "classes": {"groups": "personal", "id": "identifier", "name": "personal", "path": "identifier", "next_first": "identifier"},
-      "defaults": {"search": null, "first": 0, "max": 100},
+      "defaults": {"search": null, "first": 0, "max": 100, "subgroups": false},
       "requests": [
         {
           "name": "list",
           "method": "GET",
           "path": "'/groups'",
           "query": {"search": "input.search", "first": "int(input.first)", "max": "int(input.max)"}
+        },
+        {
+          "name": "level2",
+          "when": "input.subgroups == true",
+          "for_each": "objects(r.list.body).filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level2.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level3",
+          "when": "'level2' in r",
+          "for_each": "r.level2.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level3.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level4",
+          "when": "'level3' in r",
+          "for_each": "r.level3.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level4.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level5",
+          "when": "'level4' in r",
+          "for_each": "r.level4.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level5.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level6",
+          "when": "'level5' in r",
+          "for_each": "r.level5.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level6.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            },
+            {
+              "if": "r.level6.map(x, objects(x.body)).flatten().exists(g, int(get(g, 'subGroupCount', 0)) > 0)",
+              "error": "'there are groups more than six levels deep, too deep to list'",
+              "code": "permanent"
+            }
+          ]
         }
       ],
-      "output": "cel.bind(groups, objects(r.list.body), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'name'), 'path': get(g, 'path')}), 'count': size(groups), 'next_first': size(groups) >= int(input.max) ? dyn(int(input.first) + size(groups)) : null})"
+      "output": "cel.bind(top, size(objects(r.list.body)), cel.bind(groups, objects(r.list.body) + (input.subgroups == true ? ('level2' in r ? r.level2.map(x, objects(x.body)).flatten() : []) + ('level3' in r ? r.level3.map(x, objects(x.body)).flatten() : []) + ('level4' in r ? r.level4.map(x, objects(x.body)).flatten() : []) + ('level5' in r ? r.level5.map(x, objects(x.body)).flatten() : []) + ('level6' in r ? r.level6.map(x, objects(x.body)).flatten() : []) : []), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'name'), 'path': get(g, 'path')}), 'count': size(groups), 'next_first': top >= int(input.max) ? dyn(int(input.first) + top) : null}))"
     },
     "get_group": {
       "title": "Get a group",
@@ -2391,6 +2487,78 @@
           "undo": {"action": "group_remove_member", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up their groups",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.admin == false && g.id in input.person.old_groups).map(g, g.id)",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, (g.id in input.person.old_admin_groups || g.admin == true && g.id in input.person.old_groups)).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.admin == false && g.id in input.person.new_groups).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, (g.id in input.person.new_admin_groups || g.admin == true && g.id in input.person.new_groups)).map(g, g.id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
+      ]
     }
   ],
   "watches": [
@@ -2425,10 +2593,10 @@
       },
       {
         "kind": "group", "label": "Groups", "action": "list_groups",
-        "input": {"max": "1000"},
+        "input": {"max": "200", "subgroups": "true"},
         "rows": "out.groups",
         "next": {"input": "first", "value": "out.next_first"},
-        "fields": {"id": "row.id", "title": "row.name"},
+        "fields": {"id": "row.id", "title": "text(get(row, 'path')).startsWith('/') ? text(row.path).substring(1) : row.name"},
         "facts": [{"label": "Path", "value": "row.path"}],
         "members": {
           "action": "list_group_members",
@@ -2644,7 +2812,6 @@
       "Next part": "Partea următoare",
       "Only for a long list: how many results to skip, such as 100 for the second part.": "Doar pentru o listă lungă: câte rezultate să sară, de exemplu 100 pentru partea a doua.",
       "Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each.": "Listează utilizatorii din realm, opțional după un text căutat sau cu grupurile lor. Returnează fișele complete și un rând scurt pentru fiecare.",
-      "Lists the realm's top-level groups, optionally matching a search text.": "Listează grupurile de nivel superior din realm, opțional după un text căutat.",
       "Shows only groups matching this text.": "Arată doar grupurile care se potrivesc cu textul.",
       "The most to show; 100 if left empty.": "Câte să arate cel mult; 100, dacă lași gol.",
       "Reads one user's full record, with attributes.": "Citește fișa completă a unui utilizator, cu atributele.",
@@ -2736,7 +2903,16 @@
       "Type incentru as the Client ID and click Next. Turn on Client authentication and Service accounts roles, turn the other flows off, then click Next and Save.": "Scrie incentru la Client ID și apasă Next. Pornește Client authentication și Service accounts roles, oprește celelalte fluxuri, apoi apasă Next și Save.",
       "Open the client's Service accounts roles tab and assign these realm-management roles: manage-users (accounts, passwords and groups), view-users, query-groups and view-realm (groups and roles), view-clients (clients, and which groups give administrator rights), view-events (failed sign-ins). Add manage-realm only to sync user federations.": "Deschide fila Service accounts roles a clientului și atribuie aceste roluri realm-management: manage-users (conturi, parole și grupuri), view-users, query-groups și view-realm (grupuri și roluri), view-clients (clienți și care grupuri dau drepturi de administrator), view-events (autentificări eșuate). Adaugă manage-realm doar ca să sincronizezi federații de utilizatori.",
       "Failed sign-ins are recorded only from the moment user events are on: Realm settings → Events.": "Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite: Realm settings → Events.",
-      "Instead of a client you can give an admin user's username and password; then leave the client secret empty.": "În locul unui client poți da numele de utilizator și parola unui utilizator admin; atunci lasă secretul clientului gol."
+      "Instead of a client you can give an admin user's username and password; then leave the client secret empty.": "În locul unui client poți da numele de utilizator și parola unui utilizator admin; atunci lasă secretul clientului gol.",
+      "Lists the realm's top-level groups, optionally matching a search text, and their subgroups when you ask for them.": "Listează grupurile de nivel superior ale realmului, opțional filtrate după un text, și subgrupurile lor, dacă le ceri.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Look up their groups": "Caută grupurile lor",
+      "Their groups": "Grupurile lor",
+      "With subgroups": "Cu subgrupuri",
+      "Turn on to also list the groups inside each group.": "Pornește ca să listezi și grupurile din fiecare grup."
     }
   }
 }
