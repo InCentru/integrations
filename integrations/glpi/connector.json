@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 15,
   "key": "glpi",
   "name": "GLPI",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Look after your GLPI tickets, devices and licences, hand out and take back equipment, and manage people and groups.",
@@ -425,13 +425,6 @@
           "title": "row.group",
           "updated": "text(row.updated) == '' ? null : dyn(text(row.updated).replace(' ', 'T') + 'Z')",
           "url": "row.link"
-        },
-        "members": {
-          "action": "list_people",
-          "input": {"group": "group.id", "limit": "500"},
-          "rows": "out.people",
-          "next": {"input": "offset", "value": "out.next_offset"},
-          "member": "row.login"
         }
       }
     ]
@@ -1561,11 +1554,16 @@
           "link": {"type": "string"},
           "group_list": {
             "type": "array",
-            "items": {"type": "object", "properties": {"group_id": {"type": "string"}, "group": {"type": "string"}}}
+            "items": {"type": "object", "properties": {
+              "group_id": {"type": "string"},
+              "group": {"type": "string"},
+              "can_change": {"type": "boolean", "description": "false when the directory put them in the group"}
+            }}
           },
           "in_trash": {"type": "boolean"}
         }
       },
+      "classes": {"can_change": "organisational"},
       "require": ["person"],
       "checks": [{"if": "text(input.person).trim() == ''", "error": "'Give a login, an email address or a number.'"}],
       "vars": [
@@ -1598,7 +1596,7 @@
           "query": {"range": "'0-199'", "add_keys_names[0]": "'groups_id'"}
         }
       ],
-      "output": "cel.bind(m, objects(get(r.list.body, 'data', [])).filter(u, text(get(u, '2')) == v.q || text(get(u, '1')).lowerAscii() == v.q.lowerAscii() || asList(get(u, '5')).exists(e, text(e).lowerAscii() == v.q.lowerAscii())), size(m) != 1 ? {'found': false, 'matches': size(m), 'in_trash': size(m) == 0 && size(objects(get(r.trash.body, 'data', [])).filter(u, text(get(u, '2')) == v.q || text(get(u, '1')).lowerAscii() == v.q.lowerAscii() || asList(get(u, '5')).exists(e, text(e).lowerAscii() == v.q.lowerAscii()))) > 0} : merge({'person_id': text(get(m[0], '2')), 'login': text(get(m[0], '1')), 'name': cel.bind(n, (text(get(m[0], '9')) + ' ' + text(get(m[0], '34'))).trim(), n == '' ? text(get(m[0], '1')) : n), 'email': cel.bind(e, asList(get(m[0], '5')).filter(x, text(x) != '').map(x, text(x)), size(e) == 0 ? null : dyn(e[0])), 'active': truthy(get(m[0], '8')), 'groups': asList(get(m[0], '13')).filter(x, text(x) != '').map(x, text(x)), 'profiles': asList(get(m[0], '20')).filter(x, text(x) != '').map(x, text(x)), 'admin': asList(get(m[0], '20')).filter(x, text(x) != '').map(x, text(x)).exists(p, p in ['Super-Admin', 'Admin']), 'last_sign_in': get(m[0], '14'), 'created': get(m[0], '121'), 'updated': get(m[0], '19'), 'link': v.web + 'user.form.php?id=' + text(get(m[0], '2'))}, {'found': true, 'matches': 1, 'group_list': objects(r.groups.body).map(g, {'group_id': text(get(g, 'groups_id')), 'group': text(get(g, '_keys_names.groups_id'))})}))"
+      "output": "cel.bind(m, objects(get(r.list.body, 'data', [])).filter(u, text(get(u, '2')) == v.q || text(get(u, '1')).lowerAscii() == v.q.lowerAscii() || asList(get(u, '5')).exists(e, text(e).lowerAscii() == v.q.lowerAscii())), size(m) != 1 ? {'found': false, 'matches': size(m), 'in_trash': size(m) == 0 && size(objects(get(r.trash.body, 'data', [])).filter(u, text(get(u, '2')) == v.q || text(get(u, '1')).lowerAscii() == v.q.lowerAscii() || asList(get(u, '5')).exists(e, text(e).lowerAscii() == v.q.lowerAscii()))) > 0} : merge({'person_id': text(get(m[0], '2')), 'login': text(get(m[0], '1')), 'name': cel.bind(n, (text(get(m[0], '9')) + ' ' + text(get(m[0], '34'))).trim(), n == '' ? text(get(m[0], '1')) : n), 'email': cel.bind(e, asList(get(m[0], '5')).filter(x, text(x) != '').map(x, text(x)), size(e) == 0 ? null : dyn(e[0])), 'active': truthy(get(m[0], '8')), 'groups': asList(get(m[0], '13')).filter(x, text(x) != '').map(x, text(x)), 'profiles': asList(get(m[0], '20')).filter(x, text(x) != '').map(x, text(x)), 'admin': asList(get(m[0], '20')).filter(x, text(x) != '').map(x, text(x)).exists(p, p in ['Super-Admin', 'Admin']), 'last_sign_in': get(m[0], '14'), 'created': get(m[0], '121'), 'updated': get(m[0], '19'), 'link': v.web + 'user.form.php?id=' + text(get(m[0], '2'))}, {'found': true, 'matches': 1, 'group_list': objects(r.groups.body).map(g, {'group_id': text(get(g, 'groups_id')), 'group': text(get(g, '_keys_names.groups_id')), 'can_change': !truthy(get(g, 'is_dynamic'))})}))"
     },
     "list_groups": {
       "title": "List groups",
@@ -1664,6 +1662,110 @@
         }
       ],
       "output": "{'groups': r.list.items.map(g, {'group_id': text(get(g, '2')), 'group': text(get(g, '1')), 'updated': get(g, '19'), 'link': v.web + 'group.form.php?id=' + text(get(g, '2'))}), 'count': size(r.list.items), 'next_offset': r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null}"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a person is in a group, whether they manage it, and the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's login, email address or number",
+            "x-help": "The person to look for.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's name or number, from List groups",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["person", "group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "person_id": {"type": "string"},
+          "login": {"type": "string"},
+          "name": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the group"},
+          "manager": {"type": "boolean", "description": "true when they manage the group"},
+          "can_change": {
+            "type": "boolean",
+            "description": "false when the directory put them in the group, which puts them back after they are taken out"
+          }
+        }
+      },
+      "classes": {"member": "organisational", "manager": "organisational", "can_change": "organisational"},
+      "require": ["person", "group"],
+      "checks": [
+        {
+          "if": "text(input.person).trim() == '' || text(input.person).contains('%')",
+          "error": "'Give a person by login, email address or number, and a group by name or number.'"
+        },
+        {
+          "if": "text(input.group).trim() == '' || text(input.group).contains('%')",
+          "error": "'Give a person by login, email address or number, and a group by name or number.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/search/' + 'User' + '?' + cel.bind(w, [[['1', 'contains', '^' + text(input.person).trim() + '$'], ['5', 'contains', '^' + text(input.person).trim() + '$']] + (text(input.person).trim().matches('^[0-9]+$') ? [['2', 'equals', text(input.person).trim()]] : [])], lists.range(size(w)).map(i, cel.bind(g, w[i], cel.bind(k, 'criteria[' + string(i) + ']', size(g) == 1 ? k + '[link]=AND&' + k + '[field]=' + g[0][0] + '&' + k + '[searchtype]=' + g[0][1] + '&' + k + '[value]=' + seg(g[0][2]).replace('&', '%26').replace('=', '%3D').replace('+', '%2B') : k + '[link]=AND&' + lists.range(size(g)).map(j, cel.bind(kk, k + '[criteria][' + string(j) + ']', kk + '[link]=OR&' + kk + '[field]=' + g[j][0] + '&' + kk + '[searchtype]=' + g[j][1] + '&' + kk + '[value]=' + seg(g[j][2]).replace('&', '%26').replace('=', '%3D').replace('+', '%2B'))).join('&')))).join('&')) + '&forcedisplay[0]=2&forcedisplay[1]=1&forcedisplay[2]=9&forcedisplay[3]=34&forcedisplay[4]=8'",
+          "query": {"sort": "'1'", "order": "'ASC'", "range": "'0-199'"},
+          "after": [
+            {
+              "if": "size(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))) == 0",
+              "error": "'There is nobody in GLPI with the login, email address or number ' + text(input.person).trim() + '.'",
+              "code": "not_found"
+            },
+            {
+              "if": "size(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))) > 1",
+              "error": "'More than one person in GLPI matches ' + text(input.person).trim() + '. Give the number instead.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "person",
+          "method": "GET",
+          "path": "'/User/' + text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2'))"
+        },
+        {
+          "name": "group",
+          "method": "GET",
+          "path": "'/search/' + 'Group' + '?' + cel.bind(w, [text(input.group).trim().matches('^[0-9]+$') ? [['2', 'equals', text(input.group).trim()], ['1', 'contains', '^' + text(input.group).trim() + '$']] : [['1', 'contains', '^' + text(input.group).trim() + '$']]], lists.range(size(w)).map(i, cel.bind(g, w[i], cel.bind(k, 'criteria[' + string(i) + ']', size(g) == 1 ? k + '[link]=AND&' + k + '[field]=' + g[0][0] + '&' + k + '[searchtype]=' + g[0][1] + '&' + k + '[value]=' + seg(g[0][2]).replace('&', '%26').replace('=', '%3D').replace('+', '%2B') : k + '[link]=AND&' + lists.range(size(g)).map(j, cel.bind(kk, k + '[criteria][' + string(j) + ']', kk + '[link]=OR&' + kk + '[field]=' + g[j][0] + '&' + kk + '[searchtype]=' + g[j][1] + '&' + kk + '[value]=' + seg(g[j][2]).replace('&', '%26').replace('=', '%3D').replace('+', '%2B'))).join('&')))).join('&')) + '&forcedisplay[0]=2&forcedisplay[1]=1'",
+          "query": {"sort": "'1'", "order": "'ASC'", "range": "'0-199'"},
+          "after": [
+            {
+              "if": "size(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())) == 0",
+              "error": "'There is no group in GLPI with the name or number ' + text(input.group).trim() + '.'",
+              "code": "not_found"
+            },
+            {
+              "if": "size(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())) > 1",
+              "error": "'More than one group in GLPI matches ' + text(input.group).trim() + '. Give the number instead.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "links",
+          "method": "GET",
+          "path": "'/User/' + text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2')) + '/Group_User'",
+          "query": {"range": "'0-499'"}
+        }
+      ],
+      "output": "cel.bind(ls, objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2'))), {'person_id': text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2')), 'login': text(get(r.person.body, 'name')), 'name': cel.bind(n, (text(get(r.person.body, 'firstname')) + ' ' + text(get(r.person.body, 'realname'))).trim(), n == '' ? text(get(r.person.body, 'name')) : n), 'group_id': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')), 'group': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '1')), 'member': size(ls) > 0, 'manager': ls.exists(l, truthy(get(l, 'is_manager'))), 'can_change': !ls.exists(l, truthy(get(l, 'is_dynamic')))})"
     },
     "give_device": {
       "title": "Give a device to a person",
@@ -3314,6 +3416,18 @@
             "description": "the group's name or number, from List groups",
             "x-help": "The group to put the person in.",
             "x-kind": "group"
+          },
+          "manager": {
+            "type": "boolean",
+            "title": "Manages the group",
+            "description": "true to make them a manager of the group",
+            "x-help": "Turn on to make the person a manager of the group."
+          },
+          "delegate": {
+            "type": "boolean",
+            "title": "Acts for the group",
+            "description": "true to let them open tickets for the group's other members",
+            "x-help": "Turn on to let the person open tickets for the group's other members."
           }
         },
         "required": ["person", "group"]
@@ -3328,6 +3442,7 @@
         }
       },
       "require": ["person", "group"],
+      "defaults": {"manager": false, "delegate": false},
       "checks": [
         {
           "if": "text(input.person).trim() == '' || text(input.person).contains('%')",
@@ -3391,17 +3506,17 @@
           "method": "POST",
           "path": "'/Group_User'",
           "when": "size(objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')))) == 0",
-          "json": "{'input': {'users_id': int(text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2'))), 'groups_id': int(text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')))}}"
+          "json": "{'input': {'users_id': int(text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2'))), 'groups_id': int(text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2'))), 'is_manager': input.manager == true ? 1 : 0, 'is_userdelegate': input.delegate == true ? 1 : 0}}"
         }
       ],
       "output": "{'person_id': text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2')), 'group_id': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')), 'group': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '1')), 'changed': size(objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')))) == 0}",
       "preview": {
-        "read": "find_person",
-        "input": "{'person': input.person}",
-        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
-        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : (before.groups + [text(input.group)]).join(', ')}]"
+        "read": "get_group_member",
+        "input": "{'person': input.person, 'group': input.group}",
+        "target": "before == null ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? before.group : '', 'after': (before == null ? text(input.group) : before.group)}]"
       },
-      "undo": "remove_from_group"
+      "undo": {"action": "remove_from_group", "input": {"person": "out.person_id", "group": "out.group_id"}}
     },
     "remove_from_group": {
       "title": "Remove a person from a group",
@@ -3433,9 +3548,12 @@
           "person_id": {"type": "string"},
           "group_id": {"type": "string"},
           "group": {"type": "string"},
-          "changed": {"type": "boolean"}
+          "changed": {"type": "boolean"},
+          "was_manager": {"type": "boolean", "description": "true when they managed the group"},
+          "was_delegate": {"type": "boolean", "description": "true when they could open tickets for the group's other members"}
         }
       },
+      "classes": {"was_manager": "organisational", "was_delegate": "organisational"},
       "require": ["person", "group"],
       "checks": [
         {
@@ -3503,14 +3621,22 @@
           "for_each": "objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')))"
         }
       ],
-      "output": "{'person_id': text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2')), 'group_id': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')), 'group': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '1')), 'changed': size(objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')))) > 0}",
+      "output": "{'person_id': text(get(objects(get(r.who.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.person).trim() || text(get(z, '1')).lowerAscii() == text(input.person).trim().lowerAscii() || asList(get(z, '5')).exists(e, text(e).lowerAscii() == text(input.person).trim().lowerAscii()))[0], '2')), 'group_id': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')), 'group': text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '1')), 'changed': size(objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2')))) > 0, 'was_manager': objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2'))).exists(l, truthy(get(l, 'is_manager'))), 'was_delegate': objects(r.links.body).filter(l, text(get(l, 'groups_id')) == text(get(objects(get(r.group.body, 'data', [])).filter(z, text(get(z, '2')) == text(input.group).trim() || text(get(z, '1')).lowerAscii() == text(input.group).trim().lowerAscii())[0], '2'))).exists(l, truthy(get(l, 'is_userdelegate')))}",
       "preview": {
-        "read": "find_person",
-        "input": "{'person': input.person}",
-        "target": "before == null || !before.found ? text(input.person) : before.name + ' (' + before.login + ')'",
-        "rows": "[{'field': 'Groups', 'before': before == null || !before.found ? '' : before.groups.join(', '), 'after': before == null || !before.found ? text(input.group) : before.group_list.filter(g, g.group_id != text(input.group).trim() && g.group.lowerAscii() != text(input.group).trim().lowerAscii()).map(g, g.group).join(', ')}]"
+        "read": "get_group_member",
+        "input": "{'person': input.person, 'group': input.group}",
+        "target": "before == null ? text(input.person) : before.name + ' (' + before.login + ')'",
+        "rows": "[{'field': 'Group', 'before': before == null || before.member ? (before == null ? text(input.group) : before.group) : '', 'after': ''}]"
       },
-      "undo": "add_to_group"
+      "undo": {
+        "action": "add_to_group",
+        "input": {
+          "person": "out.person_id",
+          "group": "out.group_id",
+          "manager": "out.was_manager",
+          "delegate": "out.was_delegate"
+        }
+      }
     }
   },
   "tasks": [
@@ -4072,6 +4198,78 @@
           "optional": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up their groups",
+          "action": "find_person",
+          "input": {"person": "input.person.id"},
+          "show": {
+            "label": "Their groups",
+            "rows": "get(out, 'group_list', [])",
+            "columns": [
+              {"label": "Group", "value": "row.group"},
+              {"label": "Filled by the directory", "value": "row.can_change ? '' : 'yes'"}
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the groups of the colleague",
+          "action": "find_person",
+          "input": {"person": "input.colleague.id"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "get(out, 'group_list', [])",
+            "columns": [
+              {"label": "Group", "value": "row.group"},
+              {"label": "Filled by the directory", "value": "row.can_change ? '' : 'yes'"}
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "get(steps.mine, 'out.group_list', []).filter(g, g.can_change && g.group_id in input.person.old_groups).map(g, g.group_id)",
+          "optional": true,
+          "input": {"person": "input.person.id", "group": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "get(steps.mine, 'out.group_list', []).filter(g, g.can_change && g.group_id in input.person.old_admin_groups).map(g, g.group_id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"person": "input.person.id", "group": "item"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "get(steps.theirs, 'out.group_list', []).filter(g, g.can_change && g.group_id in input.person.new_groups).map(g, g.group_id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"person": "input.person.id", "group": "item"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "get(steps.theirs, 'out.group_list', []).filter(g, g.can_change && g.group_id in input.person.new_admin_groups).map(g, g.group_id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"person": "input.person.id", "group": "item"}
+        }
+      ]
     }
   ],
   "watches": [
@@ -4524,7 +4722,23 @@
       "Add them to the same groups": "Adaugă-l în aceleași grupuri",
       "Make the account, with the default profile": "Fă contul, cu profilul implicit",
       "Add them to the administrator groups": "Adaugă-l în grupurile de administratori",
-      "Give them the device": "Dă-i dispozitivul"
+      "Give them the device": "Dă-i dispozitivul",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a person is in a group, whether they manage it, and the names of both.": "Spune dacă o persoană este într-un grup, dacă îl conduce și numele amândurora.",
+      "The person to look for.": "Persoana de căutat.",
+      "The group to look in.": "Grupul în care să caute.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Filled by the directory": "Completat din director",
+      "Manages the group": "Conduce grupul",
+      "Acts for the group": "Acționează pentru grup",
+      "Turn on to make the person a manager of the group.": "Pornește ca persoana să conducă grupul.",
+      "Turn on to let the person open tickets for the group's other members.": "Pornește ca persoana să poată deschide tichete pentru ceilalți membri ai grupului."
     }
   }
 }

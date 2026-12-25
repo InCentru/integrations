@@ -12,6 +12,12 @@ has no other role, the new person is an agent. Without a colleague the new perso
 It needs a token with `admin.user`. People sign in with their email address. Undoing it turns the account off; Zammad keeps it,
 so the address stays in use.
 
+## Someone changes team
+
+Pick the agent and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is in,
+with the same access, such as read only. In the groups both are in, their access stays as it is, and so do their roles. Groups for
+administrators are given only when you tick that step.
+
 <!-- generated below: do not edit -->
 
 <a id="zammad"></a>
@@ -20,7 +26,7 @@ so the address stays in use.
 
 Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents.
 
-Key `zammad`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `zammad`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -53,6 +59,7 @@ Key `zammad`, declarative module, version 1.2.0, published by incentru. Capabili
 | `delete_note` (Delete a note) | changes | Deletes a note this account wrote in the last ten minutes. Zammad keeps older notes, and emails. |
 | `delete_time` (Delete logged time) | changes | Deletes one entry of time logged on a ticket. It needs the admin.time_accounting permission. |
 | `find_person` (Find a person) | reads | Finds a person by login, email address or number. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a person is in a group, what they may do with its tickets, and the names of both. |
 | `get_ticket` (Read a ticket) | reads | Shows one ticket with everything written on it, in order, and its tags. |
 | `hand_over_tickets` (Hand over tickets) | changes | Gives one agent's tickets to another: those chosen, or up to 500 open ones. Lists those kept for lack of group access, and counts the open ones left. |
 | `list_groups` (List groups) | reads | Lists the groups tickets belong to, with the agents in each. |
@@ -82,7 +89,7 @@ Key `zammad`, declarative module, version 1.2.0, published by incentru. Capabili
 - personal: `author`, `customer`, `email`, `last_sign_in`, `members`, `name`, `owner`, `to`
 - identifier: `entry_id`, `group_id`, `into_ticket_id`, `link`, `login`, `message_id`, `number`, `organisation_id`, `person_id`, `refused_ids`, `role_id`, `ticket_id`, `ticket_ids`
 - text: `excerpt`, `subject`, `text`
-- organisational: `access_before`, `access`, `active`, `admin`, `agent`, `answer`, `attachments`, `by_group`, `changed`, `closed`, `count`, `created`, `date`, `deleted`, `first_answer_hours`, `found`, `from_customer`, `group_access`, `group`, `groups`, `how`, `internal`, `last_from_agent`, `last_from_customer`, `left`, `merged`, `more`, `next_page`, `open_now`, `open`, `organisation`, `organisations`, `pending_until`, `priority`, `role`, `roles`, `sent`, `state`, `tag`, `tags`, `time`, `unassigned_now`, `updated`, `waiting`
+- organisational: `access_before`, `access`, `active`, `admin`, `agent`, `answer`, `attachments`, `by_group`, `changed`, `closed`, `count`, `created`, `date`, `deleted`, `first_answer_hours`, `found`, `from_customer`, `group_access`, `group`, `groups`, `how`, `internal`, `last_from_agent`, `last_from_customer`, `left`, `member`, `merged`, `more`, `next_page`, `open_now`, `open`, `organisation`, `organisations`, `pending_until`, `priority`, `role`, `roles`, `sent`, `state`, `tag`, `tags`, `time`, `unassigned_now`, `updated`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `text` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`

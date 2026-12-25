@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups as an ordinary member. Groups for administrators are added only when you tick them, and groups that the directory fills are left as they are.
+- Undoing a removal from a group gives back who managed it and who could open tickets for its members.
+- Before a group change, incentru shows the name of the group and whether the person is in it.
+- Who is in which group is read together with the people, which takes fewer requests.
+- See if someone is in a group, and add someone as its manager.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.2.0
 
 - Joins "Someone is joining": makes the account with a first password, adds it to the groups of a colleague and gives it a device. Groups with administrator rights are added only when ticked.
