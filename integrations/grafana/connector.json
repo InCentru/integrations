@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 14,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
@@ -1487,7 +1487,7 @@
         "firing_alerts",
         "silence_alert"
       ],
-      "description": "Stop the notifications of an alert that fires now, for a few hours. It can be undone.",
+      "description": "Stop the notifications of an alert that fires now, for a few hours or until a time you choose. It can be undone.",
       "inputs": [
         {
           "key": "alert",
@@ -1497,6 +1497,7 @@
           "required": true
         },
         {"key": "hours", "label": "For how many hours", "type": "number", "default": 2},
+        {"key": "until", "label": "Or until", "help": "If you fill this in, the number of hours does not count.", "type": "datetime"},
         {"key": "comment", "label": "Why", "type": "text", "default": "Planned maintenance"}
       ],
       "steps": [
@@ -1524,7 +1525,8 @@
           "when": "steps.find.ok",
           "input": {
             "rule_uid": "cel.bind(q, input.alert.trim().lowerAscii(), uniqueBy(steps.find.out.alerts.filter(a, text(a.alert).lowerAscii() == q), 'rule_uid'))[0].rule_uid",
-            "hours": "int(input.hours)",
+            "hours": "present(input.until) ? dyn(null) : dyn(int(input.hours))",
+            "until": "present(input.until) ? dyn(input.until) : dyn(null)",
             "comment": "input.comment"
           }
         }
@@ -1746,9 +1748,11 @@
       "Type": "Tip",
       "Health": "Stare",
       "Message": "Mesaj",
-      "Stop the notifications of an alert that fires now, for a few hours. It can be undone.": "Oprește notificările unei alerte declanșate acum, pentru câteva ore. Se poate anula.",
+      "Stop the notifications of an alert that fires now, for a few hours or until a time you choose. It can be undone.": "Oprește notificările unei alerte declanșate acum, pentru câteva ore sau până la o oră aleasă de tine. Se poate anula.",
       "Its name in Grafana, such as Example disk almost full. It has to be firing now.": "Numele ei din Grafana, de exemplu Example disk almost full. Trebuie să fie declanșată acum.",
       "For how many hours": "Pentru câte ore",
+      "Or until": "Sau până la",
+      "If you fill this in, the number of hours does not count.": "Dacă completezi aici, numărul de ore nu mai contează.",
       "Why": "Motivul",
       "Find the alert": "Găsește alerta",
       "Already silenced": "Deja oprită",

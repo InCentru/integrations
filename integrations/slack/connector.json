@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 14,
   "key": "slack",
   "name": "Slack",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
@@ -532,7 +532,10 @@
         "target": "text(input.channel)",
         "rows": "[{'field': 'Send at', 'before': '', 'after': text(input.send_at)}, {'field': 'Message', 'before': '', 'after': text(input.text)}]"
       },
-      "undo": "delete_scheduled_message"
+      "undo": {
+        "action": "delete_scheduled_message",
+        "input": {"channel": "out.channel", "scheduled_message_id": "out.scheduled_message_id"}
+      }
     },
     "list_scheduled_messages": {
       "title": "List scheduled messages",
@@ -1618,7 +1621,39 @@
       "request": "In {system}, schedule a message in the general channel for Monday at 9:00, saying that the office is closed on Friday.",
       "actions": [
         "list_channels",
+        "list_scheduled_messages",
         "schedule_message"
+      ],
+      "description": "Post a message later, at a day and time you choose. It can be undone until a minute before it is sent.",
+      "family": "messages",
+      "inputs": [
+        {"key": "channel", "label": "Channel", "help": "The channel to post in. The bot must be in it.", "type": "other", "required": true},
+        {"key": "message", "label": "Message", "type": "long_text", "required": true},
+        {"key": "at", "label": "When", "help": "In this computer's time zone, at most 120 days ahead.", "type": "datetime", "required": true}
+      ],
+      "steps": [
+        {
+          "key": "waiting",
+          "title": "Look at the messages already waiting",
+          "action": "list_scheduled_messages",
+          "when": "input.channel.found",
+          "input": {"channel": "input.channel.id"},
+          "show": {
+            "label": "Messages already waiting in this channel",
+            "rows": "out.messages.sortBy(m, text(m.send_at)) + (present(out.next_cursor) ? [{'send_at': '', 'text': 'There are more messages, not listed'}] : [])",
+            "columns": [
+              {"label": "When", "value": "row.send_at"},
+              {"label": "Message", "value": "row.text"}
+            ]
+          }
+        },
+        {
+          "key": "schedule",
+          "title": "Schedule the message",
+          "action": "schedule_message",
+          "when": "input.channel.found && steps.waiting.ok",
+          "input": {"channel": "input.channel.id", "text": "input.message", "send_at": "input.at"}
+        }
       ]
     },
     {
@@ -1875,6 +1910,12 @@
       "Clean up quiet channels": "Fă curat în canalele liniștite",
       "In {system}, find the channels nobody has written in for three months and suggest which ones to archive. Archive only the ones I agree to.": "În {system}, găsește canalele în care nu a mai scris nimeni de trei luni și sugerează pe care să le arhivăm. Arhivează doar ce aprob eu.",
       "Schedule an announcement": "Programează un anunț",
+      "Post a message later, at a day and time you choose. It can be undone until a minute before it is sent.": "Postează un mesaj mai târziu, în ziua și la ora alese de tine. Se poate anula până cu un minut înainte de trimitere.",
+      "When": "Când",
+      "In this computer's time zone, at most 120 days ahead.": "În fusul orar al acestui calculator, cu cel mult 120 de zile înainte.",
+      "Look at the messages already waiting": "Vezi mesajele care așteaptă deja",
+      "Messages already waiting in this channel": "Mesaje care așteaptă deja în acest canal",
+      "Schedule the message": "Programează mesajul",
       "In {system}, schedule a message in the general channel for Monday at 9:00, saying that the office is closed on Friday.": "În {system}, programează un mesaj în canalul general pentru luni la 9:00, care să spună că biroul este închis vineri.",
       "Channel for announcements": "Canal pentru anunțuri",
       "The channel the \"Send an announcement\" task posts in: its name, such as general, or its ID, such as C0123456789. Invite the bot to that channel first. Leave it empty to leave Slack out of announcements.": "Canalul în care postează sarcina \"Trimite un anunț\": numele lui, de exemplu general, sau ID-ul lui, de exemplu C0123456789. Invită mai întâi botul în acel canal. Lasă gol ca Slack să nu primească anunțurile.",

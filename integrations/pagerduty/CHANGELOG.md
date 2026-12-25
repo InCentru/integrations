@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0
+
+- Pause alerts for maintenance until a time you choose, instead of for a number of hours.
+- Needs an incentru release that reads declarative language 14.
+
 ## 1.10.0
 
 - The setup names the menu where PagerDuty keeps API access keys now.

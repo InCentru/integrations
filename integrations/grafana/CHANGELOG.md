@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- Silence an alert during maintenance until a time you choose, instead of for a number of hours.
+- Needs an incentru release that reads declarative language 14.
+
 ## 1.14.0
 
 - The link opens Grafana's page for a new service account.
