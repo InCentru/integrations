@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0
+
+- Tells customers from the people who run the shop: only customers and subscribers count as outside your organisation. Shop managers and administrators count among those who have access.
+- Find customers gives the role of each account.
+
 ## 1.13.0
 
 - Setting the stock, or putting on sale, a product that has sizes, colours or other options now says in the preview that the row must name one of them, by its SKU or name, instead of saying it is ready or that there is nothing to change.

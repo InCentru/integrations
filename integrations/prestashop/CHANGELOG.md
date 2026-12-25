@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Customers and guests are marked as people outside your organisation, and employees as people who work in the shop, so an employee who left shows among those who have access.
+
 ## 1.2.0
 
 - Joins "Someone is joining": makes a back office account with a first password and the profile of a colleague. A colleague who is a super admin passes that on only when ticked.

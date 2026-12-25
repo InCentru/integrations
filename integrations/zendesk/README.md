@@ -21,7 +21,7 @@ Zendesk gives the members of one group at a time, so with more than 500 groups Z
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.20.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.21.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -83,7 +83,7 @@ Key `zendesk`, declarative module, version 1.20.0, published by incentru. Capabi
 - personal: `assignee_email`, `assignee_name`, `email`, `name`, `requester_email`, `requester_name`
 - identifier: `assignee_id`, `author_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
 - text: `body`, `changes`, `comment`, `description`, `error`, `message`, `reason`, `snippet`, `subject`, `tags`, `title`
-- organisational: `added`, `archived`, `article_id`, `bad`, `changed`, `default`, `deleted`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `member`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `removed`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`, `was_default`
+- organisational: `added`, `archived`, `article_id`, `bad`, `changed`, `default`, `deleted`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `member`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `removed`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `two_step`, `type`, `view_id`, `waiting`, `was_default`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`

@@ -4,7 +4,7 @@
   "language": 13,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -951,6 +951,10 @@
                 },
                 "registered_gmt": {
                   "type": "string"
+                },
+                "role": {
+                  "type": ["string", "null"],
+                  "description": "the role on the site, such as customer or shop_manager"
                 }
               }
             }
@@ -999,7 +1003,7 @@
           }
         }
       ],
-      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'registered_gmt': get(c, 'date_created_gmt'), 'paying': get(c, 'is_paying_customer') == true}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'registered_gmt': get(c, 'date_created_gmt'), 'paying': get(c, 'is_paying_customer') == true, 'role': get(c, 'role')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_customer": {
       "title": "Look at a customer",
@@ -3613,7 +3617,8 @@
       "previous_sale_price": "organisational",
       "previous_sale_from": "organisational",
       "previous_sale_to": "organisational",
-      "previous_status": "organisational"
+      "previous_status": "organisational",
+      "role": "organisational"
     },
     "kinds": {
       "customer_name": "name",
@@ -4684,8 +4689,11 @@
           "id": "string(row.customer_id)",
           "title": "row.customer_name != '' ? row.customer_name : (row.email != '' ? row.email : row.username)",
           "email": "row.email",
+          "outside": "text(row.role) == '' ? null : dyn(row.role in ['customer', 'subscriber'])",
           "login": "row.username",
-          "created": "row.registered_gmt + 'Z'"
+          "created": "row.registered_gmt + 'Z'",
+          "admin": "text(row.role) == '' ? null : dyn(row.role == 'administrator')",
+          "roles": "text(row.role) == '' ? [] : [text(row.role)]"
         }
       },
       {

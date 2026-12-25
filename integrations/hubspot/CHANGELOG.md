@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- Contacts are marked as people outside your organisation, so they are not counted among those who have access.
+
 ## 1.6.0
 
 - With 10,000 or more contacts, companies or deals, the ones HubSpot leaves out of its list are no longer noted as removed.

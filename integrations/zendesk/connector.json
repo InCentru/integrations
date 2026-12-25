@@ -4,7 +4,7 @@
   "language": 15,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -2653,7 +2653,11 @@
                     "type": "string"
                   },
                   "suspended": {
-                    "type": "boolean"
+                    "type": ["boolean", "null"]
+                  },
+                  "two_step": {
+                    "type": ["boolean", "null"],
+                    "description": "whether an agent or admin signs in with a second step; empty for a customer, or when Zendesk doesn't say"
                   },
                   "created": {
                     "type": "string"
@@ -2685,6 +2689,7 @@
           "last_active": "organisational",
         "role": "organisational",
           "suspended": "organisational",
+          "two_step": "organisational",
           "next_after": "organisational"
         },
         "defaults": {
@@ -2711,7 +2716,7 @@
             }
           }
         ],
-        "output": "{'users': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': get(u, 'name'), 'email': get(u, 'email'), 'role': get(u, 'role'), 'suspended': get(u, 'suspended', false), 'created': get(u, 'created_at'), 'updated': get(u, 'updated_at'), 'last_active': get(u, 'last_login_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+        "output": "{'users': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': get(u, 'name'), 'email': get(u, 'email'), 'role': get(u, 'role'), 'suspended': get(u, 'suspended'), 'two_step': get(u, 'role') in ['agent', 'admin'] ? get(u, 'two_factor_auth_enabled') : null, 'created': get(u, 'created_at'), 'updated': get(u, 'updated_at'), 'last_active': get(u, 'last_login_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
       },
       "list_articles": {
         "title": "List all help articles",
@@ -3865,12 +3870,14 @@
           "id": "row.user_id",
           "title": "row.name",
           "email": "row.email",
+          "outside": "text(row.role) == '' ? null : dyn(row.role == 'end-user')",
           "off": "row.suspended",
-          "admin": "row.role == 'admin'",
-          "roles": "[row.role]",
+          "admin": "text(row.role) == '' ? null : dyn(row.role == 'admin')",
+          "roles": "text(row.role) == '' ? [] : [text(row.role)]",
           "created": "row.created",
           "updated": "row.updated",
-          "last_sign_in": "row.last_active"
+          "last_sign_in": "row.last_active",
+          "two_step": "row.two_step"
         }
       },
       {
@@ -4003,7 +4010,7 @@
           "staff_only": "true",
           "max": "1000"
         },
-        "items": "out.users.filter(u, !u.suspended && text(u.last_active) < day(now, -90) && text(u.created) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.email) != '' ? text(u.email) : text(u.name)})"
+        "items": "out.users.filter(u, u.suspended != true && text(u.last_active) < day(now, -90) && text(u.created) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.email) != '' ? text(u.email) : text(u.name)})"
       },
       "says": "Accounts in {system} that haven't been used for 90 days: {count}"
     },

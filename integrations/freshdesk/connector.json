@@ -4,7 +4,7 @@
   "language": 15,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -1837,7 +1837,11 @@
                 "email": {"type": "string"},
                 "role": {"type": "string", "description": "agent, or empty for a contact"},
                 "created_at": {"type": "string"},
-                "updated_at": {"type": "string"}
+                "updated_at": {"type": "string"},
+                "last_sign_in": {
+                  "type": ["string", "null"],
+                  "description": "when an agent last signed in; empty for a contact"
+                }
               }
             }
           },
@@ -1855,7 +1859,8 @@
         "updated_at": "organisational",
         "count": "organisational",
         "next_page": "organisational",
-        "agents_hidden": "organisational"
+        "agents_hidden": "organisational",
+        "last_sign_in": "organisational"
       },
       "defaults": {"updated_since": null, "limit": 30, "page": 1},
       "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 100", "error": "'limit is between 1 and 100'"}],
@@ -1876,7 +1881,7 @@
           "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "5000"}
         }
       ],
-      "output": "cel.bind(ag, 'agents' in r && r.agents.status != 403 ? r.agents.items : [], cel.bind(ps, ag.map(a, {'person_id': text(get(a, 'id', '')), 'name': get(a, 'contact.name'), 'email': get(a, 'contact.email'), 'role': 'agent', 'created_at': get(a, 'created_at'), 'updated_at': get(a, 'updated_at')}) + objects(r.list.body).map(c, {'person_id': text(get(c, 'id', '')), 'name': get(c, 'name'), 'email': get(c, 'email'), 'role': '', 'created_at': get(c, 'created_at'), 'updated_at': get(c, 'updated_at')}), {'people': ps, 'count': size(ps), 'next_page': linkNext(r.list, 'page'), 'agents_hidden': 'agents' in r && r.agents.status == 403}))"
+      "output": "cel.bind(ag, 'agents' in r && r.agents.status != 403 ? r.agents.items : [], cel.bind(ps, ag.map(a, {'person_id': text(get(a, 'id', '')), 'name': get(a, 'contact.name'), 'email': get(a, 'contact.email'), 'role': 'agent', 'created_at': get(a, 'created_at'), 'updated_at': get(a, 'updated_at'), 'last_sign_in': get(a, 'contact.last_login_at')}) + objects(r.list.body).map(c, {'person_id': text(get(c, 'id', '')), 'name': get(c, 'name'), 'email': get(c, 'email'), 'role': '', 'created_at': get(c, 'created_at'), 'updated_at': get(c, 'updated_at'), 'last_sign_in': null}), {'people': ps, 'count': size(ps), 'next_page': linkNext(r.list, 'page'), 'agents_hidden': 'agents' in r && r.agents.status == 403}))"
     },
     "list_articles": {
       "title": "List all articles",
@@ -2675,7 +2680,6 @@
       "List satisfaction ratings": "Listează evaluările de satisfacție",
       "To undo it, change the tickets back; each ticket's activity in Freshdesk shows what it was before. Emails Freshdesk sent can't be taken back.": "Pentru a anula, schimbă tichetele înapoi; activitatea fiecărui tichet din Freshdesk arată cum era înainte. E-mailurile trimise de Freshdesk nu pot fi retrase.",
       "Tickets": "Tichete",
-      "Contacts": "Contacte",
       "Articles": "Articole",
       "Requester": "Solicitant",
       "List contacts": "Listează contactele",
@@ -2859,14 +2863,15 @@
       "a Freshdesk helpdesk": "un serviciu de asistență Freshdesk",
       "Your profile picture (top right) → Profile Settings → View API Key, in the right-hand pane. Freshdesk asks you to solve a captcha first.": "Poza ta de profil (dreapta sus) → Profile Settings → View API Key, în panoul din dreapta. Freshdesk îți cere întâi să rezolvi un captcha.",
       "Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first. Its role must let it view tickets, contacts and solution articles, and edit tickets and add notes and replies if you want those changes.": "Conectează-te în Freshdesk ca agentul în numele căruia să acționeze incentru sau creează mai întâi un agent pentru el. Rolul lui trebuie să poată vedea tichete, contacte și articole din Solutions și, dacă vrei aceste modificări, să poată edita tichete și adăuga note și răspunsuri.",
-      "Click your profile picture in the top right, choose Profile Settings, then View API Key in the right-hand pane. Solve the captcha and copy the key.": "Apasă pe poza ta de profil din dreapta sus, alege Profile Settings, apoi View API Key în panoul din dreapta. Rezolvă captcha și copiază cheia."
+      "Click your profile picture in the top right, choose Profile Settings, then View API Key in the right-hand pane. Solve the captcha and copy the key.": "Apasă pe poza ta de profil din dreapta sus, alege Profile Settings, apoi View API Key în panoul din dreapta. Rezolvă captcha și copiază cheia.",
+      "Customers and agents": "Clienți și agenți"
     }
   },
   "index": {
     "kinds": [
       {
         "kind": "person",
-        "label": "Contacts",
+        "label": "Customers and agents",
         "action": "list_people",
         "input": {"limit": "100"},
         "rows": "out.people",
@@ -2877,8 +2882,10 @@
           "id": "row.person_id",
           "title": "row.name",
           "email": "row.email",
+          "outside": "row.role != 'agent'",
           "created": "row.created_at",
-          "updated": "row.updated_at"
+          "updated": "row.updated_at",
+          "last_sign_in": "row.last_sign_in"
         },
         "facts": [{"label": "Role", "value": "row.role"}]
       },

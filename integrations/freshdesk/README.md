@@ -10,7 +10,7 @@ Find and read Freshdesk tickets, contacts and help articles, reply to customers,
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -58,7 +58,7 @@ Key `freshdesk`, declarative module, version 1.14.0, published by incentru. Capa
 - personal: `custom_fields`, `email`, `from_email`, `job_title`, `language`, `mobile`, `name`, `other_emails`, `phone`, `requester_email`, `requester_mobile`, `requester_name`, `requester_phone`, `time_zone`, `to_emails`
 - identifier: `agent_id`, `agent_ids`, `article_id`, `author_id`, `category_id`, `company_id`, `contact_id`, `conversation_id`, `folder_id`, `group_id`, `group_ids`, `job_id`, `note_id`, `person_id`, `rating_id`, `reply_id`, `requester_id`, `responder_id`, `ticket_id`, `to_agent`, `unique_external_id`
 - text: `article_text`, `article_title`, `article_url`, `body`, `description`, `feedback`, `message`, `subject`, `tags`
-- organisational: `agents_hidden`, `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `more_conversations`, `more_parts`, `more`, `next_page`, `occasional`, `opened`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `role`, `sent`, `solved`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`, `waiting`
+- organisational: `agents_hidden`, `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `last_sign_in`, `more_conversations`, `more_parts`, `more`, `next_page`, `occasional`, `opened`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `role`, `sent`, `solved`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real; recommended: summary

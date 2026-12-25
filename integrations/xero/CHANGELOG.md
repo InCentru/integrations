@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Contacts are marked as people outside your organisation, so they are not counted among those who have access.
+- Needs an incentru release that reads declarative language 12.
+
 ## 1.4.1
 
 - Change a contact's details: tick the details to empty instead of writing their codes.

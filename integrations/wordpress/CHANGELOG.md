@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0
+
+- Subscribers and customers are marked as people outside your organisation, so they are not counted among those who have access. Everyone with another role is.
+- Someone with no role on the site no longer shows as not an administrator, because WordPress doesn't say: they may run the whole network.
+
 ## 1.13.0
 
 - Connect with one button: approve incentru in WordPress, and there is no password to copy. This needs WordPress 7.0 or newer; an older one keeps the form.
