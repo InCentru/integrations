@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0
+
+- Tickets that Zendesk archives are no longer noted as removed.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.18.0
 
 - The account address can also be an http address on this computer (127.0.0.1 or localhost); every other address must be https.

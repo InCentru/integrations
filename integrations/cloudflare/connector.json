@@ -4,7 +4,7 @@
   "language": 9,
   "key": "cloudflare",
   "name": "Cloudflare",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "website",
   "description": "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.",
@@ -79,6 +79,7 @@
   "privacy": {
     "classes": {
       "id": "identifier",
+      "more": "organisational",
       "zone_id": "identifier",
       "record_id": "identifier",
       "rule": "identifier",
@@ -328,6 +329,7 @@
           "count": {
             "type": "integer"
           },
+          "more": {"type": "boolean", "description": "there are more records or domains than were read"},
           "next_page": {
             "type": "integer",
             "description": "pass this as page to read the next page of one domain; empty when there are no more"
@@ -409,7 +411,7 @@
           }
         }
       ],
-      "output": "cel.bind(rows, present(input.zone) ? objects(r.one.body.result).map(x, {'id': x.id, 'zone_id': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')}) : r.many.map(m, objects(m.body.result).map(x, {'id': x.id, 'zone_id': m.item.id, 'zone': m.item.name, 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')})).flatten(), {'records': rows, 'count': size(rows), 'next_page': present(input.zone) && int(get(r.one.body, 'result_info.page', 1)) < int(get(r.one.body, 'result_info.total_pages', 1)) ? dyn(int(input.page) + 1) : null})"
+      "output": "cel.bind(rows, present(input.zone) ? objects(r.one.body.result).map(x, {'id': x.id, 'zone_id': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].id)), 'zone': (matches(text(input.zone), '^[0-9a-f]{32}$') ? text(input.zone) : text(r.zone.body.result[0].name)), 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')}) : r.many.map(m, objects(m.body.result).map(x, {'id': x.id, 'zone_id': m.item.id, 'zone': m.item.name, 'name': x.name, 'type': x.type, 'content': get(x, 'content'), 'proxied': get(x, 'proxied') == true, 'ttl': x.ttl, 'comment': get(x, 'comment'), 'priority': get(x, 'priority')})).flatten(), {'records': rows, 'count': size(rows), 'more': present(input.zone) ? int(get(r.one.body, 'result_info.page', 1)) < int(get(r.one.body, 'result_info.total_pages', 1)) : r.zones.more || r.many.exists(m, int(get(m.body, 'result_info.total_pages', 1)) > 1), 'next_page': present(input.zone) && int(get(r.one.body, 'result_info.page', 1)) < int(get(r.one.body, 'result_info.total_pages', 1)) ? dyn(int(input.page) + 1) : null})"
     },
     "get_dns_record": {
       "title": "Show a DNS record",

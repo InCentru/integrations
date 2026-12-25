@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0
+
+- Incidents that are resolved leave the list of incidents without being noted as removed.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.11.1
 
 - List incidents: tick the statuses instead of writing them.

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 15,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
@@ -1923,10 +1923,12 @@
           },
           "count": {
             "type": "integer"
-          }
+          },
+          "more": {"type": "boolean", "description": "there are more folders or articles than were read"}
         }
       },
       "classes": {
+        "more": "organisational",
         "article_id": "identifier",
         "article_title": "text",
         "article_url": "text",
@@ -1987,7 +1989,7 @@
           }
         }
       ],
-      "output": "cel.bind(home, trimRight(text(conn.base_url), '/') + '/support/solutions/articles/', cel.bind(arts, r.found.map(f, f.items).flatten(), {'articles': arts.map(a, {'article_id': text(get(a, 'id', '')), 'article_title': get(a, 'title'), 'article_url': home + text(get(a, 'id', '')), 'status': text(get(a, 'status', '')) == '1' ? 'draft' : 'published', 'folder_id': present(get(a, 'folder_id')) ? dyn(text(a.folder_id)) : null, 'category_id': present(get(a, 'category_id')) ? dyn(text(a.category_id)) : null, 'created_at': get(a, 'created_at'), 'updated_at': get(a, 'updated_at')}), 'count': size(arts)}))"
+      "output": "cel.bind(home, trimRight(text(conn.base_url), '/') + '/support/solutions/articles/', cel.bind(arts, r.found.map(f, f.items).flatten(), {'articles': arts.map(a, {'article_id': text(get(a, 'id', '')), 'article_title': get(a, 'title'), 'article_url': home + text(get(a, 'id', '')), 'status': text(get(a, 'status', '')) == '1' ? 'draft' : 'published', 'folder_id': present(get(a, 'folder_id')) ? dyn(text(a.folder_id)) : null, 'category_id': present(get(a, 'category_id')) ? dyn(text(a.category_id)) : null, 'created_at': get(a, 'created_at'), 'updated_at': get(a, 'updated_at')}), 'count': size(arts), 'more': r.categories.more || size(r.categories.items) > 1000 || size(r.folders.map(f, f.items).flatten()) > 1000 || r.folders.exists(f, f.more) || r.found.exists(f, f.more)}))"
     },
     "oldest_open_tickets": {
       "title": "List the oldest open tickets",
@@ -2868,6 +2870,7 @@
         "action": "list_people",
         "input": {"limit": "100"},
         "rows": "out.people",
+        "partial": "get(out, 'agents_hidden', false) == true",
         "next": {"input": "page", "value": "out.next_page"},
         "since": {"input": "updated_since", "format": "rfc3339"},
         "fields": {
@@ -2888,6 +2891,7 @@
           "updated_since": "'1970-01-01T00:00:00Z'"
         },
         "rows": "out.tickets",
+        "partial": "true",
         "next": {
           "input": "page",
           "value": "out.next_page"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0
+
+- The lists of users, issues and merge requests say when there are more than they read, and what they leave out is not noted as removed.
+
 ## 1.14.0
 
 - Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups with the colleague's role. The roles of maintainer and owner are given only when you tick them. Their memberships in projects and subgroups stay, and groups filled from LDAP or SAML are left as they are.

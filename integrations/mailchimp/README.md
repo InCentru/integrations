@@ -40,7 +40,7 @@ Each run leaves one draft named "Example news" followed by a run number. Delete 
 
 Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.
 
-Key `mailchimp`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `mailchimp`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 

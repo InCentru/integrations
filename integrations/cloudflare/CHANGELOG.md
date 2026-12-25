@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- The list of DNS records says when there are more records or domains than it read, and what it leaves out is not noted as removed.
+
 ## 1.7.0
 
 - Undoing a new DNS record now deletes it, and undoing a deleted one adds it again with the same values, but with a new id and without its tags.

@@ -4,7 +4,7 @@
   "language": 7,
   "key": "dropbox",
   "name": "Dropbox",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links.",
@@ -624,7 +624,8 @@
           },
           "count": {
             "type": "integer"
-          }
+          },
+          "more": {"type": "boolean", "description": "there are more people or links than were read"}
         }
       },
       "classes": {
@@ -640,7 +641,8 @@
         "can_remove": "organisational",
         "next_cursor": "identifier",
         "incomplete": "personal",
-        "count": "organisational"
+        "count": "organisational",
+        "more": "organisational"
       },
       "defaults": {
         "member": null,
@@ -697,7 +699,7 @@
           }
         }
       ],
-      "output": "cel.bind(all, r.links.map(x, x.body.links.map(l, {'x': x, 'l': l})), cel.bind(flat, all.flatten(), cel.bind(rows, flat.filter(e, cel.bind(x, e.x, cel.bind(l, e.l, !present(input.visibility) || cel.bind(v, get(l, 'link_permissions.resolved_visibility', get(l, 'link_permissions.effective_audience', {'.tag': 'unknown'})), v['.tag'] in ['team_only', 'team_and_password', 'team'] ? 'team' : (v['.tag'] in ['shared_folder_only', 'no_one', 'only_you', 'members'] ? 'invited people only' : v['.tag'])) == input.visibility))).map(e, cel.bind(x, e.x, cel.bind(l, e.l, compact({'member_email': x.item.email, 'member_id': x.item.id, 'file_name': l.name, 'url': l.url, 'kind': l['.tag'], 'path': get(l, 'path_lower'), 'visibility': cel.bind(v, get(l, 'link_permissions.resolved_visibility', get(l, 'link_permissions.effective_audience', {'.tag': 'unknown'})), v['.tag'] in ['team_only', 'team_and_password', 'team'] ? 'team' : (v['.tag'] in ['shared_folder_only', 'no_one', 'only_you', 'members'] ? 'invited people only' : v['.tag'])), 'expires': get(l, 'expires'), 'created': get(l, 'created_timestamp'), 'can_remove': get(l, 'link_permissions.can_revoke')})))), {'links': rows, 'next_cursor': present(input.member) && size(r.links) > 0 && r.links[0].body.has_more ? r.links[0].body.cursor : null, 'incomplete': r.links.filter(x, x.body.has_more).map(x, text(first([x.item.email, x.item.id]))), 'count': size(rows)})))"
+      "output": "cel.bind(all, r.links.map(x, x.body.links.map(l, {'x': x, 'l': l})), cel.bind(flat, all.flatten(), cel.bind(rows, flat.filter(e, cel.bind(x, e.x, cel.bind(l, e.l, !present(input.visibility) || cel.bind(v, get(l, 'link_permissions.resolved_visibility', get(l, 'link_permissions.effective_audience', {'.tag': 'unknown'})), v['.tag'] in ['team_only', 'team_and_password', 'team'] ? 'team' : (v['.tag'] in ['shared_folder_only', 'no_one', 'only_you', 'members'] ? 'invited people only' : v['.tag'])) == input.visibility))).map(e, cel.bind(x, e.x, cel.bind(l, e.l, compact({'member_email': x.item.email, 'member_id': x.item.id, 'file_name': l.name, 'url': l.url, 'kind': l['.tag'], 'path': get(l, 'path_lower'), 'visibility': cel.bind(v, get(l, 'link_permissions.resolved_visibility', get(l, 'link_permissions.effective_audience', {'.tag': 'unknown'})), v['.tag'] in ['team_only', 'team_and_password', 'team'] ? 'team' : (v['.tag'] in ['shared_folder_only', 'no_one', 'only_you', 'members'] ? 'invited people only' : v['.tag'])), 'expires': get(l, 'expires'), 'created': get(l, 'created_timestamp'), 'can_remove': get(l, 'link_permissions.can_revoke')})))), {'links': rows, 'next_cursor': present(input.member) && size(r.links) > 0 && r.links[0].body.has_more ? r.links[0].body.cursor : null, 'incomplete': r.links.filter(x, x.body.has_more).map(x, text(first([x.item.email, x.item.id]))), 'count': size(rows), 'more': ('members' in r && get(r.members.body, 'has_more') == true) || r.links.exists(x, x.body.has_more == true)})))"
     },
     "remove_shared_link": {
       "title": "Remove a shared link",

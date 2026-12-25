@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- Orders older than 60 days are no longer noted as removed when Shopify stops listing them.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.8.2
 
 - Refund an order: the texts of each item to refund are translated into Romanian.

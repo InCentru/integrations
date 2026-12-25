@@ -4,7 +4,7 @@
   "language": 7,
   "key": "mailchimp",
   "name": "Mailchimp",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "incentru",
   "category": "mail",
   "description": "Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it.",
@@ -381,6 +381,7 @@
           "count": {
             "type": "integer"
           },
+          "more": {"type": "boolean", "description": "there are more than 25 audiences, and the others were not read"},
           "next_offset": {
             "type": "integer"
           }
@@ -413,7 +414,7 @@
           "path": "'/lists'",
           "query": {
             "count": "25",
-            "fields": "'lists.id,lists.name'"
+            "fields": "'lists.id,lists.name,total_items'"
           }
         },
         {
@@ -434,7 +435,7 @@
           }
         }
       ],
-      "output": "cel.bind(rows, r.m.map(x, objects(x.body.members).map(m, merge({'member_id': get(m, 'id'), 'email': get(m, 'email_address'), 'status': get(m, 'status'), 'first_name': get(m, 'merge_fields.FNAME'), 'last_name': get(m, 'merge_fields.LNAME'), 'list_id': get(m, 'list_id'), 'subscribed_at': get(m, 'timestamp_opt'), 'last_changed': get(m, 'last_changed'), 'unsubscribe_reason': get(m, 'unsubscribe_reason'), 'tags': objects(get(m, 'tags', [])).map(g, get(g, 'name'))}, {'audience': get(x.item, 'name')}))).flatten(), {'rows': rows, 'count': size(rows), 'next_offset': r.m.exists(x, int(input.offset) + size(x.body.members) < int(x.body.total_items)) ? int(input.offset) + int(input.count) : dyn(null)})"
+      "output": "cel.bind(rows, r.m.map(x, objects(x.body.members).map(m, merge({'member_id': get(m, 'id'), 'email': get(m, 'email_address'), 'status': get(m, 'status'), 'first_name': get(m, 'merge_fields.FNAME'), 'last_name': get(m, 'merge_fields.LNAME'), 'list_id': get(m, 'list_id'), 'subscribed_at': get(m, 'timestamp_opt'), 'last_changed': get(m, 'last_changed'), 'unsubscribe_reason': get(m, 'unsubscribe_reason'), 'tags': objects(get(m, 'tags', [])).map(g, get(g, 'name'))}, {'audience': get(x.item, 'name')}))).flatten(), {'rows': rows, 'count': size(rows), 'more': 'lists' in r && int(get(r.lists.body, 'total_items', 0)) > 25, 'next_offset': r.m.exists(x, int(input.offset) + size(x.body.members) < int(x.body.total_items)) ? int(input.offset) + int(input.count) : dyn(null)})"
     },
     "find_members": {
       "title": "Find people",

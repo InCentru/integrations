@@ -42,7 +42,7 @@ incentru connector test --live --env-file <file> integrations/telegram
 
 Send messages, files and polls from a bot of your own to your phone, a group or a channel, and read what people write to it.
 
-Key `telegram`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `telegram`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 

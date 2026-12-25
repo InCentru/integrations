@@ -12,7 +12,7 @@ To connect, create a Cloudflare API token with only the permissions you want you
 
 See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events.
 
-Key `cloudflare`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `cloudflare`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -51,7 +51,7 @@ Key `cloudflare`, declarative module, version 1.7.0, published by incentru. Capa
 - personal: `client_ip`
 - identifier: `id`, `ray`, `record_id`, `rule`, `user_agent`, `zone_id`
 - text: `comment`, `path`, `query`
-- organisational: `action`, `asn`, `authority`, `certificates`, `content`, `count`, `country`, `created`, `deleted`, `domains_seen`, `domains`, `editable`, `events`, `expires`, `host`, `hosts`, `level`, `modified`, `name_servers`, `name`, `next_page`, `ok`, `paused`, `plan`, `previous`, `priority`, `proxied`, `purged_everything`, `purged`, `record`, `records`, `source`, `status`, `time`, `ttl`, `type`, `updated`, `valid_days`, `was`, `zone`
+- organisational: `action`, `asn`, `authority`, `certificates`, `content`, `count`, `country`, `created`, `deleted`, `domains_seen`, `domains`, `editable`, `events`, `expires`, `host`, `hosts`, `level`, `modified`, `more`, `name_servers`, `name`, `next_page`, `ok`, `paused`, `plan`, `previous`, `priority`, `proxied`, `purged_everything`, `purged`, `record`, `records`, `source`, `status`, `time`, `ttl`, `type`, `updated`, `valid_days`, `was`, `zone`
 - `client_ip` hides behind a `value` placeholder
 - recommended preset for new connections: `hide-people`
 

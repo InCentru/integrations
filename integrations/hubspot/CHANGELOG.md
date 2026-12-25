@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- With 10,000 or more contacts, companies or deals, the ones HubSpot leaves out of its list are no longer noted as removed.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.5.1
 
 - Change a contact's details: tick the details to empty instead of writing their codes.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Chats without a message in the last 24 hours are no longer noted as removed.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.1.0
 
 - Every form has plain help under each input, in English and Romanian.
