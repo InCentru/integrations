@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups as an ordinary member. Groups for administrators are given only when you tick them.
+- Undoing a removal from a group gives back which of the group's emails the person got.
+- Add someone to a group with the emails they get from it.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.21.1
 
 - Undoing a new room now deletes it, also when its ID was made from the name.

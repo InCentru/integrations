@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 15,
   "key": "github",
   "name": "GitHub",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
@@ -459,6 +459,103 @@
         }
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
+    },
+    "list_direct_team_members": {
+      "title": "List a team's own members",
+      "description": "Lists the people who were added to a team itself. The members of the teams under it, whom GitHub counts as members too, are left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team whose members you want.",
+            "x-kind": "group"
+          },
+          "after": {
+            "type": "string",
+            "title": "After",
+            "description": "next_after of the previous page",
+            "x-help": "Where the next page starts.",
+            "x-more": true
+          }
+        },
+        "required": ["team_slug"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}}}
+          },
+          "next_after": {"type": "string", "description": "where the next page starts; empty on the last one"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"login": "identifier", "id": "identifier", "next_after": "identifier"},
+      "defaults": {"after": null},
+      "require": ["team_slug"],
+      "vars": [
+        {
+          "name": "server",
+          "expr": "present(conn.base_url) && trimRight(text(conn.base_url), '/').endsWith('/api/v3')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "direct",
+          "when": "!v.server",
+          "method": "POST",
+          "path": "'/graphql'",
+          "json": "{'query': 'query($org: String!, $team: String!, $after: String) { organization(login: $org) { team(slug: $team) { members(membership: IMMEDIATE, first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { login databaseId } } } } }', 'variables': {'org': conn.organisation, 'team': input.team_slug, 'after': present(input.after) ? dyn(input.after) : null}}",
+          "after": [
+            {
+              "if": "size(objects(get(r.direct.body, 'errors'))) > 0 && objects(get(r.direct.body, 'errors')).all(e, text(get(e, 'type')) == 'NOT_FOUND') || size(objects(get(r.direct.body, 'errors'))) == 0 && get(r.direct.body, 'data.organization.team') == null",
+              "error": "'there is no team ' + text(input.team_slug) + ' in ' + conn.organisation",
+              "code": "not_found"
+            },
+            {
+              "if": "size(objects(get(r.direct.body, 'errors'))) > 0",
+              "error": "text(get(objects(get(r.direct.body, 'errors'))[0], 'message'))",
+              "code": "permission_denied"
+            },
+            {
+              "if": "get(r.direct.body, 'data.organization.team.members') == null",
+              "error": "'GitHub did not say who is in the team'"
+            }
+          ]
+        },
+        {
+          "name": "all",
+          "when": "v.server",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/members'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        },
+        {
+          "name": "under",
+          "when": "v.server",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/teams'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        },
+        {
+          "name": "theirs",
+          "for_each": "v.server ? r.under.items : []",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(text(item.slug)) + '/members'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        }
+      ],
+      "output": "cel.bind(ms, v.server ? cel.bind(inherited, uniqueBy(r.theirs.map(t, t.items).flatten().map(x, {'login': get(x, 'login'), 'id': get(x, 'id')}), 'login'), uniqueBy(inherited + r.all.items.map(x, {'login': get(x, 'login'), 'id': get(x, 'id')}), 'login').slice(size(inherited), size(uniqueBy(inherited + r.all.items.map(x, {'login': get(x, 'login'), 'id': get(x, 'id')}), 'login')))) : objects(get(get(r.direct.body, 'data.organization.team.members'), 'nodes')).map(x, {'login': get(x, 'login'), 'id': get(x, 'databaseId')}), {'members': ms, 'next_after': !v.server && get(get(r.direct.body, 'data.organization.team.members'), 'pageInfo.hasNextPage') == true ? get(get(r.direct.body, 'data.organization.team.members'), 'pageInfo.endCursor') : null, 'count': size(ms)})"
     },
     "get_team_member": {
       "title": "See someone's role in a team",
@@ -2590,6 +2687,86 @@
           "undo": {"action": "cancel_invitation", "input": {"invitation_id": "out.invitation_id"}}
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their teams",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up the teams they leave",
+          "action": "check_teams",
+          "input": {"team_slugs": "input.person.old_groups + input.person.old_admin_groups"},
+          "when": "size(input.person.old_groups + input.person.old_admin_groups) > 0",
+          "show": {
+            "label": "Teams they leave",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {
+                "label": "Administrator rights",
+                "value": "row.slug in input.person.old_admin_groups || (row.admin || row.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) ? 'yes' : 'no'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the teams they join",
+          "action": "check_teams",
+          "input": {"team_slugs": "input.person.new_groups + input.person.new_admin_groups"},
+          "when": "size(input.person.new_groups + input.person.new_admin_groups) > 0",
+          "show": {
+            "label": "Teams they join",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {
+                "label": "Administrator rights",
+                "value": "row.slug in input.person.new_admin_groups || (row.admin || row.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) ? 'yes' : 'no'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old teams",
+          "action": "remove_from_team",
+          "each": "get(steps.mine, 'out.teams', []).filter(t, !(t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.old_groups).map(t, t.slug)",
+          "optional": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_team",
+          "each": "get(steps.mine, 'out.teams', []).filter(t, t.slug in input.person.old_admin_groups || (t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.old_groups).map(t, t.slug)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new teams",
+          "action": "add_to_team",
+          "each": "get(steps.theirs, 'out.teams', []).filter(t, !(t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.new_groups).map(t, t.slug)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_team",
+          "each": "get(steps.theirs, 'out.teams', []).filter(t, t.slug in input.person.new_admin_groups || (t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.new_groups).map(t, t.slug)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        }
+      ]
     }
   ],
   "index": {
@@ -2611,10 +2788,10 @@
         "fields": {"id": "row.slug", "title": "row.name"},
         "facts": [{"label": "Visibility", "value": "row.privacy"}],
         "members": {
-          "action": "list_team_members",
+          "action": "list_direct_team_members",
           "input": {"team_slug": "group.id"},
           "rows": "out.members",
-          "next": {"input": "page", "value": "out.next_page"},
+          "next": {"input": "after", "value": "out.next_after"},
           "member": "row.login"
         }
       },
@@ -2932,7 +3109,21 @@
       "What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues shows and changes issues, Pull requests and Actions only show those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.": "La ce folosește fiecare permisiune: Members gestionează persoane și echipe, Custom organization roles arată cine ce rol are, Administration schimbă cine poate vedea un depozit și protejează ramuri, Contents creează lansări, Issues arată și modifică probleme, Pull requests și Actions doar le arată pe acestea, iar cele trei permisiuni pentru alerte arată alertele de securitate. Scoate-le pe cele pe care nu vrei să le folosească incentru.",
       "A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.": "Tokenul cuiva care nu este proprietar poate aștepta aprobarea unui proprietar: organizație → Settings → Personal access tokens → Pending requests.",
       "If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO.": "Dacă organizația nu permite tokenuri fine-grained, creează unul clasic la https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. Cu SAML single sign-on, autorizează-l și pentru organizație cu Configure SSO.",
-      "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens. A fine-grained token must belong to this organisation, have the permission this needs, and be approved by an owner if the organisation asks for that. A classic token needs the scopes admin:org and repo, and Configure SSO if the organisation uses SAML single sign-on. The account must be an owner of the organisation.": "Verifică dacă tokenul nu a expirat și nu a fost șters în Settings → Developer settings → Personal access tokens. Un token fine-grained trebuie să aparțină acestei organizații, să aibă permisiunea necesară și să fie aprobat de un proprietar dacă organizația cere asta. Un token clasic are nevoie de scope-urile admin:org și repo și de Configure SSO dacă organizația folosește SAML single sign-on. Contul trebuie să fie proprietar al organizației."
+      "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens. A fine-grained token must belong to this organisation, have the permission this needs, and be approved by an owner if the organisation asks for that. A classic token needs the scopes admin:org and repo, and Configure SSO if the organisation uses SAML single sign-on. The account must be an owner of the organisation.": "Verifică dacă tokenul nu a expirat și nu a fost șters în Settings → Developer settings → Personal access tokens. Un token fine-grained trebuie să aparțină acestei organizații, să aibă permisiunea necesară și să fie aprobat de un proprietar dacă organizația cere asta. Un token clasic are nevoie de scope-urile admin:org și repo și de Configure SSO dacă organizația folosește SAML single sign-on. Contul trebuie să fie proprietar al organizației.",
+      "Change their teams": "Schimbă-i echipele",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Take them out of the old teams": "Scoate-l din echipele vechi",
+      "Add them to the new teams": "Adaugă-l în echipele noi",
+      "Look up the teams they leave": "Caută echipele pe care le părăsesc",
+      "Teams they leave": "Echipe pe care le părăsesc",
+      "Look up the teams they join": "Caută echipele în care intră",
+      "Teams they join": "Echipe în care intră",
+      "Administrator rights": "Drepturi de administrator",
+      "List a team's own members": "Listează membrii proprii ai unei echipe",
+      "Lists the people who were added to a team itself. The members of the teams under it, whom GitHub counts as members too, are left out.": "Listează persoanele adăugate chiar în echipă. Membrii echipelor de sub ea, pe care GitHub îi numără tot ca membri, sunt lăsați afară.",
+      "After": "După",
+      "Where the next page starts.": "De unde începe pagina următoare."
     }
   },
   "watches": [
