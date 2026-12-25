@@ -4,7 +4,7 @@
   "language": 11,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -65,6 +65,15 @@
         "placeholder": "https://www.googleapis.com/auth/admin.directory.user.readonly"
       },
       {
+        "key": "mail_from",
+        "label": "Send email as",
+        "type": "string",
+        "group": "simple",
+        "pattern": "^[A-Za-z0-9.!#$%&*+/=?^_`{|}~'-]+@[A-Za-z0-9.-]+$",
+        "help": "Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from. It needs the scope gmail.send, which the setup steps explain.",
+        "placeholder": "reports@example.org"
+      },
+      {
         "key": "base_url",
         "label": "Directory address",
         "type": "url",
@@ -95,18 +104,19 @@
     ],
     "setup": [
       "The quickest way is a script that you run yourself in Google Cloud Shell, as a super administrator. It asks what incentru may do, makes the service account and its key, and shows what to allow in the Admin console. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md",
-      "Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/google_workspace.sh -o incentru.sh && bash incentru.sh",
-      "Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, and scopes the Allowed scopes.",
+      "Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/google_workspace.sh -o incentru.sh && bash incentru.sh",
+      "Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.",
       "Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com",
       "Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.",
       "As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings",
       "You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.",
+      "Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
       "Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use."
     ],
     "problems": {
       "denied": {
         "title": "Google did not accept the key, or the administrator may not do this.",
-        "fix": "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project."
+        "fix": "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. To send email, it also needs https://www.googleapis.com/auth/gmail.send, and Send email as has to be a person's own address, not another name for it. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project."
       },
       "not_found": {
         "title": "Google could not find the administrator, customer ID or domain.",
@@ -3210,6 +3220,183 @@
         }
       ],
       "output": "cel.bind(out, r.list.items.filter(m, get(m, 'type') != 'CUSTOMER' && text(get(m, 'email')).contains('@') && !((text(m.email).split('@')[1]).lowerAscii() in v.domains)).map(m, {'email': text(m.email), 'role': text(get(m, 'role')), 'type': text(get(m, 'type'))}), {'group': input.group, 'outside': out, 'count': size(out), 'member_count': size(r.list.items)})"
+    },
+    "send": {
+      "title": "Send an email",
+      "description": "Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as.",
+      "about": "message",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "title": "Recipients",
+            "x-help": "Who gets the email. At least one address.",
+            "type": ["string", "array"],
+            "items": {
+              "type": "string"
+            },
+            "description": "a recipient address, or a list of them, such as ada@example.org"
+          },
+          "subject": {
+            "title": "Subject",
+            "x-help": "What the email is about.",
+            "x-more": false,
+            "type": "string",
+            "description": "the subject line, on one line"
+          },
+          "body": {
+            "title": "Message",
+            "x-help": "The text of the email.",
+            "x-long": true,
+            "type": "string",
+            "description": "the plain-text body, at most 200,000 characters"
+          },
+          "attachments": {
+            "title": "Attachments",
+            "x-help": "Up to 5 files, 3 MB in all.",
+            "x-more": true,
+            "type": "array",
+            "maxItems": 5,
+            "description": "files to attach, at most 5 and 3 MB in all",
+            "items": {
+              "type": "object",
+              "required": ["name", "data"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "the file's name, such as report.pdf"
+                },
+                "content_type": {
+                  "type": "string",
+                  "description": "the file's media type, such as application/pdf"
+                },
+                "data": {
+                  "type": "string",
+                  "description": "the file's content in base64"
+                }
+              }
+            }
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "classes": {
+        "sent": "organisational",
+        "recipients": "personal"
+      },
+      "defaults": {
+        "subject": null,
+        "body": null,
+        "attachments": null
+      },
+      "checks": [
+        {
+          "if": "truthy(conn.mail_from) && !text(conn.mail_from).trim().matches('^[A-Za-z0-9.!#$%&*+/=?^_`{|}~\\'-]+@[A-Za-z0-9.-]+$')",
+          "error": "'Send email as has to be one email address, such as reports@example.org.'"
+        },
+        {
+          "if": "!truthy(conn.mail_from)",
+          "error": "'Fill in Send email as in the connection first.'"
+        },
+        {
+          "if": "size(asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '')) == 0",
+          "error": "'Give at least one address to send to.'"
+        },
+        {
+          "if": "asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '').exists(a, !a.matches('^[A-Za-z0-9.!#$%&*+/=?^_`{|}~\\'-]+@[A-Za-z0-9.-]+$'))",
+          "error": "'Not an email address: ' + asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '').filter(a, !a.matches('^[A-Za-z0-9.!#$%&*+/=?^_`{|}~\\'-]+@[A-Za-z0-9.-]+$'))[0]"
+        },
+        {
+          "if": "text(input.subject).matches('[\\\\x00-\\\\x1f\\\\x7f]')",
+          "error": "'The subject has to be on one line.'"
+        },
+        {
+          "if": "size(text(input.body)) > 200000",
+          "error": "'The message is longer than 200,000 characters.'"
+        },
+        {
+          "if": "size(asList(input.attachments)) > 5",
+          "error": "'An email carries at most 5 files.'"
+        },
+        {
+          "if": "asList(input.attachments).exists(a, !truthy(get(a, 'name')) || !truthy(get(a, 'data')) || text(get(a, 'name')).matches('[\\\\x00-\\\\x1f\\\\x7f]') || size(seg(get(a, 'name'))) > 900)",
+          "error": "'Each file needs a name on one line and its content.'"
+        },
+        {
+          "if": "asList(input.attachments).exists(a, truthy(get(a, 'content_type')) && !text(a.content_type).matches('^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+(; ?[A-Za-z0-9-]+=[A-Za-z0-9_.+-]+)*$'))",
+          "error": "'A file has a content_type that is not a media type.'"
+        },
+        {
+          "if": "asList(input.attachments).exists(a, regexReplace(text(a.data), '^[A-Za-z0-9+/\\\\s]+={0,2}\\\\s*$', '') != '')",
+          "error": "'The content of a file is not base64.'"
+        },
+        {
+          "if": "cel.bind(n, lists.range(5).map(i, i < size(asList(input.attachments)) ? size(text(asList(input.attachments)[i].data)) : 0), n[0] + n[1] + n[2] + n[3] + n[4] > 4000000)",
+          "error": "'The files are larger than 3 MB in all, which is the most one email can carry here.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "api",
+          "expr": "'gmail_upload'"
+        },
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.send'"
+        },
+        {
+          "name": "as",
+          "expr": "text(conn.mail_from).trim()"
+        },
+        {
+          "name": "to",
+          "expr": "asList(input.to).map(t, regexReplace(text(t), '[\\\\s,;]+', ' ').split(' ')).flatten().filter(a, a != '')"
+        },
+        {
+          "name": "subject",
+          "expr": "cel.bind(s, text(input.subject), s.matches('^[ -~]*$') && size(s) <= 900 && !s.contains('=?') ? s : lists.range((size(s) + 9) / 10).map(i, '=?UTF-8?B?' + base64.encode(bytes(s.substring(i * 10, math.least(size(s), i * 10 + 10)))) + '?=').join('\\r\\n '))"
+        },
+        {
+          "name": "parts",
+          "expr": "[{'head': 'Content-Type: text/plain; charset=UTF-8\\r\\nContent-Transfer-Encoding: base64\\r\\n', 'data': base64.encode(bytes(regexReplace(text(input.body), '\\r\\n?|\\n', '\\r\\n')))}] + asList(input.attachments).map(a, {'head': 'Content-Type: ' + text(first([get(a, 'content_type'), 'application/octet-stream'])) + '\\r\\nContent-Transfer-Encoding: base64\\r\\nContent-Disposition: attachment;\\r\\n filename' + (text(a.name).matches('^[A-Za-z0-9 ._()+-]+$') ? '=\"' + text(a.name) + '\"' : '*=UTF-8\\'\\'' + seg(a.name).replace(':', '%3A').replace('=', '%3D').replace('@', '%40')) + '\\r\\n', 'data': regexReplace(text(a.data), '\\\\s+', '')})"
+        },
+        {
+          "name": "lines",
+          "expr": "v.parts.map(p, joinPresent(lists.range((size(p.data) + 607999) / 608000).map(i, textPart(p.data, i + 1, 608000).text).map(c, joinPresent(lists.range((size(c) + 30399) / 30400).map(i, textPart(c, i + 1, 30400).text).map(b, joinPresent(lists.range((size(b) + 759) / 760).map(i, textPart(b, i + 1, 760).text).map(l, joinPresent([textPart(l, 1, 76).text, textPart(l, 2, 76).text, textPart(l, 3, 76).text, textPart(l, 4, 76).text, textPart(l, 5, 76).text, textPart(l, 6, 76).text, textPart(l, 7, 76).text, textPart(l, 8, 76).text, textPart(l, 9, 76).text, textPart(l, 10, 76).text], '\\r\\n')), '\\r\\n')), '\\r\\n')), '\\r\\n'))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/users/me/messages/send'",
+          "query": {
+            "uploadType": "'media'"
+          },
+          "body": "joinPresent(['From: ' + v.as, 'To: ' + v.to.join(',\\r\\n '), 'Subject: ' + v.subject, 'MIME-Version: 1.0'] + (size(v.parts) == 1 ? [v.parts[0].head, v.lines[0]] : ['Content-Type: multipart/mixed; boundary=\"=_incentru\"\\r\\n'] + lists.range(size(v.parts)).map(i, ['--=_incentru', v.parts[i].head, v.lines[i]]).flatten() + ['--=_incentru--\\r\\n']), '\\r\\n')",
+          "content_type": "message/rfc822"
+        }
+      ],
+      "output": "{'sent': true, 'recipients': v.to}",
+      "preview": {
+        "target": "asList(input.to).map(t, text(t)).join(', ')",
+        "rows": "[{'field': 'Recipients', 'before': '', 'after': asList(input.to).map(t, text(t)).join(', ')}, {'field': 'Subject', 'before': '', 'after': text(input.subject)}, {'field': 'Message', 'before': '', 'after': text(input.body)}] + (size(asList(input.attachments)) == 0 ? [] : [{'field': 'Files', 'before': '', 'after': asList(input.attachments).map(a, text(get(a, 'name'))).join(', ')}])"
+      },
+      "undo": false,
+      "undo_note": "An email that was sent can't be taken back."
     }
   },
   "checks": [
@@ -3218,7 +3405,7 @@
       "error": "'Google Workspace connection requires service_account_json and subject'"
     }
   ],
-  "base_url": "cel.bind(dir, trimRight(text(first([conn.base_url, 'https://admin.googleapis.com/admin/directory/v1'])), '/'), cel.bind(api, text(get(v, 'api', '')), api == '' ? dir : (dir == 'https://admin.googleapis.com/admin/directory/v1' ? {'drive': 'https://www.googleapis.com', 'gmail': 'https://gmail.googleapis.com', 'admin': 'https://admin.googleapis.com', 'groups': 'https://www.googleapis.com'}[api] : origin(dir)) + {'drive': '/drive/v3', 'gmail': '/gmail/v1', 'admin': '/admin', 'groups': '/groups/v1/groups'}[api]))",
+  "base_url": "cel.bind(dir, trimRight(text(first([conn.base_url, 'https://admin.googleapis.com/admin/directory/v1'])), '/'), cel.bind(api, text(get(v, 'api', '')), api == '' ? dir : (dir == 'https://admin.googleapis.com/admin/directory/v1' ? {'drive': 'https://www.googleapis.com', 'gmail': 'https://gmail.googleapis.com', 'gmail_upload': 'https://gmail.googleapis.com', 'admin': 'https://admin.googleapis.com', 'groups': 'https://www.googleapis.com'}[api] : origin(dir)) + {'drive': '/drive/v3', 'gmail': '/gmail/v1', 'gmail_upload': '/upload/gmail/v1', 'admin': '/admin', 'groups': '/groups/v1/groups'}[api]))",
   "timeout_s": "first([conn.timeout_s, 30])",
   "auth": [
     {
@@ -3256,7 +3443,7 @@
         "optional": true
       }
     ],
-    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(missing, size(allowed) > 0 ? ['admin.directory.user', 'admin.directory.group.member', 'drive', 'admin.datatransfer', 'gmail.settings.basic', 'gmail.settings.sharing', 'admin.directory.resource.calendar', 'apps.groups.settings', 'admin.reports.audit.readonly', 'admin.reports.usage.readonly'].filter(s, !(s in allowed)) : [], cel.bind(me, has(r.admin) && r.admin.status == 200.0 ? obj(r.admin.body) : {}, cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(conn.subject), ?'detail': isAdmin ? optional.of('A super administrator') : optional.none()}] + ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account, then add it to Allowed scopes here too.' : 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account, then add it to Allowed scopes here too.' : 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account, then add it to Allowed scopes here too.' : 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : []) + (size(allowed) > 0 ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive.readonly' in allowed ? \"Can't change files and shared drives: the scope drive is missing\" : \"Can't see or change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account, then add it to Allowed scopes here too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role']), probe('allow.transfer', !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account, then add it to Allowed scopes here too.', ['transfer_files', 'get_transfer']), cel.bind(gone, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), probe('allow.mail', size(gone) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: missing scope \" + gone.join(', '), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add ' + gone.map(s, 'https://www.googleapis.com/auth/' + s).join(', ') + ' to the scopes of the service account, then add the same to Allowed scopes here too.', ['get_mail_settings', 'turn_off_forwarding', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office'])), probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', \"Can't change rooms: the scope admin.directory.resource.calendar is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account, then add it to Allowed scopes here too.', ['create_room', 'update_room', 'delete_room']), probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account, then add it to Allowed scopes here too.', ['get_group_settings', 'update_group_settings']), probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside', \"Can't find files shared outside: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account, then add it to Allowed scopes here too.', ['find_shared_files']), probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account, then add it to Allowed scopes here too.', ['storage_per_person'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}}))))))"
+    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(missing, size(allowed) > 0 ? ['admin.directory.user', 'admin.directory.group.member', 'drive', 'admin.datatransfer', 'gmail.settings.basic', 'gmail.settings.sharing', 'admin.directory.resource.calendar', 'apps.groups.settings', 'admin.reports.audit.readonly', 'admin.reports.usage.readonly'].filter(s, !(s in allowed)) : [], cel.bind(me, has(r.admin) && r.admin.status == 200.0 ? obj(r.admin.body) : {}, cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(conn.subject), ?'detail': isAdmin ? optional.of('A super administrator') : optional.none()}] + ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account, then add it to Allowed scopes here too.' : 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account, then add it to Allowed scopes here too.' : 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account, then add it to Allowed scopes here too.' : 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : []) + (size(allowed) > 0 ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive.readonly' in allowed ? \"Can't change files and shared drives: the scope drive is missing\" : \"Can't see or change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account, then add it to Allowed scopes here too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role']), probe('allow.transfer', !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account, then add it to Allowed scopes here too.', ['transfer_files', 'get_transfer']), cel.bind(gone, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), probe('allow.mail', size(gone) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: missing scope \" + gone.join(', '), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add ' + gone.map(s, 'https://www.googleapis.com/auth/' + s).join(', ') + ' to the scopes of the service account, then add the same to Allowed scopes here too.', ['get_mail_settings', 'turn_off_forwarding', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office'])), probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', \"Can't change rooms: the scope admin.directory.resource.calendar is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account, then add it to Allowed scopes here too.', ['create_room', 'update_room', 'delete_room']), probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account, then add it to Allowed scopes here too.', ['get_group_settings', 'update_group_settings']), probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside', \"Can't find files shared outside: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account, then add it to Allowed scopes here too.', ['find_shared_files']), probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account, then add it to Allowed scopes here too.', ['storage_per_person'])] : []) + (size(allowed) > 0 && truthy(conn.mail_from) ? [probe('allow.send', 'gmail.send' in allowed, 'Can send email', \"Can't send email: the scope gmail.send is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.send to the scopes of the service account, then add it to Allowed scopes here too.', ['send'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}}))))))"
   },
   "discover": {
     "requests": [
@@ -4450,14 +4637,28 @@
       "Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.": "Deschide pagina cu linkul de lângă câmpul cheii contului de serviciu și apasă Create service account. Deschide contul, alege Keys → Add key → Create new key → JSON și salvează fișierul. Dacă Google spune că nu ai voie să creezi chei, un administrator al organizației trebuie să ridice politica iam.disableServiceAccountKeyCreation pentru acest proiect.",
       "As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings": "Ca super administrator, deschide pagina cu linkul de lângă câmpul administratorului și apasă Add new. ID-ul clientului este numărul de după client_id din fișierul JSON. Lipește asta la scope-uri: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings",
       "The quickest way is a script that you run yourself in Google Cloud Shell, as a super administrator. It asks what incentru may do, makes the service account and its key, and shows what to allow in the Admin console. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md": "Cel mai rapid este un script pe care îl rulezi chiar tu în Google Cloud Shell, ca super administrator. Te întreabă ce are voie să facă incentru, creează contul de serviciu și cheia lui și îți arată ce să permiți în Admin console. Ce creează și cum îl ștergi: https://github.com/InCentru/integrations/blob/main/setup/README.md",
-      "Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/google_workspace.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.cloud.google.com și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/google_workspace.sh -o incentru.sh && bash incentru.sh",
-      "Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, and scopes the Allowed scopes.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Cheia contului de serviciu: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: service_account_json este Cheia contului de serviciu, subject este Administratorul în numele căruia acționează, iar scopes este Scope-uri permise.",
+      "Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/google_workspace.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.cloud.google.com și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/google_workspace.sh -o incentru.sh && bash incentru.sh",
       "Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com": "Fără script: alege sau creează un proiect în Google Cloud console și pornește deodată cele patru API-uri folosite de incentru: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com",
       "You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.": "Poți permite mai puțin. Primele patru scope-uri sunt pentru persoane, grupuri, membrii lor și unități organizaționale, de care incentru are nevoie mereu; cu .readonly după fiecare din ele, poate doar să se uite. Celelalte sunt pentru fișiere și drive-uri partajate, fișiere partajate în afară, spațiu de stocare, predarea fișierelor altcuiva, setările de e-mail (două), săli și setări de grup. Dacă permiți mai puțin decât toată linia, pune aceeași listă în Scope-uri permise.",
-      "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project.": "Deschide https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) și verifică dacă ID-ul clientului contului de serviciu apare acolo cu scope-urile folosite de incentru; modificările pot dura câteva minute până se aplică. Dacă ai completat Scope-uri permise, lista trebuie să fie exact cea de acolo. Verifică dacă administratorul în numele căruia se acționează are privilegiile de gestionare a utilizatorilor și grupurilor și dacă Admin SDK API este pornit în proiectul Cloud.",
       "https://www.googleapis.com/auth/admin.directory.user.readonly": "https://www.googleapis.com/auth/admin.directory.user.readonly",
       "Allowed scopes": "Scope-uri permise",
-      "Only if you allowed fewer scopes than the setup steps list: the same list here, with commas or spaces between. Leave it empty otherwise.": "Doar dacă ai permis mai puține scope-uri decât cele din pașii de configurare: aceeași listă aici, cu virgule sau spații între ele. Altfel lasă gol."
+      "Only if you allowed fewer scopes than the setup steps list: the same list here, with commas or spaces between. Leave it empty otherwise.": "Doar dacă ai permis mai puține scope-uri decât cele din pașii de configurare: aceeași listă aici, cu virgule sau spații între ele. Altfel lasă gol.",
+      "Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Cheia contului de serviciu: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: service_account_json este Cheia contului de serviciu, subject este Administratorul în numele căruia acționează, scopes este Scope-uri permise, iar mail_from, dacă ai ales trimiterea de emailuri, este Trimite emailuri ca.",
+      "Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email": "Doar dacă incentru trebuie să trimită emailuri, cum ar fi rapoarte și alerte: adaugă la scope-uri și https://www.googleapis.com/auth/gmail.send și completează Trimite emailuri ca cu adresa căsuței de la care pleacă. Google nu poate limita asta la o singură căsuță: cine are cheia poate trimite în numele oricui din organizația ta. Ce altceva poți face: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
+      "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. To send email, it also needs https://www.googleapis.com/auth/gmail.send, and Send email as has to be a person's own address, not another name for it. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project.": "Deschide https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) și verifică dacă ID-ul clientului contului de serviciu apare acolo cu scope-urile folosite de incentru; modificările pot dura câteva minute până se aplică. Dacă ai completat Scope-uri permise, lista trebuie să fie exact cea de acolo. Ca să trimită emailuri, are nevoie și de https://www.googleapis.com/auth/gmail.send, iar Trimite emailuri ca trebuie să fie adresa principală a unei persoane, nu un alt nume al ei. Verifică dacă administratorul în numele căruia se acționează are privilegiile de gestionare a utilizatorilor și grupurilor și dacă Admin SDK API este pornit în proiectul Cloud.",
+      "Send an email": "Trimite un email",
+      "Recipients": "Destinatari",
+      "Attachments": "Atașamente",
+      "Files": "Fișiere",
+      "Who gets the email. At least one address.": "Cine primește emailul. Cel puțin o adresă.",
+      "What the email is about.": "Despre ce e emailul.",
+      "The text of the email.": "Textul emailului.",
+      "Up to 5 files, 3 MB in all.": "Cel mult 5 fișiere, 3 MB în total.",
+      "An email that was sent can't be taken back.": "Un email trimis nu mai poate fi luat înapoi.",
+      "Send email as": "Trimite emailuri ca",
+      "Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from. It needs the scope gmail.send, which the setup steps explain.": "Doar dacă incentru trebuie să trimită emailuri, cum ar fi rapoarte și alerte: adresa căsuței de la care pleacă. Are nevoie de scope-ul gmail.send, explicat în pașii de configurare.",
+      "Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as.": "Trimite un email text destinatarilor dați, cu cel mult 5 fișiere de 3 MB în total. Pleacă de la adresa din câmpul Trimite emailuri ca al conexiunii.",
+      "reports@example.org": "reports@example.org"
     }
   },
   "index": {
