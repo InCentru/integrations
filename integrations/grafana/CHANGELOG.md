@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0
+
+- Joins "Someone changes team": takes a person out of the teams the colleague in their new team is not in, and adds them to that colleague's teams as an ordinary member.
+- Before a team change, incentru shows the name of the team, whether the person is in it and their role.
+- Taking someone out of a team that another system, such as LDAP, put them in is refused with a clear message.
+- See if someone is in a team.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.15.0
 
 - Silence an alert during maintenance until a time you choose, instead of for a number of hours.

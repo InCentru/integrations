@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0
+
+- Joins "Someone changes team": takes a person out of the groups the colleague in their new team is not in, and adds them to that colleague's groups. The admin group is given only when you tick it, and groups that come from a directory such as LDAP are left as they are.
+- Before a group change, incentru shows the group and whether the person is in it.
+- See if someone is in a group, and see which groups can be changed.
+- Who is in which group is read together with the people, which takes far fewer requests on a server with many groups.
+- Needs an incentru release that reads declarative language 15.
+
 ## 1.14.1
 
 - Undoing a new public link now removes it.

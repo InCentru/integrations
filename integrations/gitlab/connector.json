@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 15,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -286,7 +286,11 @@
             "type": "string",
             "description": "guest, planner, reporter, developer, maintainer or owner; the level as a number for any other"
           },
-          "expires_at": {"type": "string", "description": "the day their access ends, when it does"}
+          "expires_at": {"type": "string", "description": "the day their access ends, when it does"},
+          "synced": {
+            "type": "boolean",
+            "description": "true when the group is filled from LDAP or SAML, which puts back or takes away whoever is changed here"
+          }
         }
       },
       "classes": {
@@ -298,7 +302,8 @@
         "name": "personal",
         "member": "organisational",
         "role": "organisational",
-        "expires_at": "organisational"
+        "expires_at": "organisational",
+        "synced": "organisational"
       },
       "require": ["group_id", "user_id"],
       "requests": [
@@ -316,7 +321,7 @@
           "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'"
         }
       ],
-      "output": "cel.bind(on, r.now.status != 404.0, {'group_id': input.group_id, 'group': text(get(r.group.body, 'name')), 'path': text(get(r.group.body, 'full_path')), 'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': text(get(r.user.body, 'name')), 'member': on, 'role': on ? cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) : '', 'expires_at': on ? text(get(r.now.body, 'expires_at')) : ''})"
+      "output": "cel.bind(on, r.now.status != 404.0, {'group_id': input.group_id, 'group': text(get(r.group.body, 'name')), 'path': text(get(r.group.body, 'full_path')), 'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': text(get(r.user.body, 'name')), 'member': on, 'role': on ? cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) : '', 'expires_at': on ? text(get(r.now.body, 'expires_at')) : '', 'synced': present(get(r.group.body, 'ldap_cn')) || size(objects(get(r.group.body, 'ldap_group_links'))) > 0 || size(objects(get(r.group.body, 'saml_group_links'))) > 0})"
     },
     "list_users": {
       "title": "List users",
@@ -2500,6 +2505,72 @@
           "after_failure": true
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "See their role in the groups they leave",
+          "action": "get_group_member",
+          "each": "input.person.old_groups + input.person.old_admin_groups",
+          "input": {"group_id": "item", "user_id": "input.person.id"},
+          "show": {
+            "label": "Group they leave",
+            "value": "out.path + ' (' + (out.member ? out.role : '-') + ')' + (out.synced ? ' · LDAP/SAML' : '')"
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "See the role of the colleague in the groups they join",
+          "action": "get_group_member",
+          "each": "input.person.new_groups + input.person.new_admin_groups",
+          "input": {"group_id": "item", "user_id": "input.colleague.id"},
+          "show": {
+            "label": "Group they join",
+            "value": "out.path + ' (' + (out.member ? out.role : '-') + ')' + (out.synced ? ' · LDAP/SAML' : '')"
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "cel.bind(mine, get(steps.mine, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).map(x, text(x.group_id)), input.person.old_groups.filter(g, text(g) in mine))",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id", "keep_subgroups": "true"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "cel.bind(mine, get(steps.mine, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).map(x, text(x.group_id)), input.person.old_admin_groups.filter(g, text(g) in mine))",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id", "keep_subgroups": "true"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "get(steps.theirs, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).filter(x, get(x, 'role') in ['guest', 'planner', 'reporter', 'developer'] && text(x.group_id) in input.person.new_groups).map(x, {'name': x.path + ' (' + x.role + ')', 'group_id': text(x.group_id), 'role': x.role})",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item.group_id", "user_id": "input.person.id", "access_level": "item.role"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "get(steps.theirs, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).filter(x, !(get(x, 'role') in ['guest', 'planner', 'reporter', 'developer']) || text(x.group_id) in input.person.new_admin_groups).map(x, {'name': x.path + ' (' + x.role + ')', 'group_id': text(x.group_id), 'role': x.role})",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item.group_id", "user_id": "input.person.id", "access_level": "item.role"}
+        }
+      ]
     }
   ],
   "index": {
@@ -2870,7 +2941,16 @@
       "A personal access token of the account incentru acts as. The api scope lets it read and make changes; read_api is enough to only read. You can revoke it at any time on the same page.": "Un token personal de acces al contului în numele căruia acționează incentru. Scope-ul api îi permite să citească și să facă modificări; read_api este de ajuns doar pentru citire. Îl poți revoca oricând, pe aceeași pagină.",
       "Your avatar → Edit profile → Access → Personal access tokens. The link opens the page with the name and the api scope filled in.": "Avatarul tău → Edit profile → Access → Personal access tokens. Linkul deschide pagina cu numele și scope-ul api deja completate.",
       "Open the page with the link by the token field. The name and the api scope are filled in: choose an expiry date, click Generate token and copy the token. GitLab shows it only once.": "Deschide pagina cu linkul de lângă câmpul tokenului. Numele și scope-ul api sunt deja completate: alege o dată de expirare, apasă Generate token și copiază tokenul. GitLab îl arată o singură dată.",
-      "What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server.": "Restul depinde de ce are voie contul. Pentru schimbarea membrilor unui grup și pentru a face un proiect public sau privat este nevoie de un proprietar, pentru protejarea ramurilor de un maintainer, iar pentru blocarea utilizatorilor de un administrator al serverului."
+      "What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server.": "Restul depinde de ce are voie contul. Pentru schimbarea membrilor unui grup și pentru a face un proiect public sau privat este nevoie de un proprietar, pentru protejarea ramurilor de un maintainer, iar pentru blocarea utilizatorilor de un administrator al serverului.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "See their role in the groups they leave": "Vezi rolul lor în grupurile pe care le părăsesc",
+      "Group they leave": "Grup pe care îl părăsesc",
+      "See the role of the colleague in the groups they join": "Vezi rolul colegului în grupurile în care intră",
+      "Group they join": "Grup în care intră"
     }
   },
   "watches": [

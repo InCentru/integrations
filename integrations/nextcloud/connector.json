@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 15,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -487,7 +487,13 @@
         }
       ],
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'added': true, 'changed': !(input.group_id in get(r.now.body, 'ocs.data.groups', []))}",
-      "undo": "remove_from_group"
+      "undo": "remove_from_group",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before != null && before.display_name != '' ? before.display_name + ' (' + input.user_id + ')' : text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? input.group_id : '', 'after': input.group_id}]"
+      }
     },
     "remove_from_group": {
       "title": "Remove a person from a group",
@@ -534,7 +540,13 @@
         }
       ],
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'removed': true, 'changed': (input.group_id in get(r.now.body, 'ocs.data.groups', []))}",
-      "undo": "add_to_group"
+      "undo": "add_to_group",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before != null && before.display_name != '' ? before.display_name + ' (' + input.user_id + ')' : text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': before != null && !before.member ? '' : input.group_id, 'after': ''}]"
+      }
     },
     "list_groups": {
       "title": "List groups",
@@ -583,6 +595,46 @@
       ],
       "output": "cel.bind(gs, get(r.list.body, 'ocs.data.groups', []), {'groups': gs, 'next_offset': size(gs) >= int(input.limit) ? dyn(int(input.offset) + size(gs)) : null, 'count': size(gs)})"
     },
+    "list_changeable_groups": {
+      "title": "See which groups can be changed",
+      "description": "Lists every group and says whether people can be added to it and taken out. A group that comes from a directory, such as LDAP, is changed only there.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {"type": "string"},
+                "can_add": {"type": "boolean", "description": "false when nobody can be added in Nextcloud"},
+                "can_remove": {"type": "boolean", "description": "false when nobody can be taken out in Nextcloud"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "known": {
+            "type": "boolean",
+            "description": "false when Nextcloud does not tell this account which groups can be changed; every group is then listed as one that can"
+          }
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "can_add": "organisational",
+        "can_remove": "organisational",
+        "groups": "identifier",
+        "count": "organisational",
+        "known": "organisational"
+      },
+      "requests": [
+        {"name": "details", "method": "GET", "path": "'/groups/details'", "ok_status": [403]},
+        {"name": "names", "when": "r.details.status == 403.0", "method": "GET", "path": "'/groups'"}
+      ],
+      "output": "cel.bind(gs, 'names' in r ? get(r.names.body, 'ocs.data.groups', []).map(g, {'group_id': text(g), 'can_add': true, 'can_remove': true}) : objects(get(r.details.body, 'ocs.data.groups')).map(g, {'group_id': text(g.id), 'can_add': get(g, 'canAdd') == true, 'can_remove': get(g, 'canRemove') == true}), {'groups': gs, 'count': size(gs), 'known': !('names' in r)})"
+    },
     "list_group_members": {
       "title": "List the members of a group",
       "description": "Lists the account ids in a group.",
@@ -612,6 +664,45 @@
       "require": ["group_id"],
       "requests": [{"name": "list", "method": "GET", "path": "'/groups/' + seg(input.group_id) + '/users'"}],
       "output": "cel.bind(us, get(r.list.body, 'ocs.data.users', []), {'group_id': input.group_id, 'members': us, 'count': size(us)})"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a person is in a group, with their name.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to look for.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, such as staff",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "display_name": {"type": "string"},
+          "group_id": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the group"}
+        }
+      },
+      "classes": {"user_id": "identifier", "display_name": "personal", "group_id": "identifier", "member": "organisational"},
+      "require": ["user_id", "group_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "cel.bind(u, obj(get(r.get.body, 'ocs.data')), {'user_id': text(get(u, 'id', input.user_id)), 'display_name': text(get(u, 'displayname')), 'group_id': input.group_id, 'member': input.group_id in get(u, 'groups', [])})"
     },
     "create_group": {
       "title": "Create a group",
@@ -2366,6 +2457,61 @@
           "undo": {"action": "remove_from_group", "input": {"user_id": "input.user_id", "group_id": "input.group_id"}}
         }
       ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "check",
+          "title": "Check which groups can be changed",
+          "action": "list_changeable_groups",
+          "input": {},
+          "show": {
+            "label": "Groups that only the directory changes",
+            "rows": "cel.bind(old, input.person.old_groups + input.person.old_admin_groups, cel.bind(new, input.person.new_groups + input.person.new_admin_groups, out.groups.filter(g, !g.can_remove && g.group_id in old || !g.can_add && g.group_id in new)))",
+            "columns": [{"label": "Group", "value": "row.group_id"}]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_remove && g.group_id in input.person.old_groups).map(g, g.group_id)",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_remove && g.group_id in input.person.old_admin_groups).map(g, g.group_id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_add && g.group_id in input.person.new_groups).map(g, g.group_id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_add && g.group_id in input.person.new_admin_groups).map(g, g.group_id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        }
+      ]
     }
   ],
   "index": {
@@ -2384,8 +2530,7 @@
         "input": {"limit": "100"},
         "rows": "out.groups",
         "next": {"input": "offset", "value": "out.next_offset"},
-        "fields": {"id": "row", "title": "row"},
-        "members": {"action": "list_group_members", "input": {"group_id": "group.id"}, "rows": "out.members", "member": "row"}
+        "fields": {"id": "row", "title": "row"}
       },
       {
         "kind": "file", "label": "Shared files", "action": "list_shares",
@@ -2623,7 +2768,19 @@
       "To read, check and share files: sign in to Nextcloud with the button and approve incentru.": "Ca să citești, să verifici și să partajezi fișiere: conectează-te la Nextcloud cu butonul și aprobă incentru.",
       "To also change people, groups and apps: make a Nextcloud account for incentru with a long password and without two-factor sign-in, then type its username and password. Nextcloud doesn't let an app password make these changes.": "Ca să modifici și persoane, grupuri și aplicații: creează un cont Nextcloud pentru incentru, cu o parolă lungă și fără autentificare în doi pași, apoi scrie numele lui de utilizator și parola. Nextcloud nu îi permite unei parole de aplicație să facă aceste modificări.",
       "The account must be in the admin group. A subadmin can manage only the people of its own groups.": "Contul trebuie să fie în grupul admin. Un subadmin poate gestiona doar persoanele din grupurile lui.",
-      "Check the username and password. If two-factor sign-in is on, only an app password works: make one under Personal settings → Security. To change people, groups or apps, use the account's own password: Nextcloud doesn't let an app password do that. The account must also be an administrator, or a subadmin of those groups.": "Verifică numele de utilizator și parola. Dacă autentificarea în doi pași este activată, merge doar o parolă de aplicație: creează una în Personal settings → Security. Ca să modifici persoane, grupuri sau aplicații, folosește parola contului: Nextcloud nu îi permite unei parole de aplicație să facă asta. Contul trebuie să fie și administrator sau subadmin al acelor grupuri."
+      "Check the username and password. If two-factor sign-in is on, only an app password works: make one under Personal settings → Security. To change people, groups or apps, use the account's own password: Nextcloud doesn't let an app password do that. The account must also be an administrator, or a subadmin of those groups.": "Verifică numele de utilizator și parola. Dacă autentificarea în doi pași este activată, merge doar o parolă de aplicație: creează una în Personal settings → Security. Ca să modifici persoane, grupuri sau aplicații, folosește parola contului: Nextcloud nu îi permite unei parole de aplicație să facă asta. Contul trebuie să fie și administrator sau subadmin al acelor grupuri.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a person is in a group, with their name.": "Spune dacă o persoană este într-un grup, cu numele ei.",
+      "The person to look for.": "Persoana de căutat.",
+      "The group to look in.": "Grupul în care să caute.",
+      "See which groups can be changed": "Vezi ce grupuri pot fi schimbate",
+      "Lists every group and says whether people can be added to it and taken out. A group that comes from a directory, such as LDAP, is changed only there.": "Listează toate grupurile și spune dacă se pot adăuga sau scoate persoane. Un grup care vine dintr-un director, cum ar fi LDAP, se schimbă numai acolo.",
+      "Check which groups can be changed": "Verifică ce grupuri pot fi schimbate",
+      "Groups that only the directory changes": "Grupuri pe care le schimbă numai directorul"
     }
   },
   "watches": [

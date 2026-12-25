@@ -2,6 +2,14 @@
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the teams the colleague is not in and join the ones the colleague is in,
+as an ordinary member. Their role in the organisation stays as it is. A team that another system fills, such as LDAP, can't be left
+here.
+
+Grafana gives the members of one team at a time, so with more than 500 teams Grafana is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="grafana"></a>
@@ -10,7 +18,7 @@ Manage Grafana people, roles and teams, see firing alerts and silence them, list
 
 Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -42,6 +50,7 @@ Key `grafana`, declarative module, version 1.15.0, published by incentru. Capabi
 | `enable_user` (Enable a person) | changes | Enables a disabled user. |
 | `find_user` (Find a person) | reads | Finds the person in the organisation whose login or email is the one given. |
 | `firing_alerts` (List firing alerts) | reads | Lists Grafana's own alerts firing now, with rule, folder, labels, summary and start. Silenced ones need “Include silenced”; no other Alertmanagers. |
+| `get_team_member` (See if someone is in a team) | reads | Says whether a person is in a team, with their role in it and the names of both. |
 | `list_dashboards` (List dashboards) | reads | Lists dashboards with their folder and tags, 100 a page, optionally those whose title contains a text or that have a tag. |
 | `list_silences` (List silences) | reads | Lists silences of Grafana's own Alertmanager: what they match, until when, why and who made them. Ended ones need “Include ended”. |
 | `list_team_members` (List a team's members) | reads | Lists the members of a team, with their login and email. |
@@ -58,7 +67,7 @@ Key `grafana`, declarative module, version 1.15.0, published by incentru. Capabi
 - personal: `created_by`, `email`, `name`, `team`
 - identifier: `fingerprint`, `id`, `login`, `rule_uid`, `silence_id`, `team_id`, `uid`, `url`, `user_id`
 - text: `comment`, `message`, `summary`
-- organisational: `added`, `alert`, `changed`, `count`, `deleted`, `disabled`, `folder`, `found`, `health`, `labels`, `last_seen`, `matchers`, `member_count`, `more`, `next_page`, `previous_role`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `tags`, `title`, `type`, `until`
+- organisational: `added`, `alert`, `changed`, `count`, `deleted`, `disabled`, `folder`, `found`, `health`, `labels`, `last_seen`, `matchers`, `member_count`, `member`, `more`, `next_page`, `previous_role`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `synced`, `tags`, `title`, `type`, `until`
 - recommended preset for new connections: `hide-personal`
 
 ## Tested with

@@ -4,6 +4,15 @@ Manage GitLab users, group members, projects, protected branches and releases, a
 
 Security alerts are not covered: GitLab reports vulnerabilities only in its Ultimate plan.
 
+## Someone changes team
+
+Pick the person and a colleague from their new team. They leave the groups the colleague is not in and join the ones the colleague is in,
+with the role the colleague has there. The roles of maintainer and owner are given only when you tick that step. Projects and
+subgroups the person was added to one by one stay as they are, and so do groups that are filled from LDAP or SAML. When the
+colleague's access to a group ends on a day, the person's does not: set one yourself if it should.
+
+GitLab gives the members of one group at a time, so with more than 500 groups GitLab is left out of this task.
+
 <!-- generated below: do not edit -->
 
 <a id="gitlab"></a>
@@ -12,7 +21,7 @@ Security alerts are not covered: GitLab reports vulnerabilities only in its Ulti
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -65,7 +74,7 @@ Key `gitlab`, declarative module, version 1.13.0, published by incentru. Capabil
 - personal: `name`
 - identifier: `assignees`, `author`, `branch`, `default_branch`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `pipeline_id`, `project_id`, `project`, `reference`, `tag`, `url`, `user_id`, `username`
 - text: `error`, `group`, `title`
-- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `changed`, `checked`, `count`, `created`, `draft`, `expires_at`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `member`, `more`, `pipelines`, `previous_expires_at`, `previous_role`, `protected`, `released`, `removed`, `role`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `target_branch`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
+- organisational: `access_level`, `added`, `archived`, `blocked`, `by_wildcard`, `changed`, `checked`, `count`, `created`, `draft`, `expires_at`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `member`, `more`, `pipelines`, `previous_expires_at`, `previous_role`, `protected`, `released`, `removed`, `role`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `synced`, `target_branch`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
