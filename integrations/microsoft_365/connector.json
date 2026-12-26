@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 10,
+  "language": 19,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
@@ -1923,24 +1923,152 @@
       ],
       "output": "cel.bind(rows, objects(get(r.channels.body, 'value', [])).map(c, {'channel_id': get(c, 'id'), 'channel_name': get(c, 'displayName'), 'description': get(c, 'description'), 'kind': get(c, 'membershipType'), 'created': get(c, 'createdDateTime')}), {'team_id': input.team_id, 'team_name': 'team' in r ? get(r.team.body, 'displayName') : null, 'archived': 'team' in r ? dyn(get(r.team.body, 'isArchived', false) == true) : null, 'channels': rows, 'count': size(rows)})"
     },
+    "list_all_channels": {
+      "title": "List the channels of all teams",
+      "description": "Lists the channels of every team with their team, 50 teams at a time by default, at most 100, one request each. For one team, list_channels is quicker.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_items": {
+            "type": "integer",
+            "title": "How many teams",
+            "description": "how many teams to read at a time; 50 by default, at most 100",
+            "x-help": "Teams to read at a time; 50 when empty, at most 100."
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_link a previous call returned, to go on with the next teams; leave empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "channel_name": {"type": "string"},
+                "team_name": {"type": "string"},
+                "kind": {"type": "string"},
+                "created": {"type": "string"},
+                "channel_id": {"type": "string"},
+                "team_id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "teams_not_read": {
+            "type": "integer",
+            "description": "teams whose channels could not be read, or not all of them"
+          },
+          "more": {"type": "boolean"},
+          "next_link": {"type": "string"}
+        }
+      },
+      "classes": {
+        "channels": "organisational",
+        "channel_name": "organisational",
+        "team_name": "organisational",
+        "kind": "organisational",
+        "created": "organisational",
+        "channel_id": "identifier",
+        "team_id": "identifier",
+        "count": "organisational",
+        "teams_not_read": "organisational",
+        "more": "organisational",
+        "next_link": "credential"
+      },
+      "defaults": {"max_items": 50, "next_link": null},
+      "vars": [
+        {
+          "name": "skip",
+          "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"
+        }
+      ],
+      "checks": [
+        {
+          "if": "int(input.max_items) < 1 || int(input.max_items) > 100",
+          "error": "'max_items must be between 1 and 100'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "teams",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "$filter": "\"resourceProvisioningOptions/Any(x:x eq 'Team')\"",
+            "$select": "'id,displayName'",
+            "$top": "string(int(input.max_items))",
+            "$skiptoken": "v.skip"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.teams.status == 403",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the teams: the app needs the GroupMember.Read.All application permission, with admin consent'"
+            }
+          ]
+        },
+        {
+          "name": "channels",
+          "for_each": "objects(get(r.teams.body, 'value', []))",
+          "max_items": 100,
+          "concurrency": 8,
+          "method": "GET",
+          "path": "'/teams/' + seg(item.id) + '/channels'",
+          "query": {"$select": "'id,displayName,membershipType,createdDateTime'"},
+          "optional": true,
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000 / int(input.max_items)"
+          },
+          "after": [
+            {
+              "if": "!truthy(input.next_link) && size(r.channels) > 0 && r.channels.all(c, c.status == 403)",
+              "code": "permission_denied",
+              "error": "'Microsoft refused to list the channels: the app needs the Channel.ReadBasic.All application permission, with admin consent'"
+            },
+            {
+              "if": "size(r.channels) == 0 && size(objects(get(r.teams.body, 'value', []))) > 1",
+              "code": "transient",
+              "error": "'Microsoft did not give the channels of any team; try again later'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rows, r.channels.map(o, o.items.map(c, {'channel_name': get(c, 'displayName'), 'team_name': get(o.item, 'displayName'), 'kind': get(c, 'membershipType'), 'created': get(c, 'createdDateTime'), 'channel_id': get(c, 'id'), 'team_id': get(o.item, 'id')})).flatten(), {'channels': rows, 'count': size(rows), 'teams_not_read': size(objects(get(r.teams.body, 'value', []))) - r.channels.filter(o, o.status != 403 && !o.more).size(), 'more': present(obj(r.teams.body)[?'@odata.nextLink'].orValue(null)), 'next_link': obj(r.teams.body)[?'@odata.nextLink'].orValue(null)})"
+    },
     "set_channel_description": {
       "title": "Change a channel's description",
       "description": "Sets the description of a channel in a team.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_id": {
-            "type": "string",
-            "title": "Team",
-            "description": "the team's team_id, from list_teams",
-            "x-help": "The team the channel is in.",
-            "x-kind": "group"
-          },
           "channel_id": {
             "type": "string",
             "title": "Channel",
             "description": "the channel's channel_id, from list_channels",
-            "x-help": "The channel's code, as \"List a team's channels\" shows it."
+            "x-help": "Pick the channel, or give its code as \"List a team's channels\" shows it.",
+            "x-kind": "other",
+            "x-list": "Channels",
+            "x-within": "team_id"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "Filled in when you pick the channel; otherwise pick it.",
+            "x-kind": "group"
           },
           "description": {
             "type": "string",
@@ -1950,7 +2078,7 @@
             "x-long": true
           }
         },
-        "required": ["team_id", "channel_id", "description"]
+        "required": ["channel_id", "team_id", "description"]
       },
       "output_schema": {
         "type": "object",
@@ -1978,7 +2106,7 @@
       "preview": {
         "read": "list_channels",
         "input": "{'team_id': input.team_id}",
-        "target": "cel.bind(m, objects(get(before, 'channels', [])).filter(c, get(c, 'channel_id') == input.channel_id), size(m) == 0 ? text(input.channel_id) : text(get(m[0], 'channel_name')))",
+        "target": "cel.bind(m, objects(get(before, 'channels', [])).filter(c, get(c, 'channel_id') == input.channel_id), size(m) == 0 ? text(input.channel_id) : joinPresent([get(before, 'team_name'), get(m[0], 'channel_name')], ' / '))",
         "rows": "cel.bind(m, objects(get(before, 'channels', [])).filter(c, get(c, 'channel_id') == input.channel_id), [{'field': 'Description', 'before': size(m) == 0 ? '' : text(get(m[0], 'description')), 'after': text(input.description)}])"
       },
       "undo_note": "Set the description again as it was to undo it."
@@ -3032,6 +3160,7 @@
       "no": "nu",
       "Show a person's out-of-office reply": "Arată răspunsul automat în afara biroului al unei persoane",
       "List a team's channels": "Listează canalele unei echipe",
+      "List the channels of all teams": "Listează canalele tuturor echipelor",
       "List managed devices": "Listează dispozitivele gestionate",
       "List a person's mail forwarding rules": "Listează regulile de redirecționare a e-mailurilor ale unei persoane",
       "List shared mailboxes": "Listează căsuțele poștale partajate",
@@ -3066,6 +3195,8 @@
       "Shared mailboxes": "Căsuțe poștale partajate",
       "Sites": "Site-uri",
       "Teams": "Echipe",
+      "Channels": "Canale",
+      "Kind": "Tip",
       "Visibility": "Vizibilitate",
       "Owners": "Proprietari",
       "Space used": "Spațiu folosit",
@@ -3120,6 +3251,8 @@
       "Internal domains": "Domenii interne",
       "Other domains that count as inside the organisation, such as example.org or example.net.": "Alte domenii considerate din organizație, de exemplu example.org sau example.net.",
       "How many people": "Câte persoane",
+      "How many teams": "Câte echipe",
+      "Teams to read at a time; 50 when empty, at most 100.": "Câte echipe să citească odată; 50 dacă lași gol, maximum 100.",
       "The most people to check; 200 when empty, at most 1000.": "Cel mult câte persoane să verifice; 200 dacă lași gol, maximum 1000.",
       "Only outside": "Doar în afară",
       "Show only rules that send mail outside; on when left alone.": "Arată doar regulile care trimit în afară; e pornit dacă nu schimbi nimic.",
@@ -3193,7 +3326,8 @@
       "Restores an archived team so its members can post again.": "Readuce o echipă arhivată, ca membrii să poată scrie din nou.",
       "The team whose channels to list.": "Echipa ale cărei canale să fie listate.",
       "Lists the channels of a team with their description and kind (standard, private or shared), and says whether the team is archived.": "Listează canalele unei echipe cu descrierea și tipul lor (standard, privat sau partajat) și spune dacă echipa e arhivată.",
-      "The team the channel is in.": "Echipa din care face parte canalul.",
+      "Lists the channels of every team with their team, 50 teams at a time by default, at most 100, one request each. For one team, list_channels is quicker.": "Listează canalele fiecărei echipe, împreună cu echipa lor, câte 50 de echipe odată dacă nu ceri altfel, cel mult 100, cu câte o cerere pentru fiecare. Pentru o singură echipă, list_channels e mai rapidă.",
+      "Filled in when you pick the channel; otherwise pick it.": "Se completează când alegi canalul; altfel alege-o.",
       "Channel": "Canalul",
       "The new description; leave empty to clear it.": "Noua descriere; lasă gol ca s-o ștergi.",
       "Sets the description of a channel in a team.": "Stabilește descrierea unui canal dintr-o echipă.",
@@ -3216,7 +3350,7 @@
       "Lists mailboxes with space, items, quota and last use, from the usage report (Graph beta, 1-2 days late). Names show as codes unless the admin center reveals them.": "Listează căsuțele cu spațiul folosit, limita și ultima utilizare, din raportul de utilizare, cu 1–2 zile întârziere. Numele apar codificate dacă centrul de administrare le ascunde.",
       "Lists shared mailboxes, space and last use (Graph beta usage report); not who has access. Names show as codes unless the admin center reveals them.": "Listează căsuțele partajate, spațiul folosit și ultima utilizare; nu și cine are acces. Numele apar codificate dacă centrul de administrare le ascunde.",
       "Lists each OneDrive's owner, space used and allotted, files and last use (Graph beta report, 1-2 days late). Names show as codes unless an admin reveals them.": "Listează fiecare OneDrive cu proprietarul, spațiul folosit și alocat, fișierele și ultima utilizare. Raportul are 1–2 zile întârziere, iar numele pot apărea codificate.",
-      "The channel's code, as \"List a team's channels\" shows it.": "Codul canalului, așa cum îl arată „Listează canalele unei echipe”.",
+      "Pick the channel, or give its code as \"List a team's channels\" shows it.": "Alege canalul sau scrie codul lui, așa cum îl arată „Listează canalele unei echipe”.",
       "The drive's code, as \"Find files shared by link\" shows it.": "Codul unității, așa cum îl arată „Găsește fișierele partajate prin link”.",
       "The team where they stop being an owner.": "Echipa în care nu mai e proprietar.",
       "Minimum percent full": "Ocupare minimă (%)",
@@ -3404,6 +3538,23 @@
           "off": "row.enabled == null ? null : dyn(row.enabled == false)"
         },
         "facts": [{"label": "Job title", "value": "row.job_title"}]
+      },
+      {
+        "kind": "other",
+        "label": "Channels",
+        "action": "list_all_channels",
+        "input": {"max_items": "10"},
+        "rows": "out.channels",
+        "next": {"input": "next_link", "value": "out.next_link"},
+        "every": "24h",
+        "partial": "out.teams_not_read > 0",
+        "fields": {
+          "id": "row.channel_id",
+          "title": "joinPresent([row.team_name, row.channel_name], ' / ')",
+          "within": "row.team_id",
+          "created": "row.created"
+        },
+        "facts": [{"label": "Kind", "value": "row.kind"}]
       }
     ]
   },
