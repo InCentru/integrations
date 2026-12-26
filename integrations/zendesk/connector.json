@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 15,
+  "language": 18,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -724,9 +724,11 @@
           },
           "group": {
             "type": "string",
-            "title": "Group name",
+            "title": "Group",
             "description": "only tickets in this group, by name; any when empty",
-            "x-help": "Only tickets of this group, by its exact name."
+            "x-help": "Only tickets of this group. Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
           },
           "tag": {
             "type": "string",
@@ -1356,9 +1358,11 @@
           },
           "group": {
             "type": "string",
-            "title": "Group name",
+            "title": "Group",
             "description": "the group's name, from List groups; keeps the group when empty",
-            "x-help": "The exact name of the group; unchanged when left empty."
+            "x-help": "Pick it, or type its name; unchanged when left empty.",
+            "x-kind": "group",
+            "x-field": "title"
           }
         }
       },
@@ -1441,9 +1445,15 @@
           "query": {
             "per_page": "'100'"
           },
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'groups', [])).filter(g, get(g, 'deleted') != true)",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          },
           "after": [
             {
-              "if": "!objects(get(r.groups.body, 'groups', [])).exists(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())",
+              "if": "!r.groups.items.exists(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())",
               "code": "not_found",
               "error": "'There is no group called ' + text(input.group) + '; List groups shows them.'"
             }
@@ -1456,7 +1466,7 @@
           "query": {
             "ids": "input.ticket_ids.map(i, string(int(i))).join(',')"
           },
-          "json": "{'ticket': compact({'assignee_id': text(input.assignee) != '' ? dyn(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])[0].id) : null, 'group_id': text(input.group) != '' ? dyn(objects(get(r.groups.body, 'groups', [])).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())[0].id) : null})}"
+          "json": "{'ticket': compact({'assignee_id': text(input.assignee) != '' ? dyn(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])[0].id) : null, 'group_id': text(input.group) != '' ? dyn(r.groups.items.filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())[0].id) : null})}"
         }
       ],
       "output": "cel.bind(j, obj(get(r.update.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
@@ -3735,8 +3745,6 @@
       "Any status when left empty.": "Orice stare dacă nu alegi.",
       "Unsolved": "Nerezolvate",
       "Pick the agent, or type none for tickets nobody has.": "Alege agentul sau scrie none pentru tichetele nepreluate.",
-      "Group name": "Numele grupului",
-      "Only tickets of this group, by its exact name.": "Doar tichetele acestui grup, după numele exact.",
       "Tag": "Eticheta",
       "Only tickets with this tag.": "Doar tichetele cu această etichetă.",
       "Days without change": "Zile fără schimbări",
@@ -3748,7 +3756,6 @@
       "The number shown in the list of views.": "Numărul din lista de vizualizări.",
       "Pick the tickets, at most 100.": "Alege tichetele, cel mult 100.",
       "Who takes the tickets; unchanged when left empty.": "Cine preia tichetele; neschimbat dacă nu completezi.",
-      "The exact name of the group; unchanged when left empty.": "Numele exact al grupului; neschimbat dacă nu completezi.",
       "Job code": "Codul sarcinii",
       "The code you got from the action that started the job.": "Codul primit de la acțiunea care a pornit sarcina.",
       "One word each, at most 20; they are added to what the tickets have.": "Câte un cuvânt, cel mult 20; se adaugă la cele existente.",
@@ -3854,7 +3861,9 @@
       "Can manage users and groups": "Poate gestiona utilizatorii și grupurile",
       "Can't manage users and groups: the account is not an administrator": "Nu poate gestiona utilizatorii și grupurile: contul nu este administrator",
       "Reached Zendesk": "S-a conectat la Zendesk",
-      "Signed in": "Autentificat"
+      "Signed in": "Autentificat",
+      "Only tickets of this group. Pick it, or type its name.": "Doar tichetele acestui grup. Alege-l sau scrie numele lui.",
+      "Pick it, or type its name; unchanged when left empty.": "Alege-l sau scrie numele lui; neschimbat dacă lași gol."
     }
   },
   "index": {

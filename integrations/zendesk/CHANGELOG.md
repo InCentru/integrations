@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0
+
+- Pick the group from a list when you search or assign tickets, instead of typing its name.
+- Assigning tickets to a group finds it in accounts with more than 100 groups.
+- Needs an incentru release that reads declarative language 18.
+
 ## 1.22.0
 
 - The words of the connection check show in Romanian.
