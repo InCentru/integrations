@@ -3,7 +3,7 @@
 ## 1.18.0
 
 - Pick the repository from a list instead of typing its name.
-- One field for the team: pick it or type its name. The team's ID is among the extra fields.
+- One field for the team: pick it or type its name. The team's ID is under "More options".
 - Needs an incentru release that reads declarative language 18.
 
 ## 1.17.0
