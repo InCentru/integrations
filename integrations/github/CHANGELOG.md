@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+- Pick the repository from a list instead of typing its name. For failed workflow runs you can pick several.
+- Typing the name, or owner/name, still works.
+- Needs an incentru release that reads declarative language 18.
+
 ## 1.17.0
 
 - The words of the connection check show in Romanian.

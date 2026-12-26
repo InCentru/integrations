@@ -20,7 +20,7 @@ Gitea gives the members of one team at a time, so with more than 500 teams Gitea
 
 Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
 
 **Setup**
 
