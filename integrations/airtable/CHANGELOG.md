@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- The records and the people are read once a day, so a table now uses about 40 calls a month instead of about 9,000.
+
 ## 1.3.0
 
 - The words of the connection check show in Romanian.
