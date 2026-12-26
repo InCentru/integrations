@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0
+
+- Pick the issue to comment on from a list. Its project is filled in, and an issue of another project is refused.
+- Typing the number still works.
+- A comment on something that is not an issue number is refused before anything is sent.
+- Needs an incentru release that reads declarative language 19.
+
 ## 1.17.0
 
 - The words of the connection check show in Romanian.
