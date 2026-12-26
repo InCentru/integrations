@@ -46,7 +46,7 @@ incentru connector test --live --env-file <file> integrations/airtable
 
 Import rows from a spreadsheet, find, add and change records, comment on them, and see who can open your Airtable bases.
 
-Key `airtable`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `airtable`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -61,7 +61,7 @@ Key `airtable`, declarative module, version 1.3.0, published by incentru. Capabi
 | Field | Type | | What it is |
 |---|---|---|---|
 | `token` (Token) | string | required, secret | A personal access token. It reaches only the bases you add to it, and there only what you may do yourself. |
-| `tables` (Tables to show in Find) | list |  | The links of tables, copied from the browser. incentru then lists their records in Find, in reports and in checks. Each table uses about 9,000 calls a month, and about 700 more for each further 100 records it holds. Airtable's Free plan has 1,000 for a whole workspace, so leave this empty on the Free plan. |
+| `tables` (Tables to show in Find) | list |  | The links of tables, copied from the browser. incentru then lists their records in Find, in reports and in checks. Each table uses about 40 calls a month, and about 5 more for each further 100 records it holds. Airtable's Free plan has 1,000 for a whole workspace. |
 | `api_url` (Airtable API address) | url | advanced | Leave as it is. Airtable always answers at this address. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
