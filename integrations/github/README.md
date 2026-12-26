@@ -21,7 +21,7 @@ GitHub gives the members of one team at a time, so with more than 500 teams GitH
 
 Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
 
 **Setup**
 

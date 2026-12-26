@@ -18,7 +18,7 @@ Keycloak gives the members of one group at a time, so with more than 500 groups 
 
 Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.18.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.19.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0
+
+- Pick the client whose users you want from a list instead of typing its client ID.
+- Needs an incentru release that reads declarative language 18.
+
 ## 1.18.0
 
 - The words of the connection check show in Romanian.
