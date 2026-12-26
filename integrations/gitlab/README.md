@@ -21,7 +21,7 @@ GitLab gives the members of one group at a time, so with more than 500 groups Gi
 
 Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
 
 **Setup**
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0
+
+- Each issue and pull request in the list now carries its number and its repository, for actions that ask for them.
+- Needs an incentru release that reads declarative language 19.
+
 ## 1.18.0
 
 - Pick the repository from a list instead of typing its name.

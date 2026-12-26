@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 15,
+  "language": 19,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -1097,18 +1097,22 @@
       "input_schema": {
         "type": "object",
         "properties": {
+          "issue_iid": {
+            "type": "string",
+            "title": "Issue",
+            "description": "the issue's number within the project, such as 12",
+            "x-help": "Pick the issue, or type its number in the project, such as 12.",
+            "x-kind": "issue",
+            "x-list": "Issues",
+            "x-field": "ref",
+            "x-within": "project_id"
+          },
           "project_id": {
             "type": "string",
             "title": "Project",
             "description": "the project id or its full path",
-            "x-help": "The project it is in.",
+            "x-help": "Filled in when you pick the issue; otherwise pick it or type its path.",
             "x-kind": "other"
-          },
-          "issue_iid": {
-            "type": "string",
-            "title": "Issue number",
-            "description": "the issue's number within the project, such as 12",
-            "x-help": "The number of the issue within the project, such as 12."
           },
           "body": {
             "type": "string",
@@ -1118,11 +1122,17 @@
             "x-long": true
           }
         },
-        "required": ["project_id", "issue_iid", "body"]
+        "required": ["issue_iid", "project_id", "body"]
       },
       "output_schema": {"type": "object", "properties": {"note_id": {"type": "integer"}, "created": {"type": "boolean"}}},
       "classes": {"note_id": "identifier"},
       "require": ["project_id", "issue_iid", "body"],
+      "checks": [
+        {
+          "if": "!text(input.issue_iid).matches('^[0-9]+$')",
+          "error": "\"'issue_iid' must be the issue's number, such as 12\""
+        }
+      ],
       "requests": [
         {
           "name": "note",
@@ -2630,6 +2640,8 @@
         "fields": {
           "id": "row.id",
           "title": "present(row.reference) ? row.reference + ': ' + row.title : row.title",
+          "ref": "text(row.iid)",
+          "within": "row.project_id",
           "state": "row.state",
           "open": "row.state == 'opened'",
           "created": "row.created",
@@ -2669,6 +2681,8 @@
         "fields": {
           "id": "row.id",
           "title": "present(row.reference) ? row.reference + ': ' + row.title : row.title",
+          "ref": "text(row.iid)",
+          "within": "row.project_id",
           "state": "row.state",
           "open": "row.state == 'opened'",
           "created": "row.created",
@@ -2710,6 +2724,9 @@
   },
   "translations": {
     "ro": {
+      "Issue": "Problema",
+      "Pick the issue, or type its number in the project, such as 12.": "Alege problema sau scrie numărul ei în proiect, de exemplu 12.",
+      "Filled in when you pick the issue; otherwise pick it or type its path.": "Se completează când alegi problema; altfel alege-l sau scrie calea lui.",
       "GitLab address": "Adresa GitLab",
       "The address of your GitLab server, as you open it in your browser.": "Adresa serverului tău GitLab, așa cum o deschizi în browser.",
       "https://gitlab.example.org": "https://gitlab.example.org",
@@ -2889,8 +2906,6 @@
       "Confidential": "Confidențială",
       "Only project members can see it.": "O pot vedea doar membrii proiectului.",
       "The project it is in.": "Proiectul în care se află.",
-      "Issue number": "Numărul problemei",
-      "The number of the issue within the project, such as 12.": "Numărul problemei în cadrul proiectului, de exemplu 12.",
       "Comment": "Comentariul",
       "What you want to say.": "Ce vrei să spui.",
       "Who to block from signing in.": "Cui îi blochezi conectarea.",

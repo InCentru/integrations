@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0
+
+- Pick the issue or pull request to comment on from a list. Its repository is filled in, and an issue of another repository is refused.
+- Typing the number still works.
+- Needs an incentru release that reads declarative language 19.
+
 ## 1.18.0
 
 - Pick the repository from a list instead of typing its name. For failed workflow runs you can pick several.
