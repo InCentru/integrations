@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- The check before a change shows the group's name when you picked it, not its number.
+- Pick the group a ticket goes back to, and the organisation of a new customer, from a list.
+- Needs an incentru release that reads declarative language 18.
+
 ## 1.5.0
 
 - The words of the connection check show in Romanian.

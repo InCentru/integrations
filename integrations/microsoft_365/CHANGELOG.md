@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0
+
+- Pick the channel whose description to change from a list. Its team is filled in, and a channel of another team is refused.
+- Typing the channel's code still works, for example when the app can't list channels.
+- List the channels of all teams, with the team each one is in.
+- incentru reads the list of channels once a day. It needs the permission Channel.ReadBasic.All; without it, the other lists keep working.
+- Needs an incentru release that reads declarative language 19.
+
 ## 1.14.0
 
 - The words of the connection check show in Romanian.

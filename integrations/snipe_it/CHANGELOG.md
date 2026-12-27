@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.19.0
+
+- The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
+- Needs an incentru release that reads declarative language 20.
+
+## 1.18.0
+
+- Taking a device back can be undone: it goes back to the person, place or device that had it, with its due date. Undoing "Someone is leaving" gives the devices back.
+- Check out an asset also takes a place or another device.
+
 ## 1.17.0
 
 - The words of the connection check show in Romanian.

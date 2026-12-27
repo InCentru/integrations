@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0
+
+- One field for the team: pick it or type its name. The team's ID is under "More options".
+- Needs an incentru release that reads declarative language 18.
+
 ## 1.18.0
 
 - The words of the connection check show in Romanian.

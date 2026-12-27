@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.20.0
+
+- The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
+- Needs an incentru release that reads declarative language 20.
+
+## 1.19.0
+
+- Pick the client whose users you want from a list instead of typing its client ID.
+- Needs an incentru release that reads declarative language 18.
+
 ## 1.18.0
 
 - The words of the connection check show in Romanian.

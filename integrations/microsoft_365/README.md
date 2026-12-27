@@ -47,6 +47,7 @@ Fill in **Send email as** and allow sending, and reports, alerts and AI tools ca
 - Mailbox and OneDrive usage come from Microsoft's usage reports, read through the Microsoft Graph beta reports endpoint. Microsoft fills them a day or two late. They show codes instead of names until "Display concealed user, group, and site names in all reports" is turned off in the Microsoft 365 admin center → Settings → Org settings → Reports.
 - Forwarding set on a whole mailbox by an administrator in Exchange, and who has access to a shared mailbox, are not available through Microsoft Graph. Check them in the Exchange admin center.
 - Finding shared links looks one folder level deep: the top of a OneDrive or document library, or the folder you name.
+- Channels are read once a day, because Microsoft gives them one team at a time. A new channel can be picked after the next daily read, or after you refresh the list. Until then, and without `Channel.ReadBasic.All`, type the channel's code.
 
 <!-- generated below: do not edit -->
 
@@ -56,7 +57,7 @@ Fill in **Send email as** and allow sending, and reports, alerts and AI tools ca
 
 Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -92,6 +93,7 @@ Key `microsoft_365`, declarative module, version 1.14.0, published by incentru. 
 | `find_forwarding` (Find mail forwarded outside the organisation) | reads | Finds inbox rules in everyone's mailboxes that forward mail, marking outside addresses; people without a mailbox are skipped. Admin-set forwarding isn't shown. |
 | `get_out_of_office` (Show a person's out-of-office reply) | reads | Reads a person's automatic replies: off, on, or on between two times, with the messages for people inside and outside the organisation. |
 | `get_team_member` (See someone's role in a team) | reads | Says whether a person is in a team and as what: owner, member or guest. |
+| `list_all_channels` (List the channels of all teams) | reads | Lists the channels of every team with their team, 50 teams at a time by default, at most 100, one request each. For one team, list_channels is quicker. |
 | `list_channels` (List a team's channels) | reads | Lists the channels of a team with their description and kind (standard, private or shared), and says whether the team is archived. |
 | `list_devices` (List managed devices) | reads | Lists devices managed by Intune: owner, system, compliance and last check-in. Can be limited to one person or to one compliance state. |
 | `list_forwarding_rules` (List a person's mail forwarding rules) | reads | Lists one mailbox's inbox rules that forward or redirect mail, with the target addresses. Admin-set forwarding in Exchange is not visible. |
@@ -121,7 +123,7 @@ Key `microsoft_365`, declarative module, version 1.14.0, published by incentru. 
 - personal: `address`, `device_name`, `devices`, `drives`, `email`, `forwarding`, `forwards`, `job_title`, `mailboxes`, `members`, `name`, `owner_name`, `owner`, `recipients`, `rules`, `to_user`, `user`
 - identifier: `channel_id`, `device_id`, `drive_id`, `item_id`, `membership_id`, `permission_id`, `rule_id`, `site_id`, `team_id`, `user_id`
 - text: `description`, `external_message`, `failed`, `internal_message`, `item_name`, `missing`, `rule_name`
-- organisational: `access`, `active_files`, `added_to_team`, `all_rules`, `allocated_bytes`, `archived`, `changed`, `channel_name`, `channels`, `checked`, `compliance`, `count`, `created`, `enabled`, `encrypted`, `end`, `expires`, `external_audience`, `files`, `folder`, `has_archive`, `items`, `kind`, `last_activity`, `last_sync`, `link_protected`, `links`, `manufacturer`, `mode`, `model`, `modified`, `more_people`, `more`, `no_onedrive`, `no_owner`, `os_version`, `os`, `outside`, `owner_count`, `ownership`, `percent_used`, `previous_role`, `quota_bytes`, `removed`, `role`, `scope`, `sent`, `shared`, `site_name`, `sites`, `skipped`, `start`, `team_name`, `teams`, `time_zone`, `type`, `url`, `used_bytes`, `visibility`, `without_mailbox`
+- organisational: `access`, `active_files`, `added_to_team`, `all_rules`, `allocated_bytes`, `archived`, `changed`, `channel_name`, `channels`, `checked`, `compliance`, `count`, `created`, `enabled`, `encrypted`, `end`, `expires`, `external_audience`, `files`, `folder`, `has_archive`, `items`, `kind`, `last_activity`, `last_sync`, `link_protected`, `links`, `manufacturer`, `mode`, `model`, `modified`, `more_people`, `more`, `no_onedrive`, `no_owner`, `os_version`, `os`, `outside`, `owner_count`, `ownership`, `percent_used`, `previous_role`, `quota_bytes`, `removed`, `role`, `scope`, `sent`, `shared`, `site_name`, `sites`, `skipped`, `start`, `team_name`, `teams_not_read`, `teams`, `time_zone`, `type`, `url`, `used_bytes`, `visibility`, `without_mailbox`
 - recommended preset for new connections: `hide-people`
 
 ## Tested with

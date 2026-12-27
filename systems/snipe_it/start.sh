@@ -5,7 +5,7 @@
 # Starts Snipe-IT with a MariaDB database, an administrator (example-admin) and its API key, an asset
 # category, the model "Example Laptop 14", the assets EX-0001 and EX-0002 (bought 2024-01-01 with a
 # 12-month warranty and an audit due since 2020-01-01), the consumable "Example Toner" with fewer left than
-# its minimum, and the licence "Example Office" that expires on 2030-06-30.
+# its minimum, the licence "Example Office" that expires on 2030-06-30, and the location "Example Room".
 # Usage: start.sh <image> <env-file>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -82,6 +82,7 @@ api /consumables "{\"name\": \"Example Toner\", \"category_id\": $supplies, \"qt
 software=$(api /categories '{"name": "Software", "category_type": "license"}')
 api /licenses "{\"name\": \"Example Office\", \"seats\": 5, \"category_id\": $software, \"serial\": \"EXAMPLE-KEY-0000\",
   \"expiration_date\": \"2030-06-30\"}" >/dev/null
+location=$(api /locations '{"name": "Example Room"}')
 
-printf 'SNIPEIT_URL=%s\nSNIPEIT_TOKEN=%s\nSNIPEIT_ASSET_TAG=EX-0001\nSNIPEIT_MODEL_ID=%s\nSNIPEIT_STATUS_ID=%s\n' \
-  "$url" "$token" "$model" "$status" > "$env_out"
+printf 'SNIPEIT_URL=%s\nSNIPEIT_TOKEN=%s\nSNIPEIT_ASSET_TAG=EX-0001\nSNIPEIT_MODEL_ID=%s\nSNIPEIT_STATUS_ID=%s\nSNIPEIT_LOCATION_ID=%s\n' \
+  "$url" "$token" "$model" "$status" "$location" > "$env_out"
