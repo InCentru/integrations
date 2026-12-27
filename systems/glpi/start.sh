@@ -118,7 +118,7 @@ ann = person("ann.example", "Ann", "Example", 1)
 ben = person("ben.sample", "Ben", "Sample", 6)
 cleo = person("cleo.sample", "Cleo", "Sample", 6)
 add("Group_User", users_id=ben, groups_id=helpdesk)
-laptop = add("Computer", name="EX-0001", serial="SN-EXAMPLE-1", entities_id=0, users_id=ann, states_id=used,
+laptop = add("Computer", name="EX-0001", serial="SN-EXAMPLE-1", otherserial="INV-0001", entities_id=0, users_id=ann, states_id=used,
              locations_id=office, manufacturers_id=maker, computermodels_id=model)
 spare = add("Computer", name="EX-0002", serial="SN-EXAMPLE-2", entities_id=0, states_id=stock,
             manufacturers_id=maker, computermodels_id=model)

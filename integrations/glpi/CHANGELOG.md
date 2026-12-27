@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- With an incentru release that finds a typed thing by its tag, a task finds a device by its inventory number when you type it.
+- Needs an incentru release that reads declarative language 18.
+
 ## 1.5.0
 
 - The words of the connection check show in Romanian.
