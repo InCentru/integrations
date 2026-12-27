@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0
+
+- The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
+- What a refund goes back through is said in Romanian too.
+- Orders are called by their number, such as #1042, in every language.
+- Needs an incentru release that reads declarative language 20.
+
 ## 1.14.0
 
 - Tells customers from the people who run the shop: only customers and subscribers count as outside your organisation. Shop managers and administrators count among those who have access.

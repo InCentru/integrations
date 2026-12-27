@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.0
+
+- The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
+- Needs an incentru release that reads declarative language 20.
+
 ## 1.23.0
 
 - Pick the group from a list when you search or assign tickets, instead of typing its name.
