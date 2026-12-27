@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.0
+
+- With an incentru release that finds a typed thing by its tag, a task finds a device by its asset tag when you type it, also when the device has a name.
+
 ## 1.19.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
