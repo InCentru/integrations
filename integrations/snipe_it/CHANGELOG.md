@@ -2,8 +2,7 @@
 
 ## 1.20.0
 
-- A task finds a device by its asset tag when you type it, also when the device has a name.
-- With an incentru release that finds a typed thing by its tag.
+- With an incentru release that finds a typed thing by its tag, a task finds a device by its asset tag when you type it, also when the device has a name.
 
 ## 1.19.0
 
