@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.0
+
+- The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
+- Needs an incentru release that reads declarative language 20.
+
 ## 1.17.0
 
 - The words of the connection check show in Romanian.

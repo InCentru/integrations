@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.0
+
+- The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
+- Needs an incentru release that reads declarative language 20.
+
 ## 1.25.0
 
 - The connection check asks Google for each scope, also when Allowed scopes is empty, and names the ones that domain-wide delegation doesn't allow, with the page that fixes it.
