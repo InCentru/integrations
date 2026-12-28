@@ -42,7 +42,7 @@ incentru connector test --live --env-file <file> integrations/telegram
 
 Send messages, files and polls from a bot of your own to your phone, a group or a channel, and read what people write to it.
 
-Key `telegram`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `telegram`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -87,7 +87,7 @@ Key `telegram`, declarative module, version 1.3.0, published by incentru. Capabi
 
 **Privacy defaults** on this connector's connections
 
-- personal: `person`, `username`
+- personal: `person`, `username`, `with_person_name`, `with_person_username`
 - identifier: `chat_id`, `invite_link`, `link`, `message_id`, `missing`, `pinned_id`, `topic_id`, `user_id`
 - text: `pinned_text`, `text`
 - organisational: `admins`, `answer`, `answers`, `bot_is_admin`, `bot_may`, `changed`, `chat`, `chats`, `closed`, `count`, `date`, `deleted`, `description`, `edited`, `expires`, `has_topics`, `members`, `messages`, `more`, `note`, `other_program`, `owner`, `people`, `pinned`, `previous`, `question`, `revoked`, `sent`, `type`, `voters`, `votes`, `what`

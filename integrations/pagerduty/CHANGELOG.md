@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0
+
+- The approval of a maintenance window lists the services by name.
+
 ## 1.12.0
 
 - Incidents that are resolved leave the list of incidents without being noted as removed.

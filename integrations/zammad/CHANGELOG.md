@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- The approval of merging tickets shows the subject of the ticket that is kept, not its internal number.
+
 ## 1.6.0
 
 - The check before a change shows the group's name when you picked it, not its number.
