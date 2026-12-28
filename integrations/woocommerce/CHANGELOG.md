@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- The refund sentence names the amount with two decimals and the order's currency, such as "Send money back for order #1038 (Lucas Moreau): 36.90 EUR", in English and Romanian.
+
 ## 1.15.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
