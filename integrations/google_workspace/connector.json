@@ -4,7 +4,7 @@
   "language": 20,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.26.0",
+  "version": "1.26.1",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -1011,8 +1011,8 @@
           "max_events": {
             "type": "integer",
             "title": "How many",
-            "description": "how many audit events to read at most; 1000 by default",
-            "x-help": "The most log entries to read; 1000 if left empty."
+            "description": "how many audit events of each kind to read, at most 5000; 1000 by default",
+            "x-help": "The most log entries of each kind to read, up to 5000; 1000 if left empty."
           }
         }
       },
@@ -1076,10 +1076,10 @@
           },
           "paginate": {
             "type": "cursor",
-            "items": "objects(get(resp.body, 'items', []))",
+            "items": "objects(get(resp.body, 'items', [])).map(i, {'files': objects(get(i, 'events', [])).map(e, {'file_id': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_id').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'title': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_title').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'type': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_type').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'owner': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'owner').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'visibility': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'visibility').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'shared_with': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'target_user').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'changed_by': text(get(i, 'actor.email')), 'changed_at': text(get(i, 'id.time'))}).filter(f, f.file_id != '' && f.visibility in ['people_with_link', 'public_on_the_web', 'shared_externally'])})",
             "next": "get(resp.body, 'nextPageToken')",
             "size": "1000",
-            "limit": "int(input.max_events)"
+            "limit": "math.least(int(input.max_events), 5000)"
           }
         },
         {
@@ -1094,14 +1094,14 @@
           },
           "paginate": {
             "type": "cursor",
-            "items": "objects(get(resp.body, 'items', []))",
+            "items": "objects(get(resp.body, 'items', [])).map(i, {'files': objects(get(i, 'events', [])).map(e, {'file_id': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_id').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'title': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_title').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'type': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_type').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'owner': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'owner').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'visibility': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'visibility').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'shared_with': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'target_user').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'changed_by': text(get(i, 'actor.email')), 'changed_at': text(get(i, 'id.time'))}).filter(f, f.file_id != '' && f.visibility in ['people_with_link', 'public_on_the_web', 'shared_externally'])})",
             "next": "get(resp.body, 'nextPageToken')",
             "size": "1000",
-            "limit": "int(input.max_events)"
+            "limit": "math.least(int(input.max_events), 5000)"
           }
         }
       ],
-      "output": "cel.bind(events, (r.visibility.items + r.access.items).map(i, objects(get(i, 'events', [])).map(e, {'file_id': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_id').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'title': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_title').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'type': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_type').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'owner': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'owner').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'visibility': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'visibility').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'shared_with': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'target_user').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'changed_by': text(get(i, 'actor.email')), 'changed_at': text(get(i, 'id.time'))})).flatten().filter(f, f.file_id != '' && f.visibility in ['people_with_link', 'public_on_the_web', 'shared_externally']).sortBy(f, f.changed_at).reverse(), cel.bind(files, uniqueBy(events, 'file_id'), {'files': files, 'count': size(files), 'more': r.visibility.more || r.access.more}))"
+      "output": "cel.bind(files, uniqueBy((r.visibility.items + r.access.items).map(i, i.files).flatten().sortBy(f, text(f.changed_at)).reverse(), 'file_id'), {'files': files, 'count': size(files), 'more': r.visibility.more || r.access.more})"
     },
     "list_file_shares": {
       "title": "Show who can open a file",
@@ -2168,14 +2168,14 @@
           },
           "paginate": {
             "type": "cursor",
-            "items": "objects(get(resp.body, 'usageReports', []))",
+            "items": "objects(get(resp.body, 'usageReports', [])).map(u, {'email': text(get(u, 'entity.userEmail')), 'used_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'drive_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:drive_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'messages_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:gmail_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'quota_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:total_quota_in_mb').map(p, get(p, 'intValue'))), 0]))})",
             "next": "get(resp.body, 'nextPageToken')",
             "size": "1000",
             "limit": "int(input.max_results)"
           }
         }
       ],
-      "output": "cel.bind(people, r.usage.items.map(u, {'email': text(get(u, 'entity.userEmail')), 'used_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'drive_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:drive_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'messages_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:gmail_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'quota_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:total_quota_in_mb').map(p, get(p, 'intValue'))), 0]))}).sortBy(p, -p.used_mb), {'people': people, 'date': input.date, 'warnings': objects(get(r.usage.body, 'warnings', [])).map(w, text(get(w, 'message'))), 'count': size(people), 'more': r.usage.more})"
+      "output": "cel.bind(people, r.usage.items.sortBy(p, -int(p.used_mb)), {'people': people, 'date': input.date, 'warnings': objects(get(r.usage.body, 'warnings', [])).map(w, text(get(w, 'message'))), 'count': size(people), 'more': r.usage.more})"
     },
     "get_mail_settings": {
       "title": "Show a person's mail forwarding, delegates and out-of-office",
@@ -4632,7 +4632,7 @@
       "Only changes from this day on; as far back as the log goes if left empty.": "Doar schimbările din această zi încoace; tot jurnalul, dacă lași gol.",
       "File owner": "Proprietarul fișierului",
       "Shows only the files of this person.": "Arată doar fișierele acestei persoane.",
-      "The most log entries to read; 1000 if left empty.": "Câte intrări din jurnal să citească cel mult; 1000, dacă lași gol.",
+      "The most log entries of each kind to read, up to 5000; 1000 if left empty.": "Câte intrări din jurnal de fiecare fel să citească, cel mult 5000; 1000, dacă lași gol.",
       "The file's ID: the long code in its link.": "ID-ul fișierului: codul lung din linkul lui.",
       "The share's ID, as “Show who can open a file” lists it.": "ID-ul partajării, așa cum apare în „Arată cine poate deschide un fișier”.",
       "The person who owns the file; it is opened in their name.": "Persoana care deține fișierul; e deschis în numele ei.",

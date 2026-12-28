@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.1
+
+- Storage per person works for up to 10,000 people, and shared files are found in up to 5,000 log entries of each kind. Both failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.
+- Finding shared files reads at most 5,000 log entries of each kind, also when more are asked for, and says when there are more.
+
 ## 1.26.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.

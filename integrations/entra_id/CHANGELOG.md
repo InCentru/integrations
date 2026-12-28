@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.1
+
+- App secrets and certificates are listed from up to 10,000 apps. It failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.
+
 ## 1.22.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.
