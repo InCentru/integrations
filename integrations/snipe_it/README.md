@@ -10,7 +10,7 @@ Find assets in Snipe-IT, check them out to people and back in, and manage people
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.20.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.21.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -39,7 +39,7 @@ Key `snipe_it`, declarative module, version 1.20.0, published by incentru. Capab
 | `create_assets` (Create assets) | changes | Creates up to 100 assets; IDs come from “List asset models” and “List status labels”. Tags may be empty only if Snipe-IT numbers. Lists failures. |
 | `create_user` (Create a person) | changes | Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in. |
 | `delete_user` (Delete a person) | changes | Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT. |
-| `find_asset` (Find an asset) | reads | Finds an asset by its tag and returns its model, status and who has it. |
+| `find_asset` (Find an asset) | reads | Finds an asset by its tag or id and returns its model, status and who has it. |
 | `find_user` (Find a person) | reads | Finds the person whose username or email is the one given. |
 | `list_assets` (List assets) | reads | Lists assets, optionally those matching a search text, a page at a time. |
 | `list_licences` (List software licences) | reads | Lists software licences with seats, free seats and expiry, 100 a page; “Expires by” reads up to 2000, soonest first. No product keys. |

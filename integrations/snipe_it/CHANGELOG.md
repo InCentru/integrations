@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0
+
+- Names with an apostrophe, quotes, `&`, `<` or `>` show as they are written in Snipe-IT: "Ada's laptop", not "Ada&#039;s laptop". This covers devices, people, places, models, licences, consumables and asset tags, and a person is found by a username or email with an apostrophe.
+- "Hand out a laptop" and "Take back a device" work for a device with such a name, and say so when Snipe-IT no longer has the device.
+- Find an asset also takes the device picked from the list.
+
 ## 1.20.0
 
 - With an incentru release that finds a typed thing by its tag, a task finds a device by its asset tag when you type it, also when the device has a name.
