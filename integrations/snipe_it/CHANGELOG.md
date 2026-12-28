@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.21.1
+
+- Long lists no longer fail with "cost limit exceeded": audits due (1,000 overdue and 1,000 due), licences that expire (2,000), warranties that end (10,000 assets read, the first 500 to end shown) and consumables that run low (5,000).
+- Lists longer than a page no longer leave out some assets, people, licences, models or consumables and repeat others. This happened when many were created in one import or shared a name or a day.
+
 ## 1.21.0
 
 - Names with an apostrophe, quotes, `&`, `<` or `>` show as they are written in Snipe-IT: "Ada's laptop", not "Ada&#039;s laptop". This covers devices, people, places, models, licences, consumables and asset tags, and a person is found by a username or email with an apostrophe.
