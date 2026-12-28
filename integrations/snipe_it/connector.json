@@ -4,7 +4,7 @@
   "language": 20,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -232,7 +232,7 @@
           "name": "list",
           "method": "GET",
           "path": "'/hardware'",
-          "query": {"search": "input.query", "limit": "int(input.limit)", "offset": "int(input.offset)"}
+          "query": {"search": "input.query", "limit": "int(input.limit)", "offset": "int(input.offset)", "sort": "'id'", "order": "'desc'"}
         }
       ],
       "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, cel.bind(s, ['asset_tag', 'name', 'serial', 'model.name', 'status_label.name', 'assigned_to.name', 'assigned_to.username'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'serial': s[2], 'model': s[3], 'status': s[4], 'assigned_to': s[5], 'assigned_type': get(a, 'assigned_to.type'), 'assigned_username': s[6], 'warranty_expires': get(a, 'warranty_expires.date'), 'created_at': get(a, 'created_at.datetime'), 'updated_at': get(a, 'updated_at.datetime')})), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
@@ -787,7 +787,7 @@
           "name": "list",
           "method": "GET",
           "path": "'/users'",
-          "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
+          "query": {"limit": "int(input.limit)", "offset": "int(input.offset)", "sort": "'id'", "order": "'desc'"}
         }
       ],
       "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, cel.bind(s, ['username', 'email', 'name'].map(k, cel.bind(t, get(u, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'user_id': text(get(u, 'id', '')), 'username': s[0], 'email': s[1], 'name': s[2], 'can_sign_in': get(u, 'activated'), 'created_at': get(u, 'created_at.datetime'), 'two_step': get(u, 'two_factor_enrolled'), 'admin': cel.bind(p, get(u, 'permissions'), text(get(obj(p), 'superuser')) in ['1', 'true'] ? dyn(true) : p == null || size(objects(get(u, 'groups.rows'))) > 0 ? null : dyn(false)), 'last_login': text(get(u, 'last_login.datetime'))})), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
@@ -916,11 +916,11 @@
           "name": "list",
           "method": "GET",
           "path": "'/hardware'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "10000"}
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(a, cel.bind(d, text(get(a, 'warranty_expires.date', '')), d == '' || d > input.before || (present(input.after) && d < text(input.after)) ? {'d': '~', 'a': {}} : cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': d, 'a': {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'warranty_expires': d, 'purchase_date': get(a, 'purchase_date.date')}}))).sortBy(x, x.d)", "size": "500", "limit": "10000"}
         }
       ],
-      "output": "cel.bind(xs, r.list.items.filter(a, text(get(a, 'warranty_expires.date', '')) != '' && text(get(a, 'warranty_expires.date')) <= input.before && (!present(input.after) || text(get(a, 'warranty_expires.date')) >= text(input.after))).sortBy(a, text(get(a, 'warranty_expires.date'))), cel.bind(top, xs.size() > 500 ? xs.slice(0, 500) : xs, {'assets': top.map(a, cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'warranty_expires': get(a, 'warranty_expires.date'), 'purchase_date': get(a, 'purchase_date.date')})), 'more': xs.size() > 500 || r.list.more, 'count': size(top)}))"
+      "output": "cel.bind(all, r.list.items, cel.bind(marks, lists.range(size(all) / 50).map(i, all[i * 50 + 49].d).filter(d, d != '~').sort(), cel.bind(last, size(marks) < 10 ? '~' : marks[9], cel.bind(rows, all.filter(x, x.d < last), cel.bind(p, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k, rows.filter(x, x.d.endsWith(k))).flatten(), cel.bind(q, ['0', '1', '2', '3'].map(k, p.filter(x, x.d.charAt(8) == k)).flatten(), cel.bind(m, ['-01-', '-02-', '-03-', '-04-', '-05-', '-06-', '-07-', '-08-', '-09-', '-10-', '-11-', '-12-'].map(k, q.filter(x, x.d.contains(k))).flatten(), cel.bind(s, uniqueBy(m.map(x, {'y': x.d.substring(0, 5)}), 'y').map(y, y.y).sort().map(k, m.filter(x, x.d.startsWith(k))).flatten(), cel.bind(xs, s + (last == '~' ? [] : all.filter(x, x.d == last)), cel.bind(top, size(xs) > 500 ? xs.slice(0, 500) : xs, {'assets': top.map(x, x.a), 'more': size(xs) > 500 || all.exists(x, x.d > last && x.d != '~') || r.list.more, 'count': size(top)}))))))))))"
     },
     "audits_due": {
       "title": "Find assets due for an audit",
@@ -985,20 +985,20 @@
           "name": "overdue",
           "method": "GET",
           "path": "'/hardware/audit/overdue'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(a, cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name', 'location.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': text(get(a, 'next_audit_date.date', '')), 'a': {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'audit': 'overdue', 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': s[4]}}))", "size": "500", "limit": "1000"},
           "when": "input.which != 'due'"
         },
         {
           "name": "due",
           "method": "GET",
           "path": "'/hardware/audit/due'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(a, cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name', 'location.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': text(get(a, 'next_audit_date.date', '')), 'a': {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'audit': 'due', 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': s[4]}}))", "size": "500", "limit": "1000"},
           "when": "input.which != 'overdue'"
         }
       ],
-      "output": "cel.bind(row, [('overdue' in r ? r.overdue.items.map(a, {'a': a, 'k': 'overdue'}) : []), ('due' in r ? r.due.items.map(a, {'a': a, 'k': 'due'}) : [])], cel.bind(xs, (row[0] + row[1]).map(x, cel.bind(a, x.a, cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name', 'location.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'audit': x.k, 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': s[4]}))).sortBy(a, text(a.next_audit_date)), {'assets': xs, 'more': ('overdue' in r && r.overdue.more) || ('due' in r && r.due.more), 'count': size(xs)}))"
+      "output": "cel.bind(rows, ('overdue' in r ? r.overdue.items : []) + ('due' in r ? r.due.items : []), cel.bind(p, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k, rows.filter(x, x.d.endsWith(k))).flatten(), cel.bind(q, ['0', '1', '2', '3'].map(k, p.filter(x, x.d.charAt(8) == k)).flatten(), cel.bind(m, ['-01-', '-02-', '-03-', '-04-', '-05-', '-06-', '-07-', '-08-', '-09-', '-10-', '-11-', '-12-'].map(k, q.filter(x, x.d.contains(k))).flatten(), cel.bind(s, uniqueBy(m.map(x, {'y': x.d.substring(0, 5)}), 'y').map(y, y.y).sort().map(k, m.filter(x, x.d.startsWith(k))).flatten(), {'assets': (rows.filter(x, x.d == '') + s).map(x, x.a), 'more': ('overdue' in r && r.overdue.more) || ('due' in r && r.due.more), 'count': size(rows)})))))"
     },
     "list_licences": {
       "title": "List software licences",
@@ -1081,16 +1081,16 @@
           "name": "list",
           "method": "GET",
           "path": "'/licenses'",
-          "query": {"limit": "page.size", "offset": "int(input.offset) + page.offset", "search": "input.query"},
+          "query": {"limit": "page.size", "offset": "int(input.offset) + page.offset", "sort": "'id'", "order": "'desc'", "search": "input.query"},
           "paginate": {
             "type": "offset",
-            "items": "objects(get(resp.body, 'rows'))",
+            "items": "objects(get(resp.body, 'rows')).map(l, cel.bind(s, ['name', 'category.name', 'manufacturer.name', 'supplier.name'].map(k, cel.bind(t, get(l, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': text(get(l, 'expiration_date.date', '')), 'a': {'licence_id': text(get(l, 'id', '')), 'licence': s[0], 'category': s[1], 'seats': get(l, 'seats'), 'free': get(l, 'free_seats_count'), 'expires': get(l, 'expiration_date.date'), 'terminates': get(l, 'termination_date.date'), 'manufacturer': s[2], 'supplier': s[3], 'minimum': get(l, 'min_amt')}}))",
             "size": "500",
             "limit": "present(input.expires_before) ? 2000 : 100"
           }
         }
       ],
-      "output": "cel.bind(xs, r.list.items.filter(l, !present(input.expires_before) || (text(get(l, 'expiration_date.date', '')) != '' && text(get(l, 'expiration_date.date')) <= text(input.expires_before))), cel.bind(ys, present(input.expires_before) ? xs.sortBy(l, text(get(l, 'expiration_date.date'))) : xs, {'licences': ys.map(l, cel.bind(s, ['name', 'category.name', 'manufacturer.name', 'supplier.name'].map(k, cel.bind(t, get(l, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'licence_id': text(get(l, 'id', '')), 'licence': s[0], 'category': s[1], 'seats': get(l, 'seats'), 'free': get(l, 'free_seats_count'), 'expires': get(l, 'expiration_date.date'), 'terminates': get(l, 'termination_date.date'), 'manufacturer': s[2], 'supplier': s[3], 'minimum': get(l, 'min_amt')})), 'next_offset': !present(input.expires_before) && r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null, 'more': r.list.more, 'count': size(ys)}))"
+      "output": "!present(input.expires_before) ? {'licences': r.list.items.map(x, x.a), 'next_offset': r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null, 'more': r.list.more, 'count': size(r.list.items)} : cel.bind(rows, r.list.items.filter(x, x.d != '' && x.d <= text(input.expires_before)), cel.bind(p, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k, rows.filter(x, x.d.endsWith(k))).flatten(), cel.bind(q, ['0', '1', '2', '3'].map(k, p.filter(x, x.d.charAt(8) == k)).flatten(), cel.bind(m, ['-01-', '-02-', '-03-', '-04-', '-05-', '-06-', '-07-', '-08-', '-09-', '-10-', '-11-', '-12-'].map(k, q.filter(x, x.d.contains(k))).flatten(), cel.bind(s, uniqueBy(m.map(x, {'y': x.d.substring(0, 5)}), 'y').map(y, y.y).sort().map(k, m.filter(x, x.d.startsWith(k))).flatten(), {'licences': s.map(x, x.a), 'next_offset': null, 'more': r.list.more, 'count': size(s)})))))"
     },
     "low_consumables": {
       "title": "Find consumables that are running low",
@@ -1137,11 +1137,11 @@
           "name": "list",
           "method": "GET",
           "path": "'/consumables'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "5000"}
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(c, cel.bind(low, int(first([get(c, 'min_amt'), 0])), low <= 0 ? {'k': 'none', 'a': {}} : int(first([get(c, 'remaining'), 0])) > low ? {'k': 'enough', 'a': {}} : cel.bind(s, ['name', 'category.name', 'location.name'].map(k, cel.bind(t, get(c, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'k': 'low', 'a': {'consumable_id': text(get(c, 'id', '')), 'consumable': s[0], 'category': s[1], 'location': s[2], 'remaining': get(c, 'remaining'), 'minimum': get(c, 'min_amt'), 'total': get(c, 'qty')}})))", "size": "500", "limit": "5000"}
         }
       ],
-      "output": "cel.bind(xs, r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) > 0 && int(first([get(c, 'remaining'), 0])) <= int(get(c, 'min_amt'))), {'consumables': xs.map(c, cel.bind(s, ['name', 'category.name', 'location.name'].map(k, cel.bind(t, get(c, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'consumable_id': text(get(c, 'id', '')), 'consumable': s[0], 'category': s[1], 'location': s[2], 'remaining': get(c, 'remaining'), 'minimum': get(c, 'min_amt'), 'total': get(c, 'qty')})), 'not_judged': size(r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) <= 0)), 'more': r.list.more, 'count': size(xs)})"
+      "output": "cel.bind(xs, r.list.items.filter(x, x.k == 'low'), {'consumables': xs.map(x, x.a), 'not_judged': size(r.list.items.filter(x, x.k == 'none')), 'more': r.list.more, 'count': size(xs)})"
     },
     "list_models": {
       "title": "List asset models",
@@ -1201,7 +1201,7 @@
           "name": "list",
           "method": "GET",
           "path": "'/models'",
-          "query": {"search": "input.query", "limit": "100", "offset": "int(input.offset)"}
+          "query": {"search": "input.query", "limit": "100", "offset": "int(input.offset)", "sort": "'id'", "order": "'desc'"}
         }
       ],
       "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'models': xs.map(x, cel.bind(s, ['name', 'model_number', 'category.name', 'manufacturer.name'].map(k, cel.bind(t, get(x, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'model_id': text(get(x, 'id', '')), 'model': s[0], 'model_number': s[1], 'category': s[2], 'manufacturer': s[3], 'assets': get(x, 'assets_count')})), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
