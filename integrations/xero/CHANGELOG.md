@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- Adding up invoices works with 1,000 invoices. It failed with "cost limit exceeded" from a few hundred.
+- Invoices are added up from one page of up to 1,000, so none is missed or counted twice between pages.
+
 ## 1.6.0
 
 - The words of the connection check show in Romanian.

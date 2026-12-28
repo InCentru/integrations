@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Counting cards works when 1,000 cards were moved in the period. It failed with "cost limit exceeded".
+
 ## 1.3.0
 
 - The words of the connection check show in Romanian.

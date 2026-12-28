@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Adding up payments works with 1,000 payments and 1,000 refunds in many currencies. It failed with "cost limit exceeded" from about 700.
+
 ## 1.8.0
 
 - The words of the connection check show in Romanian.

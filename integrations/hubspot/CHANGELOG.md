@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Counting deals works with 1,000 won deals. It failed with "cost limit exceeded" from about 700.
+
 ## 1.8.0
 
 - The words of the connection check show in Romanian.

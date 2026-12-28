@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.1
+
+- Listing a person's groups works when they are in 500 groups. It failed with "cost limit exceeded".
+- Groups and their administrator rights are listed when up to 1,000 roles hold an administrator role.
+
 ## 1.17.0
 
 - The words of the connection check show in Romanian.
