@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.1
+
+- Starters and leavers are listed from up to 10,000 employees. It failed with "cost limit exceeded" when many started or left in the period. From about 650 rows this also needs an incentru newer than 0.4.2.
+
 ## 1.12.0
 
 - When the key may not see someone's status, whether they are inactive is left out instead of shown as no.

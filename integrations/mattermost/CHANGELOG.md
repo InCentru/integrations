@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.1
+
+- Quiet channels are found among up to 10,000 channels of a team. It failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.
+- A channel that Mattermost gives on two pages is listed once.
+
 ## 1.16.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.

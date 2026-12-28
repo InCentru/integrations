@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.1
+
+- Access tokens are listed when there are up to 10,000. It failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.
+- Tokens are read in the order they were made, so none is missed between pages. GitLab versions that do not know this order ignore it.
+
 ## 1.18.0
 
 - Pick the issue to comment on from a list. Its project is filled in, and an issue of another project is refused.

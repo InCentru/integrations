@@ -4,7 +4,7 @@
   "language": 20,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.22.0",
+  "version": "1.22.1",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -1331,13 +1331,13 @@
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', []))",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', [])).map(a, {'rows': (objects(get(a, 'passwordCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'secret', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')}) + objects(get(a, 'keyCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'certificate', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')})).filter(x, !present(input.ends_before) || (text(x.ends) != '' && text(x.ends) < text(input.ends_before) + 'T99'))})",
             "next": "resp.status == 403 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
         }
       ],
-      "output": "cel.bind(all, r.list.items.map(a, objects(get(a, 'passwordCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'secret', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')}) + objects(get(a, 'keyCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'certificate', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')})).flatten(), cel.bind(rs, all.filter(x, !present(input.ends_before) || (text(x.ends) != '' && text(x.ends) < text(input.ends_before) + 'T99')).sortBy(x, text(x.ends)), {'rows': rs, 'count': size(rs)}))"
+      "output": "cel.bind(rs, r.list.items.map(a, a.rows).flatten().sortBy(x, text(x.ends)), {'rows': rs, 'count': size(rs)})"
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Entra ID connection requires tenant_id'"}],
