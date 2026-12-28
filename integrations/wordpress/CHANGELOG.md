@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+- The approval of removing a person names who gets their posts and pages, as WordPress knows them, instead of showing a user number.
+
 ## 1.15.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.

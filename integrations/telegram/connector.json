@@ -4,7 +4,7 @@
   "language": 15,
   "key": "telegram",
   "name": "Telegram",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages, files and polls from a bot of your own to your phone, a group or a channel, and read what people write to it.",
@@ -141,6 +141,8 @@
       "invite_link": "identifier",
       "person": "personal",
       "username": "personal",
+      "with_person_name": "personal",
+      "with_person_username": "personal",
       "text": "text",
       "pinned_text": "text"
     }
@@ -279,6 +281,13 @@
             "description": "the link of a message in the chat, instead of the chat",
             "x-help": "Instead of a chat: paste the link of a message to look at the chat it is in.",
             "x-more": true
+          },
+          "with_person": {
+            "type": "string",
+            "title": "Person to look up",
+            "description": "the number of a person in the chat whose name to look up as well, returned as with_person_name",
+            "x-help": "A person's number, to get their name in the answer too.",
+            "x-more": true
           }
         }
       },
@@ -309,10 +318,12 @@
             }
           },
           "bot_is_admin": {"type": "boolean"},
-          "bot_may": {"type": "array", "items": {"type": "string"}}
+          "bot_may": {"type": "array", "items": {"type": "string"}},
+          "with_person_name": {"type": "string", "description": "the name of the person asked for in with_person"},
+          "with_person_username": {"type": "string", "description": "the username of that person, without the @"}
         }
       },
-      "defaults": {"chat": null, "message_id": null},
+      "defaults": {"chat": null, "message_id": null, "with_person": null},
       "checks": [
         {
           "if": "!present(input.chat) && !present(input.message_id) && text(get(conn, 'announcement_channel')).trim() == ''",
@@ -421,9 +432,18 @@
           "query": {"chat_id": "(has(r.pick) ? text(r.pick.body.result.id) : v.q)", "user_id": "text(conn.bot_token).split(':')[0]"},
           "ok_status": [400, 403],
           "when": "text(get(r.chat.body, 'result.type')) != 'private'"
+        },
+        {
+          "name": "other",
+          "method": "GET",
+          "path": "'/bot' + text(conn.bot_token) + '/getChatMember'",
+          "query": {"chat_id": "(has(r.pick) ? text(r.pick.body.result.id) : v.q)", "user_id": "text(input.with_person).trim()"},
+          "ok_if": "true",
+          "optional": true,
+          "when": "text(input.with_person).trim().matches('^[0-9]+$') && text(get(r.chat.body, 'result.type')) != 'private'"
         }
       ],
-      "output": "cel.bind(c, obj(get(r.chat.body, 'result')), cel.bind(b, has(r.me) ? obj(get(r.me.body, 'result')) : {}, merge({'chat': text(get(c, 'title')), 'person': (present(get(c, 'title')) ? '' : (text(get(c, 'first_name')) + ' ' + text(get(c, 'last_name'))).trim()), 'type': {'private': 'person', 'group': 'group', 'supergroup': 'group', 'channel': 'channel'}[text(get(c, 'type', 'private'))], 'username': text(get(c, 'username')), 'members': r.members.status == 200.0 ? get(r.members.body, 'result') : null, 'link': (present(get(c, 'username')) ? 'https://t.me/' + text(c.username) : (text(get(c, 'id')).startsWith('-100') ? 'https://t.me/c/' + text(c.id).substring(4) : '')), 'chat_id': text(c.id)}, {'description': text(get(c, 'description')), 'has_topics': truthy(get(c, 'is_forum')), 'pinned_id': text(get(c, 'pinned_message.message_id')), 'pinned_text': text(first([get(c, 'pinned_message.text'), get(c, 'pinned_message.caption')])), 'admins': objects(get(r.admins.body, 'result')).map(a, {'person': (text(get(get(a, 'user'), 'first_name')) + ' ' + text(get(get(a, 'user'), 'last_name'))).trim(), 'username': text(get(a, 'user.username')), 'owner': text(get(a, 'status')) == 'creator', 'user_id': text(get(a, 'user.id'))}), 'bot_is_admin': text(get(b, 'status')) == 'administrator', 'bot_may': {'can_post_messages': 'post', 'can_delete_messages': 'delete messages', 'can_pin_messages': 'pin messages', 'can_edit_messages': 'edit messages', 'can_change_info': 'change the name and description', 'can_invite_users': 'invite people', 'can_restrict_members': 'remove people', 'can_manage_topics': 'manage topics'}.map(k, truthy(get(b, k)) ? k : '').filter(k, k != '').map(k, {'can_post_messages': 'post', 'can_delete_messages': 'delete messages', 'can_pin_messages': 'pin messages', 'can_edit_messages': 'edit messages', 'can_change_info': 'change the name and description', 'can_invite_users': 'invite people', 'can_restrict_members': 'remove people', 'can_manage_topics': 'manage topics'}[k]).sort()})))"
+      "output": "cel.bind(c, obj(get(r.chat.body, 'result')), cel.bind(b, has(r.me) ? obj(get(r.me.body, 'result')) : {}, merge({'chat': text(get(c, 'title')), 'person': (present(get(c, 'title')) ? '' : (text(get(c, 'first_name')) + ' ' + text(get(c, 'last_name'))).trim()), 'type': {'private': 'person', 'group': 'group', 'supergroup': 'group', 'channel': 'channel'}[text(get(c, 'type', 'private'))], 'username': text(get(c, 'username')), 'members': r.members.status == 200.0 ? get(r.members.body, 'result') : null, 'link': (present(get(c, 'username')) ? 'https://t.me/' + text(c.username) : (text(get(c, 'id')).startsWith('-100') ? 'https://t.me/c/' + text(c.id).substring(4) : '')), 'chat_id': text(c.id)}, {'with_person_name': 'other' in r && r.other.status == 200 ? dyn((text(get(r.other.body, 'result.user.first_name')) + ' ' + text(get(r.other.body, 'result.user.last_name'))).trim()) : null, 'with_person_username': 'other' in r && r.other.status == 200 ? get(r.other.body, 'result.user.username') : null, 'description': text(get(c, 'description')), 'has_topics': truthy(get(c, 'is_forum')), 'pinned_id': text(get(c, 'pinned_message.message_id')), 'pinned_text': text(first([get(c, 'pinned_message.text'), get(c, 'pinned_message.caption')])), 'admins': objects(get(r.admins.body, 'result')).map(a, {'person': (text(get(get(a, 'user'), 'first_name')) + ' ' + text(get(get(a, 'user'), 'last_name'))).trim(), 'username': text(get(a, 'user.username')), 'owner': text(get(a, 'status')) == 'creator', 'user_id': text(get(a, 'user.id'))}), 'bot_is_admin': text(get(b, 'status')) == 'administrator', 'bot_may': {'can_post_messages': 'post', 'can_delete_messages': 'delete messages', 'can_pin_messages': 'pin messages', 'can_edit_messages': 'edit messages', 'can_change_info': 'change the name and description', 'can_invite_users': 'invite people', 'can_restrict_members': 'remove people', 'can_manage_topics': 'manage topics'}.map(k, truthy(get(b, k)) ? k : '').filter(k, k != '').map(k, {'can_post_messages': 'post', 'can_delete_messages': 'delete messages', 'can_pin_messages': 'pin messages', 'can_edit_messages': 'edit messages', 'can_change_info': 'change the name and description', 'can_invite_users': 'invite people', 'can_restrict_members': 'remove people', 'can_manage_topics': 'manage topics'}[k]).sort()})))"
     },
     "recent_messages": {
       "title": "Read recent messages",
@@ -2732,9 +2752,9 @@
       "output": "{'person': (text(get(get(r.member.body, 'result.user'), 'first_name')) + ' ' + text(get(get(r.member.body, 'result.user'), 'last_name'))).trim(), 'user_id': text(get(r.member.body, 'result.user.id')), 'chat_id': (has(r.pick) ? text(r.pick.body.result.id) : v.q), 'changed': has(r.ban)}",
       "preview": {
         "read": "get_chat",
-        "input": "{'chat': input.chat}",
+        "input": "{'chat': input.chat, 'with_person': input.person}",
         "target": "before == null ? text(input.chat) : (before.chat != '' ? before.chat : before.person)",
-        "rows": "[{'field': 'Person', 'before': text(input.person), 'after': 'taken out'}]"
+        "rows": "[{'field': 'Person', 'before': present(get(before, 'with_person_name')) ? text(before.with_person_name) + (present(before.with_person_username) ? ' (@' + text(before.with_person_username) + ')' : '') : text(input.person), 'after': 'taken out'}]"
       },
       "undo": {"action": "let_person_back", "input": {"person": "out.user_id", "chat": "out.chat_id"}},
       "undo_note": "Undoing it lets them join again. It doesn't add them back: send them an invite link."
@@ -2918,9 +2938,9 @@
       "output": "{'person': (text(get(get(r.member.body, 'result.user'), 'first_name')) + ' ' + text(get(get(r.member.body, 'result.user'), 'last_name'))).trim(), 'user_id': text(get(r.member.body, 'result.user.id')), 'chat_id': (has(r.pick) ? text(r.pick.body.result.id) : v.q), 'changed': has(r.unban)}",
       "preview": {
         "read": "get_chat",
-        "input": "{'chat': input.chat}",
+        "input": "{'chat': input.chat, 'with_person': input.person}",
         "target": "before == null ? text(input.chat) : (before.chat != '' ? before.chat : before.person)",
-        "rows": "[{'field': 'Person', 'before': text(input.person), 'after': 'may join again'}]"
+        "rows": "[{'field': 'Person', 'before': present(get(before, 'with_person_name')) ? text(before.with_person_name) + (present(before.with_person_username) ? ' (@' + text(before.with_person_username) + ')' : '') : text(input.person), 'after': 'may join again'}]"
       },
       "undo": {"action": "remove_person", "input": {"person": "out.user_id", "chat": "out.chat_id"}}
     }
@@ -3368,6 +3388,8 @@
       "Their number, or the name or @name of somebody who wrote in the last 24 hours.": "Numărul persoanei sau, dacă a scris în ultimele 24 de ore, numele ori @numele ei.",
       "An address people open with a button under the message.": "O adresă pe care oamenii o deschid cu un buton de sub mesaj.",
       "Left empty, the button shows the site of the link.": "Dacă lași gol, butonul arată site-ul din link.",
+      "Person to look up": "Persoană de aflat",
+      "A person's number, to get their name in the answer too.": "Numărul unei persoane, ca răspunsul să dea și numele ei.",
       "Instead of a chat: paste the link of a message to look at the chat it is in.": "În loc de chat: lipește linkul unui mesaj ca să vezi chatul în care este.",
       "Only this chat: pick it, or type its number or @name. Left empty, every chat is read.": "Doar acest chat: alege-l sau scrie numărul ori @numele lui. Dacă lași gol, se citesc toate chaturile.",
       "How far back to read, up to 24 hours. Left empty, 24.": "Cât în urmă să citești, cel mult 24 de ore. Dacă lași gol, 24.",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0
+
+- The approval of a hand-over, and of assigning tickets, names the agents and the group instead of showing their numbers.
+- Agents can be picked from the list wherever an action takes one.
+
 ## 1.15.0
 
 - Contacts are marked as people outside your organisation, and agents as people who work in Freshdesk, so an agent who left shows among those who have access. The list is now called Customers and agents.

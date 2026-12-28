@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- Invoices can be picked from the list when you confirm one, take one back to draft or record a payment. Type the number for a bill.
+
 ## 1.4.0
 
 - The words of the connection check show in Romanian.

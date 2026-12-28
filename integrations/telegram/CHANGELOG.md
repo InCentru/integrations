@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- The approval of taking a person out of a group, or letting them back, shows their name when they were given by number.
+
 ## 1.3.0
 
 - The words of the connection check show in Romanian.
