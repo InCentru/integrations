@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Listing channels works on servers with 500 channels, the most Discord allows. It failed with "cost limit exceeded".
+
 ## 1.8.0
 
 - The link opens the form for a new app in Discord, and a ready address adds the bot with the two permissions it needs.

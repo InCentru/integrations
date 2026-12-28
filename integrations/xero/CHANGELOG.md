@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- Adding up invoices works with 1,000 invoices. It failed with "cost limit exceeded" from a few hundred.
+- Invoices are read in an order without ties, so none is missed or counted twice between pages. An overdue invoice that Xero gives on two pages is counted once.
+
 ## 1.6.0
 
 - The words of the connection check show in Romanian.
