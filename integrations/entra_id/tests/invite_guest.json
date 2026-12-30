@@ -1,0 +1,66 @@
+{
+  "action": "invite_guest",
+  "input": {
+    "email": "new@example.net",
+    "name": "Nora Guest",
+    "message": "Hello"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users",
+      "query": {
+        "$filter": "mail eq 'new@example.net' or userPrincipalName eq 'new@example.net'",
+        "$select": "id,userType"
+      },
+      "status": 200,
+      "body": {
+        "value": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1.0/invitations",
+      "status": 201,
+      "body": {
+        "id": "inv101",
+        "inviteRedeemUrl": "https://login.example.com/redeem?rd=secret",
+        "invitedUserEmailAddress": "new@example.net",
+        "invitedUserDisplayName": "Nora Guest",
+        "sendInvitationMessage": true,
+        "status": "PendingAcceptance",
+        "invitedUser": {
+          "id": "00000101-0000-4000-8000-000000000101",
+          "userPrincipalName": "new_example.net#EXT#@example.onmicrosoft.com"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "email": "new@example.net",
+      "user_id": "00000101-0000-4000-8000-000000000101",
+      "invitation": "invited",
+      "sent": true,
+      "changed": true
+    }
+  }
+}

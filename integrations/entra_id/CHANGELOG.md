@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.23.0
+
+- **Sign-ins.** List who signed in, from where and whether it worked, and see when each person last signed in. Both need Entra ID P1 or P2.
+- **Account security.** Sign a person out everywhere, list the ways they prove who they are, and remove one, such as a lost phone.
+- **Deleted people.** List them and restore them within 30 days. Deleting a person can be undone.
+- **Guests.** List guests and who has not accepted yet, invite one and remove one.
+- **Office details and managers.** See and change somebody's job title, department, phones, address and manager.
+- **Groups.** Make, change, delete and restore groups, add and remove owners, list everybody in a group including the groups inside it, and compare or set the members from a list.
+- **Administrator roles.** List the roles and who has them, and give or take one. The last Global Administrator can't be removed.
+- **Devices.** List computers and phones with their owners and when they were last used, and block or unblock Windows computers.
+- The connection check shows which of these the app may do.
+- A request that Microsoft puts off because there are too many is sent again after the time it asks for.
+- The new actions need more permissions, listed in the README. The rest works with the ones you have.
+
 ## 1.22.1
 
 - App secrets and certificates are listed from up to 10,000 apps. It failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.
