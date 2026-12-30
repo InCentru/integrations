@@ -8,14 +8,16 @@
 #   bash incentru.sh                           set up, or add to an earlier setup
 #   bash incentru.sh remove                    take away what this script made
 #
-#   --parts look,people,files,mail,teams,send  what incentru may do, without the menu
-#   --app CLIENT_ID                            use this app registration instead of a new one
-#   --new-secret                               make another secret when there is one already
-#   --help                                     show this text
+#   --parts look,people,files   what incentru may do, without the menu. The parts are look, people,
+#                               files, mail, teams, send, signin, groups and roles
+#   --app CLIENT_ID             use this app registration instead of a new one
+#   --new-secret                make another secret when there is one already
+#   --help                      show this text
 #
 # What it makes: one app registration called incentru in your directory, and one client secret for
 # it, valid for a year. It says what it is about to do and asks before doing it. It keeps no copy
-# of the secret: the secret is shown once, at the end.
+# of the secret: the secret is shown once, at the end. For the part mail it also adds Microsoft's own
+# app for message traces to your directory.
 #
 # The app can do nothing until a Global Administrator or a Privileged Role Administrator accepts
 # its permissions on a Microsoft page. The script gives the address, then checks it. Sending email
@@ -24,33 +26,43 @@ set -feuo pipefail
 
 GRAPH=https://graph.microsoft.com/v1.0
 GRAPH_APP=00000003-0000-0000-c000-000000000000  # Microsoft Graph's own client ID, in every directory
+TRACE_APP=8bd644d1-64a1-4d4b-ae52-2e0cbf64e373  # Microsoft's own app that answers message traces
 TAG=incentru-setup
 
-PART_NAMES="look people files mail teams send"
+PART_NAMES="look people files mail teams send signin groups roles"
 
 part_text() {
   case $1 in
-    look) echo "Only look: people, groups, licences, apps, teams, devices, mailbox settings and use. Always included." ;;
-    people) echo "People: add, change, suspend and delete people, reset passwords, change groups and licences." ;;
+    look) echo "Only look: people and their sign-ins, groups, licences, apps, teams, devices, mailbox settings and use. Always included." ;;
+    people) echo "People: add, change, suspend, delete and bring back people, reset passwords, sign them out, change who is in groups, licences, turn devices off." ;;
     files) echo "Files: read, change and share everyone's files in OneDrive and SharePoint." ;;
-    mail) echo "Mail settings: change forwarding and out-of-office. It can't read mail, but forwarding decides who else gets it." ;;
-    teams) echo "Teams: change members and channels, archive teams. It can't read messages." ;;
+    mail) echo "Mail settings: change rules, forwarding and out-of-office, and see who wrote to whom, when and with which subject. It can't read mail, but forwarding decides who else gets it." ;;
+    teams) echo "Teams: make and archive teams, change members and channels. It can't read messages." ;;
     send) echo "Send email: send as an address you choose, for reports and alerts. You can limit it to that one mailbox." ;;
+    signin) echo "Ways of signing in: remove a phone or an authenticator app, make a temporary pass. Whoever has the secret can then get into anyone's account." ;;
+    groups) echo "Groups: make, change and delete groups. Microsoft has no smaller permission for this, and it also opens the messages and calendars of groups." ;;
+    roles) echo "Admin roles: give and take them. Whoever has the secret can then make anyone an administrator, and the app itself too." ;;
   esac
 }
 
-# The Microsoft Graph application permissions of a part. Group.Read.All is left out on purpose: it would
-# let the app read the messages in groups and channels.
+# The Microsoft Graph application permissions of a part. The first one is what makes the part: an app
+# that asks for it was given the part, perhaps before the others were in the list. Group.Read.All is left
+# out on purpose: it would let the app read the messages in groups and channels.
 part_permissions() {
   case $1 in
     look) echo "User.Read.All GroupMember.Read.All Directory.Read.All LicenseAssignment.Read.All
       Application.Read.All Reports.Read.All MailboxSettings.Read TeamMember.Read.All
-      Channel.ReadBasic.All DeviceManagementManagedDevices.Read.All" ;;
-    people) echo "User.ReadWrite.All User-PasswordProfile.ReadWrite.All GroupMember.ReadWrite.All" ;;
+      Channel.ReadBasic.All DeviceManagementManagedDevices.Read.All AuditLog.Read.All
+      UserAuthenticationMethod.Read.All" ;;
+    people) echo "User.ReadWrite.All User-PasswordProfile.ReadWrite.All GroupMember.ReadWrite.All
+      User.RevokeSessions.All User.DeleteRestore.All Device.ReadWrite.All" ;;
     files) echo "Files.ReadWrite.All Sites.Read.All" ;;
-    mail) echo "MailboxSettings.ReadWrite" ;;
-    teams) echo "TeamMember.ReadWrite.All TeamSettings.ReadWrite.All ChannelSettings.ReadWrite.All" ;;
+    mail) echo "MailboxSettings.ReadWrite ExchangeMessageTrace.Read.All" ;;
+    teams) echo "TeamMember.ReadWrite.All TeamSettings.ReadWrite.All ChannelSettings.ReadWrite.All Team.Create" ;;
     send) echo "Mail.Send" ;;
+    signin) echo "UserAuthenticationMethod.ReadWrite.All" ;;
+    groups) echo "Group.ReadWrite.All" ;;
+    roles) echo "RoleManagement.ReadWrite.Directory" ;;
   esac
 }
 
@@ -235,8 +247,9 @@ KEY_ID=""       # the ID of the secret made in this run
 PRINCIPAL_ID="" # the ID of the app's entry under Enterprise applications
 ONE_MAILBOX=no  # yes when Exchange allows sending, from one mailbox, and not the permission Mail.Send
 PERMISSIONS=""  # the permissions the app asks for, as words
+GROWN_PARTS=""  # parts an earlier run allowed, which need more permissions now
 
-usage() { sed -n '5,23s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '5,25s/^# \{0,1\}//p' "$0"; }
 
 read_arguments() {
   while [ $# -gt 0 ]; do
@@ -361,12 +374,17 @@ find_app() {
 
 # Reads the names and IDs of Microsoft Graph's permissions, so none is written down here.
 read_permission_ids() {
-  local name
   graph_read "servicePrincipals(appId='$GRAPH_APP')?\$select=id,appRoles" "$TMP/graph" \
     "Microsoft didn't list the permissions there are."
-  for name in $(for part in $PART_NAMES; do part_permissions "$part"; done); do
+}
+
+# Stops when Microsoft doesn't have one of the chosen permissions in this directory.
+check_permissions_exist() {
+  local name
+  for name in $PERMISSIONS; do
     jq -e --arg name "$name" 'any(.appRoles[]; .value == $name)' "$TMP/graph" >/dev/null ||
-      fail "Microsoft no longer has a permission called $name." "This script needs a newer version."
+      fail "Microsoft has no permission called $name in this directory." \
+        "Get the newest version of this script, or leave out the part that needs it."
   done
 }
 
@@ -382,6 +400,19 @@ parts_of_app() {
   [ -z "$parts" ] || tidy_parts "$parts"
 }
 
+# The parts the app was given before they needed as much as now. "look" isn't among them, because it is
+# always completed.
+grown_parts() {
+  local part first asked out=""
+  asked=$(asked_permissions)
+  for part in $PART_NAMES; do
+    if [ "$part" = look ] || has "$part" "$EARLIER_PARTS"; then continue; fi
+    read -r first _ <<<"$(part_permissions "$part")"
+    if has "$first" "$asked"; then out="$out $part"; fi
+  done
+  echo "${out# }"
+}
+
 # The names of the Graph permissions the app asks for now.
 asked_permissions() {
   jq -r --arg graph "$GRAPH_APP" --slurpfile roles "$TMP/graph" '
@@ -391,8 +422,15 @@ asked_permissions() {
 
 # What the app asks for besides the chosen permissions, one on each line.
 other_permissions() {
-  local name
-  for name in $(asked_permissions); do has "$name" "$PERMISSIONS" || say "      $name"; done
+  local name part why
+  for name in $(asked_permissions); do
+    if has "$name" "$PERMISSIONS"; then continue; fi
+    why=""
+    for part in $GROWN_PARTS; do
+      if has "$name" "$(part_permissions "$part")"; then why="  (from $part, chosen before)"; fi
+    done
+    say "      $name$why"
+  done
   jq -r --arg graph "$GRAPH_APP" --slurpfile roles "$TMP/graph" '
     .requiredResourceAccess[]? | .resourceAppId as $app | .resourceAccess[]
     | select($app != $graph or .type != "Role" or (.id as $id | any($roles[0].appRoles[]; .id == $id) | not))
@@ -464,6 +502,22 @@ make_service_principal() {
     fail "the app was made, but not its entry under Enterprise applications. Run this script again in a few minutes."
   }
   PRINCIPAL_ID=$(jq -r '.id // ""' "$TMP/out")
+}
+
+# Makes the entry of Microsoft's own app that answers message traces, which has to be in the directory.
+# Everything else works without it, so a refusal is only shown.
+make_trace_principal() {
+  if graph get "servicePrincipals(appId='$TRACE_APP')?\$select=id" >"$TMP/out" 2>"$TMP/err"; then return; fi
+  say "Adding Microsoft's app for message traces to the directory."
+  jq -n --arg id "$TRACE_APP" '{appId: $id}' >"$TMP/body"
+  if graph post servicePrincipals "$TMP/body" >"$TMP/out" 2>"$TMP/err"; then
+    say "  It can take some hours until incentru can follow messages."
+    return
+  fi
+  show_error
+  say "" "That didn't work, so incentru can't see where a message went yet. Everything else goes on. A Cloud" \
+    "Application Administrator can add it later with this command:" "" \
+    "az ad sp create --id $TRACE_APP" ""
 }
 
 # Makes the secret, unless there is one from this script that still works. Its name tells it from
@@ -616,10 +670,16 @@ set_up() {
   }
   read_permission_ids
   find_app
-  [ -z "$CLIENT_ID" ] || EARLIER_PARTS=$(parts_of_app)
+  if [ -n "$CLIENT_ID" ]; then
+    EARLIER_PARTS=$(parts_of_app)
+    GROWN_PARTS=$(grown_parts)
+    [ -z "$GROWN_PARTS" ] || say "" "Allowed before: ${GROWN_PARTS// /, }. That stays as it is. incentru can do more there now: choose" \
+      "it again to allow that too."
+  fi
   choose_parts "$EARLIER_PARTS"
   if has send "$PARTS"; then choose_sending; fi
   PERMISSIONS=$(wanted_permissions)
+  check_permissions_exist
 
   say "" "This is what will happen:"
   if [ -z "$CLIENT_ID" ]; then
@@ -630,6 +690,7 @@ set_up() {
   say "  - a client secret for it, valid for a year, unless it has one" \
     "  - an administrator accepts these Microsoft Graph permissions, on a Microsoft page:"
   for name in $PERMISSIONS; do say "      $name"; done
+  ! has mail "$PARTS" || say "  - Microsoft's own app for message traces is added to your directory, unless it is there"
   if [ "$ONE_MAILBOX" = yes ]; then
     say "  - an Exchange Administrator allows the app to send email as $MAIL_FROM, with commands shown at the end"
   elif [ -n "$MAIL_FROM" ]; then
@@ -646,6 +707,7 @@ set_up() {
 
   if [ -z "$CLIENT_ID" ]; then make_app; else add_permissions; fi
   make_service_principal
+  ! has mail "$PARTS" || make_trace_principal
   make_secret
   get_consent
   make_block
