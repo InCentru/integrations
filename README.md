@@ -39,6 +39,7 @@ integrations/<key>/
   compat.json        the system, the versions it is tested against live, the API its fixtures follow
   tests/*.json       fixtures: one call each, against a local server
   tests/live/*.json  live scenarios: steps against a real system
+more-tests/<key>/     fixtures that don't fit in a release, which holds at most 200 files; run by scripts/more-tests.sh
 systems/<setup>/     start.sh and stop.sh: start a system in a container for the live scenarios
 setup/               scripts an administrator runs to connect a system; never packed in a release
 scripts/             the commands the workflows run, to run them locally too
