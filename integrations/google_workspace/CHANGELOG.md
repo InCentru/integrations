@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.28.0
+
+- List, add and remove the other addresses of a person or a group. An address that someone else already has is refused, and nothing changes.
+- Create, change and delete a group, and change a member to manager, owner or plain member. A deleted group can't come back, so the approval shows how many people are in it, and you can choose to delete it only when it is empty.
+- Set exactly who is in a group: the approval lists who joins and who leaves. At most 1,000 people change at once. When Google refuses every new member, nobody is taken out.
+- See a person's groups, directly and through other groups, with their role in each.
+- List the people deleted in the last 20 days and bring one back, into the same organisational unit or another. Google allows this only for a super administrator.
+- Create, rename, move and delete organisational units. Google deletes only empty ones.
+- List the administrator roles and who has each one, then give a role or take it away, for everyone or for one organisational unit, also until a date. The role of the account this connection acts as can't be taken away.
+- See which licences are in use and who has them, see one person's licences, and give, take or change a licence. The licences come from Google's published list; any other works by its product ID and SKU ID.
+- Every change says when it was already so and then changes nothing. Undo puts back what was there before, a deleted person included. A deleted organisational unit is made again without its settings, and a deleted group can't be put back.
+- Search also finds organisational units and administrator roles.
+- Administrator roles need one more scope, `https://www.googleapis.com/auth/admin.directory.rolemanagement`, and licences need `https://www.googleapis.com/auth/apps.licensing` with the Enterprise License Manager API turned on. Both stay off until you allow them, and the setup script asks about each.
+- A connection that may only look at groups and organisational units says so in the connection check.
+- Moving a person to another organisational unit, and deleting a person, first read the account, so the result says what changed.
+
 ## 1.27.0
 
 - New task "Lock out whoever took over an account". It shows the sign-ins, app passwords, connected apps, 2-step verification and mail settings of one account. After one approval it sets a new password, signs the person out everywhere, removes the app passwords and connected apps, replaces the backup codes and cleans up the mail settings. You can leave out any step but the password and the sign-out.
