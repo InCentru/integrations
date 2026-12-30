@@ -2,7 +2,7 @@
 
 ## 1.7.0
 
-- Start from a script recognises an old script that works with ntfy, and fills in the connection from the settings the script gives its commands.
+- Start from a script recognises an old script that works with ntfy.
 - Needs incentru 0.5.0 or later.
 
 ## 1.6.0
