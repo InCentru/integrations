@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0
+
+- A task that goes through a list works on several things at the same time, so a long list is done sooner.
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.18.1
 
 - Access tokens are listed when there are up to 10,000. It failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.

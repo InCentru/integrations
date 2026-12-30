@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.7.0
 
 - The approval of merging tickets shows the subject of the ticket that is kept, not its internal number.

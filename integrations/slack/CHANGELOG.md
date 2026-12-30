@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.14.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.

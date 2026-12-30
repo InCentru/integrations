@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.3.1
 
 - Counting cards works when 1,000 cards were moved in the period. It failed with "cost limit exceeded".

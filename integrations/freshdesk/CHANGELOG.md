@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.16.0
 
 - The approval of a hand-over, and of assigning tickets, names the agents and the group instead of showing their numbers.

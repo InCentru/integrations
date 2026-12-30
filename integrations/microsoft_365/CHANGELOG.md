@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.16.0
 
 - **Inbox rules.** List every inbox rule of a person, with what it looks for and what it does in words, and turn one off, turn it on or delete it. Rules an app made can't be changed.

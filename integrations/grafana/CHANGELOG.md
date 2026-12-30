@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0
+
+- A task that goes through a list works on several things at the same time, so a long list is done sooner.
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.19.0
 
 - One field for the team: pick it or type its name. The team's ID is under "More options".

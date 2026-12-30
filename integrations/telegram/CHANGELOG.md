@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.4.0
 
 - The approval of taking a person out of a group, or letting them back, shows their name when they were given by number.

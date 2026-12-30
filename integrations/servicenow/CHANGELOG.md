@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.0
+
+- A task that goes through a list works on several things at the same time, so a long list is done sooner.
+- Needs incentru 0.5.0 or later.
+
 ## 1.17.1
 
 - Listing a person's groups works when they are in 500 groups. It failed with "cost limit exceeded".

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.16.0
 
 - The refund sentence names the amount with two decimals and the order's currency, such as "Send money back for order #1038 (Lucas Moreau): 36.90 EUR", in English and Romanian.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.0
+
+- A task that goes through a list works on several things at the same time, so a long list is done sooner.
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.23.0
 
 - **Sign-ins.** List who signed in, from where and whether it worked, and see when each person last signed in. Both need Entra ID P1 or P2.
