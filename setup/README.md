@@ -49,17 +49,20 @@ All of these begin with `https://www.googleapis.com/auth/`.
 | Choice | Scopes |
 |---|---|
 | Only look | `admin.directory.user.readonly`, `admin.directory.group.readonly`, `admin.directory.group.member.readonly`, `admin.directory.orgunit.readonly`, `admin.directory.resource.calendar.readonly`, `admin.reports.audit.readonly`, `admin.reports.usage.readonly` |
-| People | `admin.directory.user`, `admin.directory.group`, `admin.directory.group.member`, `admin.directory.orgunit` |
+| People | `admin.directory.user`, `admin.directory.group`, `admin.directory.group.member`, `admin.directory.orgunit`, `admin.directory.user.security` |
 | Files | `drive`, `admin.datatransfer` |
 | Mail settings | `gmail.settings.basic`, `gmail.settings.sharing` |
 | Rooms and group settings | `admin.directory.resource.calendar`, `apps.groups.settings` |
 | Send email | `gmail.send` |
+| Find and bin messages | `gmail.modify` |
 
 - A scope that changes things takes the place of its `.readonly` one.
 - Listing shared drives comes with Files, because Google has no smaller scope for it.
 - Seeing mail settings comes with Mail settings: Google's read-only scope for them would also let
   incentru read all mail.
 - Google has no read-only scope for group settings.
+- `admin.directory.user.security` is for signing people out, their app passwords, the apps they gave
+  access to, backup codes and turning off 2-step verification. Google has no read-only form of it.
 - Mail settings can't read mail, but forwarding and delegates decide who else gets it. The same goes for
   forwarding in Microsoft 365.
 
@@ -123,6 +126,16 @@ sends only as that address, but the permission itself can cover more:
   - For a new app and the same mailbox, leave out the lines with `$id` and `New-ManagementScope`: the scope
     is still there.
   - The script can't see this limit when you run it again. Choose Send email again to see the commands.
+
+### Find and bin messages
+
+With this choice incentru can look for a message by sender, subject and date in the mailboxes you name,
+move it to the bin, and put it back. It is for a message that should not have arrived, such as one sent
+from an account that somebody else took over.
+
+Google has no smaller permission that does this, and can't limit it to some mailboxes. **Whoever has the
+key can read, change and send the mail of everyone in your organisation.** Leave it out unless you need
+it. You can run the script again to add it on the day you do.
 
 ## What it makes, and who can use it
 

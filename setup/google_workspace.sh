@@ -8,7 +8,8 @@
 #   bash incentru.sh                           set up, or add to an earlier setup
 #   bash incentru.sh remove                    take away what this script made
 #
-#   --parts look,people,files,mail,rooms,send  what incentru may do, without the menu
+#   --parts look,people,files,...              what incentru may do, without the menu: look, people,
+#                                              files, mail, rooms, send, messages
 #   --project ID                               use this Google Cloud project instead of a new one
 #   --new-key                                  make another key when there is one already
 #   --help                                     show this text
@@ -25,16 +26,17 @@ SCOPE=https://www.googleapis.com/auth/
 DELEGATION_PAGE=https://admin.google.com/ac/owl/domainwidedelegation
 LABEL=incentru-setup
 
-PART_NAMES="look people files mail rooms send"
+PART_NAMES="look people files mail rooms send messages"
 
 part_text() {
   case $1 in
     look) echo "Only look: people, groups, units, rooms, sign-ins and storage use. Always included." ;;
-    people) echo "People: add, change, suspend and delete people, set passwords, change groups and units." ;;
+    people) echo "People: add, change, suspend and delete people, set passwords, change groups and units, sign people out, remove app passwords and connected apps, make backup codes and turn off 2-step verification." ;;
     files) echo "Files: read, change, share and hand over everyone's files and shared drives. Google has no smaller permission that lists them." ;;
     mail) echo "Mail settings: see and change forwarding, delegates and out-of-office. It can't read mail, but these settings decide who else gets it." ;;
     rooms) echo "Rooms and group settings: change rooms, see and change who can join and post in groups." ;;
     send) echo "Send email: send as an address you choose, for reports and alerts. Google can't limit this to one address: whoever has the key can send as anyone in your organisation." ;;
+    messages) echo "Find and bin messages: find a message in the mailboxes you choose, move it to the bin and back. Google has no smaller permission for this: whoever has the key can read, change and send everyone's mail." ;;
   esac
 }
 
@@ -47,11 +49,12 @@ part_scopes() {
       admin.directory.resource.calendar.readonly
       admin.reports.audit.readonly admin.reports.usage.readonly" ;;
     people) echo "admin.directory.user admin.directory.group admin.directory.group.member
-      admin.directory.orgunit" ;;
+      admin.directory.orgunit admin.directory.user.security" ;;
     files) echo "drive admin.datatransfer" ;;
     mail) echo "gmail.settings.basic gmail.settings.sharing" ;;
     rooms) echo "admin.directory.resource.calendar apps.groups.settings" ;;
     send) echo "gmail.send" ;;
+    messages) echo "gmail.modify" ;;
   esac
 }
 
@@ -60,7 +63,7 @@ part_apis() {
   case $1 in
     look | people) echo "admin.googleapis.com" ;;
     files) echo "admin.googleapis.com drive.googleapis.com" ;;
-    mail | send) echo "gmail.googleapis.com" ;;
+    mail | send | messages) echo "gmail.googleapis.com" ;;
     rooms) echo "admin.googleapis.com groupssettings.googleapis.com" ;;
   esac
 }
@@ -137,7 +140,7 @@ set_parts() {
 
 # Asks what incentru may do. $1 is what an earlier run was given; those parts stay.
 choose_parts() {
-  local before=$1 part number words
+  local before=$1 part number count words
   if [ -n "$PARTS" ]; then
     PARTS=$(tidy_parts "$PARTS $before")
     return
@@ -148,6 +151,7 @@ choose_parts() {
     number=$((number + 1))
     say "  $number  $(part_text "$part")"
   done
+  count=$number
   say ""
   [ -z "$before" ] || say "Chosen before, and kept: ${before// /, }."
   while true; do
@@ -155,12 +159,13 @@ choose_parts() {
     words=""
     for number in ${ANSWER//,/ }; do
       case $number in
-        [1-6]) words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")" ;;
+        [1-9]) if [ "$number" -gt "$count" ]; then words=wrong; break; fi ;;
         *) words=wrong; break ;;
       esac
+      words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")"
     done
     [ "$words" = wrong ] || break
-    say "Type only numbers from 1 to 6."
+    say "Type only numbers from 1 to $count."
   done
   PARTS=$(tidy_parts "$words $before")
 }
