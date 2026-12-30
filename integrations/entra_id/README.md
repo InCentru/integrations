@@ -22,7 +22,8 @@ The app signs in with its own Microsoft Graph application permissions, granted w
 | Sign-in methods | `UserAuthenticationMethod.Read.All` | `UserAuthenticationMethod.ReadWrite.All` |
 | Signing people out | | `User.RevokeSessions.All` |
 | Groups and their members | `GroupMember.Read.All` | `GroupMember.ReadWrite.All` |
-| Making, changing, deleting and restoring groups, and their owners | `GroupMember.Read.All` | `Group.ReadWrite.All` |
+| Making, changing and deleting groups, and their owners | `GroupMember.Read.All` | `Group.ReadWrite.All` |
+| Deleted groups | `Group.Read.All` | `Group.ReadWrite.All` |
 | The groups of a person | `Directory.Read.All` | |
 | Administrator roles | `Directory.Read.All` | `RoleManagement.ReadWrite.Directory` |
 | Devices | `Directory.Read.All` | `Device.ReadWrite.All` |

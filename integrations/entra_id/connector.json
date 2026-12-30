@@ -1264,7 +1264,8 @@
               }
             }
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "true when there are more than the list shows"}
         }
       },
       "classes": {
@@ -1273,7 +1274,8 @@
         "deleted_on": "organisational",
         "restore_until": "organisational",
         "group_id": "identifier",
-        "count": "organisational"
+        "count": "organisational",
+        "more": "organisational"
       },
       "defaults": {"search": null},
       "requests": [
@@ -1292,13 +1294,13 @@
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).filter(x, !present(input.search) || [text(get(x, 'displayName')), text(get(x, 'mail'))].exists(t, t.lowerAscii().contains(text(input.search).trim().lowerAscii()))).map(x, {'group': text(get(x, 'displayName')), 'email': text(get(x, 'mail')), 'deleted_on': text(get(x, 'deletedDateTime')), 'restore_until': cel.bind(d, text(get(x, 'deletedDateTime')), d == '' ? '' : string(timestamp(d) + duration('720h'))), 'group_id': text(get(x, 'id'))})",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(x, !present(input.search) || [text(get(x, 'displayName')), text(get(x, 'mail'))].exists(t, t.lowerAscii().contains(text(input.search).trim().lowerAscii()))).map(x, {'group': text(get(x, 'displayName')), 'email': text(get(x, 'mail')), 'deleted_on': text(get(x, 'deletedDateTime')), 'restore_until': cel.bind(d, text(get(x, 'deletedDateTime')), d == '' ? '' : string(timestamp(d) + duration('720h'))), 'group_id': text(get(x, 'id'))}), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'deleted_on': '', 'group_id': ''}])",
             "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
         }
       ],
-      "output": "{'rows': r.list.items.sortBy(x, x.deleted_on).reverse(), 'count': size(r.list.items)}"
+      "output": "cel.bind(l, r.list.items.filter(x, x.group_id != ''), {'rows': l.sortBy(x, x.deleted_on).reverse(), 'count': size(l), 'more': r.list.more})"
     },
     "restore_group": {
       "title": "Restore a removed group",
@@ -2168,13 +2170,13 @@
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).filter(x, get(x, 'isEnabled') != false).map(x, {'role': text(get(x, 'displayName')), 'what': text(get(x, 'description')), 'built_in': get(x, 'isBuiltIn') == true, 'role_id': text(get(x, 'id'))}).filter(x, !present(input.search) || (x.role + ' ' + x.what).lowerAscii().contains(text(input.search).trim().lowerAscii()))",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(x, get(x, 'isEnabled') != false).map(x, {'role': text(get(x, 'displayName')), 'what': text(get(x, 'description')), 'built_in': get(x, 'isBuiltIn') == true, 'role_id': text(get(x, 'id'))}).filter(x, !present(input.search) || (x.role + ' ' + x.what).lowerAscii().contains(text(input.search).trim().lowerAscii())), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'role': '', 'what': '', 'built_in': false, 'role_id': ''}])",
             "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
         }
       ],
-      "output": "{'rows': r.roles.items.sortBy(x, x.role), 'count': size(r.roles.items)}"
+      "output": "cel.bind(l, r.roles.items.filter(x, x.role_id != ''), {'rows': l.sortBy(x, x.role), 'count': size(l)})"
     },
     "list_role_holders": {
       "title": "List administrators",
@@ -2378,18 +2380,18 @@
               "error": "'Reading administrator roles needs the RoleManagement.Read.Directory application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
             },
             {
-              "if": "size(r.roles.items) == 0",
+              "if": "size(r.roles.items.filter(x, x.id != '')) == 0",
               "code": "not_found",
               "error": "'There is no administrator role with this name or ID. Use list_admin_roles to find it.'"
             },
             {
-              "if": "size(r.roles.items) > 1",
+              "if": "size(r.roles.items.filter(x, x.id != '')) > 1",
               "error": "'More than one role has this name. Give its ID, from list_admin_roles.'"
             }
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).filter(x, text(get(x, 'id')).lowerAscii() == text(input.role).trim().lowerAscii() || text(get(x, 'displayName')).lowerAscii() == text(input.role).trim().lowerAscii()).map(x, {'id': text(get(x, 'id')), 'name': text(get(x, 'displayName'))})",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(x, text(get(x, 'id')).lowerAscii() == text(input.role).trim().lowerAscii() || text(get(x, 'displayName')).lowerAscii() == text(input.role).trim().lowerAscii()).map(x, {'id': text(get(x, 'id')), 'name': text(get(x, 'displayName'))}), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'id': '', 'name': ''}])",
             "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
@@ -2398,7 +2400,10 @@
           "name": "have",
           "method": "GET",
           "path": "'/roleManagement/directory/roleAssignments'",
-          "query": {"$filter": "\"roleDefinitionId eq '\" + r.roles.items[0].id + \"'\"", "$expand": "'principal'"},
+          "query": {
+            "$filter": "\"roleDefinitionId eq '\" + r.roles.items.filter(x, x.id != '')[0].id + \"'\"",
+            "$expand": "'principal'"
+          },
           "paginate": {
             "type": "next_url",
             "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).map(x, {'id': text(get(x, 'id')), 'principal_id': text(get(x, 'principalId')), 'scope': text(get(x, 'directoryScopeId')), 'name': text(get(x, 'principal.displayName')), 'kind': cel.bind(t, text(obj(get(x, 'principal'))[?'@odata.type'].orValue('')), t.endsWith('.group') ? 'group' : (t.endsWith('.servicePrincipal') ? 'app' : 'person')), 'on': get(x, 'principal.accountEnabled') != false})",
@@ -2409,7 +2414,7 @@
         {
           "name": "via",
           "method": "GET",
-          "path": "'/users/' + seg(input.user_id) + '/transitiveMemberOf/microsoft.graph.group'",
+          "path": "'/users/' + seg(input.user_id) + '/transitiveMemberOf'",
           "query": {"$select": "'id,displayName'", "$top": "'999'"},
           "paginate": {
             "type": "next_url",
@@ -2419,7 +2424,7 @@
           }
         }
       ],
-      "output": "{'user_id': text(get(r.who.body, 'id')), 'name': text(get(r.who.body, 'displayName')), 'username': text(get(r.who.body, 'userPrincipalName')), 'role': r.roles.items[0].name, 'role_id': r.roles.items[0].id, 'direct': size(r.have.items.filter(x, x.principal_id == text(get(r.who.body, 'id')) && x.scope == text(first([input.scope, '/'])))) > 0, 'through': uniqueBy(uniqueBy(r.have.items.filter(x, x.kind == 'group' && x.scope == text(first([input.scope, '/']))).map(x, {'id': x.principal_id, 'name': x.name}), 'id'), 'id').filter(g, r.via.items.exists(i, i == g.id)).map(g, g.name), 'other_holders': size(r.have.items.filter(x, x.scope == text(first([input.scope, '/'])) && x.principal_id != text(get(r.who.body, 'id'))))}"
+      "output": "{'user_id': text(get(r.who.body, 'id')), 'name': text(get(r.who.body, 'displayName')), 'username': text(get(r.who.body, 'userPrincipalName')), 'role': r.roles.items.filter(x, x.id != '')[0].name, 'role_id': r.roles.items.filter(x, x.id != '')[0].id, 'direct': size(r.have.items.filter(x, x.principal_id == text(get(r.who.body, 'id')) && x.scope == text(first([input.scope, '/'])))) > 0, 'through': uniqueBy(uniqueBy(r.have.items.filter(x, x.kind == 'group' && x.scope == text(first([input.scope, '/']))).map(x, {'id': x.principal_id, 'name': x.name}), 'id'), 'id').filter(g, r.via.items.exists(i, i == g.id)).map(g, g.name), 'other_holders': size(r.have.items.filter(x, x.scope == text(first([input.scope, '/'])) && x.principal_id != text(get(r.who.body, 'id'))))}"
     },
     "give_admin_role": {
       "title": "Give an administrator role",
@@ -2496,18 +2501,18 @@
               "error": "'Reading administrator roles needs the RoleManagement.Read.Directory application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
             },
             {
-              "if": "size(r.roles.items) == 0",
+              "if": "size(r.roles.items.filter(x, x.id != '')) == 0",
               "code": "not_found",
               "error": "'There is no administrator role with this name or ID. Use list_admin_roles to find it.'"
             },
             {
-              "if": "size(r.roles.items) > 1",
+              "if": "size(r.roles.items.filter(x, x.id != '')) > 1",
               "error": "'More than one role has this name. Give its ID, from list_admin_roles.'"
             }
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).filter(x, text(get(x, 'id')).lowerAscii() == text(input.role).trim().lowerAscii() || text(get(x, 'displayName')).lowerAscii() == text(input.role).trim().lowerAscii()).map(x, {'id': text(get(x, 'id')), 'name': text(get(x, 'displayName'))})",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(x, text(get(x, 'id')).lowerAscii() == text(input.role).trim().lowerAscii() || text(get(x, 'displayName')).lowerAscii() == text(input.role).trim().lowerAscii()).map(x, {'id': text(get(x, 'id')), 'name': text(get(x, 'displayName'))}), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'id': '', 'name': ''}])",
             "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
@@ -2516,7 +2521,10 @@
           "name": "have",
           "method": "GET",
           "path": "'/roleManagement/directory/roleAssignments'",
-          "query": {"$filter": "\"roleDefinitionId eq '\" + r.roles.items[0].id + \"'\"", "$expand": "'principal'"},
+          "query": {
+            "$filter": "\"roleDefinitionId eq '\" + r.roles.items.filter(x, x.id != '')[0].id + \"'\"",
+            "$expand": "'principal'"
+          },
           "paginate": {
             "type": "next_url",
             "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).map(x, {'id': text(get(x, 'id')), 'principal_id': text(get(x, 'principalId')), 'scope': text(get(x, 'directoryScopeId')), 'name': text(get(x, 'principal.displayName')), 'kind': cel.bind(t, text(obj(get(x, 'principal'))[?'@odata.type'].orValue('')), t.endsWith('.group') ? 'group' : (t.endsWith('.servicePrincipal') ? 'app' : 'person')), 'on': get(x, 'principal.accountEnabled') != false})",
@@ -2527,7 +2535,7 @@
         {
           "name": "via",
           "method": "GET",
-          "path": "'/users/' + seg(input.user_id) + '/transitiveMemberOf/microsoft.graph.group'",
+          "path": "'/users/' + seg(input.user_id) + '/transitiveMemberOf'",
           "query": {"$select": "'id,displayName'", "$top": "'999'"},
           "paginate": {
             "type": "next_url",
@@ -2541,7 +2549,7 @@
           "method": "POST",
           "path": "'/roleManagement/directory/roleAssignments'",
           "when": "size(r.have.items.filter(x, x.principal_id == text(get(r.who.body, 'id')) && x.scope == text(first([input.scope, '/'])))) == 0",
-          "json": "{'principalId': text(get(r.who.body, 'id')), 'roleDefinitionId': r.roles.items[0].id, 'directoryScopeId': text(first([input.scope, '/']))}",
+          "json": "{'principalId': text(get(r.who.body, 'id')), 'roleDefinitionId': r.roles.items.filter(x, x.id != '')[0].id, 'directoryScopeId': text(first([input.scope, '/']))}",
           "ok_status": [400, 403],
           "after": [
             {
@@ -2556,7 +2564,7 @@
           ]
         }
       ],
-      "output": "{'user_id': text(get(r.who.body, 'id')), 'name': text(get(r.who.body, 'displayName')), 'username': text(get(r.who.body, 'userPrincipalName')), 'role': r.roles.items[0].name, 'role_id': r.roles.items[0].id, 'changed': 'set' in r && r.set.status < 300, 'through': uniqueBy(uniqueBy(r.have.items.filter(x, x.kind == 'group' && x.scope == text(first([input.scope, '/']))).map(x, {'id': x.principal_id, 'name': x.name}), 'id'), 'id').filter(g, r.via.items.exists(i, i == g.id)).map(g, g.name)}",
+      "output": "{'user_id': text(get(r.who.body, 'id')), 'name': text(get(r.who.body, 'displayName')), 'username': text(get(r.who.body, 'userPrincipalName')), 'role': r.roles.items.filter(x, x.id != '')[0].name, 'role_id': r.roles.items.filter(x, x.id != '')[0].id, 'changed': 'set' in r && r.set.status < 300, 'through': uniqueBy(uniqueBy(r.have.items.filter(x, x.kind == 'group' && x.scope == text(first([input.scope, '/']))).map(x, {'id': x.principal_id, 'name': x.name}), 'id'), 'id').filter(g, r.via.items.exists(i, i == g.id)).map(g, g.name)}",
       "preview": {
         "read": "get_person_role",
         "input": "{'user_id': input.user_id, 'role': input.role, 'scope': input.scope}",
@@ -2643,18 +2651,18 @@
               "error": "'Reading administrator roles needs the RoleManagement.Read.Directory application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
             },
             {
-              "if": "size(r.roles.items) == 0",
+              "if": "size(r.roles.items.filter(x, x.id != '')) == 0",
               "code": "not_found",
               "error": "'There is no administrator role with this name or ID. Use list_admin_roles to find it.'"
             },
             {
-              "if": "size(r.roles.items) > 1",
+              "if": "size(r.roles.items.filter(x, x.id != '')) > 1",
               "error": "'More than one role has this name. Give its ID, from list_admin_roles.'"
             }
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).filter(x, text(get(x, 'id')).lowerAscii() == text(input.role).trim().lowerAscii() || text(get(x, 'displayName')).lowerAscii() == text(input.role).trim().lowerAscii()).map(x, {'id': text(get(x, 'id')), 'name': text(get(x, 'displayName'))})",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(x, text(get(x, 'id')).lowerAscii() == text(input.role).trim().lowerAscii() || text(get(x, 'displayName')).lowerAscii() == text(input.role).trim().lowerAscii()).map(x, {'id': text(get(x, 'id')), 'name': text(get(x, 'displayName'))}), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'id': '', 'name': ''}])",
             "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
@@ -2663,7 +2671,10 @@
           "name": "have",
           "method": "GET",
           "path": "'/roleManagement/directory/roleAssignments'",
-          "query": {"$filter": "\"roleDefinitionId eq '\" + r.roles.items[0].id + \"'\"", "$expand": "'principal'"},
+          "query": {
+            "$filter": "\"roleDefinitionId eq '\" + r.roles.items.filter(x, x.id != '')[0].id + \"'\"",
+            "$expand": "'principal'"
+          },
           "paginate": {
             "type": "next_url",
             "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).map(x, {'id': text(get(x, 'id')), 'principal_id': text(get(x, 'principalId')), 'scope': text(get(x, 'directoryScopeId')), 'name': text(get(x, 'principal.displayName')), 'kind': cel.bind(t, text(obj(get(x, 'principal'))[?'@odata.type'].orValue('')), t.endsWith('.group') ? 'group' : (t.endsWith('.servicePrincipal') ? 'app' : 'person')), 'on': get(x, 'principal.accountEnabled') != false})",
@@ -2672,7 +2683,7 @@
           },
           "after": [
             {
-              "if": "r.roles.items[0].id == '62e90394-69f5-4237-9190-012177145e10' && size(r.have.items.filter(x, x.principal_id == text(get(r.who.body, 'id')) && x.scope == text(first([input.scope, '/'])))) > 0 && !r.have.items.exists(x, x.scope == '/' && x.kind == 'person' && x.on && x.principal_id != text(get(r.who.body, 'id')))",
+              "if": "r.roles.items.filter(x, x.id != '')[0].id == '62e90394-69f5-4237-9190-012177145e10' && size(r.have.items.filter(x, x.principal_id == text(get(r.who.body, 'id')) && x.scope == text(first([input.scope, '/'])))) > 0 && !r.have.items.exists(x, x.scope == '/' && x.kind == 'person' && x.on && x.principal_id != text(get(r.who.body, 'id')))",
               "code": "conflict",
               "error": "'This is the last Global Administrator who can sign in. Give the role to somebody else first.'"
             }
@@ -2681,7 +2692,7 @@
         {
           "name": "via",
           "method": "GET",
-          "path": "'/users/' + seg(input.user_id) + '/transitiveMemberOf/microsoft.graph.group'",
+          "path": "'/users/' + seg(input.user_id) + '/transitiveMemberOf'",
           "query": {"$select": "'id,displayName'", "$top": "'999'"},
           "paginate": {
             "type": "next_url",
@@ -2705,7 +2716,7 @@
           ]
         }
       ],
-      "output": "{'user_id': text(get(r.who.body, 'id')), 'name': text(get(r.who.body, 'displayName')), 'username': text(get(r.who.body, 'userPrincipalName')), 'role': r.roles.items[0].name, 'role_id': r.roles.items[0].id, 'changed': 'set' in r && r.set.status < 300, 'through': uniqueBy(uniqueBy(r.have.items.filter(x, x.kind == 'group' && x.scope == text(first([input.scope, '/']))).map(x, {'id': x.principal_id, 'name': x.name}), 'id'), 'id').filter(g, r.via.items.exists(i, i == g.id)).map(g, g.name)}",
+      "output": "{'user_id': text(get(r.who.body, 'id')), 'name': text(get(r.who.body, 'displayName')), 'username': text(get(r.who.body, 'userPrincipalName')), 'role': r.roles.items.filter(x, x.id != '')[0].name, 'role_id': r.roles.items.filter(x, x.id != '')[0].id, 'changed': 'set' in r && r.set.status < 300, 'through': uniqueBy(uniqueBy(r.have.items.filter(x, x.kind == 'group' && x.scope == text(first([input.scope, '/']))).map(x, {'id': x.principal_id, 'name': x.name}), 'id'), 'id').filter(g, r.via.items.exists(i, i == g.id)).map(g, g.name)}",
       "preview": {
         "read": "get_person_role",
         "input": "{'user_id': input.user_id, 'role': input.role, 'scope': input.scope}",
@@ -3193,13 +3204,13 @@
           "query": {"$select": "'id,displayName,userPrincipalName,mail'", "$top": "'999'"},
           "paginate": {
             "type": "next_url",
-            "items": "false ? [] : objects(get(resp.body, 'value', [])).map(x, {'name': text(get(x, 'displayName')), 'username': text(first([get(x, 'userPrincipalName'), get(x, 'mail')])), 'kind': cel.bind(t, text(obj(x)[?'@odata.type'].orValue('')).split('.'), cel.bind(k, t[size(t) - 1], k == 'user' ? 'person' : (k == 'servicePrincipal' ? 'app' : (k == 'orgContact' ? 'contact' : k)))), 'id': text(get(x, 'id'))}).filter(x, input.only_people != true || x.kind == 'person')",
+            "items": "false ? [] : objects(get(resp.body, 'value', [])).map(x, {'name': text(get(x, 'displayName')), 'username': text(first([get(x, 'userPrincipalName'), get(x, 'mail')])), 'kind': cel.bind(t, text(obj(x)[?'@odata.type'].orValue('')).split('.'), cel.bind(k, t[size(t) - 1], k == 'user' ? 'person' : (k == 'servicePrincipal' ? 'app' : (k == 'orgContact' ? 'contact' : k)))), 'id': text(get(x, 'id'))})",
             "next": "false ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
         }
       ],
-      "output": "{'group_id': input.group_id, 'group': text(get(r.group.body, 'displayName')), 'rows': r.all.items, 'count': size(r.all.items), 'more': r.all.more}"
+      "output": "cel.bind(l, r.all.items.filter(x, input.only_people != true || x.kind == 'person'), {'group_id': input.group_id, 'group': text(get(r.group.body, 'displayName')), 'rows': l, 'count': size(l), 'more': r.all.more})"
     },
     "list_user_groups": {
       "title": "List a user's groups",
@@ -3932,7 +3943,7 @@
           "name": "clock",
           "method": "GET",
           "path": "'/auditLogs/signIns'",
-          "query": {"$top": "'1'", "$select": "'id'"},
+          "query": {"$top": "'1'"},
           "ok_status": [400, 403],
           "after": [
             {
@@ -3961,13 +3972,13 @@
           },
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 300 ? [] : objects(get(resp.body, 'value', [])).filter(x, input.failed_only != true || get(x, 'status.errorCode', 0) != 0)",
+            "items": "resp.status >= 300 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(x, input.failed_only != true || get(x, 'status.errorCode', 0) != 0), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'marker': true}])",
             "next": "resp.status >= 300 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
-            "limit": "int(input.top)"
+            "limit": "int(input.top) + (input.failed_only == true ? 100 : 0)"
           }
         }
       ],
-      "output": "{'rows': r.list.items.map(x, cel.bind(e, get(x, 'status.errorCode', 0), {'when': text(get(x, 'createdDateTime')), 'name': text(get(x, 'userDisplayName')), 'username': text(get(x, 'userPrincipalName')), 'app': text(get(x, 'appDisplayName')), 'ok': e == 0, 'result': e == 0 ? 'signed in' : text(first([get(x, 'status.failureReason'), 'failed'])), 'ip': text(get(x, 'ipAddress')), 'place': joinPresent([get(x, 'location.city'), get(x, 'location.state'), get(x, 'location.countryOrRegion')], ', '), 'device': joinPresent([get(x, 'deviceDetail.displayName'), get(x, 'deviceDetail.operatingSystem'), get(x, 'deviceDetail.browser')], ', '), 'user_id': text(get(x, 'userId'))})), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "cel.bind(l, r.list.items.filter(x, get(x, 'marker') != true), {'rows': l.slice(0, size(l) > int(input.top) ? int(input.top) : size(l)).map(x, cel.bind(e, get(x, 'status.errorCode', 0), {'when': text(get(x, 'createdDateTime')), 'name': text(get(x, 'userDisplayName')), 'username': text(get(x, 'userPrincipalName')), 'app': text(get(x, 'appDisplayName')), 'ok': e == 0, 'result': e == 0 ? 'signed in' : text(first([get(x, 'status.failureReason'), 'failed'])), 'ip': text(get(x, 'ipAddress')), 'place': joinPresent([get(x, 'location.city'), get(x, 'location.state'), get(x, 'location.countryOrRegion')], ', '), 'device': joinPresent([get(x, 'deviceDetail.displayName'), get(x, 'deviceDetail.operatingSystem'), get(x, 'deviceDetail.browser')], ', '), 'user_id': text(get(x, 'userId'))})), 'count': size(l) > int(input.top) ? int(input.top) : size(l), 'more': r.list.more || size(l) > int(input.top)})"
     },
     "last_sign_ins": {
       "title": "Last sign-in of everybody",
@@ -4011,7 +4022,8 @@
               }
             }
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "true when there are more than the list shows"}
         }
       },
       "classes": {
@@ -4024,7 +4036,8 @@
         "last_background": "organisational",
         "created": "organisational",
         "user_id": "identifier",
-        "count": "organisational"
+        "count": "organisational",
+        "more": "organisational"
       },
       "defaults": {"not_since": null, "enabled_only": false},
       "checks": [
@@ -4061,13 +4074,13 @@
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).filter(u, (input.enabled_only != true || get(u, 'accountEnabled') != false) && (!present(input.not_since) || text(get(u, 'signInActivity.lastSuccessfulSignInDateTime')) < text(input.not_since))).map(u, {'name': text(get(u, 'displayName')), 'username': text(get(u, 'userPrincipalName')), 'enabled': get(u, 'accountEnabled'), 'kind': text(get(u, 'userType')) == 'Guest' ? 'guest' : 'member', 'last_sign_in': text(get(u, 'signInActivity.lastSuccessfulSignInDateTime')), 'last_attempt': text(get(u, 'signInActivity.lastSignInDateTime')), 'last_background': text(get(u, 'signInActivity.lastNonInteractiveSignInDateTime')), 'created': text(get(u, 'createdDateTime')), 'user_id': text(get(u, 'id'))})",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(u, (input.enabled_only != true || get(u, 'accountEnabled') != false) && (!present(input.not_since) || text(get(u, 'signInActivity.lastSuccessfulSignInDateTime')) < text(input.not_since))).map(u, {'name': text(get(u, 'displayName')), 'username': text(get(u, 'userPrincipalName')), 'enabled': get(u, 'accountEnabled'), 'kind': text(get(u, 'userType')) == 'Guest' ? 'guest' : 'member', 'last_sign_in': text(get(u, 'signInActivity.lastSuccessfulSignInDateTime')), 'last_attempt': text(get(u, 'signInActivity.lastSignInDateTime')), 'last_background': text(get(u, 'signInActivity.lastNonInteractiveSignInDateTime')), 'created': text(get(u, 'createdDateTime')), 'user_id': text(get(u, 'id'))}), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'last_sign_in': '', 'user_id': ''}])",
             "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
         }
       ],
-      "output": "{'rows': r.list.items.sortBy(x, text(x.last_sign_in)), 'count': size(r.list.items)}"
+      "output": "cel.bind(l, r.list.items.filter(x, x.user_id != ''), {'rows': l.sortBy(x, text(x.last_sign_in)), 'count': size(l), 'more': r.list.more})"
     },
     "list_sign_in_methods": {
       "title": "List sign-in methods",
@@ -4279,7 +4292,8 @@
               }
             }
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "true when there are more than the list shows"}
         }
       },
       "classes": {
@@ -4289,7 +4303,8 @@
         "restore_until": "organisational",
         "job_title": "personal",
         "user_id": "identifier",
-        "count": "organisational"
+        "count": "organisational",
+        "more": "organisational"
       },
       "defaults": {"search": null},
       "requests": [
@@ -4308,13 +4323,13 @@
           ],
           "paginate": {
             "type": "next_url",
-            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).filter(x, !present(input.search) || [text(get(x, 'displayName')), text(get(x, 'mail'))].exists(t, t.lowerAscii().contains(text(input.search).trim().lowerAscii()))).map(x, {'name': text(get(x, 'displayName')), 'username': regexReplace(text(get(x, 'userPrincipalName')), '^[0-9a-fA-F]{32}', ''), 'deleted_on': text(get(x, 'deletedDateTime')), 'restore_until': cel.bind(d, text(get(x, 'deletedDateTime')), d == '' ? '' : string(timestamp(d) + duration('720h'))), 'job_title': text(get(x, 'jobTitle')), 'user_id': text(get(x, 'id'))})",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value', [])).filter(x, !present(input.search) || [text(get(x, 'displayName')), text(get(x, 'mail')), regexReplace(text(get(x, 'userPrincipalName')), '^[0-9a-fA-F]{32}', '')].exists(t, t.lowerAscii().contains(text(input.search).trim().lowerAscii()))).map(x, {'name': text(get(x, 'displayName')), 'username': regexReplace(text(get(x, 'userPrincipalName')), '^[0-9a-fA-F]{32}', ''), 'deleted_on': text(get(x, 'deletedDateTime')), 'restore_until': cel.bind(d, text(get(x, 'deletedDateTime')), d == '' ? '' : string(timestamp(d) + duration('720h'))), 'job_title': text(get(x, 'jobTitle')), 'user_id': text(get(x, 'id'))}), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'deleted_on': '', 'user_id': ''}])",
             "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
             "limit": "10000"
           }
         }
       ],
-      "output": "{'rows': r.list.items.sortBy(x, x.deleted_on).reverse(), 'count': size(r.list.items)}"
+      "output": "cel.bind(l, r.list.items.filter(x, x.user_id != ''), {'rows': l.sortBy(x, x.deleted_on).reverse(), 'count': size(l), 'more': r.list.more})"
     },
     "get_deleted": {
       "title": "Get a removed person or group",
@@ -5417,7 +5432,7 @@
         "optional": true
       }
     ],
-    "output": "cel.bind(roles, 'roles' in token ? token.roles : [], cel.bind(wids, 'wids' in token ? token.wids : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': ('app_displayname' in token ? text(token.app_displayname) : text(conn.client_id)) + ' · ' + text(conn.tenant_id)}] + ('roles' in token || 'wids' in token ? [probe('allow.people', roles.exists(p, p in ['User.Read.All', 'User.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']) || wids.exists(w, w in ['fe930be7-5e62-47db-91af-98c3a49a38b1', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d', '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', '62e90394-69f5-4237-9190-012177145e10']), 'Can list people', \"Can't list people: the permission User.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.Read.All and click Grant admin consent.', ['list_users', 'get_user', 'get_person_details', 'list_guests', 'list_deleted_users', 'get_deleted']), probe('allow.accounts', roles.exists(p, p in ['User.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can create, change and disable accounts', \"Can't create, change or disable accounts: the permission User.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.ReadWrite.All and click Grant admin consent.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user', 'invite_guest', 'remove_guest', 'update_person_details', 'put_back_person_details', 'set_manager', 'put_back_manager']), probe('allow.password', roles.exists(p, p in ['User-PasswordProfile.ReadWrite.All']) || wids.exists(w, w in ['fe930be7-5e62-47db-91af-98c3a49a38b1', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d', '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', '62e90394-69f5-4237-9190-012177145e10']), 'Can reset passwords', \"Can't reset passwords: the permission User-PasswordProfile.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User-PasswordProfile.ReadWrite.All and click Grant admin consent. Or give the app the User Administrator role.', ['set_password']), probe('allow.groups_read', roles.exists(p, p in ['GroupMember.Read.All', 'GroupMember.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list groups and their members', \"Can't list groups and their members: the permission GroupMember.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.Read.All and click Grant admin consent.', ['list_groups', 'get_group', 'list_group_members', 'get_group_details', 'list_all_group_members', 'list_group_owners', 'compare_group_members', 'list_deleted_groups']), probe('allow.user_groups', roles.exists(p, p in ['Directory.Read.All', 'Directory.ReadWrite.All']), \"Can list a person's groups\", \"Can't list a person's groups: the permission Directory.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Directory.Read.All and click Grant admin consent.', ['list_user_groups', 'get_group_member']), probe('allow.groups', roles.exists(p, p in ['GroupMember.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change group members', \"Can't change group members: the permission GroupMember.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.ReadWrite.All and click Grant admin consent.', ['group_add_member', 'group_remove_member', 'set_group_members', 'put_back_group_members']), probe('allow.licenses_read', roles.exists(p, p in ['LicenseAssignment.Read.All', 'LicenseAssignment.ReadWrite.All', 'Organization.Read.All', 'Organization.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list licences', \"Can't list licences: the permission LicenseAssignment.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.Read.All and click Grant admin consent.', ['list_licenses']), probe('allow.licenses', roles.exists(p, p in ['LicenseAssignment.ReadWrite.All', 'User.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can assign licences', \"Can't assign licences: the permission LicenseAssignment.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.ReadWrite.All and click Grant admin consent.', ['assign_license', 'remove_license']), probe('allow.apps', roles.exists(p, p in ['Application.Read.All', 'Application.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list apps and when their secrets end', \"Can't list apps and when their secrets end: the permission Application.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Application.Read.All and click Grant admin consent.', ['list_apps', 'app_secrets']), probe('allow.sign_ins', roles.exists(p, p in ['AuditLog.Read.All']), 'Can show when and where people signed in', \"Can't show when and where people signed in: the permission AuditLog.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission AuditLog.Read.All and click Grant admin consent.', ['list_sign_ins', 'last_sign_ins']), probe('allow.sign_in_methods', roles.exists(p, p in ['UserAuthenticationMethod.Read.All', 'UserAuthenticationMethod.ReadWrite.All']), 'Can list a person’s sign-in methods', \"Can't list a person’s sign-in methods: the permission UserAuthenticationMethod.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission UserAuthenticationMethod.Read.All and click Grant admin consent.', ['list_sign_in_methods']), probe('allow.remove_sign_in_methods', roles.exists(p, p in ['UserAuthenticationMethod.ReadWrite.All']), 'Can remove sign-in methods', \"Can't remove sign-in methods: the permission UserAuthenticationMethod.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission UserAuthenticationMethod.ReadWrite.All and click Grant admin consent.', ['remove_sign_in_method']), probe('allow.sign_out', roles.exists(p, p in ['User.RevokeSessions.All']), 'Can sign people out everywhere', \"Can't sign people out everywhere: the permission User.RevokeSessions.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.RevokeSessions.All and click Grant admin consent.', ['sign_out_everywhere']), probe('allow.restore_people', roles.exists(p, p in ['User.DeleteRestore.All']), 'Can restore deleted people', \"Can't restore deleted people: the permission User.DeleteRestore.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.DeleteRestore.All and click Grant admin consent.', ['restore_user']), probe('allow.manage_groups', roles.exists(p, p in ['Group.ReadWrite.All']), 'Can create, change, delete and restore groups', \"Can't create, change, delete and restore groups: the permission Group.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Group.ReadWrite.All and click Grant admin consent.', ['create_group', 'update_group', 'put_back_group', 'delete_group', 'restore_group', 'add_group_owner', 'remove_group_owner']), probe('allow.admin_roles_read', roles.exists(p, p in ['RoleManagement.Read.Directory', 'RoleManagement.ReadWrite.Directory', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list administrators and their roles', \"Can't list administrators and their roles: the permission RoleManagement.Read.Directory is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission RoleManagement.Read.Directory and click Grant admin consent.', ['list_admin_roles', 'list_role_holders', 'get_person_role']), probe('allow.admin_roles', roles.exists(p, p in ['RoleManagement.ReadWrite.Directory']), 'Can give and take administrator roles', \"Can't give and take administrator roles: the permission RoleManagement.ReadWrite.Directory is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission RoleManagement.ReadWrite.Directory and click Grant admin consent.', ['give_admin_role', 'take_admin_role']), probe('allow.devices_read', roles.exists(p, p in ['Device.Read.All', 'Device.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list devices', \"Can't list devices: the permission Device.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Device.Read.All and click Grant admin consent.', ['list_devices', 'get_device']), probe('allow.devices', roles.exists(p, p in ['Device.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can block and unblock Windows devices', \"Can't block and unblock Windows devices: the permission Device.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Device.ReadWrite.All and click Grant admin consent.', ['turn_off_device', 'turn_on_device'])] : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body) : optional.none()}}))"
+    "output": "cel.bind(roles, 'roles' in token ? token.roles : [], cel.bind(wids, 'wids' in token ? token.wids : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': ('app_displayname' in token ? text(token.app_displayname) : text(conn.client_id)) + ' · ' + text(conn.tenant_id)}] + ('roles' in token || 'wids' in token ? [probe('allow.people', roles.exists(p, p in ['User.Read.All', 'User.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']) || wids.exists(w, w in ['fe930be7-5e62-47db-91af-98c3a49a38b1', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d', '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', '62e90394-69f5-4237-9190-012177145e10']), 'Can list people', \"Can't list people: the permission User.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.Read.All and click Grant admin consent.', ['list_users', 'get_user', 'get_person_details', 'list_guests', 'list_deleted_users', 'get_deleted']), probe('allow.accounts', roles.exists(p, p in ['User.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can create, change and disable accounts', \"Can't create, change or disable accounts: the permission User.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.ReadWrite.All and click Grant admin consent.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user', 'invite_guest', 'remove_guest', 'update_person_details', 'put_back_person_details', 'set_manager', 'put_back_manager']), probe('allow.password', roles.exists(p, p in ['User-PasswordProfile.ReadWrite.All']) || wids.exists(w, w in ['fe930be7-5e62-47db-91af-98c3a49a38b1', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d', '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', '62e90394-69f5-4237-9190-012177145e10']), 'Can reset passwords', \"Can't reset passwords: the permission User-PasswordProfile.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User-PasswordProfile.ReadWrite.All and click Grant admin consent. Or give the app the User Administrator role.', ['set_password']), probe('allow.groups_read', roles.exists(p, p in ['GroupMember.Read.All', 'GroupMember.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list groups and their members', \"Can't list groups and their members: the permission GroupMember.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.Read.All and click Grant admin consent.', ['list_groups', 'get_group', 'list_group_members', 'get_group_details', 'list_all_group_members', 'list_group_owners', 'compare_group_members']), probe('allow.user_groups', roles.exists(p, p in ['Directory.Read.All', 'Directory.ReadWrite.All']), \"Can list a person's groups\", \"Can't list a person's groups: the permission Directory.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Directory.Read.All and click Grant admin consent.', ['list_user_groups', 'get_group_member']), probe('allow.groups', roles.exists(p, p in ['GroupMember.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change group members', \"Can't change group members: the permission GroupMember.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.ReadWrite.All and click Grant admin consent.', ['group_add_member', 'group_remove_member', 'set_group_members', 'put_back_group_members']), probe('allow.licenses_read', roles.exists(p, p in ['LicenseAssignment.Read.All', 'LicenseAssignment.ReadWrite.All', 'Organization.Read.All', 'Organization.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list licences', \"Can't list licences: the permission LicenseAssignment.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.Read.All and click Grant admin consent.', ['list_licenses']), probe('allow.licenses', roles.exists(p, p in ['LicenseAssignment.ReadWrite.All', 'User.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can assign licences', \"Can't assign licences: the permission LicenseAssignment.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.ReadWrite.All and click Grant admin consent.', ['assign_license', 'remove_license']), probe('allow.apps', roles.exists(p, p in ['Application.Read.All', 'Application.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list apps and when their secrets end', \"Can't list apps and when their secrets end: the permission Application.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Application.Read.All and click Grant admin consent.', ['list_apps', 'app_secrets']), probe('allow.sign_ins', roles.exists(p, p in ['AuditLog.Read.All']), 'Can show when and where people signed in', \"Can't show when and where people signed in: the permission AuditLog.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission AuditLog.Read.All and click Grant admin consent.', ['list_sign_ins', 'last_sign_ins']), probe('allow.sign_in_methods', roles.exists(p, p in ['UserAuthenticationMethod.Read.All', 'UserAuthenticationMethod.ReadWrite.All']), 'Can list a person’s sign-in methods', \"Can't list a person’s sign-in methods: the permission UserAuthenticationMethod.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission UserAuthenticationMethod.Read.All and click Grant admin consent.', ['list_sign_in_methods']), probe('allow.remove_sign_in_methods', roles.exists(p, p in ['UserAuthenticationMethod.ReadWrite.All']), 'Can remove sign-in methods', \"Can't remove sign-in methods: the permission UserAuthenticationMethod.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission UserAuthenticationMethod.ReadWrite.All and click Grant admin consent.', ['remove_sign_in_method']), probe('allow.sign_out', roles.exists(p, p in ['User.RevokeSessions.All']), 'Can sign people out everywhere', \"Can't sign people out everywhere: the permission User.RevokeSessions.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.RevokeSessions.All and click Grant admin consent.', ['sign_out_everywhere']), probe('allow.restore_people', roles.exists(p, p in ['User.DeleteRestore.All']), 'Can restore deleted people', \"Can't restore deleted people: the permission User.DeleteRestore.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.DeleteRestore.All and click Grant admin consent.', ['restore_user']), probe('allow.manage_groups', roles.exists(p, p in ['Group.ReadWrite.All']), 'Can create, change, delete and restore groups', \"Can't create, change, delete and restore groups: the permission Group.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Group.ReadWrite.All and click Grant admin consent.', ['create_group', 'update_group', 'put_back_group', 'delete_group', 'list_deleted_groups', 'restore_group', 'add_group_owner', 'remove_group_owner']), probe('allow.admin_roles_read', roles.exists(p, p in ['RoleManagement.Read.Directory', 'RoleManagement.ReadWrite.Directory', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list administrators and their roles', \"Can't list administrators and their roles: the permission RoleManagement.Read.Directory is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission RoleManagement.Read.Directory and click Grant admin consent.', ['list_admin_roles', 'list_role_holders', 'get_person_role']), probe('allow.admin_roles', roles.exists(p, p in ['RoleManagement.ReadWrite.Directory']), 'Can give and take administrator roles', \"Can't give and take administrator roles: the permission RoleManagement.ReadWrite.Directory is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission RoleManagement.ReadWrite.Directory and click Grant admin consent.', ['give_admin_role', 'take_admin_role']), probe('allow.devices_read', roles.exists(p, p in ['Device.Read.All', 'Device.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list devices', \"Can't list devices: the permission Device.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Device.Read.All and click Grant admin consent.', ['list_devices', 'get_device']), probe('allow.devices', roles.exists(p, p in ['Device.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can block and unblock Windows devices', \"Can't block and unblock Windows devices: the permission Device.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Device.ReadWrite.All and click Grant admin consent.', ['turn_off_device', 'turn_on_device'])] : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body) : optional.none()}}))"
   },
   "discover": {
     "requests": [
