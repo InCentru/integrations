@@ -13,8 +13,11 @@ cd "$(dirname "$0")/.."
 
 # Permissions the integrations name that microsoft.sh leaves out on purpose.
 left_out="
-Group.Read.All                                also opens messages; GroupMember.Read.All is enough
-Group.ReadWrite.All                           only accepted in place of a smaller one
+Group.Read.All                                also opens messages; only deleted groups need it to be listed
+User.Invite.All                               only accepted in place of another one
+Device.Read.All                               only accepted in place of another one
+RoleManagement.Read.Directory                 only accepted in place of another one
+RoleEligibilitySchedule.Read.Directory        shows roles people can switch on themselves, if allowed by hand
 Directory.ReadWrite.All                       only accepted in place of a smaller one
 LicenseAssignment.ReadWrite.All               only accepted in place of a smaller one
 Sites.ReadWrite.All                           only accepted in place of a smaller one
@@ -23,7 +26,6 @@ Application.ReadWrite.All                     only accepted in place of another 
 ChannelSettings.Read.All                      only accepted in place of another one
 Organization.Read.All                         only accepted in place of another one
 Organization.ReadWrite.All                    only accepted in place of another one
-RoleManagement.ReadWrite.Directory            can make administrators; setup/README.md says who needs it
 "
 
 status=0
@@ -45,7 +47,7 @@ for scope in $(grep -ohE 'https://www\.googleapis\.com/auth/[a-z._]*[a-z]' integ
 done
 
 microsoft=$({ sed -n '/^part_permissions()/,/^}/p' setup/microsoft.sh; echo "$left_out"; } | grep -oE '[A-Za-z.-]+')
-for name in $(grep -ohE '\b[A-Z][A-Za-z]+(-[A-Za-z]+)*(\.[A-Za-z]+)*\.(Read|ReadWrite|ReadBasic)(\.(All|Directory))?\b|\bMail\.Send\b' \
+for name in $(grep -ohE '\b[A-Z][A-Za-z]+(-[A-Za-z]+)*(\.[A-Za-z]+)*\.(Read|ReadWrite|ReadBasic|Create|Invite|RevokeSessions|DeleteRestore)(\.(All|Directory))?\b|\bMail\.Send\b' \
   integrations/{microsoft_365,entra_id}/connector.json | sort -u); do
   if ! grep -qxF -- "$name" <<<"$microsoft"; then
     echo "setup/microsoft.sh doesn't ask for $name, which an integration names."
