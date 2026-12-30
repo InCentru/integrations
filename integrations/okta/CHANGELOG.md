@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.0
+
+- Start from a script recognises an old script that works with Okta.
+- Needs incentru 0.5.0 or later.
+
 ## 1.21.0
 
 - The check step, approvals and the activity say each change of the ready-made tasks in one sentence with the names in it, in English and Romanian.

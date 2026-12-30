@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0
+
+- Start from a script recognises an old script that works with Matrix, and fills in the connection from the settings the script gives its commands.
+- Needs incentru 0.5.0 or later.
+
 ## 1.15.0
 
 - A task that goes through a list works on several things at the same time, so a long list is done sooner.

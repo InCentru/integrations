@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.0
+
+- Start from a script recognises an old script that works with Zendesk.
+- Needs incentru 0.5.0 or later.
+
 ## 1.25.0
 
 - A task that goes through a list works on several things at the same time, so a long list is done sooner.

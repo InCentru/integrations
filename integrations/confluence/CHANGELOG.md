@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Start from a script recognises an old script that works with Confluence, and fills in the connection from the settings the script gives its commands.
+- Needs incentru 0.5.0 or later.
+
 ## 1.7.0
 
 - Shorter setup steps, which say which kind of API token to choose: one with scopes doesn't work.

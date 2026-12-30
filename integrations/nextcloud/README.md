@@ -19,7 +19,7 @@ change itself.
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.19.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.20.0, published by incentru. Capabilities: test.
 
 **Setup**
 

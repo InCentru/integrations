@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- Start from a script recognises an old script that works with Stripe.
+- Needs incentru 0.5.0 or later.
+
 ## 1.8.1
 
 - Adding up payments works with 1,000 payments and 1,000 refunds in many currencies. It failed with "cost limit exceeded" from about 700.

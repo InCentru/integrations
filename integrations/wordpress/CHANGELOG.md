@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- Start from a script recognises an old script that works with WordPress.
+- Needs incentru 0.5.0 or later.
+
 ## 1.16.0
 
 - The approval of removing a person names who gets their posts and pages, as WordPress knows them, instead of showing a user number.
