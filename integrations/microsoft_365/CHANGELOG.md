@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.0
+
+- Start from a script recognises an old script that works with Microsoft 365, and fills in the connection from the settings the script gives its commands.
+- Needs incentru 0.5.0 or later.
+
 ## 1.17.0
 
 - A task that goes through a list counts what this integration adds as made, not as changed.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Start from a script recognises an old script that works with Odoo.
+- Needs incentru 0.5.0 or later.
+
 ## 1.5.0
 
 - Invoices can be picked from the list when you confirm one, take one back to draft or record a payment. Type the number for a bill.

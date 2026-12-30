@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Start from a script recognises an old script that works with Plausible.
+- Needs incentru 0.5.0 or later.
+
 ## 1.5.0
 
 - The setup says that a key belongs to the team chosen when it is made, and is shorter.

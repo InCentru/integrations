@@ -10,7 +10,7 @@ Post messages to a Microsoft Teams channel.
 
 Post messages to a Microsoft Teams channel.
 
-Key `microsoft_teams`, declarative module, version 1.7.0, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.8.0, published by incentru. Capabilities: none.
 
 **Setup**
 

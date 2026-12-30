@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- Start from a script recognises an old script that works with PagerDuty.
+- Needs incentru 0.5.0 or later.
+
 ## 1.14.0
 
 - A task that goes through a list counts what this integration adds as made, not as changed.

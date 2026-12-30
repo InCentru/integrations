@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.0
+
+- Start from a script recognises an old script that works with Snipe-IT, and fills in the connection from the settings the script gives its commands.
+- Needs incentru 0.5.0 or later.
+
 ## 1.21.1
 
 - Long lists no longer fail with "cost limit exceeded": audits due (1,000 overdue and 1,000 due), licences that expire (2,000), warranties that end (10,000 assets read, the first 500 to end shown) and consumables that run low (5,000).

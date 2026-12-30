@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Start from a script recognises an old script that works with PrestaShop.
+- Needs incentru 0.5.0 or later.
+
 ## 1.4.0
 
 - The words of the connection check show in Romanian.

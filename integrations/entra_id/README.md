@@ -61,7 +61,7 @@ Microsoft gives the members of one group at a time, so with more than 500 groups
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.24.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.25.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
