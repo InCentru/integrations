@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.27.0
+
+- New task "Lock out whoever took over an account". It shows the sign-ins, app passwords, connected apps, 2-step verification and mail settings of one account. After one approval it sets a new password, signs the person out everywhere, removes the app passwords and connected apps, replaces the backup codes and cleans up the mail settings. You can leave out any step but the password and the sign-out.
+- New task "Take a message out of mailboxes": counts a message in the mailboxes you name, then moves it to the bin.
+- Sign a person out everywhere, and see their sign-ins of the last days: when, from which IP address and country, how, and whether they failed or looked suspicious to Google.
+- List and remove a person's app passwords, and the apps they connected to their Google account.
+- See whether someone's 2-step verification is on and how many backup codes are left, make new backup codes, and turn 2-step verification off so they can set it up again. The codes themselves never leave Google: an administrator reads them in the Admin console.
+- List a person's Gmail filters, with what each one looks for and does in plain words, and see which ones hide or forward mail. Remove a filter, and put it back.
+- See whether a person's mailbox can be read over IMAP and POP, and turn both off or back on.
+- List the addresses a person can send mail as, remove one, and add one.
+- "Show a person's mail settings" shows all of this together with forwarding, delegates and the out-of-office reply.
+- Turning off mail forwarding says when it was already off, and changes nothing then.
+- Find a message in a person's mailbox by sender, subject and time: how many there are, and the sender, subject and time of the newest 10. The text of a message is never read.
+- Move the messages found to the bin, at most 1,000 at once, and put them back.
+- Finding and binning messages is off until you allow the scope `https://www.googleapis.com/auth/gmail.modify`, which the setup script asks about. It opens every mailbox of the organisation, because Google has no smaller one for this.
+- Setting a password says who it is for, and so do adding and removing people who can read a mailbox.
+- Signing out, app passwords, connected apps and 2-step verification need one more scope, `https://www.googleapis.com/auth/admin.directory.user.security`. Until an administrator allows it, the connection check of an existing connection shows one missing permission; everything else keeps working. Sign-ins use the scope for files shared outside.
+- Google Workspace now counts as a system with text that outsiders write, such as the names of connected apps. Once an AI tool has read such text, every change it asks for in the same session waits for a person's approval. You can turn this off for a connection.
+
 ## 1.26.1
 
 - Storage per person works for up to 10,000 people, and shared files are found in up to 5,000 log entries of each kind. Both failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.
