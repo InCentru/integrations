@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 19,
+  "language": 20,
   "key": "microsoft_365",
   "name": "Microsoft 365",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "directory",
-  "description": "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.",
+  "description": "See mail rules, trace messages, find files shared outside, and manage teams, out-of-office replies and more in Microsoft 365.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#microsoft_365",
   "logo": "logo.svg",
   "connection": {
@@ -94,11 +94,11 @@
     ],
     "setup": [
       "The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Entra ID, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md",
-      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
+      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/53b65802fcf029d0a3c307645bb8605859e14457/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
       "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, client_secret the Client secret, and mail_from, if you chose to send email, Send email as.",
       "Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change owners, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail rules and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Message trace: ExchangeMessageTrace.Read.All. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change them, Team.Create to create teams, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All. Message trace also needs Microsoft's own app for it in your directory, once: in Azure Cloud Shell run az ad sp create --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373. It can take a few hours to work.",
       "Click Grant admin consent for your organisation.",
       "Only if incentru should send email, such as reports and alerts: fill in Send email as with the mailbox it comes from. Then allow the app to send from that mailbox alone, in Exchange, with a few commands. The other way is the application permission Mail.Send, with admin consent, but it lets the app send as anyone in your organisation. Don't do both, because the two add up. The commands: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
       "To see people's names in the mailbox and OneDrive reports, open the Microsoft 365 admin center → Settings → Org settings → Reports and turn off \"Display concealed user, group, and site names in all reports\"."
@@ -328,11 +328,49 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user": {"type": "string"}, "rule_id": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "user": {"type": "string"},
+          "rule_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "rule": {"type": "object", "description": "the rule as it was, for put_back_mail_rule"}
+        }
       },
-      "classes": {"user": "personal", "rule_id": "identifier", "removed": "organisational"},
+      "classes": {"user": "personal", "rule_id": "identifier", "removed": "organisational", "rule": "personal"},
       "require": ["user", "rule_id"],
       "requests": [
+        {
+          "name": "rule",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules' + '/' + seg(input.rule_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.rule.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading inbox rules needs the MailboxSettings.Read application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.rule.status == 404 && text(get(r.rule.body, 'error.code')).contains('MailboxNotEnabled')",
+              "code": "not_found",
+              "error": "'This person has no mailbox in Exchange Online.'"
+            },
+            {
+              "if": "r.rule.status == 404 && (text(get(r.rule.body, 'error.code')).contains('ResourceNotFound') || text(get(r.rule.body, 'error.code')).contains('InvalidUser'))",
+              "code": "not_found",
+              "error": "'Nobody here has the account ' + text(input.user) + '.'"
+            },
+            {
+              "if": "r.rule.status == 404",
+              "code": "not_found",
+              "error": "'This mailbox has no rule ' + text(input.rule_id)"
+            },
+            {
+              "if": "get(r.rule.body, 'isReadOnly') == true",
+              "code": "conflict",
+              "error": "'An app made this rule, so Microsoft lets nobody change it here. Change it in Outlook, or in the app that made it.'"
+            }
+          ]
+        },
         {
           "name": "drop",
           "method": "DELETE",
@@ -352,15 +390,823 @@
           ]
         }
       ],
-      "output": "{'user': input.user, 'rule_id': input.rule_id, 'removed': true}",
+      "output": "{'user': input.user, 'rule_id': input.rule_id, 'removed': true, 'rule': cel.bind(b, obj(r.rule.body), compact({'displayName': get(b, 'displayName'), 'sequence': get(b, 'sequence'), 'isEnabled': get(b, 'isEnabled'), 'conditions': get(b, 'conditions'), 'exceptions': get(b, 'exceptions'), 'actions': get(b, 'actions')}))}",
       "preview": {
         "read": "list_forwarding_rules",
         "input": "{'user': input.user}",
         "target": "text(input.user)",
         "rows": "cel.bind(m, objects(get(before, 'rules', [])).filter(ru, get(ru, 'rule_id') == input.rule_id), [{'field': size(m) == 0 ? text(input.rule_id) : text(get(m[0], 'rule_name')), 'before': size(m) == 0 ? 'rule' : 'forwards to ' + objects(get(m[0], 'forwards', [])).map(a, text(get(a, 'address'))).join(', '), 'after': 'deleted'}])"
       },
-      "undo": false,
-      "undo_note": "The rule is deleted. To undo it, create the rule again in Outlook for that mailbox."
+      "undo": {"action": "put_back_mail_rule", "input": {"user": "input.user", "rule": "out.rule"}},
+      "undo_note": "Undo makes the rule again, with a new code. A rule that Exchange showed with an error can’t be made again: note what it does first."
+    },
+    "list_mail_rules": {
+      "title": "List a person's inbox rules",
+      "description": "Lists every inbox rule of a mailbox, on or off, with what it looks for and what it does, in words. Rules that hide, delete or forward mail show here. Forwarding set by an administrator doesn't.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose inbox rules to show.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": {"type": "string"},
+                "rule_name": {"type": "string"},
+                "enabled": {"type": "boolean"},
+                "order": {"type": "integer"},
+                "when": {"type": "array", "items": {"type": "string"}, "description": "all of these must be true"},
+                "unless": {"type": "array", "items": {"type": "string"}, "description": "any of these stops it"},
+                "does": {"type": "array", "items": {"type": "string"}, "description": "what it does with the message"},
+                "sends_to": {
+                  "type": "array",
+                  "items": {"type": "string"},
+                  "description": "the addresses it forwards or redirects to"
+                },
+                "read_only": {"type": "boolean", "description": "made by an app; it cannot be changed here"},
+                "has_error": {"type": "boolean", "description": "Exchange reports an error in it, so it may not work"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "rules": "personal",
+        "rule_id": "identifier",
+        "rule_name": "text",
+        "enabled": "organisational",
+        "order": "organisational",
+        "when": "text",
+        "unless": "text",
+        "does": "text",
+        "sends_to": "personal",
+        "read_only": "organisational",
+        "has_error": "organisational",
+        "count": "organisational"
+      },
+      "require": ["user"],
+      "requests": [
+        {
+          "name": "rules",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules'",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.rules.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading inbox rules needs the MailboxSettings.Read application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.rules.status == 404 && text(get(r.rules.body, 'error.code')).contains('MailboxNotEnabled')",
+              "code": "not_found",
+              "error": "'This person has no mailbox in Exchange Online.'"
+            },
+            {
+              "if": "r.rules.status == 404 && (text(get(r.rules.body, 'error.code')).contains('ResourceNotFound') || text(get(r.rules.body, 'error.code')).contains('InvalidUser'))",
+              "code": "not_found",
+              "error": "'Nobody here has the account ' + text(input.user) + '.'"
+            }
+          ]
+        },
+        {
+          "name": "folder",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/' + seg(item)",
+          "for_each": "uniqueBy(objects(get(r.rules.body, 'value', [])).map(x, {'id': text(get(x, 'actions.moveToFolder'))}) + objects(get(r.rules.body, 'value', [])).map(x, {'id': text(get(x, 'actions.copyToFolder'))}), 'id').map(x, x.id).slice(0, size(uniqueBy(objects(get(r.rules.body, 'value', [])).map(x, {'id': text(get(x, 'actions.moveToFolder'))}) + objects(get(r.rules.body, 'value', [])).map(x, {'id': text(get(x, 'actions.copyToFolder'))}), 'id').map(x, x.id)) > 0 ? 1 : 0)",
+          "query": {"$select": "'displayName'"},
+          "ok_status": [400, 403, 404],
+          "max_items": 1
+        },
+        {
+          "name": "folders",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/' + seg(item)",
+          "for_each": "cel.bind(l, uniqueBy(objects(get(r.rules.body, 'value', [])).map(x, {'id': text(get(x, 'actions.moveToFolder'))}) + objects(get(r.rules.body, 'value', [])).map(x, {'id': text(get(x, 'actions.copyToFolder'))}), 'id').map(x, x.id), size(l) > 1 && !r.folder.exists(x, x.status == 403) ? l.slice(1, size(l)) : [])",
+          "query": {"$select": "'displayName'"},
+          "ok_status": [400, 403, 404],
+          "max_items": 100,
+          "concurrency": 4
+        }
+      ],
+      "output": "{'user': input.user, 'rules': objects(get(r.rules.body, 'value', [])).map(ru, {'rule_id': text(get(ru, 'id')), 'rule_name': text(get(ru, 'displayName')), 'enabled': get(ru, 'isEnabled') == true, 'order': int(first([get(ru, 'sequence'), 0])), 'when': cel.bind(w, cel.bind(c, obj(get(ru, 'conditions')), [{'k': 'subjectContains', 'w': 'the subject has'}, {'k': 'bodyContains', 'w': 'the text has'}, {'k': 'bodyOrSubjectContains', 'w': 'the subject or the text has'}, {'k': 'senderContains', 'w': 'the sender has'}, {'k': 'recipientContains', 'w': 'a recipient has'}, {'k': 'headerContains', 'w': 'the headers have'}, {'k': 'categories', 'w': 'the category is'}].filter(x, size(asList(get(c, x.k))) > 0).map(x, x.w + ' ' + asList(get(c, x.k)).map(y, '\"' + text(y) + '\"').join(' or ')) + [{'k': 'fromAddresses', 'w': 'it comes from'}, {'k': 'sentToAddresses', 'w': 'it was sent to'}].filter(x, size(asList(get(c, x.k))) > 0).map(x, x.w + ' ' + objects(get(c, x.k)).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(' or ')) + [{'k': 'hasAttachments', 'w': 'it has attachments'}, {'k': 'sentToMe', 'w': 'the person is a recipient'}, {'k': 'sentOnlyToMe', 'w': 'the person is the only recipient'}, {'k': 'sentCcMe', 'w': 'the person is in copy'}, {'k': 'sentToOrCcMe', 'w': 'the person is a recipient or in copy'}, {'k': 'notSentToMe', 'w': 'the person is not a recipient'}, {'k': 'isApprovalRequest', 'w': 'it is an approval request'}, {'k': 'isAutomaticForward', 'w': 'it was forwarded automatically'}, {'k': 'isAutomaticReply', 'w': 'it is an automatic reply'}, {'k': 'isEncrypted', 'w': 'it is encrypted'}, {'k': 'isMeetingRequest', 'w': 'it is a meeting request'}, {'k': 'isMeetingResponse', 'w': 'it is an answer to a meeting request'}, {'k': 'isNonDeliveryReport', 'w': 'it is a delivery failure report'}, {'k': 'isPermissionControlled', 'w': 'it has restricted permissions'}, {'k': 'isReadReceipt', 'w': 'it is a read receipt'}, {'k': 'isSigned', 'w': 'it is signed'}, {'k': 'isVoicemail', 'w': 'it is a voice message'}].filter(x, get(c, x.k) == true).map(x, x.w) + [{'k': 'importance', 'w': 'the importance is'}, {'k': 'sensitivity', 'w': 'the sensitivity is'}, {'k': 'messageActionFlag', 'w': 'it is flagged'}].filter(x, present(get(c, x.k))).map(x, x.w + ' ' + text(get(c, x.k))) + (present(get(c, 'withinSizeRange')) ? ['the size is from ' + text(get(c, 'withinSizeRange.minimumSize')) + ' to ' + text(get(c, 'withinSizeRange.maximumSize')) + ' KB'] : [])), size(w) > 0 ? w : size(obj(get(ru, 'conditions'))) == 0 ? ['every message'] : ['something this list cannot show']), 'unless': cel.bind(c, obj(get(ru, 'exceptions')), [{'k': 'subjectContains', 'w': 'the subject has'}, {'k': 'bodyContains', 'w': 'the text has'}, {'k': 'bodyOrSubjectContains', 'w': 'the subject or the text has'}, {'k': 'senderContains', 'w': 'the sender has'}, {'k': 'recipientContains', 'w': 'a recipient has'}, {'k': 'headerContains', 'w': 'the headers have'}, {'k': 'categories', 'w': 'the category is'}].filter(x, size(asList(get(c, x.k))) > 0).map(x, x.w + ' ' + asList(get(c, x.k)).map(y, '\"' + text(y) + '\"').join(' or ')) + [{'k': 'fromAddresses', 'w': 'it comes from'}, {'k': 'sentToAddresses', 'w': 'it was sent to'}].filter(x, size(asList(get(c, x.k))) > 0).map(x, x.w + ' ' + objects(get(c, x.k)).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(' or ')) + [{'k': 'hasAttachments', 'w': 'it has attachments'}, {'k': 'sentToMe', 'w': 'the person is a recipient'}, {'k': 'sentOnlyToMe', 'w': 'the person is the only recipient'}, {'k': 'sentCcMe', 'w': 'the person is in copy'}, {'k': 'sentToOrCcMe', 'w': 'the person is a recipient or in copy'}, {'k': 'notSentToMe', 'w': 'the person is not a recipient'}, {'k': 'isApprovalRequest', 'w': 'it is an approval request'}, {'k': 'isAutomaticForward', 'w': 'it was forwarded automatically'}, {'k': 'isAutomaticReply', 'w': 'it is an automatic reply'}, {'k': 'isEncrypted', 'w': 'it is encrypted'}, {'k': 'isMeetingRequest', 'w': 'it is a meeting request'}, {'k': 'isMeetingResponse', 'w': 'it is an answer to a meeting request'}, {'k': 'isNonDeliveryReport', 'w': 'it is a delivery failure report'}, {'k': 'isPermissionControlled', 'w': 'it has restricted permissions'}, {'k': 'isReadReceipt', 'w': 'it is a read receipt'}, {'k': 'isSigned', 'w': 'it is signed'}, {'k': 'isVoicemail', 'w': 'it is a voice message'}].filter(x, get(c, x.k) == true).map(x, x.w) + [{'k': 'importance', 'w': 'the importance is'}, {'k': 'sensitivity', 'w': 'the sensitivity is'}, {'k': 'messageActionFlag', 'w': 'it is flagged'}].filter(x, present(get(c, x.k))).map(x, x.w + ' ' + text(get(c, x.k))) + (present(get(c, 'withinSizeRange')) ? ['the size is from ' + text(get(c, 'withinSizeRange.minimumSize')) + ' to ' + text(get(c, 'withinSizeRange.maximumSize')) + ' KB'] : [])), 'does': cel.bind(a, obj(get(ru, 'actions')), (size(asList(get(a, 'forwardTo'))) > 0 ? ['forwards it to ' + objects(get(a, 'forwardTo')).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(', ')] : []) + (size(asList(get(a, 'redirectTo'))) > 0 ? ['redirects it to ' + objects(get(a, 'redirectTo')).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(', ')] : []) + (size(asList(get(a, 'forwardAsAttachmentTo'))) > 0 ? ['forwards it as an attachment to ' + objects(get(a, 'forwardAsAttachmentTo')).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(', ')] : []) + (present(get(a, 'moveToFolder')) ? ['moves it to ' + cel.bind(f, r.folder.filter(z, z.status == 200 && z.item == text(get(a, 'moveToFolder'))) + ('folders' in r ? r.folders.filter(z, z.status == 200 && z.item == text(get(a, 'moveToFolder'))) : []), size(f) == 0 ? 'another folder' : 'the folder \"' + text(get(f[0].body, 'displayName')) + '\"')] : []) + (present(get(a, 'copyToFolder')) ? ['copies it to ' + cel.bind(f, r.folder.filter(z, z.status == 200 && z.item == text(get(a, 'copyToFolder'))) + ('folders' in r ? r.folders.filter(z, z.status == 200 && z.item == text(get(a, 'copyToFolder'))) : []), size(f) == 0 ? 'another folder' : 'the folder \"' + text(get(f[0].body, 'displayName')) + '\"')] : []) + (get(a, 'delete') == true ? ['moves it to Deleted Items'] : []) + (get(a, 'permanentDelete') == true ? ['deletes it for good'] : []) + (get(a, 'markAsRead') == true ? ['marks it as read'] : []) + (present(get(a, 'markImportance')) ? ['sets its importance to ' + text(get(a, 'markImportance'))] : []) + (size(asList(get(a, 'assignCategories'))) > 0 ? ['adds the category ' + asList(get(a, 'assignCategories')).map(y, text(y)).join(', ')] : []) + (get(a, 'stopProcessingRules') == true ? ['stops the rules after it'] : [])), 'sends_to': cel.bind(a, obj(get(ru, 'actions')), objects(get(a, 'forwardTo')) + objects(get(a, 'redirectTo')) + objects(get(a, 'forwardAsAttachmentTo'))).map(y, text(get(y, 'emailAddress.address'))), 'read_only': get(ru, 'isReadOnly') == true, 'has_error': get(ru, 'hasError') == true}), 'count': size(objects(get(r.rules.body, 'value', [])))}"
+    },
+    "turn_off_mail_rule": {
+      "title": "Turn off an inbox rule",
+      "description": "Turns off one of a person's inbox rules. The rule stays and can be turned on again.",
+      "says": "Turn off an inbox rule of {user}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose rule it is.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule",
+            "description": "the rule's rule_id, from list_mail_rules",
+            "x-help": "The rule to turn off: its code from the list of inbox rules."
+          }
+        },
+        "required": ["user", "rule_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "rule_id": {"type": "string"},
+          "rule_name": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when it already was off"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "rule_id": "identifier",
+        "rule_name": "text",
+        "enabled": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user", "rule_id"],
+      "requests": [
+        {
+          "name": "rule",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules' + '/' + seg(input.rule_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.rule.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading inbox rules needs the MailboxSettings.Read application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.rule.status == 404 && text(get(r.rule.body, 'error.code')).contains('MailboxNotEnabled')",
+              "code": "not_found",
+              "error": "'This person has no mailbox in Exchange Online.'"
+            },
+            {
+              "if": "r.rule.status == 404 && (text(get(r.rule.body, 'error.code')).contains('ResourceNotFound') || text(get(r.rule.body, 'error.code')).contains('InvalidUser'))",
+              "code": "not_found",
+              "error": "'Nobody here has the account ' + text(input.user) + '.'"
+            },
+            {
+              "if": "r.rule.status == 404",
+              "code": "not_found",
+              "error": "'This mailbox has no rule ' + text(input.rule_id)"
+            },
+            {
+              "if": "get(r.rule.body, 'isReadOnly') == true",
+              "code": "conflict",
+              "error": "'An app made this rule, so Microsoft lets nobody change it here. Change it in Outlook, or in the app that made it.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules' + '/' + seg(input.rule_id)",
+          "when": "(get(r.rule.body, 'isEnabled') == true) != false",
+          "json": "{'isEnabled': false}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.set.status == 403",
+              "code": "permission_denied",
+              "error": "'Changing inbox rules needs the MailboxSettings.ReadWrite application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'user': input.user, 'rule_id': input.rule_id, 'rule_name': text(get(r.rule.body, 'displayName')), 'enabled': false, 'changed': 'set' in r}",
+      "preview": {
+        "read": "list_mail_rules",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(m, objects(get(before, 'rules', [])).filter(x, get(x, 'rule_id') == input.rule_id), [{'field': (size(m) == 0 ? text(input.rule_id) : text(get(m[0], 'rule_name'))), 'before': size(m) == 0 ? 'on' : (get(m[0], 'enabled') == true ? 'on' : 'off'), 'after': 'off'}] + (size(m) == 0 ? [] : [{'field': 'What it does', 'before': get(m[0], 'enabled') == true ? asList(get(m[0], 'does')).map(x, text(x)).join('; ') : 'nothing', 'after': 'nothing'}]))"
+      },
+      "undo": {"action": "turn_on_mail_rule", "input": {"user": "input.user", "rule_id": "input.rule_id"}}
+    },
+    "turn_on_mail_rule": {
+      "title": "Turn on an inbox rule",
+      "description": "Turns on one of a person's inbox rules that is off.",
+      "says": "Turn on an inbox rule of {user}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose rule it is.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule",
+            "description": "the rule's rule_id, from list_mail_rules",
+            "x-help": "The rule to turn on: its code from the list of inbox rules."
+          }
+        },
+        "required": ["user", "rule_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "rule_id": {"type": "string"},
+          "rule_name": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when it already was on"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "rule_id": "identifier",
+        "rule_name": "text",
+        "enabled": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user", "rule_id"],
+      "requests": [
+        {
+          "name": "rule",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules' + '/' + seg(input.rule_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.rule.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading inbox rules needs the MailboxSettings.Read application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.rule.status == 404 && text(get(r.rule.body, 'error.code')).contains('MailboxNotEnabled')",
+              "code": "not_found",
+              "error": "'This person has no mailbox in Exchange Online.'"
+            },
+            {
+              "if": "r.rule.status == 404 && (text(get(r.rule.body, 'error.code')).contains('ResourceNotFound') || text(get(r.rule.body, 'error.code')).contains('InvalidUser'))",
+              "code": "not_found",
+              "error": "'Nobody here has the account ' + text(input.user) + '.'"
+            },
+            {
+              "if": "r.rule.status == 404",
+              "code": "not_found",
+              "error": "'This mailbox has no rule ' + text(input.rule_id)"
+            },
+            {
+              "if": "get(r.rule.body, 'isReadOnly') == true",
+              "code": "conflict",
+              "error": "'An app made this rule, so Microsoft lets nobody change it here. Change it in Outlook, or in the app that made it.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules' + '/' + seg(input.rule_id)",
+          "when": "(get(r.rule.body, 'isEnabled') == true) != true",
+          "json": "{'isEnabled': true}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.set.status == 403",
+              "code": "permission_denied",
+              "error": "'Changing inbox rules needs the MailboxSettings.ReadWrite application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'user': input.user, 'rule_id': input.rule_id, 'rule_name': text(get(r.rule.body, 'displayName')), 'enabled': true, 'changed': 'set' in r}",
+      "preview": {
+        "read": "list_mail_rules",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(m, objects(get(before, 'rules', [])).filter(x, get(x, 'rule_id') == input.rule_id), [{'field': (size(m) == 0 ? text(input.rule_id) : text(get(m[0], 'rule_name'))), 'before': size(m) == 0 ? 'off' : (get(m[0], 'enabled') == true ? 'on' : 'off'), 'after': 'on'}] + (size(m) == 0 ? [] : [{'field': 'What it does', 'before': get(m[0], 'enabled') == true ? asList(get(m[0], 'does')).map(x, text(x)).join('; ') : 'nothing', 'after': asList(get(m[0], 'does')).map(x, text(x)).join('; ')}]))"
+      },
+      "undo": {"action": "turn_off_mail_rule", "input": {"user": "input.user", "rule_id": "input.rule_id"}}
+    },
+    "remove_mail_rule": {
+      "title": "Delete an inbox rule",
+      "description": "Deletes one of a person's inbox rules, whatever it does. To only stop it, turn it off.",
+      "says": "Delete an inbox rule of {user}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose rule it is.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule",
+            "description": "the rule's rule_id, from list_mail_rules",
+            "x-help": "The rule to delete: its code from the list of inbox rules."
+          }
+        },
+        "required": ["user", "rule_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "rule_id": {"type": "string"},
+          "rule_name": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "rule": {"type": "object", "description": "the rule as it was, for put_back_mail_rule"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "rule_id": "identifier",
+        "rule_name": "text",
+        "removed": "organisational",
+        "rule": "personal"
+      },
+      "require": ["user", "rule_id"],
+      "requests": [
+        {
+          "name": "rule",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules' + '/' + seg(input.rule_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.rule.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading inbox rules needs the MailboxSettings.Read application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.rule.status == 404 && text(get(r.rule.body, 'error.code')).contains('MailboxNotEnabled')",
+              "code": "not_found",
+              "error": "'This person has no mailbox in Exchange Online.'"
+            },
+            {
+              "if": "r.rule.status == 404 && (text(get(r.rule.body, 'error.code')).contains('ResourceNotFound') || text(get(r.rule.body, 'error.code')).contains('InvalidUser'))",
+              "code": "not_found",
+              "error": "'Nobody here has the account ' + text(input.user) + '.'"
+            },
+            {
+              "if": "r.rule.status == 404",
+              "code": "not_found",
+              "error": "'This mailbox has no rule ' + text(input.rule_id)"
+            },
+            {
+              "if": "get(r.rule.body, 'isReadOnly') == true",
+              "code": "conflict",
+              "error": "'An app made this rule, so Microsoft lets nobody change it here. Change it in Outlook, or in the app that made it.'"
+            }
+          ]
+        },
+        {
+          "name": "drop",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules' + '/' + seg(input.rule_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.drop.status == 403",
+              "code": "permission_denied",
+              "error": "'Deleting inbox rules needs the MailboxSettings.ReadWrite application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'user': input.user, 'rule_id': input.rule_id, 'rule_name': text(get(r.rule.body, 'displayName')), 'removed': true, 'rule': cel.bind(b, obj(r.rule.body), compact({'displayName': get(b, 'displayName'), 'sequence': get(b, 'sequence'), 'isEnabled': get(b, 'isEnabled'), 'conditions': get(b, 'conditions'), 'exceptions': get(b, 'exceptions'), 'actions': get(b, 'actions')}))}",
+      "preview": {
+        "read": "list_mail_rules",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(m, objects(get(before, 'rules', [])).filter(x, get(x, 'rule_id') == input.rule_id), [{'field': (size(m) == 0 ? text(input.rule_id) : text(get(m[0], 'rule_name'))), 'before': size(m) == 0 ? 'rule' : asList(get(m[0], 'does')).map(x, text(x)).join('; '), 'after': 'deleted'}])"
+      },
+      "undo": {"action": "put_back_mail_rule", "input": {"user": "input.user", "rule": "out.rule"}},
+      "undo_note": "Undo makes the rule again, with a new code. A rule that Exchange showed with an error can’t be made again: note what it does first."
+    },
+    "put_back_mail_rule": {
+      "title": "Put back an inbox rule",
+      "description": "Makes an inbox rule again from what \"Delete an inbox rule\" gave back. It gets a new code. Undo uses it.",
+      "says": "Put back an inbox rule of {user}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose rule it is.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "rule": {
+            "type": "object",
+            "title": "Rule",
+            "description": "the rule as remove_mail_rule returned it: displayName, sequence, isEnabled, conditions, exceptions and actions, as Microsoft Graph names them",
+            "x-help": "The rule in JSON, as it was given when it was deleted."
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "rule_id": {"type": "string"},
+          "rule_name": {"type": "string"},
+          "enabled": {"type": "boolean"}
+        }
+      },
+      "classes": {"user": "personal", "rule_id": "identifier", "rule_name": "text", "enabled": "organisational"},
+      "require": ["user"],
+      "defaults": {"rule": null},
+      "checks": [
+        {
+          "if": "!present(get(obj(input.rule), 'displayName')) || size(obj(get(obj(input.rule), 'actions'))) == 0",
+          "error": "'Give the rule with its displayName and actions.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "make",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user) + '/mailFolders/inbox/messageRules'",
+          "json": "compact({'displayName': get(obj(input.rule), 'displayName'), 'sequence': int(first([get(obj(input.rule), 'sequence'), 1])), 'isEnabled': get(obj(input.rule), 'isEnabled') != false, 'conditions': get(obj(input.rule), 'conditions'), 'exceptions': get(obj(input.rule), 'exceptions'), 'actions': get(obj(input.rule), 'actions')})",
+          "ok_status": [400, 403, 404],
+          "after": [
+            {
+              "if": "r.make.status == 403",
+              "code": "permission_denied",
+              "error": "'Making inbox rules needs the MailboxSettings.ReadWrite application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.make.status == 404 && text(get(r.make.body, 'error.code')).contains('MailboxNotEnabled')",
+              "code": "not_found",
+              "error": "'This person has no mailbox in Exchange Online.'"
+            },
+            {
+              "if": "r.make.status == 404 && (text(get(r.make.body, 'error.code')).contains('ResourceNotFound') || text(get(r.make.body, 'error.code')).contains('InvalidUser'))",
+              "code": "not_found",
+              "error": "'Nobody here has the account ' + text(input.user) + '.'"
+            },
+            {
+              "if": "r.make.status >= 400",
+              "error": "'Microsoft refused to make the rule: ' + text(get(r.make.body, 'error.message')) + ' If the rule had an error before, make it in Outlook.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'user': input.user, 'rule_id': text(get(r.make.body, 'id')), 'rule_name': text(get(obj(input.rule), 'displayName')), 'enabled': get(obj(input.rule), 'isEnabled') != false}",
+      "expert": true,
+      "preview": {
+        "target": "text(input.user)",
+        "rows": "[{'field': text(get(input.rule, 'displayName')), 'before': '', 'after': cel.bind(a, obj(get(input.rule, 'actions')), (size(asList(get(a, 'forwardTo'))) > 0 ? ['forwards it to ' + objects(get(a, 'forwardTo')).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(', ')] : []) + (size(asList(get(a, 'redirectTo'))) > 0 ? ['redirects it to ' + objects(get(a, 'redirectTo')).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(', ')] : []) + (size(asList(get(a, 'forwardAsAttachmentTo'))) > 0 ? ['forwards it as an attachment to ' + objects(get(a, 'forwardAsAttachmentTo')).map(y, text(first([get(y, 'emailAddress.address'), get(y, 'emailAddress.name')]))).join(', ')] : []) + (present(get(a, 'moveToFolder')) ? ['moves it to ' + 'another folder'] : []) + (present(get(a, 'copyToFolder')) ? ['copies it to ' + 'another folder'] : []) + (get(a, 'delete') == true ? ['moves it to Deleted Items'] : []) + (get(a, 'permanentDelete') == true ? ['deletes it for good'] : []) + (get(a, 'markAsRead') == true ? ['marks it as read'] : []) + (present(get(a, 'markImportance')) ? ['sets its importance to ' + text(get(a, 'markImportance'))] : []) + (size(asList(get(a, 'assignCategories'))) > 0 ? ['adds the category ' + asList(get(a, 'assignCategories')).map(y, text(y)).join(', ')] : []) + (get(a, 'stopProcessingRules') == true ? ['stops the rules after it'] : [])).join('; ')}]"
+      },
+      "undo": {"action": "remove_mail_rule", "input": {"user": "input.user", "rule_id": "out.rule_id"}}
+    },
+    "trace_messages": {
+      "title": "Trace messages",
+      "description": "Says what became of messages sent or received: delivered, failed, in quarantine or in Junk Email. The last 48 hours unless days are given: at most 10 days at once, up to 90 days back. Days are in UTC. Needs a sender or a recipient.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sender": {
+            "type": "string",
+            "title": "Sender",
+            "description": "the full e-mail address of the sender",
+            "x-help": "The full address it was sent from.",
+            "x-kind": "person",
+            "x-field": "email"
+          },
+          "recipient": {
+            "type": "string",
+            "title": "Recipient",
+            "description": "the full e-mail address of the recipient",
+            "x-help": "The full address it was sent to.",
+            "x-kind": "person",
+            "x-field": "email"
+          },
+          "from": {
+            "type": "string",
+            "title": "From day",
+            "description": "the first day, YYYY-MM-DD, in UTC; with only this, until now",
+            "x-help": "The first day; the last 48 hours when both days are empty.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "title": "To day",
+            "description": "the last day, included, YYYY-MM-DD, in UTC; with only this, the 10 days up to it",
+            "x-help": "The last day, included.",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "only messages with this status",
+            "x-help": "Only messages that ended this way.",
+            "enum": ["delivered", "failed", "pending", "quarantined", "filteredAsSpam", "expanded"],
+            "x-options": {
+              "delivered": "Delivered",
+              "failed": "Failed",
+              "pending": "Waiting",
+              "quarantined": "In quarantine",
+              "filteredAsSpam": "In Junk Email",
+              "expanded": "Sent on to a list"
+            }
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject has",
+            "description": "only messages whose subject has these words",
+            "x-help": "Words from the subject.",
+            "x-more": true
+          },
+          "max_items": {
+            "type": "integer",
+            "title": "How many messages",
+            "description": "how many messages to return at most; 200 by default, at most 5000",
+            "x-help": "The most messages to show; 200 when empty.",
+            "x-more": true
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trace_id": {"type": "string"},
+                "time": {"type": "string"},
+                "sender": {"type": "string"},
+                "recipient": {"type": "string"},
+                "subject": {"type": "string"},
+                "status": {"type": "string"},
+                "bytes": {"type": "integer"},
+                "from_ip": {"type": "string"},
+                "message_id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "there are more messages than this"},
+          "since": {"type": "string", "description": "the start of the time looked at"},
+          "until": {"type": "string", "description": "its end"}
+        }
+      },
+      "classes": {
+        "messages": "personal",
+        "trace_id": "identifier",
+        "time": "organisational",
+        "sender": "personal",
+        "recipient": "personal",
+        "subject": "text",
+        "status": "organisational",
+        "bytes": "organisational",
+        "from_ip": "identifier",
+        "message_id": "identifier",
+        "count": "organisational",
+        "more": "organisational",
+        "since": "organisational",
+        "until": "organisational"
+      },
+      "defaults": {
+        "sender": null,
+        "recipient": null,
+        "from": null,
+        "to": null,
+        "status": null,
+        "subject": null,
+        "max_items": 200
+      },
+      "checks": [
+        {
+          "if": "!present(input.sender) && !present(input.recipient)",
+          "error": "'Give the address of the sender or of the recipient.'"
+        },
+        {
+          "if": "int(input.max_items) < 1 || int(input.max_items) > 5000",
+          "error": "'max_items must be between 1 and 5000'"
+        },
+        {
+          "if": "present(input.from) && present(input.to) && text(input.from) > text(input.to)",
+          "error": "'The first day is after the last day.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "clock",
+          "method": "GET",
+          "path": "'/admin/exchange/tracing/messageTraces'",
+          "when": "present(input.from) || present(input.to)",
+          "query": {"$top": "'1'"},
+          "ok_status": [400, 401, 403],
+          "after": [
+            {
+              "if": "r.clock.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading the message trace needs the ExchangeMessageTrace.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.clock.status == 401",
+              "code": "permission_denied",
+              "error": "'Microsoft’s message trace is not set up in this organisation yet, or was set up in the last hours. An administrator turns it on once, in Azure Cloud Shell, with: az ad sp create --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373. It can take a few hours after that.'"
+            },
+            {
+              "if": "r.clock.status == 429",
+              "code": "rate_limited",
+              "error": "'Microsoft allows 100 message traces in 5 minutes. Try again in a few minutes.'"
+            },
+            {
+              "if": "r.clock.status == 400",
+              "error": "'Microsoft refused the request: ' + text(get(r.clock.body, 'error.message'))"
+            },
+            {
+              "if": "present(input.from) && timestamp(text(input.from) + 'T00:00:00Z') > cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')))",
+              "code": "invalid_input",
+              "error": "'The first day is in the future.'"
+            },
+            {
+              "if": "cel.bind(e, (present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')))), cel.bind(o, cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) - duration('2159h'), cel.bind(s, present(input.from) ? timestamp(text(input.from) + 'T00:00:00Z') : e - duration('240h'), s < o && !present(input.from) ? o : s))) < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) - duration('2160h') || (present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')))) <= cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) - duration('2160h')",
+              "code": "invalid_input",
+              "error": "'Microsoft keeps the message trace for 90 days: give later days.'"
+            },
+            {
+              "if": "(present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')))) - cel.bind(e, (present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')))), cel.bind(o, cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) - duration('2159h'), cel.bind(s, present(input.from) ? timestamp(text(input.from) + 'T00:00:00Z') : e - duration('240h'), s < o && !present(input.from) ? o : s))) > duration('240h')",
+              "code": "invalid_input",
+              "error": "'Microsoft looks at most at 10 days at once: give a first and a last day at most 10 days apart.'"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/admin/exchange/tracing/messageTraces'",
+          "query": {
+            "$filter": "[present(input.sender) ? \"senderAddress eq '\" + odataQuote(text(input.sender).trim()) + \"'\" : '', present(input.recipient) ? \"recipientAddress eq '\" + odataQuote(text(input.recipient).trim()) + \"'\" : '', present(input.status) ? \"status eq '\" + text(input.status) + \"'\" : '', present(input.subject) ? \"contains(subject, '\" + odataQuote(text(input.subject).trim()) + \"')\" : '', present(input.from) || present(input.to) ? 'receivedDateTime ge ' + string(cel.bind(e, (present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')))), cel.bind(o, cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) - duration('2159h'), cel.bind(s, present(input.from) ? timestamp(text(input.from) + 'T00:00:00Z') : e - duration('240h'), s < o && !present(input.from) ? o : s)))) + ' and receivedDateTime le ' + string((present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))))) : ''].filter(x, x != '').join(' and ')",
+            "$top": "string(int(input.max_items) < 5000 ? int(input.max_items) : 5000)"
+          },
+          "headers": {"Prefer": "'include-unknown-enum-members'"},
+          "ok_status": [400, 401, 403],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "int(input.max_items)",
+            "max_pages": 20
+          },
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading the message trace needs the ExchangeMessageTrace.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.list.status == 401",
+              "code": "permission_denied",
+              "error": "'Microsoft’s message trace is not set up in this organisation yet, or was set up in the last hours. An administrator turns it on once, in Azure Cloud Shell, with: az ad sp create --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373. It can take a few hours after that.'"
+            },
+            {
+              "if": "r.list.status == 429",
+              "code": "rate_limited",
+              "error": "'Microsoft allows 100 message traces in 5 minutes. Try again in a few minutes.'"
+            },
+            {
+              "if": "r.list.status == 400",
+              "error": "'Microsoft refused the request: ' + text(get(r.list.body, 'error.message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'messages': r.list.items.map(x, {'trace_id': text(get(x, 'id')), 'time': text(get(x, 'receivedDateTime')), 'sender': text(get(x, 'senderAddress')), 'recipient': text(get(x, 'recipientAddress')), 'subject': text(get(x, 'subject')), 'status': text(get({'delivered': 'delivered', 'failed': 'failed', 'pending': 'waiting', 'expanded': 'sent on to the members of a list', 'quarantined': 'in quarantine', 'filteredAsSpam': 'delivered to Junk Email', 'gettingStatus': 'status not known yet', 'recalled': 'recalled'}, text(get(x, 'status')), get(x, 'status'))), 'bytes': int(first([get(x, 'size'), 0])), 'from_ip': text(get(x, 'fromIP')), 'message_id': text(get(x, 'messageId'))}), 'count': size(r.list.items), 'more': r.list.more, 'since': 'clock' in r ? string(cel.bind(e, (present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')))), cel.bind(o, cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) - duration('2159h'), cel.bind(s, present(input.from) ? timestamp(text(input.from) + 'T00:00:00Z') : e - duration('240h'), s < o && !present(input.from) ? o : s)))) : 'the last 48 hours', 'until': 'clock' in r ? string((present(input.to) && timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? timestamp(text(input.to) + 'T00:00:00Z') + duration('24h') : cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))))) : 'now'}"
+    },
+    "message_trace_details": {
+      "title": "What happened to a message",
+      "description": "Shows each step of one message on its way to one recipient, with the reason when it failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "title": "Message",
+            "description": "the message's trace_id, from trace_messages",
+            "x-help": "The code of the message, from the list of traced messages."
+          },
+          "recipient": {
+            "type": "string",
+            "title": "Recipient",
+            "description": "the recipient, as trace_messages gave it",
+            "x-help": "The address it was sent to.",
+            "x-kind": "person",
+            "x-field": "email"
+          }
+        },
+        "required": ["trace_id", "recipient"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "trace_id": {"type": "string"},
+          "recipient": {"type": "string"},
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "time": {"type": "string"},
+                "event": {"type": "string"},
+                "action": {"type": "string"},
+                "details": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "trace_id": "identifier",
+        "recipient": "personal",
+        "steps": "organisational",
+        "time": "organisational",
+        "event": "organisational",
+        "action": "organisational",
+        "details": "text",
+        "count": "organisational"
+      },
+      "require": ["trace_id", "recipient"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/admin/exchange/tracing/messageTraces' + '/' + seg(input.trace_id) + \"/getDetailsByRecipient(recipientAddress='\" + seg(odataQuote(text(input.recipient).trim())) + \"')\"",
+          "ok_status": [400, 401, 403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "1000"
+          },
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading the message trace needs the ExchangeMessageTrace.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.list.status == 401",
+              "code": "permission_denied",
+              "error": "'Microsoft’s message trace is not set up in this organisation yet, or was set up in the last hours. An administrator turns it on once, in Azure Cloud Shell, with: az ad sp create --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373. It can take a few hours after that.'"
+            },
+            {
+              "if": "r.list.status == 429",
+              "code": "rate_limited",
+              "error": "'Microsoft allows 100 message traces in 5 minutes. Try again in a few minutes.'"
+            },
+            {
+              "if": "r.list.status == 400",
+              "error": "'Microsoft refused the request: ' + text(get(r.list.body, 'error.message'))"
+            },
+            {
+              "if": "r.list.status == 404 || size(r.list.items) == 0",
+              "code": "not_found",
+              "error": "'Microsoft has no trace of this message for this recipient. Give the two as the list of traced messages shows them.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'trace_id': input.trace_id, 'recipient': input.recipient, 'steps': r.list.items.map(x, {'time': text(get(x, 'dateTime')), 'event': text(get(x, 'event')), 'action': text(get(x, 'action')), 'details': text(get(x, 'description'))}), 'count': size(r.list.items)}"
     },
     "get_out_of_office": {
       "title": "Show a person's out-of-office reply",
@@ -1036,6 +1882,231 @@
       "undo": false,
       "undo_note": "The link stops working for good. To undo it, share the file again; the new link has a different address."
     },
+    "find_shared_outside": {
+      "title": "Find files shared outside",
+      "description": "Walks a whole SharePoint library or OneDrive, folders included, and lists what is open to people outside: links anyone can open, guests, and addresses of other domains. A site with several libraries lists them first; ask again with one of them. A big library comes in parts.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "title": "SharePoint site",
+            "description": "a SharePoint site's site_id, from list_sites",
+            "x-help": "The site to check. Leave empty when you pick a person.",
+            "x-kind": "site"
+          },
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Whose OneDrive to check, instead of a site.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "drive_id": {
+            "type": "string",
+            "title": "Library",
+            "description": "the drive_id of one library, as this action lists them; not needed when there is only one",
+            "x-help": "The code of one library, when the site has more than one."
+          },
+          "inside_domains": {
+            "type": "array",
+            "title": "Our domains",
+            "description": "domains that count as inside, such as example.org; the organisation's own domains are added when Microsoft lets the app read them",
+            "x-help": "Addresses of these domains count as inside.",
+            "items": {"type": "string"},
+            "maxItems": 200
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_link a previous call returned, to go on from there with the same library; leave empty for the first",
+            "x-help": "Only for a big library: paste what the answer before gave as the next part."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "libraries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"drive_id": {"type": "string"}, "library_name": {"type": "string"}, "url": {"type": "string"}}
+            }
+          },
+          "drive_id": {
+            "type": "string",
+            "description": "the library that was checked; empty when there are several to choose from"
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "drive_id": {"type": "string"},
+                "item_id": {"type": "string"},
+                "item_name": {"type": "string"},
+                "path": {"type": "string"},
+                "folder": {"type": "boolean"},
+                "permission_id": {"type": "string"},
+                "open_to": {"type": "string", "description": "anyone with the link, everyone and guests, or people outside"},
+                "people": {"type": "array", "items": {"type": "string"}, "description": "the people outside"},
+                "access": {"type": "string"},
+                "expires": {"type": "string"},
+                "link_protected": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "checked": {"type": "integer", "description": "how many shared files and folders were looked at"},
+          "seen": {"type": "integer", "description": "how many files and folders were walked"},
+          "not_read": {"type": "integer", "description": "how many of them Microsoft did not let the app look at"},
+          "domains_known": {
+            "type": ["boolean", "null"],
+            "description": "false: no domain counts as inside, so only links for anyone and guests are found"
+          },
+          "more": {"type": "boolean"},
+          "next_link": {"type": ["string", "null"]}
+        }
+      },
+      "classes": {
+        "libraries": "organisational",
+        "drive_id": "identifier",
+        "library_name": "organisational",
+        "url": "organisational",
+        "shares": "organisational",
+        "item_id": "identifier",
+        "item_name": "text",
+        "path": "text",
+        "folder": "organisational",
+        "permission_id": "identifier",
+        "open_to": "organisational",
+        "people": "personal",
+        "access": "organisational",
+        "expires": "organisational",
+        "link_protected": "organisational",
+        "count": "organisational",
+        "checked": "organisational",
+        "seen": "organisational",
+        "not_read": "organisational",
+        "domains_known": "organisational",
+        "more": "organisational",
+        "next_link": "credential"
+      },
+      "defaults": {"site_id": null, "user": null, "drive_id": null, "inside_domains": [], "next_link": null},
+      "checks": [
+        {
+          "if": "!present(input.site_id) && !present(input.user) && !present(input.drive_id)",
+          "error": "'Give a site, a person or a library.'"
+        },
+        {"if": "present(input.site_id) && present(input.user)", "error": "'Give a site or a person, not both.'"}
+      ],
+      "vars": [
+        {
+          "name": "inside",
+          "expr": "asList(input.inside_domains).map(x, text(x).trim().lowerAscii()).map(x, x.startsWith('@') ? x.substring(1) : x).filter(x, x != '')"
+        },
+        {
+          "name": "token",
+          "expr": "cel.bind(l, present(input.next_link) ? text(input.next_link) : '', cel.bind(t, l.contains('(token=') ? l.split('(token=')[1].split(')')[0].replace(\"'\", '') : '', text(first([linkNext({'headers': {'link': '<' + (t == '' ? l : 'https://graph.microsoft.com/?token=' + t) + '>; rel=next'}}, 'token'), l]))))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "libs",
+          "method": "GET",
+          "path": "(present(input.site_id) ? '/sites/' + seg(input.site_id) : '/users/' + seg(input.user)) + '/drives'",
+          "when": "!present(input.drive_id)",
+          "query": {"$select": "'id,name,webUrl'"},
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value')).map(x, {'drive_id': text(get(x, 'id')), 'library_name': text(get(x, 'name')), 'url': text(get(x, 'webUrl'))})",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "500"
+          },
+          "after": [
+            {
+              "if": "r.libs.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading files needs the Files.ReadWrite.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.libs.status == 404",
+              "code": "not_found",
+              "error": "present(input.site_id) ? 'There is no site with this code.' : 'This person has no OneDrive, or nobody here has this account.'"
+            }
+          ]
+        },
+        {
+          "name": "walk",
+          "method": "GET",
+          "path": "'/drives/' + seg((present(input.drive_id) ? text(input.drive_id) : ('libs' in r && size(r.libs.items) == 1 ? text(r.libs.items[0].drive_id) : ''))) + '/root/delta'",
+          "when": "(present(input.drive_id) ? text(input.drive_id) : ('libs' in r && size(r.libs.items) == 1 ? text(r.libs.items[0].drive_id) : '')) != ''",
+          "query": {
+            "$select": "'id,name,shared,folder,parentReference,root,deleted'",
+            "$top": "'200'",
+            "token": "v.token == '' ? null : dyn(v.token)"
+          },
+          "headers": {"Prefer": "'hierarchicalsharing'"},
+          "ok_status": [403, 404, 410],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : cel.bind(nx, text(obj(resp.body)[?'@odata.nextLink'].orValue('')), cel.bind(l, objects(get(resp.body, 'value')), l.filter(x, 'shared' in x && !('deleted' in x) && !('root' in x)).map(x, {'id': text(get(x, 'id')), 'name': text(get(x, 'name')), 'folder': 'folder' in x, 'path': cel.bind(p, text(get(x, 'parentReference.path')).split('root:'), size(p) > 1 ? p[1] : ''), 'p': nx, 'end': false, 'n': 0}) + [{'id': '', 'name': '', 'folder': false, 'path': '', 'p': nx, 'end': true, 'n': size(l)}]))",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000",
+            "max_pages": 50
+          },
+          "after": [
+            {
+              "if": "r.walk.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading files needs the Files.ReadWrite.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {"if": "r.walk.status == 404", "code": "not_found", "error": "'There is no library with this code.'"},
+            {
+              "if": "r.walk.status == 410",
+              "code": "conflict",
+              "error": "'This next part is too old. Start again from the beginning.'"
+            }
+          ]
+        },
+        {
+          "name": "org",
+          "method": "GET",
+          "path": "'/organization'",
+          "when": "(present(input.drive_id) ? text(input.drive_id) : ('libs' in r && size(r.libs.items) == 1 ? text(r.libs.items[0].drive_id) : '')) != ''",
+          "query": {"$select": "'verifiedDomains'"},
+          "ok_status": [401, 403],
+          "optional": true
+        },
+        {
+          "name": "perms",
+          "method": "GET",
+          "path": "'/drives/' + seg((present(input.drive_id) ? text(input.drive_id) : ('libs' in r && size(r.libs.items) == 1 ? text(r.libs.items[0].drive_id) : ''))) + '/items/' + seg(item.id) + '/permissions'",
+          "for_each": "'walk' in r ? cel.bind(w, r.walk.items, size(w) <= 1000 ? w : cel.bind(h, w.slice(0, 1000), h[999].end ? h : h.filter(x, x.p != h[999].p))).filter(x, !x.end) : []",
+          "max_items": 1000,
+          "concurrency": 8,
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : cel.bind(f, objects(get(resp.body, 'value')).filter(x, !present(get(x, 'inheritedFrom')) && !('owner' in asList(get(x, 'roles')))).map(x, {'id': text(get(x, 'id')), 'anyone': text(get(x, 'link.scope')) == 'anonymous', 'edit': text(get(x, 'link.type')) == 'edit' || 'write' in asList(get(x, 'roles')), 'link': present(get(x, 'link')), 'expires': text(get(x, 'expirationDateTime')), 'pw': get(x, 'hasPassword') == true, 'who': ((objects([get(x, 'grantedToV2')]) + objects(get(x, 'grantedToIdentitiesV2'))).map(g, cel.bind(s, obj(get(g, 'siteUser')), cel.bind(u, obj(get(g, 'user')), {'a': text(first([get(u, 'email'), get(s, 'email'), get(u, 'displayName'), get(s, 'displayName')])), 'l': text(first([get(s, 'loginName'), get(u, 'userPrincipalName')])).lowerAscii()}))) + (present(get(x, 'invitation.email')) && !present(get(x, 'grantedToV2')) ? [{'a': text(get(x, 'invitation.email')), 'l': ''}] : [])).map(y, {'a': y.a, 'd': y.a.contains('@') ? y.a.lowerAscii().split('@')[1] : '', 'every': y.l == 'c:0(.s|true', 'guest': y.l.contains('#ext#') || y.l.contains('spo:guest') || y.l.contains('spo%3aguest')})}), size(f) > 0 || !present(obj(resp.body)[?'@odata.nextLink'].orValue(null)) ? f : [{'id': '', 'anyone': false, 'edit': false, 'link': false, 'expires': '', 'pw': false, 'who': []}])",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "500"
+          },
+          "after": [
+            {
+              "if": "size(r.perms) > 0 && r.perms.all(x, x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Reading who can open files needs the Files.ReadWrite.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(dom, (v.inside + ('org' in r ? objects(get(r.org.body, 'value')).map(o, objects(get(o, 'verifiedDomains')).map(d, text(get(d, 'name')).lowerAscii())).flatten() : [])), cel.bind(shares, 'walk' in r ? r.perms.map(z, z.items.map(p, {'p': p, 'z': z.item, 'w': p.who.filter(y, y.guest || y.every || (size(dom) > 0 && y.d != '' && !(y.d in dom)))}).filter(x, x.p.anyone || size(x.w) > 0).map(x, {'drive_id': (present(input.drive_id) ? text(input.drive_id) : ('libs' in r && size(r.libs.items) == 1 ? text(r.libs.items[0].drive_id) : '')), 'item_id': x.z.id, 'item_name': x.z.name, 'path': x.z.path + '/' + x.z.name, 'folder': x.z.folder, 'permission_id': x.p.id, 'open_to': x.p.anyone ? 'anyone with the link' : x.w.exists(y, y.every) ? 'everyone and guests' : 'people outside', 'people': x.w.filter(y, !y.every).map(y, y.a), 'access': x.p.edit ? 'edit' : 'view', 'expires': x.p.expires, 'link_protected': x.p.pw})).flatten() : [], {'libraries': 'libs' in r ? r.libs.items : [], 'drive_id': (present(input.drive_id) ? text(input.drive_id) : ('libs' in r && size(r.libs.items) == 1 ? text(r.libs.items[0].drive_id) : '')), 'shares': shares, 'count': size(shares), 'checked': 'walk' in r ? size(r.perms) : 0, 'seen': 'walk' in r ? size(cel.bind(w, r.walk.items, size(w) <= 1000 ? w : cel.bind(h, w.slice(0, 1000), h[999].end ? h : h.filter(x, x.p != h[999].p))).filter(x, x.end).map(x, lists.range(int(x.n))).flatten()) : 0, 'not_read': 'walk' in r ? size(r.perms.filter(x, x.status >= 400)) : 0, 'domains_known': 'walk' in r ? dyn(size(dom) > 0) : null, 'more': 'walk' in r && cel.bind(t, cel.bind(w, r.walk.items, size(w) <= 1000 ? w : cel.bind(h, w.slice(0, 1000), h[999].end ? h : h.filter(x, x.p != h[999].p))), t[size(t) - 1].p) != '', 'next_link': 'walk' in r && cel.bind(t, cel.bind(w, r.walk.items, size(w) <= 1000 ? w : cel.bind(h, w.slice(0, 1000), h[999].end ? h : h.filter(x, x.p != h[999].p))), t[size(t) - 1].p) != '' ? dyn(cel.bind(t, cel.bind(w, r.walk.items, size(w) <= 1000 ? w : cel.bind(h, w.slice(0, 1000), h[999].end ? h : h.filter(x, x.p != h[999].p))), t[size(t) - 1].p)) : null}))"
+    },
     "list_sites": {
       "title": "List SharePoint sites",
       "description": "Lists SharePoint sites, optionally those whose name matches a search text, with their address.",
@@ -1623,6 +2694,635 @@
         "rows": "[{'field': text(input.user), 'before': before == null ? '' : before.role == 'none' ? 'not in the team' : before.role, 'after': before != null && before.role != 'owner' ? (before.role == 'none' ? 'not in the team' : before.role) : 'member'}]"
       },
       "undo": "add_team_owner"
+    },
+    "create_team": {
+      "title": "Create a team",
+      "description": "Makes a team in Microsoft Teams, with one owner. Microsoft finishes it in the background, so it can take some minutes to show; add the people after that. A name that a group already has is refused.",
+      "says": "Create the team {name}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "the name of the team",
+            "x-help": "The name of the new team."
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner",
+            "description": "the person's user principal name, such as ada@example.org, or object ID",
+            "x-help": "Who will own the team. They need a Teams licence.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "what the team is for",
+            "x-help": "What the team is for.",
+            "x-long": true
+          },
+          "visibility": {
+            "type": "string",
+            "title": "Who can join",
+            "description": "private (owners add people) or public (anyone in the organisation can join); private by default",
+            "x-help": "Whether people can join by themselves.",
+            "enum": ["private", "public"],
+            "x-options": {"private": "Only people the owners add", "public": "Anyone in the organisation"}
+          }
+        },
+        "required": ["name", "owner"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team_name": {"type": "string"},
+          "owner": {"type": "string"},
+          "visibility": {"type": "string"},
+          "state": {"type": "string", "description": "being made: Microsoft finishes the team in the background"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team_name": "organisational",
+        "owner": "personal",
+        "visibility": "organisational",
+        "state": "organisational"
+      },
+      "require": ["name", "owner"],
+      "defaults": {"description": null, "visibility": "private"},
+      "checks": [{"if": "text(input.name).trim() == ''", "error": "'Give the name of the team.'"}],
+      "requests": [
+        {
+          "name": "who",
+          "method": "GET",
+          "path": "'/users/' + seg(input.owner)",
+          "query": {"$select": "'id,displayName'"},
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.who.status == 404",
+              "code": "not_found",
+              "error": "'Nobody here has the account ' + text(input.owner) + '.'"
+            },
+            {
+              "if": "r.who.status == 403",
+              "code": "permission_denied",
+              "error": "'Finding the owner needs the User.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ]
+        },
+        {
+          "name": "same",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "$filter": "\"displayName eq '\" + odataQuote(text(input.name).trim()) + \"'\"",
+            "$select": "'id'",
+            "$top": "'1'"
+          },
+          "optional": true,
+          "ok_status": [400, 403],
+          "after": [
+            {
+              "if": "size(asList(get(r.same.body, 'value'))) > 0",
+              "code": "conflict",
+              "error": "'There is already a group or a team with this name.'"
+            }
+          ]
+        },
+        {
+          "name": "make",
+          "method": "POST",
+          "path": "'/teams'",
+          "json": "compact({'template@odata.bind': \"https://graph.microsoft.com/v1.0/teamsTemplates('standard')\", 'displayName': text(input.name).trim(), 'description': present(input.description) ? dyn(text(input.description)) : null, 'visibility': text(input.visibility), 'members': [{'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': ['owner'], 'user@odata.bind': trimRight(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])), '/') + \"/users('\" + text(get(r.who.body, 'id')) + \"')\"}]})",
+          "ok_status": [400, 403],
+          "after": [
+            {
+              "if": "r.make.status == 403",
+              "code": "permission_denied",
+              "error": "'Making a team needs the Team.Create application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.make.status == 400",
+              "error": "'Microsoft refused the request: ' + text(get(r.make.body, 'error.message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'team_id': cel.bind(p, text(first([get(r.make.headers, 'content-location'), get(r.make.headers, 'location')])).split(\"'\"), size(p) > 1 ? p[1] : ''), 'team_name': text(input.name).trim(), 'owner': text(get(r.who.body, 'displayName')), 'visibility': text(input.visibility), 'state': 'being made'}",
+      "preview": {
+        "target": "text(input.name)",
+        "rows": "[{'field': 'Owner', 'before': '', 'after': text(input.owner)}, {'field': 'Who can join', 'before': '', 'after': input.visibility == 'public' ? 'anyone in the organisation' : 'only people the owners add'}] + (present(input.description) ? [{'field': 'Description', 'before': '', 'after': text(input.description)}] : [])"
+      },
+      "undo": false,
+      "undo_note": "To undo it, archive the team here, or delete it in the Teams admin center."
+    },
+    "compare_team_people": {
+      "title": "Compare people with a team",
+      "description": "Says which of the people given are in a team already, which are not, and which have no account. Changes nothing.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team.",
+            "x-kind": "group"
+          },
+          "people": {
+            "type": "array",
+            "title": "People",
+            "description": "object IDs or user principal names",
+            "x-help": "Who to look for in the team.",
+            "items": {"type": "string"},
+            "maxItems": 1000,
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "owners": {
+            "type": "array",
+            "title": "Owners",
+            "description": "object IDs or user principal names of who would be an owner",
+            "x-help": "Who to look for as an owner.",
+            "items": {"type": "string"},
+            "maxItems": 1000,
+            "x-kind": "person",
+            "x-field": "id",
+            "x-more": true
+          }
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team_name": {"type": "string"},
+          "in_team": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "username": {"type": "string"},
+                "role": {"type": "string"}
+              }
+            },
+            "description": "who is in the team"
+          },
+          "not_in_team": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "username": {"type": "string"},
+                "role": {"type": "string"}
+              }
+            },
+            "description": "who is not"
+          },
+          "no_account": {"type": "array", "items": {"type": "string"}, "description": "those nobody here has an account for"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team_name": "organisational",
+        "in_team": "personal",
+        "not_in_team": "personal",
+        "no_account": "personal",
+        "user_id": "identifier",
+        "name": "personal",
+        "username": "personal",
+        "role": "organisational"
+      },
+      "require": ["team_id"],
+      "defaults": {"people": [], "owners": []},
+      "checks": [
+        {
+          "if": "!asList(input.people).exists(x, text(x).trim() != '') && !asList(input.owners).exists(x, text(x).trim() != '')",
+          "error": "'Give somebody.'"
+        },
+        {
+          "if": "size(asList(input.people)) + size(asList(input.owners)) > 1000",
+          "error": "'Give at most 1000 people.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "want",
+          "expr": "uniqueBy(asList(input.owners).map(x, text(x).trim().lowerAscii()).filter(x, x != '').map(x, {'k': x, 'l': x, 'role': 'owner'}) + asList(input.people).map(x, text(x).trim().lowerAscii()).filter(x, x != '').map(x, {'k': x, 'l': x, 'role': 'member'}), 'k')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id)",
+          "query": {"$select": "'id,displayName'"},
+          "ok_status": [403, 404],
+          "optional": true
+        },
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "query": {"$top": "'999'"},
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'l': text(first([get(x, 'email'), '-' + text(get(x, 'id'))])).lowerAscii(), 'mid': text(get(x, 'id')), 'user_id': text(get(x, 'userId')), 'name': text(get(x, 'displayName')), 'email': text(get(x, 'email')), 'role': cel.bind(o, asList(get(x, 'roles')), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')})",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading who is in a team needs the TeamMember.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.members.status == 404",
+              "code": "not_found",
+              "error": "'There is no team with this code. If the team was made a moment ago, Microsoft may need some minutes more: try again soon.'"
+            },
+            {"if": "r.members.more", "error": "'This team has more than 10,000 members, too many to compare.'"}
+          ]
+        },
+        {
+          "name": "found",
+          "method": "GET",
+          "path": "'/users/' + seg(item.k)",
+          "for_each": "cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(w, cel.bind(u, uniqueBy(p + v.want, 'k'), u.slice(size(p), size(u))), cel.bind(u, uniqueBy(p + w, 'l'), u.slice(size(p), size(u)))))",
+          "max_items": 1000,
+          "concurrency": 8,
+          "query": {"$select": "'id,displayName,userPrincipalName'"},
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.found.exists(x, x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Finding people needs the User.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'team_name': text(first([get(r.team.body, 'displayName'), input.team_id])), 'in_team': cel.bind(w, uniqueBy(v.want.map(x, {'k': x.k}) + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}).map(x, {'k': x.k}), 'k'), cel.bind(a, cel.bind(u, uniqueBy(w + uniqueBy(r.members.items, 'k'), 'k'), u.slice(size(w), size(u))), cel.bind(b, cel.bind(u, uniqueBy(a + uniqueBy(r.members.items, 'k'), 'k'), u.slice(size(a), size(u))), b + cel.bind(c, w.map(x, {'l': x.k}), cel.bind(z, cel.bind(u, uniqueBy(c + a, 'l'), u.slice(size(c), size(u))), cel.bind(u, uniqueBy(z + a, 'k'), u.slice(size(z), size(u)))))))).map(x, {'user_id': x.user_id, 'name': x.name, 'username': x.email, 'role': x.role}), 'not_in_team': cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))).map(x, {'user_id': x.user_id, 'name': x.name, 'username': x.username, 'role': x.role}), 'no_account': r.found.filter(x, x.status == 404).map(x, text(x.item.k))}"
+    },
+    "add_team_people": {
+      "title": "Add people to a team",
+      "description": "Adds up to 1000 people to a team in one go, as members or as owners. Who is already in keeps their role. If an account does not exist, nobody is added.",
+      "says": "Add people to the team {team_id}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team they join.",
+            "x-kind": "group"
+          },
+          "people": {
+            "type": "array",
+            "title": "Members",
+            "description": "the object IDs or user principal names of who to add as members",
+            "x-help": "Who joins as a member.",
+            "items": {"type": "string"},
+            "maxItems": 1000,
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "owners": {
+            "type": "array",
+            "title": "Owners",
+            "description": "the object IDs or user principal names of who to add as owners",
+            "x-help": "Who joins as an owner.",
+            "items": {"type": "string"},
+            "maxItems": 1000,
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "changed": {"type": "boolean"},
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "username": {"type": "string"},
+                "role": {"type": "string"}
+              }
+            },
+            "description": "who was added"
+          },
+          "already_in": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "username": {"type": "string"},
+                "role": {"type": "string"}
+              }
+            },
+            "description": "who was in the team before, with the role they keep"
+          },
+          "not_added": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"user_id": {"type": "string"}, "name": {"type": "string"}, "reason": {"type": "string"}}
+            },
+            "description": "who Microsoft refused to add"
+          }
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "changed": "organisational",
+        "user_id": "identifier",
+        "name": "personal",
+        "username": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "reason": "text",
+        "added": "personal",
+        "already_in": "personal",
+        "not_added": "personal"
+      },
+      "require": ["team_id"],
+      "defaults": {"people": [], "owners": []},
+      "checks": [
+        {
+          "if": "!asList(input.people).exists(x, text(x).trim() != '') && !asList(input.owners).exists(x, text(x).trim() != '')",
+          "error": "'Give somebody.'"
+        },
+        {
+          "if": "size(asList(input.people)) + size(asList(input.owners)) > 1000",
+          "error": "'Give at most 1000 people.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "want",
+          "expr": "uniqueBy(asList(input.owners).map(x, text(x).trim().lowerAscii()).filter(x, x != '').map(x, {'k': x, 'l': x, 'role': 'owner'}) + asList(input.people).map(x, text(x).trim().lowerAscii()).filter(x, x != '').map(x, {'k': x, 'l': x, 'role': 'member'}), 'k')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "query": {"$top": "'999'"},
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'l': text(first([get(x, 'email'), '-' + text(get(x, 'id'))])).lowerAscii(), 'mid': text(get(x, 'id')), 'user_id': text(get(x, 'userId')), 'name': text(get(x, 'displayName')), 'email': text(get(x, 'email')), 'role': cel.bind(o, asList(get(x, 'roles')), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')})",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Changing who is in a team needs the TeamMember.ReadWrite.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.members.status == 404",
+              "code": "not_found",
+              "error": "'There is no team with this code. If the team was made a moment ago, Microsoft may need some minutes more: try again soon.'"
+            },
+            {"if": "r.members.more", "error": "'This team has more than 10,000 members, too many to compare.'"}
+          ]
+        },
+        {
+          "name": "found",
+          "method": "GET",
+          "path": "'/users/' + seg(item.k)",
+          "for_each": "cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(w, cel.bind(u, uniqueBy(p + v.want, 'k'), u.slice(size(p), size(u))), cel.bind(u, uniqueBy(p + w, 'l'), u.slice(size(p), size(u)))))",
+          "max_items": 1000,
+          "concurrency": 8,
+          "query": {"$select": "'id,displayName,userPrincipalName'"},
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.found.exists(x, x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Finding people needs the User.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.found.exists(x, x.status == 404)",
+              "code": "not_found",
+              "error": "'Nobody here has this account, so nobody was added: ' + cel.bind(l, r.found.filter(x, x.status == 404), l.slice(0, size(l) > 10 ? 10 : size(l))).map(x, text(x.item.k)).join(', ')"
+            }
+          ]
+        },
+        {
+          "name": "add",
+          "method": "POST",
+          "path": "'/teams/' + seg(input.team_id) + '/members/add'",
+          "for_each": "[0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800].filter(i, i < size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))))",
+          "max_items": 10,
+          "json": "cel.bind(n, cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))), {'values': n.slice(int(item), size(n) < int(item) + 200 ? size(n) : int(item) + 200).map(x, {'@odata.type': '#microsoft.graph.aadUserConversationMember', 'roles': x.role == 'owner' ? ['owner'] : [], 'user@odata.bind': trimRight(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])), '/') + \"/users('\" + x.user_id + \"')\"})})",
+          "ok_status": [400, 403, 404],
+          "after": [
+            {
+              "if": "size(r.add) > 0 && r.add.all(x, x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Adding people to a team needs the TeamMember.ReadWrite.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "size(r.add) > 0 && size(cel.bind(n, cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))), cel.bind(e, uniqueBy(r.add.map(z, z.status >= 400 ? cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))).slice(int(z.item), size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) < int(z.item) + 200 ? size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) : int(z.item) + 200).map(x, {'k': x.k, 'reason': text(get(z.body, 'error.message'))}) : objects(get(z.body, 'value')).filter(x, present(get(x, 'error'))).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'reason': text(first([get(x, 'error.message'), get(x, 'error.code')]))})).flatten(), 'k'), cel.bind(u, uniqueBy(e + n, 'k'), u.slice(size(e), size(u)))))) == 0",
+              "error": "'Microsoft refused to add anybody: ' + text(uniqueBy(r.add.map(z, z.status >= 400 ? cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))).slice(int(z.item), size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) < int(z.item) + 200 ? size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) : int(z.item) + 200).map(x, {'k': x.k, 'reason': text(get(z.body, 'error.message'))}) : objects(get(z.body, 'value')).filter(x, present(get(x, 'error'))).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'reason': text(first([get(x, 'error.message'), get(x, 'error.code')]))})).flatten(), 'k')[0].reason)"
+            }
+          ]
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'changed': size(cel.bind(n, cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))), cel.bind(e, uniqueBy(r.add.map(z, z.status >= 400 ? cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))).slice(int(z.item), size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) < int(z.item) + 200 ? size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) : int(z.item) + 200).map(x, {'k': x.k, 'reason': text(get(z.body, 'error.message'))}) : objects(get(z.body, 'value')).filter(x, present(get(x, 'error'))).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'reason': text(first([get(x, 'error.message'), get(x, 'error.code')]))})).flatten(), 'k'), cel.bind(u, uniqueBy(e + n, 'k'), u.slice(size(e), size(u)))))) > 0, 'added': cel.bind(n, cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))), cel.bind(e, uniqueBy(r.add.map(z, z.status >= 400 ? cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))).slice(int(z.item), size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) < int(z.item) + 200 ? size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) : int(z.item) + 200).map(x, {'k': x.k, 'reason': text(get(z.body, 'error.message'))}) : objects(get(z.body, 'value')).filter(x, present(get(x, 'error'))).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'reason': text(first([get(x, 'error.message'), get(x, 'error.code')]))})).flatten(), 'k'), cel.bind(u, uniqueBy(e + n, 'k'), u.slice(size(e), size(u))))).map(x, {'user_id': x.user_id, 'name': x.name, 'username': x.username, 'role': x.role}), 'already_in': cel.bind(w, uniqueBy(v.want.map(x, {'k': x.k}) + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}).map(x, {'k': x.k}), 'k'), cel.bind(a, cel.bind(u, uniqueBy(w + uniqueBy(r.members.items, 'k'), 'k'), u.slice(size(w), size(u))), cel.bind(b, cel.bind(u, uniqueBy(a + uniqueBy(r.members.items, 'k'), 'k'), u.slice(size(a), size(u))), b + cel.bind(c, w.map(x, {'l': x.k}), cel.bind(z, cel.bind(u, uniqueBy(c + a, 'l'), u.slice(size(c), size(u))), cel.bind(u, uniqueBy(z + a, 'k'), u.slice(size(z), size(u)))))))).map(x, {'user_id': x.user_id, 'name': x.name, 'username': x.email, 'role': x.role}), 'not_added': cel.bind(n, cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))), cel.bind(d, cel.bind(n, cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))), cel.bind(e, uniqueBy(r.add.map(z, z.status >= 400 ? cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))).slice(int(z.item), size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) < int(z.item) + 200 ? size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) : int(z.item) + 200).map(x, {'k': x.k, 'reason': text(get(z.body, 'error.message'))}) : objects(get(z.body, 'value')).filter(x, present(get(x, 'error'))).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'reason': text(first([get(x, 'error.message'), get(x, 'error.code')]))})).flatten(), 'k'), cel.bind(u, uniqueBy(e + n, 'k'), u.slice(size(e), size(u))))), cel.bind(e, uniqueBy(r.add.map(z, z.status >= 400 ? cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u)))).slice(int(z.item), size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) < int(z.item) + 200 ? size(cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(u, uniqueBy(p + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}), 'k'), u.slice(size(p), size(u))))) : int(z.item) + 200).map(x, {'k': x.k, 'reason': text(get(z.body, 'error.message'))}) : objects(get(z.body, 'value')).filter(x, present(get(x, 'error'))).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'reason': text(first([get(x, 'error.message'), get(x, 'error.code')]))})).flatten(), 'k'), cel.bind(u, uniqueBy(d + n, 'k'), u.slice(size(d), size(u))).map(x, {'user_id': x.user_id, 'name': x.name, 'reason': e.filter(y, y.k == x.k).map(y, y.reason).join('')}))))}",
+      "preview": {
+        "read": "compare_team_people",
+        "input": "{'team_id': input.team_id, 'people': input.people, 'owners': input.owners}",
+        "target": "before == null ? text(input.team_id) : text(first([before.team_name, input.team_id]))",
+        "rows": "before == null ? (asList(input.owners).slice(0, size(asList(input.owners)) > 20 ? 20 : size(asList(input.owners))).map(p, {'field': 'Owner', 'before': '', 'after': text(p)}) + asList(input.people).slice(0, size(asList(input.people)) > 20 ? 20 : size(asList(input.people))).map(p, {'field': 'Member', 'before': '', 'after': text(p)})) : (cel.bind(l, objects(before.not_in_team), l.slice(0, size(l) > 20 ? 20 : size(l)).map(p, {'field': (text(p.name) == '' ? text(first([p.username, p.user_id])) : text(p.name) + (present(p.username) ? ' (' + text(p.username) + ')' : '')), 'before': '', 'after': p.role == 'owner' ? 'owner' : p.role == 'guest' ? 'guest' : 'member'}) + (size(l) > 20 ? [{'field': 'Others', 'before': '', 'after': string(size(l) - 20)}] : [])) + cel.bind(l, objects(before.in_team), l.slice(0, size(l) > 20 ? 20 : size(l)).map(p, {'field': (text(p.name) == '' ? text(first([p.username, p.user_id])) : text(p.name) + (present(p.username) ? ' (' + text(p.username) + ')' : '')), 'before': p.role == 'owner' ? 'owner' : p.role == 'guest' ? 'guest' : 'member', 'after': p.role == 'owner' ? 'owner' : p.role == 'guest' ? 'guest' : 'member'}) + (size(l) > 20 ? [{'field': 'Others', 'before': '', 'after': string(size(l) - 20)}] : [])) + cel.bind(l, asList(before.no_account), l.slice(0, size(l) > 20 ? 20 : size(l)).map(p, {'field': 'No account', 'before': '', 'after': text(p)}) + (size(l) > 20 ? [{'field': 'Others', 'before': '', 'after': string(size(l) - 20)}] : [])))"
+      },
+      "undo": {
+        "action": "remove_team_people",
+        "input": {"team_id": "input.team_id", "people": "out.added.map(x, x.user_id)"}
+      }
+    },
+    "remove_team_people": {
+      "title": "Take people out of a team",
+      "description": "Takes up to 1000 people out of a team in one go. A change that would leave the team without an owner is refused. If the team’s group gets its people from a rule, they come back.",
+      "says": "Take people out of the team {team_id}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's team_id, from list_teams",
+            "x-help": "The team they leave.",
+            "x-kind": "group"
+          },
+          "people": {
+            "type": "array",
+            "title": "People",
+            "description": "the object IDs or user principal names of who to take out",
+            "x-help": "Who leaves the team.",
+            "items": {"type": "string"},
+            "maxItems": 1000,
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "changed": {"type": "boolean"},
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"user_id": {"type": "string"}, "name": {"type": "string"}, "role": {"type": "string"}}
+            },
+            "description": "who was taken out, with the role they had"
+          },
+          "not_removed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"user_id": {"type": "string"}, "name": {"type": "string"}, "reason": {"type": "string"}}
+            },
+            "description": "who Microsoft refused to take out"
+          },
+          "not_in_team": {"type": "integer", "description": "how many of those given were not in the team"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "changed": "organisational",
+        "user_id": "identifier",
+        "name": "personal",
+        "username": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "reason": "text",
+        "removed": "organisational",
+        "not_removed": "personal",
+        "not_in_team": "organisational"
+      },
+      "require": ["team_id"],
+      "defaults": {"people": []},
+      "checks": [
+        {"if": "!asList(input.people).exists(x, text(x).trim() != '')", "error": "'Give somebody to take out.'"},
+        {"if": "size(asList(input.people)) > 1000", "error": "'Give at most 1000 people.'"}
+      ],
+      "vars": [
+        {
+          "name": "want",
+          "expr": "uniqueBy(asList(input.people).map(x, text(x).trim().lowerAscii()).filter(x, x != '').map(x, {'k': x, 'l': x}), 'k')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "query": {"$top": "'999'"},
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status >= 400 ? [] : objects(get(resp.body, 'value', [])).map(x, {'k': text(get(x, 'userId')).lowerAscii(), 'l': text(first([get(x, 'email'), '-' + text(get(x, 'id'))])).lowerAscii(), 'mid': text(get(x, 'id')), 'user_id': text(get(x, 'userId')), 'name': text(get(x, 'displayName')), 'email': text(get(x, 'email')), 'role': cel.bind(o, asList(get(x, 'roles')), 'owner' in o ? 'owner' : 'guest' in o ? 'guest' : 'member')})",
+            "next": "resp.status >= 400 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Changing who is in a team needs the TeamMember.ReadWrite.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "r.members.status == 404",
+              "code": "not_found",
+              "error": "'There is no team with this code. If the team was made a moment ago, Microsoft may need some minutes more: try again soon.'"
+            },
+            {"if": "r.members.more", "error": "'This team has more than 10,000 members, too many to compare.'"}
+          ]
+        },
+        {
+          "name": "found",
+          "method": "GET",
+          "path": "'/users/' + seg(item.k)",
+          "for_each": "cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(w, cel.bind(u, uniqueBy(p + v.want, 'k'), u.slice(size(p), size(u))), cel.bind(u, uniqueBy(p + w, 'l'), u.slice(size(p), size(u)))))",
+          "max_items": 1000,
+          "concurrency": 8,
+          "query": {"$select": "'id,displayName,userPrincipalName'"},
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "cel.bind(h, cel.bind(w, uniqueBy(v.want.map(x, {'k': x.k}) + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}).map(x, {'k': x.k}), 'k'), cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(n, cel.bind(u, uniqueBy(w + p, 'k'), u.slice(size(w), size(u))), cel.bind(o, cel.bind(u, uniqueBy(n + p, 'k'), u.slice(size(n), size(u))), cel.bind(y, w.map(x, {'l': x.k}), o + cel.bind(z, cel.bind(u, uniqueBy(y + n, 'l'), u.slice(size(y), size(u))), cel.bind(u, uniqueBy(z + n, 'k'), u.slice(size(z), size(u))))))))), h.exists(x, x.role == 'owner') && size(h.filter(x, x.role == 'owner')) == size(uniqueBy(r.members.items, 'k').filter(x, x.role == 'owner')))",
+              "code": "conflict",
+              "error": "'The team would have no owner left, so nobody was taken out. Make somebody else an owner first.'"
+            }
+          ]
+        },
+        {
+          "name": "drop",
+          "method": "DELETE",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(item.mid)",
+          "for_each": "cel.bind(w, uniqueBy(v.want.map(x, {'k': x.k}) + r.found.filter(f, f.status == 200).map(f, {'k': text(get(f.body, 'id')).lowerAscii(), 'user_id': text(get(f.body, 'id')), 'name': text(get(f.body, 'displayName')), 'username': text(get(f.body, 'userPrincipalName')), 'role': text(get(f.item, 'role'))}).map(x, {'k': x.k}), 'k'), cel.bind(p, uniqueBy(r.members.items, 'k'), cel.bind(n, cel.bind(u, uniqueBy(w + p, 'k'), u.slice(size(w), size(u))), cel.bind(o, cel.bind(u, uniqueBy(n + p, 'k'), u.slice(size(n), size(u))), cel.bind(y, w.map(x, {'l': x.k}), o + cel.bind(z, cel.bind(u, uniqueBy(y + n, 'l'), u.slice(size(y), size(u))), cel.bind(u, uniqueBy(z + n, 'k'), u.slice(size(z), size(u)))))))))",
+          "max_items": 1000,
+          "concurrency": 4,
+          "ok_status": [400, 403, 404],
+          "after": [
+            {
+              "if": "size(r.drop) > 0 && r.drop.all(x, x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Taking people out of a team needs the TeamMember.ReadWrite.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            },
+            {
+              "if": "size(r.drop.filter(x, x.status < 300)) == 0 && size(r.drop.filter(x, x.status >= 400 && x.status != 404)) > 0",
+              "error": "'Microsoft refused to take anybody out: ' + text(get(r.drop.filter(x, x.status >= 400 && x.status != 404)[0].body, 'error.message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'changed': size(r.drop.filter(x, x.status < 300)) > 0, 'removed': r.drop.filter(x, x.status < 300).map(x, {'user_id': text(x.item.user_id), 'name': text(x.item.name), 'role': text(x.item.role)}), 'not_removed': r.drop.filter(x, x.status >= 400 && x.status != 404).map(x, {'user_id': text(x.item.user_id), 'name': text(x.item.name), 'reason': text(get(x.body, 'error.message'))}), 'not_in_team': size(v.want) > size(r.drop) ? size(v.want) - size(r.drop) : 0}",
+      "preview": {
+        "read": "compare_team_people",
+        "input": "{'team_id': input.team_id, 'people': input.people}",
+        "target": "before == null ? text(input.team_id) : text(first([before.team_name, input.team_id]))",
+        "rows": "before == null ? (asList(input.people).slice(0, size(asList(input.people)) > 20 ? 20 : size(asList(input.people))).map(p, {'field': 'Person', 'before': text(p), 'after': 'taken out'})) : (cel.bind(l, objects(before.in_team), l.slice(0, size(l) > 20 ? 20 : size(l)).map(p, {'field': (text(p.name) == '' ? text(first([p.username, p.user_id])) : text(p.name) + (present(p.username) ? ' (' + text(p.username) + ')' : '')), 'before': p.role == 'owner' ? 'owner' : p.role == 'guest' ? 'guest' : 'member', 'after': 'taken out'}) + (size(l) > 20 ? [{'field': 'Others', 'before': '', 'after': string(size(l) - 20)}] : [])) + cel.bind(l, objects(before.not_in_team), l.slice(0, size(l) > 20 ? 20 : size(l)).map(p, {'field': (text(p.name) == '' ? text(first([p.username, p.user_id])) : text(p.name) + (present(p.username) ? ' (' + text(p.username) + ')' : '')), 'before': 'not in the team', 'after': 'not in the team'}) + (size(l) > 20 ? [{'field': 'Others', 'before': '', 'after': string(size(l) - 20)}] : [])))"
+      },
+      "undo": {
+        "action": "add_team_people",
+        "input": {
+          "team_id": "input.team_id",
+          "people": "out.removed.filter(x, x.role != 'owner').map(x, x.user_id)",
+          "owners": "out.removed.filter(x, x.role == 'owner').map(x, x.user_id)"
+        }
+      }
     },
     "set_team_role": {
       "title": "Set someone's role in a team",
@@ -2812,7 +4512,7 @@
   "error_message": "type(get(body, 'error.message')) == string ? body.error.message : (type(get(body, 'error')) == string ? body.error : '')",
   "test": {
     "requests": [{"method": "GET", "path": "'/users'", "query": {"$top": "1", "$select": "'id'"}}],
-    "output": "cel.bind(roles, 'roles' in token ? token.roles : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': ('app_displayname' in token ? text(token.app_displayname) : text(conn.client_id)) + ' · ' + text(conn.tenant_id)}] + ('roles' in token ? [probe('allow.people', roles.exists(p, p in ['User.Read.All', 'User.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list people', \"Can't list people: the permission User.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.Read.All and click Grant admin consent.', ['list_users']), probe('allow.mail_read', roles.exists(p, p in ['MailboxSettings.Read', 'MailboxSettings.ReadWrite']), 'Can see mail forwarding and out-of-office replies', \"Can't see mail forwarding and out-of-office replies: the permission MailboxSettings.Read is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission MailboxSettings.Read and click Grant admin consent.', ['list_forwarding_rules', 'find_forwarding', 'get_out_of_office']), probe('allow.mail', roles.exists(p, p in ['MailboxSettings.ReadWrite']), 'Can change mail forwarding and out-of-office replies', \"Can't change mail forwarding and out-of-office replies: the permission MailboxSettings.ReadWrite is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission MailboxSettings.ReadWrite and click Grant admin consent.', ['remove_forwarding_rule', 'set_out_of_office']), probe('allow.reports', roles.exists(p, p in ['Reports.Read.All']), 'Can read mailbox and OneDrive usage', \"Can't read mailbox and OneDrive usage: the permission Reports.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Reports.Read.All and click Grant admin consent.', ['mailbox_sizes', 'list_shared_mailboxes', 'onedrive_usage']), probe('allow.files', roles.exists(p, p in ['Files.ReadWrite.All', 'Sites.ReadWrite.All']), 'Can see and change who can open files', \"Can't see or change who can open files: the permission Files.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Files.ReadWrite.All and click Grant admin consent.', ['list_sharing_links', 'remove_sharing_link', 'share_files', 'unshared_files', 'stop_sharing_files']), probe('allow.sites', roles.exists(p, p in ['Sites.Read.All', 'Sites.ReadWrite.All']), 'Can list SharePoint sites', \"Can't list SharePoint sites: the permission Sites.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Sites.Read.All and click Grant admin consent.', ['list_sites']), probe('allow.teams', roles.exists(p, p in ['GroupMember.Read.All', 'GroupMember.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list teams', \"Can't list teams: the permission GroupMember.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.Read.All and click Grant admin consent.', ['list_teams']), probe('allow.team_members_read', roles.exists(p, p in ['TeamMember.Read.All', 'TeamMember.ReadWrite.All']), 'Can see who is in a team', \"Can't see who is in a team: the permission TeamMember.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission TeamMember.Read.All and click Grant admin consent.', ['list_team_members', 'get_team_member']), probe('allow.team_members', roles.exists(p, p in ['TeamMember.ReadWrite.All']), 'Can change team members and owners', \"Can't change team members and owners: the permission TeamMember.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission TeamMember.ReadWrite.All and click Grant admin consent.', ['add_team_owner', 'remove_team_owner', 'set_team_role']), probe('allow.team_settings', roles.exists(p, p in ['TeamSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can archive teams', \"Can't archive teams: the permission TeamSettings.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission TeamSettings.ReadWrite.All and click Grant admin consent.', ['archive_team', 'unarchive_team']), probe('allow.channels_read', roles.exists(p, p in ['Channel.ReadBasic.All', 'ChannelSettings.Read.All', 'ChannelSettings.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list channels', \"Can't list channels: the permission Channel.ReadBasic.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Channel.ReadBasic.All and click Grant admin consent.', ['list_channels']), probe('allow.channels', roles.exists(p, p in ['ChannelSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change channel descriptions', \"Can't change channel descriptions: the permission ChannelSettings.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission ChannelSettings.ReadWrite.All and click Grant admin consent.', ['set_channel_description']), probe('allow.devices', roles.exists(p, p in ['DeviceManagementManagedDevices.Read.All', 'DeviceManagementManagedDevices.ReadWrite.All']), 'Can list managed devices', \"Can't list managed devices: the permission DeviceManagementManagedDevices.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission DeviceManagementManagedDevices.Read.All and click Grant admin consent.', ['list_devices'])] + ('Mail.Send' in roles ? [{'key': 'allow.send', 'ok': true, 'title': 'Can send email', 'detail': 'As anyone in the organisation'}] : []) : [])})"
+    "output": "cel.bind(roles, 'roles' in token ? token.roles : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': ('app_displayname' in token ? text(token.app_displayname) : text(conn.client_id)) + ' · ' + text(conn.tenant_id)}] + ('roles' in token ? [probe('allow.people', roles.exists(p, p in ['User.Read.All', 'User.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list people', \"Can't list people: the permission User.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.Read.All and click Grant admin consent.', ['list_users']), probe('allow.mail_read', roles.exists(p, p in ['MailboxSettings.Read', 'MailboxSettings.ReadWrite', 'list_mail_rules']), 'Can see mail forwarding and out-of-office replies', \"Can't see mail forwarding and out-of-office replies: the permission MailboxSettings.Read is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission MailboxSettings.Read and click Grant admin consent.', ['list_forwarding_rules', 'find_forwarding', 'get_out_of_office']), probe('allow.mail', roles.exists(p, p in ['MailboxSettings.ReadWrite', 'turn_off_mail_rule', 'turn_on_mail_rule', 'remove_mail_rule', 'put_back_mail_rule']), 'Can change mail forwarding and out-of-office replies', \"Can't change mail forwarding and out-of-office replies: the permission MailboxSettings.ReadWrite is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission MailboxSettings.ReadWrite and click Grant admin consent.', ['remove_forwarding_rule', 'set_out_of_office']), probe('allow.trace', roles.exists(p, p in ['ExchangeMessageTrace.Read.All']), 'Can trace messages', \"Can't trace messages: the permission ExchangeMessageTrace.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission ExchangeMessageTrace.Read.All and click Grant admin consent.', ['trace_messages', 'message_trace_details']), probe('allow.reports', roles.exists(p, p in ['Reports.Read.All']), 'Can read mailbox and OneDrive usage', \"Can't read mailbox and OneDrive usage: the permission Reports.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Reports.Read.All and click Grant admin consent.', ['mailbox_sizes', 'list_shared_mailboxes', 'onedrive_usage']), probe('allow.files', roles.exists(p, p in ['Files.ReadWrite.All', 'Sites.ReadWrite.All', 'find_shared_outside']), 'Can see and change who can open files', \"Can't see or change who can open files: the permission Files.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Files.ReadWrite.All and click Grant admin consent.', ['list_sharing_links', 'remove_sharing_link', 'share_files', 'unshared_files', 'stop_sharing_files']), probe('allow.sites', roles.exists(p, p in ['Sites.Read.All', 'Sites.ReadWrite.All']), 'Can list SharePoint sites', \"Can't list SharePoint sites: the permission Sites.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Sites.Read.All and click Grant admin consent.', ['list_sites']), probe('allow.teams', roles.exists(p, p in ['GroupMember.Read.All', 'GroupMember.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list teams', \"Can't list teams: the permission GroupMember.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.Read.All and click Grant admin consent.', ['list_teams']), probe('allow.team_members_read', roles.exists(p, p in ['TeamMember.Read.All', 'TeamMember.ReadWrite.All', 'compare_team_people']), 'Can see who is in a team', \"Can't see who is in a team: the permission TeamMember.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission TeamMember.Read.All and click Grant admin consent.', ['list_team_members', 'get_team_member']), probe('allow.team_members', roles.exists(p, p in ['TeamMember.ReadWrite.All', 'add_team_people', 'remove_team_people']), 'Can change team members and owners', \"Can't change team members and owners: the permission TeamMember.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission TeamMember.ReadWrite.All and click Grant admin consent.', ['add_team_owner', 'remove_team_owner', 'set_team_role']), probe('allow.team_settings', roles.exists(p, p in ['TeamSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can archive teams', \"Can't archive teams: the permission TeamSettings.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission TeamSettings.ReadWrite.All and click Grant admin consent.', ['archive_team', 'unarchive_team']), probe('allow.team_create', roles.exists(p, p in ['Team.Create']), 'Can create teams', \"Can't create teams: the permission Team.Create is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Team.Create and click Grant admin consent.', ['create_team']), probe('allow.channels_read', roles.exists(p, p in ['Channel.ReadBasic.All', 'ChannelSettings.Read.All', 'ChannelSettings.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All']), 'Can list channels', \"Can't list channels: the permission Channel.ReadBasic.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Channel.ReadBasic.All and click Grant admin consent.', ['list_channels']), probe('allow.channels', roles.exists(p, p in ['ChannelSettings.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change channel descriptions', \"Can't change channel descriptions: the permission ChannelSettings.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission ChannelSettings.ReadWrite.All and click Grant admin consent.', ['set_channel_description']), probe('allow.devices', roles.exists(p, p in ['DeviceManagementManagedDevices.Read.All', 'DeviceManagementManagedDevices.ReadWrite.All']), 'Can list managed devices', \"Can't list managed devices: the permission DeviceManagementManagedDevices.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission DeviceManagementManagedDevices.Read.All and click Grant admin consent.', ['list_devices'])] + ('Mail.Send' in roles ? [{'key': 'allow.send', 'ok': true, 'title': 'Can send email', 'detail': 'As anyone in the organisation'}] : []) : [])})"
   },
   "tasks": [
     {
@@ -3120,7 +4820,6 @@
       "OneDrive nearly full": "OneDrive aproape plin",
       "OneDrive spaces in {system} that are at least 90% full: {count}": "Spații OneDrive din {system} pline în proporție de cel puțin 90%: {count}",
       "Client secret": "Client secret",
-      "Check mail forwarding, out-of-office replies, mailbox and OneDrive use, shared links, teams and their owners, and devices in Microsoft 365.": "Verifică redirecționarea e-mailurilor, răspunsurile automate în afara biroului, utilizarea căsuțelor poștale și a OneDrive, linkurile partajate, echipele și proprietarii lor, precum și dispozitivele din Microsoft 365.",
       "Directory (tenant) ID": "Directory (tenant) ID",
       "The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered.": "ID-ul directorului tău Microsoft Entra. Îl găsești pe pagina Overview a aplicației pe care ai înregistrat-o.",
       "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Directory (tenant) ID": "Microsoft Entra admin center → Entra ID → App registrations → aplicația ta → Overview → Directory (tenant) ID",
@@ -3171,7 +4870,6 @@
       "Show how full each mailbox is": "Arată cât de plină este fiecare căsuță poștală",
       "Show how much OneDrive space each person uses": "Arată cât spațiu OneDrive folosește fiecare persoană",
       "Delete a mail forwarding rule": "Șterge o regulă de redirecționare a e-mailurilor",
-      "The rule is deleted. To undo it, create the rule again in Outlook for that mailbox.": "Regula este ștearsă. Ca să anulezi, creează regula din nou în Outlook pentru acea căsuță poștală.",
       "rule": "regulă",
       "deleted": "ștearsă",
       "Stop a file being shared by link": "Oprește partajarea unui fișier prin link",
@@ -3405,9 +5103,8 @@
       "guest": "invitat",
       "Open App registrations": "Deschide App registrations",
       "The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Entra ID, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md": "Cel mai rapid este un script pe care îl rulezi chiar tu în Azure Cloud Shell, care are nevoie de un abonament Azure. Te întreabă ce are voie să facă incentru, înregistrează aplicația, îi creează secretul și îți arată pagina pe care se acceptă permisiunile. Le poate accepta un Global Administrator sau un Privileged Role Administrator. O singură rulare acoperă și Entra ID, cu aceeași aplicație. Ce creează și cum îl ștergi: https://github.com/InCentru/integrations/blob/main/setup/README.md",
-      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/microsoft.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.azure.com, alege Bash și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
+      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/53b65802fcf029d0a3c307645bb8605859e14457/setup/microsoft.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.azure.com, alege Bash și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/53b65802fcf029d0a3c307645bb8605859e14457/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
       "Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.": "Fără script sau fără abonament Azure: deschide pagina cu linkul de lângă câmpul Application (client) ID, ca administrator care poate înregistra aplicații. Apasă New registration, scrie incentru ca nume și apasă Register. Copiază Application (client) ID și Directory (tenant) ID.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail forwarding and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change owners, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă-le pe cele pentru părțile pe care le vrei. Persoane: User.Read.All. Redirecționarea e-mailului și răspunsul de absență: MailboxSettings.Read ca să le vezi, MailboxSettings.ReadWrite ca să le schimbi. Folosirea căsuțelor poștale și a OneDrive: Reports.Read.All. Fișiere partajate: Files.ReadWrite.All. Site-uri SharePoint: Sites.Read.All. Echipe: GroupMember.Read.All și Directory.Read.All (echipele și numele lor), TeamMember.Read.All ca să vezi membrii sau TeamMember.ReadWrite.All ca să schimbi proprietarii, TeamSettings.ReadWrite.All (arhivare), Channel.ReadBasic.All ca să vezi canalele și ChannelSettings.ReadWrite.All ca să le schimbi. Dispozitive: DeviceManagementManagedDevices.Read.All.",
       "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, client_secret the Client secret, and mail_from, if you chose to send email, Send email as.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Client secret: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: tenant_id este Directory (tenant) ID, client_id este Application (client) ID, client_secret este Client secret, iar mail_from, dacă ai ales trimiterea de emailuri, este Trimite emailuri ca.",
       "Only if incentru should send email, such as reports and alerts: fill in Send email as with the mailbox it comes from. Then allow the app to send from that mailbox alone, in Exchange, with a few commands. The other way is the application permission Mail.Send, with admin consent, but it lets the app send as anyone in your organisation. Don't do both, because the two add up. The commands: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email": "Doar dacă incentru trebuie să trimită emailuri, cum ar fi rapoarte și alerte: completează Trimite emailuri ca cu adresa căsuței de la care pleacă. Apoi permite aplicației, în Exchange, să trimită doar din acea căsuță, cu câteva comenzi. Cealaltă cale este permisiunea de aplicație Mail.Send, cu admin consent, dar ea lasă aplicația să trimită în numele oricui din organizația ta. Nu le folosi pe amândouă, pentru că se adună. Comenzile: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
       "Send an email": "Trimite un email",
@@ -3465,7 +5162,105 @@
       "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission TeamSettings.ReadWrite.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație TeamSettings.ReadWrite.All și apasă Grant admin consent.",
       "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.Read.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație User.Read.All și apasă Grant admin consent.",
       "Reached Microsoft Graph": "S-a conectat la Microsoft Graph",
-      "Signed in": "Autentificat"
+      "Signed in": "Autentificat",
+      "List a person's inbox rules": "Listează regulile din Inbox",
+      "Turn off an inbox rule": "Oprește o regulă din Inbox",
+      "Turn on an inbox rule": "Pornește o regulă din Inbox",
+      "Delete an inbox rule": "Șterge o regulă din Inbox",
+      "Put back an inbox rule": "Pune la loc o regulă din Inbox",
+      "The team.": "Echipa.",
+      "Whose inbox rules to show.": "Ale cui reguli din Inbox să fie arătate.",
+      "Lists every inbox rule of a mailbox, on or off, with what it looks for and what it does, in words. Rules that hide, delete or forward mail show here. Forwarding set by an administrator doesn't.": "Listează toate regulile din Inbox ale unei căsuțe poștale, pornite sau oprite, cu ce caută și ce face fiecare, în cuvinte. Aici se văd regulile care ascund, șterg sau redirecționează mesaje. Redirecționarea pusă de un administrator nu apare.",
+      "Whose rule it is.": "A cui este regula.",
+      "The rule to turn off: its code from the list of inbox rules.": "Regula de oprit: codul ei din lista regulilor din Inbox.",
+      "nothing": "nimic",
+      "Turns off one of a person's inbox rules. The rule stays and can be turned on again.": "Oprește o regulă din Inbox a unei persoane. Regula rămâne și poate fi pornită din nou.",
+      "Turn off an inbox rule of {user}": "Oprește o regulă din Inbox pentru {user}",
+      "The rule to turn on: its code from the list of inbox rules.": "Regula de pornit: codul ei din lista regulilor din Inbox.",
+      "Turns on one of a person's inbox rules that is off.": "Pornește o regulă din Inbox oprită a unei persoane.",
+      "Turn on an inbox rule of {user}": "Pornește o regulă din Inbox pentru {user}",
+      "The rule to delete: its code from the list of inbox rules.": "Regula de șters: codul ei din lista regulilor din Inbox.",
+      "Deletes one of a person's inbox rules, whatever it does. To only stop it, turn it off.": "Șterge o regulă din Inbox a unei persoane, indiferent ce face. Ca doar să nu mai lucreze, oprește-o.",
+      "Undo makes the rule again, with a new code. A rule that Exchange showed with an error can’t be made again: note what it does first.": "Anularea face regula din nou, cu alt cod. O regulă pentru care Exchange arăta o eroare nu poate fi refăcută: notează înainte ce face.",
+      "Delete an inbox rule of {user}": "Șterge o regulă din Inbox pentru {user}",
+      "The rule in JSON, as it was given when it was deleted.": "Regula în JSON, așa cum a fost dată la ștergere.",
+      "Makes an inbox rule again from what \"Delete an inbox rule\" gave back. It gets a new code. Undo uses it.": "Face din nou o regulă din Inbox din ce a dat „Șterge o regulă din Inbox”. Primește un cod nou. Este folosită la anulare.",
+      "Put back an inbox rule of {user}": "Pune la loc o regulă din Inbox pentru {user}",
+      "Trace messages": "Urmărește mesaje",
+      "What happened to a message": "Ce s-a întâmplat cu un mesaj",
+      "Sender": "Expeditor",
+      "The full address it was sent from.": "Adresa completă de la care a fost trimis.",
+      "Recipient": "Destinatar",
+      "The full address it was sent to.": "Adresa completă la care a fost trimis.",
+      "From day": "Din ziua",
+      "The first day; the last 48 hours when both days are empty.": "Prima zi; ultimele 48 de ore când ambele zile sunt goale.",
+      "To day": "Până în ziua",
+      "The last day, included.": "Ultima zi, inclusiv.",
+      "Delivered": "Livrat",
+      "Failed": "Eșuat",
+      "Waiting": "În așteptare",
+      "In quarantine": "În carantină",
+      "In Junk Email": "În Junk Email",
+      "Sent on to a list": "Trimis unei liste",
+      "Status": "Stare",
+      "Only messages that ended this way.": "Doar mesajele care au ajuns așa.",
+      "Subject has": "Subiectul conține",
+      "Words from the subject.": "Cuvinte din subiect.",
+      "How many messages": "Câte mesaje",
+      "The most messages to show; 200 when empty.": "Cel mult câte mesaje să fie arătate; 200 dacă e gol.",
+      "Says what became of messages sent or received: delivered, failed, in quarantine or in Junk Email. The last 48 hours unless days are given: at most 10 days at once, up to 90 days back. Days are in UTC. Needs a sender or a recipient.": "Spune ce s-a întâmplat cu mesajele trimise sau primite: livrate, eșuate, în carantină sau în Junk Email. Ultimele 48 de ore, dacă nu dai zilele: cel mult 10 zile odată, până la 90 de zile în urmă. Zilele sunt în UTC. Are nevoie de expeditor sau de destinatar.",
+      "The code of the message, from the list of traced messages.": "Codul mesajului, din lista mesajelor urmărite.",
+      "The address it was sent to.": "Adresa la care a fost trimis.",
+      "Shows each step of one message on its way to one recipient, with the reason when it failed.": "Arată fiecare pas al unui mesaj în drumul spre un destinatar, cu motivul când a eșuat.",
+      "Create a team": "Creează o echipă",
+      "Compare people with a team": "Compară persoane cu o echipă",
+      "Add people to a team": "Adaugă persoane într-o echipă",
+      "Take people out of a team": "Scoate persoane dintr-o echipă",
+      "The name of the new team.": "Numele echipei noi.",
+      "Who will own the team. They need a Teams licence.": "Cine va fi proprietarul echipei. Are nevoie de licență Teams.",
+      "What the team is for.": "La ce folosește echipa.",
+      "Only people the owners add": "Doar cine este adăugat de proprietari",
+      "Anyone in the organisation": "Oricine din organizație",
+      "Who can join": "Cine se poate alătura",
+      "Whether people can join by themselves.": "Dacă oamenii se pot alătura singuri.",
+      "anyone in the organisation": "oricine din organizație",
+      "only people the owners add": "doar cine este adăugat de proprietari",
+      "Makes a team in Microsoft Teams, with one owner. Microsoft finishes it in the background, so it can take some minutes to show; add the people after that. A name that a group already has is refused.": "Face o echipă în Microsoft Teams, cu un proprietar. Microsoft o termină în fundal, așa că poate dura câteva minute până apare; persoanele se adaugă după aceea. Un nume pe care îl are deja un grup este refuzat.",
+      "To undo it, archive the team here, or delete it in the Teams admin center.": "Ca să anulezi, arhivează echipa de aici sau șterge-o în centrul de administrare Teams.",
+      "Create the team {name}": "Creează echipa {name}",
+      "taken out": "scos",
+      "Members": "Membri",
+      "Who joins as a member.": "Cine intră ca membru.",
+      "Who joins as an owner.": "Cine intră ca proprietar.",
+      "Who to look for in the team.": "Pe cine să cauți în echipă.",
+      "Who to look for as an owner.": "Pe cine să cauți ca proprietar.",
+      "Says which of the people given are in a team already, which are not, and which have no account. Changes nothing.": "Spune care dintre persoanele date sunt deja într-o echipă, care nu sunt și care nu au cont. Nu schimbă nimic.",
+      "The team they join.": "Echipa în care intră.",
+      "Others": "Alții",
+      "No account": "Fără cont",
+      "Adds up to 1000 people to a team in one go, as members or as owners. Who is already in keeps their role. If an account does not exist, nobody is added.": "Adaugă până la 1000 de persoane într-o echipă dintr-o dată, ca membri sau ca proprietari. Cine este deja în ea își păstrează rolul. Dacă un cont nu există, nu este adăugat nimeni.",
+      "Add people to the team {team_id}": "Adaugă persoane în echipa {team_id}",
+      "The team they leave.": "Echipa din care ies.",
+      "Who leaves the team.": "Cine iese din echipă.",
+      "Takes up to 1000 people out of a team in one go. A change that would leave the team without an owner is refused. If the team’s group gets its people from a rule, they come back.": "Scoate până la 1000 de persoane dintr-o echipă dintr-o dată. O schimbare care ar lăsa echipa fără proprietar este refuzată. Dacă grupul echipei își ia persoanele după o regulă, ele revin.",
+      "Take people out of the team {team_id}": "Scoate persoane din echipa {team_id}",
+      "Find files shared outside": "Găsește fișiere partajate în afară",
+      "The site to check. Leave empty when you pick a person.": "Site-ul de verificat. Lasă gol dacă alegi o persoană.",
+      "Whose OneDrive to check, instead of a site.": "Al cui OneDrive să fie verificat, în loc de un site.",
+      "Library": "Bibliotecă",
+      "The code of one library, when the site has more than one.": "Codul unei biblioteci, când site-ul are mai multe.",
+      "Our domains": "Domeniile noastre",
+      "Addresses of these domains count as inside.": "Adresele din aceste domenii sunt socotite din interior.",
+      "Only for a big library: paste what the answer before gave as the next part.": "Doar pentru o bibliotecă mare: lipește ce a dat răspunsul dinainte ca parte următoare.",
+      "Walks a whole SharePoint library or OneDrive, folders included, and lists what is open to people outside: links anyone can open, guests, and addresses of other domains. A site with several libraries lists them first; ask again with one of them. A big library comes in parts.": "Parcurge o bibliotecă SharePoint sau un OneDrive întreg, cu tot cu dosare, și arată ce este deschis celor din afară: linkuri pe care le poate deschide oricine, invitați și adrese din alte domenii. Un site cu mai multe biblioteci le arată întâi pe ele; întreabă apoi din nou cu una dintre ele. O bibliotecă mare vine pe părți.",
+      "Can trace messages": "Poate urmări mesaje",
+      "Can't trace messages: the permission ExchangeMessageTrace.Read.All is missing": "Nu poate urmări mesaje: lipsește permisiunea ExchangeMessageTrace.Read.All",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission ExchangeMessageTrace.Read.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație ExchangeMessageTrace.Read.All și apasă Grant admin consent.",
+      "Can create teams": "Poate crea echipe",
+      "Can't create teams: the permission Team.Create is missing": "Nu poate crea echipe: lipsește permisiunea Team.Create",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Team.Create and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație Team.Create și apasă Grant admin consent.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add those for the parts you want. People: User.Read.All. Mail rules and out-of-office: MailboxSettings.Read to look, MailboxSettings.ReadWrite to change. Message trace: ExchangeMessageTrace.Read.All. Mailbox and OneDrive use: Reports.Read.All. Shared files: Files.ReadWrite.All. SharePoint sites: Sites.Read.All. Teams: GroupMember.Read.All and Directory.Read.All (the teams and their names), TeamMember.Read.All to see members or TeamMember.ReadWrite.All to change them, Team.Create to create teams, TeamSettings.ReadWrite.All (archiving), Channel.ReadBasic.All to list channels and ChannelSettings.ReadWrite.All to change them. Devices: DeviceManagementManagedDevices.Read.All. Message trace also needs Microsoft's own app for it in your directory, once: in Azure Cloud Shell run az ad sp create --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373. It can take a few hours to work.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă-le pe cele pentru părțile pe care le vrei. Persoane: User.Read.All. Regulile de e-mail și răspunsul de absență: MailboxSettings.Read ca să le vezi, MailboxSettings.ReadWrite ca să le schimbi. Urmărirea mesajelor: ExchangeMessageTrace.Read.All. Folosirea căsuțelor poștale și a OneDrive: Reports.Read.All. Fișiere partajate: Files.ReadWrite.All. Site-uri SharePoint: Sites.Read.All. Echipe: GroupMember.Read.All și Directory.Read.All (echipele și numele lor), TeamMember.Read.All ca să vezi membrii sau TeamMember.ReadWrite.All ca să-i schimbi, Team.Create ca să creezi echipe, TeamSettings.ReadWrite.All (arhivare), Channel.ReadBasic.All ca să vezi canalele și ChannelSettings.ReadWrite.All ca să le schimbi. Dispozitive: DeviceManagementManagedDevices.Read.All. Urmărirea mesajelor are nevoie și de aplicația Microsoft pentru ea în directorul tău, o singură dată: în Azure Cloud Shell rulează az ad sp create --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373. Poate dura câteva ore până merge.",
+      "See mail rules, trace messages, find files shared outside, and manage teams, out-of-office replies and more in Microsoft 365.": "Vezi regulile de e-mail, urmărește mesaje, găsește fișiere partajate în afară și administrează echipe, răspunsuri de absență și altele în Microsoft 365."
     }
   },
   "index": {

@@ -1,0 +1,245 @@
+{
+  "action": "list_mail_rules",
+  "input": {
+    "user": "ada.example@example.org"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/ada.example@example.org/mailFolders/inbox/messageRules",
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "AQAA1",
+            "displayName": "Invoices to accounting",
+            "sequence": 1,
+            "isEnabled": true,
+            "hasError": false,
+            "isReadOnly": false,
+            "conditions": {
+              "subjectContains": [
+                "invoice",
+                "factura"
+              ],
+              "hasAttachments": true
+            },
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "name": "books@accounting.example",
+                    "address": "books@accounting.example"
+                  }
+                }
+              ],
+              "stopProcessingRules": true
+            }
+          },
+          {
+            "id": "AQAA2",
+            "displayName": ".",
+            "sequence": 2,
+            "isEnabled": true,
+            "hasError": false,
+            "isReadOnly": false,
+            "conditions": {
+              "bodyOrSubjectContains": [
+                "password",
+                "payment"
+              ]
+            },
+            "actions": {
+              "moveToFolder": "FRSS",
+              "markAsRead": true
+            },
+            "exceptions": {
+              "fromAddresses": [
+                {
+                  "emailAddress": {
+                    "name": "Jonas Sample",
+                    "address": "jonas.sample@example.org"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "AQAA3",
+            "displayName": "Newsletters",
+            "sequence": 3,
+            "isEnabled": false,
+            "hasError": false,
+            "isReadOnly": false,
+            "conditions": {
+              "senderContains": [
+                "newsletter"
+              ],
+              "importance": "low",
+              "withinSizeRange": {
+                "minimumSize": 10,
+                "maximumSize": 500
+              }
+            },
+            "actions": {
+              "delete": true
+            }
+          },
+          {
+            "id": "AQAA4",
+            "displayName": "Set by a phone app",
+            "sequence": 4,
+            "isEnabled": true,
+            "hasError": false,
+            "isReadOnly": true,
+            "conditions": {},
+            "actions": {
+              "copyToFolder": "FOLD"
+            }
+          },
+          {
+            "id": "AQAA5",
+            "displayName": "Old project",
+            "sequence": 5,
+            "isEnabled": false,
+            "hasError": true,
+            "isReadOnly": false,
+            "conditions": {
+              "sentToMe": true
+            },
+            "actions": {
+              "moveToFolder": "GONE"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/ada.example@example.org/mailFolders/FRSS",
+      "query": {
+        "$select": "displayName"
+      },
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "ErrorAccessDenied",
+          "message": "Access is denied. Check credentials and try again."
+        }
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/user": "ada.example@example.org",
+      "/count": 5,
+      "/rules/0": {
+        "does": [
+          "forwards it to books@accounting.example",
+          "stops the rules after it"
+        ],
+        "enabled": true,
+        "has_error": false,
+        "order": 1,
+        "read_only": false,
+        "rule_id": "AQAA1",
+        "rule_name": "Invoices to accounting",
+        "sends_to": [
+          "books@accounting.example"
+        ],
+        "unless": [],
+        "when": [
+          "the subject has \"invoice\" or \"factura\"",
+          "it has attachments"
+        ]
+      },
+      "/rules/1": {
+        "does": [
+          "moves it to another folder",
+          "marks it as read"
+        ],
+        "enabled": true,
+        "has_error": false,
+        "order": 2,
+        "read_only": false,
+        "rule_id": "AQAA2",
+        "rule_name": ".",
+        "sends_to": [],
+        "unless": [
+          "it comes from jonas.sample@example.org"
+        ],
+        "when": [
+          "the subject or the text has \"password\" or \"payment\""
+        ]
+      },
+      "/rules/2": {
+        "does": [
+          "moves it to Deleted Items"
+        ],
+        "enabled": false,
+        "has_error": false,
+        "order": 3,
+        "read_only": false,
+        "rule_id": "AQAA3",
+        "rule_name": "Newsletters",
+        "sends_to": [],
+        "unless": [],
+        "when": [
+          "the sender has \"newsletter\"",
+          "the importance is low",
+          "the size is from 10 to 500 KB"
+        ]
+      },
+      "/rules/3": {
+        "does": [
+          "copies it to another folder"
+        ],
+        "enabled": true,
+        "has_error": false,
+        "order": 4,
+        "read_only": true,
+        "rule_id": "AQAA4",
+        "rule_name": "Set by a phone app",
+        "sends_to": [],
+        "unless": [],
+        "when": [
+          "every message"
+        ]
+      },
+      "/rules/4": {
+        "does": [
+          "moves it to another folder"
+        ],
+        "enabled": false,
+        "has_error": true,
+        "order": 5,
+        "read_only": false,
+        "rule_id": "AQAA5",
+        "rule_name": "Old project",
+        "sends_to": [],
+        "unless": [],
+        "when": [
+          "the person is a recipient"
+        ]
+      }
+    }
+  }
+}
