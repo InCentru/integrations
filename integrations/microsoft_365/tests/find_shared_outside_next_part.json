@@ -1,0 +1,209 @@
+{
+  "action": "find_shared_outside",
+  "input": {
+    "drive_id": "d1",
+    "next_link": "https://graph.microsoft.com/v1.0/drives/d1/root/delta(token='5')"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/drives/d1/root/delta",
+      "query": {
+        "$select": "id,name,shared,folder,parentReference,root,deleted",
+        "$top": "200",
+        "token": "5"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "it5",
+            "name": "Prices.xlsx",
+            "parentReference": {
+              "driveId": "d1",
+              "id": "root",
+              "path": "/drives/d1/root:"
+            },
+            "shared": {
+              "scope": "users"
+            }
+          },
+          {
+            "id": "it6",
+            "name": "Draft.docx",
+            "parentReference": {
+              "driveId": "d1",
+              "id": "root",
+              "path": "/drives/d1/root:"
+            },
+            "shared": {
+              "scope": "users"
+            }
+          },
+          {
+            "id": "it7",
+            "name": "Old.docx",
+            "parentReference": {
+              "driveId": "d1",
+              "id": "root",
+              "path": "/drives/d1/root:"
+            },
+            "deleted": {}
+          }
+        ],
+        "@odata.deltaLink": "/v1.0/drives/d1/root/delta?token=end"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/organization",
+      "query": {
+        "$select": "verifiedDomains"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "org",
+            "verifiedDomains": [
+              {
+                "name": "example.org"
+              },
+              {
+                "name": "example.onmicrosoft.com"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/drives/d1/items/it6/permissions",
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "p9",
+            "roles": [
+              "read"
+            ],
+            "invitation": {
+              "email": "new@partner.example",
+              "signInRequired": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/drives/d1/items/it5/permissions",
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "l3",
+            "roles": [
+              "write"
+            ],
+            "link": {
+              "scope": "users",
+              "type": "edit",
+              "webUrl": "https://example.sharepoint.com/:x:/s/l3"
+            },
+            "grantedToIdentitiesV2": [
+              {
+                "user": {
+                  "id": "00000002-0000-4000-8000-000000000002",
+                  "displayName": "Jonas Sample",
+                  "email": "jonas.sample@example.org"
+                },
+                "siteUser": {
+                  "id": "2",
+                  "displayName": "Jonas Sample",
+                  "email": "jonas.sample@example.org",
+                  "loginName": "i:0#.f|membership|jonas.sample@example.org"
+                }
+              },
+              {
+                "user": {
+                  "id": "00000091-0000-4000-8000-000000000091",
+                  "displayName": "Client",
+                  "email": "client@partner.example"
+                },
+                "siteUser": {
+                  "id": "91",
+                  "displayName": "Client",
+                  "email": "client@partner.example",
+                  "loginName": "i:0#.f|membership|client@partner.example"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/libraries": [],
+      "/drive_id": "d1",
+      "/count": 2,
+      "/checked": 2,
+      "/seen": 3,
+      "/not_read": 0,
+      "/domains_known": true,
+      "/more": false,
+      "/next_link": null,
+      "/shares/0": {
+        "access": "edit",
+        "drive_id": "d1",
+        "expires": "",
+        "folder": false,
+        "item_id": "it5",
+        "item_name": "Prices.xlsx",
+        "link_protected": false,
+        "open_to": "people outside",
+        "path": "/Prices.xlsx",
+        "people": [
+          "client@partner.example"
+        ],
+        "permission_id": "l3"
+      },
+      "/shares/1": {
+        "access": "view",
+        "drive_id": "d1",
+        "expires": "",
+        "folder": false,
+        "item_id": "it6",
+        "item_name": "Draft.docx",
+        "link_protected": false,
+        "open_to": "people outside",
+        "path": "/Draft.docx",
+        "people": [
+          "new@partner.example"
+        ],
+        "permission_id": "p9"
+      }
+    }
+  }
+}

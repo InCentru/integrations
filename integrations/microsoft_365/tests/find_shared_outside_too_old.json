@@ -1,0 +1,46 @@
+{
+  "action": "find_shared_outside",
+  "input": {
+    "drive_id": "d1",
+    "next_link": "https://graph.microsoft.com/v1.0/drives/d1/root/delta?token=old"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/drives/d1/root/delta",
+      "query": {
+        "$select": "id,name,shared,folder,parentReference,root,deleted",
+        "$top": "200",
+        "token": "old"
+      },
+      "status": 410,
+      "body": {
+        "error": {
+          "code": "resyncRequired",
+          "message": "Resync required. Replace any local items with the server version."
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error_code": "conflict"
+  }
+}

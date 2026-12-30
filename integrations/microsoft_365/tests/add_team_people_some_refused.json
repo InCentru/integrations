@@ -1,0 +1,130 @@
+{
+  "action": "add_team_people",
+  "input": {
+    "team_id": "00000030-0000-4000-8000-000000000030",
+    "people": [
+      "mara.test@example.org",
+      "00000004-0000-4000-8000-000000000004"
+    ]
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/teams/00000030-0000-4000-8000-000000000030/members",
+      "query": {
+        "$top": "999"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "@odata.type": "#microsoft.graph.aadUserConversationMember",
+            "id": "M-00000001-0000-4000-8000-000000000001",
+            "roles": [
+              "owner"
+            ],
+            "displayName": "Ada Example",
+            "userId": "00000001-0000-4000-8000-000000000001",
+            "email": "ada.example@example.org"
+          },
+          {
+            "@odata.type": "#microsoft.graph.aadUserConversationMember",
+            "id": "M-00000002-0000-4000-8000-000000000002",
+            "roles": [],
+            "displayName": "Jonas Sample",
+            "userId": "00000002-0000-4000-8000-000000000002",
+            "email": "jonas.sample@example.org"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/mara.test@example.org",
+      "query": {
+        "$select": "id,displayName,userPrincipalName"
+      },
+      "status": 200,
+      "body": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "displayName": "Mara Test",
+        "userPrincipalName": "mara.test@example.org"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/00000004-0000-4000-8000-000000000004",
+      "query": {
+        "$select": "id,displayName,userPrincipalName"
+      },
+      "status": 200,
+      "body": {
+        "id": "00000004-0000-4000-8000-000000000004",
+        "displayName": "Ivo Trial",
+        "userPrincipalName": "ivo.trial@example.org"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1.0/teams/00000030-0000-4000-8000-000000000030/members/add",
+      "status": 207,
+      "body": {
+        "value": [
+          {
+            "@odata.type": "#microsoft.graph.aadUserConversationMemberResult",
+            "userId": "00000003-0000-4000-8000-000000000003",
+            "error": null
+          },
+          {
+            "@odata.type": "#microsoft.graph.aadUserConversationMemberResult",
+            "userId": "00000004-0000-4000-8000-000000000004",
+            "error": {
+              "code": "Forbidden",
+              "message": "The user is not licensed for Teams."
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "team_id": "00000030-0000-4000-8000-000000000030",
+      "changed": true,
+      "added": [
+        {
+          "name": "Mara Test",
+          "role": "member",
+          "user_id": "00000003-0000-4000-8000-000000000003",
+          "username": "mara.test@example.org"
+        }
+      ],
+      "already_in": [],
+      "not_added": [
+        {
+          "name": "Ivo Trial",
+          "reason": "The user is not licensed for Teams.",
+          "user_id": "00000004-0000-4000-8000-000000000004"
+        }
+      ]
+    }
+  }
+}
