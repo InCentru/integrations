@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.0
+
+- **Inbox rules.** List every inbox rule of a person, with what it looks for and what it does in words, and turn one off, turn it on or delete it. Rules an app made can't be changed.
+- Deleting a mail forwarding rule can be undone. The rule is made again and gets a new code.
+- **Message trace.** See what became of messages somebody sent or received in the last 90 days, and why one failed. An administrator turns the trace on once; the README says how.
+- **Teams.** Create a team, compare a list of people with a team, and add or take out up to 1,000 people at once.
+- **Files shared outside.** Walk a whole SharePoint library or OneDrive and list what is open to anyone, to guests or to addresses of other domains.
+- The connection check shows whether the app may trace messages and create teams.
+- Message trace needs the new permission ExchangeMessageTrace.Read.All, and creating teams needs Team.Create. The rest works with the ones you have.
+- Needs an incentru release that reads declarative language 20.
+
 ## 1.15.0
 
 - Pick the channel whose description to change from a list. Its team is filled in, and a channel of another team is refused.

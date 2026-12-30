@@ -1,0 +1,114 @@
+{
+  "action": "trace_messages",
+  "input": {
+    "sender": "ada.example@example.org"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/admin/exchange/tracing/messageTraces",
+      "query": {
+        "$top": "200",
+        "$skiptoken": "1",
+        "$filter": "senderAddress eq 'ada.example@example.org'"
+      },
+      "status": 200,
+      "headers": {
+        "Date": "Wed, 30 Dec 2026 05:01:19 GMT"
+      },
+      "body": {
+        "value": [
+          {
+            "id": "00000702-0000-4000-8000-000000000702",
+            "senderAddress": "ada.example@example.org",
+            "recipientAddress": "wrong@partner.example",
+            "messageId": "<m2@example.org>",
+            "receivedDateTime": "2026-12-30T00:01:17Z",
+            "subject": "Offer for March",
+            "size": 45678,
+            "fromIP": "203.0.113.9",
+            "toIP": "",
+            "status": "failed"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/admin/exchange/tracing/messageTraces",
+      "query": {
+        "$filter": "senderAddress eq 'ada.example@example.org'",
+        "$top": "200"
+      },
+      "status": 200,
+      "headers": {
+        "Date": "Wed, 30 Dec 2026 05:01:19 GMT"
+      },
+      "body": {
+        "value": [
+          {
+            "id": "00000701-0000-4000-8000-000000000701",
+            "senderAddress": "ada.example@example.org",
+            "recipientAddress": "client@partner.example",
+            "messageId": "<m1@example.org>",
+            "receivedDateTime": "2026-12-30T02:01:17Z",
+            "subject": "Offer for March",
+            "size": 45678,
+            "fromIP": "203.0.113.9",
+            "toIP": "",
+            "status": "delivered"
+          }
+        ],
+        "@odata.nextLink": "/v1.0/admin/exchange/tracing/messageTraces?%24top=200&%24skiptoken=1&%24filter=senderAddress+eq+%27ada.example%40example.org%27"
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/count": 2,
+      "/more": false,
+      "/since": "the last 48 hours",
+      "/until": "now",
+      "/messages/0": {
+        "bytes": 45678,
+        "from_ip": "203.0.113.9",
+        "message_id": "<m1@example.org>",
+        "recipient": "client@partner.example",
+        "sender": "ada.example@example.org",
+        "status": "delivered",
+        "subject": "Offer for March",
+        "time": "2026-12-30T02:01:17Z",
+        "trace_id": "00000701-0000-4000-8000-000000000701"
+      },
+      "/messages/1": {
+        "bytes": 45678,
+        "from_ip": "203.0.113.9",
+        "message_id": "<m2@example.org>",
+        "recipient": "wrong@partner.example",
+        "sender": "ada.example@example.org",
+        "status": "failed",
+        "subject": "Offer for March",
+        "time": "2026-12-30T00:01:17Z",
+        "trace_id": "00000702-0000-4000-8000-000000000702"
+      }
+    }
+  }
+}

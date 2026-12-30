@@ -1,0 +1,71 @@
+{
+  "action": "create_team",
+  "input": {
+    "name": "New office",
+    "owner": "mara.test@example.org",
+    "description": "Moving to the new office",
+    "visibility": "private"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/mara.test@example.org",
+      "query": {
+        "$select": "id,displayName"
+      },
+      "status": 200,
+      "body": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "displayName": "Mara Test"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/groups",
+      "query": {
+        "$filter": "displayName eq 'New office'",
+        "$select": "id",
+        "$top": "1"
+      },
+      "status": 200,
+      "body": {
+        "value": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1.0/teams",
+      "status": 202,
+      "headers": {
+        "Content-Location": "/teams('00000101-0000-4000-8000-000000000101')"
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "team_id": "00000101-0000-4000-8000-000000000101",
+      "team_name": "New office",
+      "owner": "Mara Test",
+      "visibility": "private",
+      "state": "being made"
+    }
+  }
+}

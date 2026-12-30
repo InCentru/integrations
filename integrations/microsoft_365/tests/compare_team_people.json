@@ -1,0 +1,134 @@
+{
+  "action": "compare_team_people",
+  "input": {
+    "team_id": "00000030-0000-4000-8000-000000000030",
+    "people": [
+      "jonas.sample@example.org",
+      "mara.test@example.org",
+      "nobody@example.org"
+    ],
+    "owners": [
+      "ada.example@example.org"
+    ]
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/teams/00000030-0000-4000-8000-000000000030",
+      "query": {
+        "$select": "id,displayName"
+      },
+      "status": 200,
+      "body": {
+        "id": "00000030-0000-4000-8000-000000000030",
+        "displayName": "Projects"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/teams/00000030-0000-4000-8000-000000000030/members",
+      "query": {
+        "$top": "999"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "@odata.type": "#microsoft.graph.aadUserConversationMember",
+            "id": "M-00000001-0000-4000-8000-000000000001",
+            "roles": [
+              "owner"
+            ],
+            "displayName": "Ada Example",
+            "userId": "00000001-0000-4000-8000-000000000001",
+            "email": "ada.example@example.org"
+          },
+          {
+            "@odata.type": "#microsoft.graph.aadUserConversationMember",
+            "id": "M-00000002-0000-4000-8000-000000000002",
+            "roles": [],
+            "displayName": "Jonas Sample",
+            "userId": "00000002-0000-4000-8000-000000000002",
+            "email": "jonas.sample@example.org"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/nobody@example.org",
+      "query": {
+        "$select": "id,displayName,userPrincipalName"
+      },
+      "status": 404,
+      "body": {
+        "error": {
+          "code": "Request_ResourceNotFound",
+          "message": "Resource 'nobody@example.org' does not exist or one of its queried reference-property objects are not present."
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/mara.test@example.org",
+      "query": {
+        "$select": "id,displayName,userPrincipalName"
+      },
+      "status": 200,
+      "body": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "displayName": "Mara Test",
+        "userPrincipalName": "mara.test@example.org"
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "team_id": "00000030-0000-4000-8000-000000000030",
+      "team_name": "Projects",
+      "in_team": [
+        {
+          "name": "Ada Example",
+          "role": "owner",
+          "user_id": "00000001-0000-4000-8000-000000000001",
+          "username": "ada.example@example.org"
+        },
+        {
+          "name": "Jonas Sample",
+          "role": "member",
+          "user_id": "00000002-0000-4000-8000-000000000002",
+          "username": "jonas.sample@example.org"
+        }
+      ],
+      "not_in_team": [
+        {
+          "name": "Mara Test",
+          "role": "member",
+          "user_id": "00000003-0000-4000-8000-000000000003",
+          "username": "mara.test@example.org"
+        }
+      ],
+      "no_account": [
+        "nobody@example.org"
+      ]
+    }
+  }
+}
