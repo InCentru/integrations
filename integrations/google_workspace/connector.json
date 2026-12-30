@@ -4,7 +4,7 @@
   "language": 20,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.30.0",
+  "version": "1.27.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.",
@@ -2962,7 +2962,7 @@
         "read": "get_mail_settings",
         "input": "{'user': input.user}",
         "target": "text(input.user)",
-        "rows": "[{'field': 'Forwarding', 'before': get(before, 'forwarding.enabled', false) == true ? 'on, to ' + text(get(before, 'forwarding.to')) : 'off', 'after': 'off'}]"
+        "rows": "[{'field': 'Forwarding', 'before': before == null ? '' : get(before, 'forwarding.enabled', false) == true ? 'on, to ' + text(get(before, 'forwarding.to')) : 'off', 'after': 'off'}]"
       },
       "undo": false,
       "undo_note": "The person can turn forwarding on again in Gmail's settings.",
@@ -3108,7 +3108,7 @@
         "read": "list_mail_filters",
         "input": "{'user': input.user}",
         "target": "text(input.user)",
-        "rows": "cel.bind(l, objects(get(before, 'filters', [])).filter(f, f.filter_id == text(input.filter_id)), size(l) == 0 ? [{'field': 'Filter', 'before': 'already gone', 'after': 'already gone'}] : l.map(f, [{'field': 'Filter', 'before': (joinPresent([f.from, f.to, f.subject, f.words], '') == '' ? 'all mail' : joinPresent([f.from, f.to, f.subject, f.words], ' · ')), 'after': 'removed'}, {'field': 'What it does', 'before': f.does, 'after': ''}] + (f.forward_to == '' ? [] : [{'field': 'Forwards to', 'before': f.forward_to, 'after': ''}])).flatten())"
+        "rows": "cel.bind(l, objects(get(before, 'filters', [])).filter(f, f.filter_id == text(input.filter_id)), before == null ? [{'field': 'Filter', 'before': text(input.filter_id), 'after': 'removed'}] : size(l) == 0 ? [{'field': 'Filter', 'before': 'already gone', 'after': 'already gone'}] : l.map(f, [{'field': 'Filter', 'before': (joinPresent([f.from, f.to, f.subject, f.words], '') == '' ? 'all mail' : joinPresent([f.from, f.to, f.subject, f.words], ' · ')), 'after': 'removed'}, {'field': 'What it does', 'before': f.does, 'after': ''}] + (f.forward_to == '' ? [] : [{'field': 'Forwards to', 'before': f.forward_to, 'after': ''}])).flatten())"
       },
       "says": "Remove a mail filter of {user}",
       "undo": {"action": "add_mail_filter", "input": {"user": "input.user", "filter": "out.filter"}},
@@ -3243,7 +3243,7 @@
         "read": "get_mail_settings",
         "input": "{'user': input.user}",
         "target": "text(input.user)",
-        "rows": "[{'field': 'IMAP', 'before': (get(before, 'imap.on', false) == true ? 'on' : 'off'), 'after': 'off'}, {'field': 'POP', 'before': (get(before, 'pop.on', false) == true ? 'on' : 'off'), 'after': 'off'}]"
+        "rows": "[{'field': 'IMAP', 'before': before == null ? '' : get(before, 'imap.on', false) == true ? 'on' : 'off', 'after': 'off'}, {'field': 'POP', 'before': before == null ? '' : get(before, 'pop.on', false) == true ? 'on' : 'off', 'after': 'off'}]"
       },
       "says": "Turn off IMAP and POP for {user}",
       "undo": {
@@ -3321,7 +3321,7 @@
         "read": "get_mail_settings",
         "input": "{'user': input.user}",
         "target": "text(input.user)",
-        "rows": "[{'field': 'IMAP', 'before': (get(before, 'imap.on', false) == true ? 'on' : 'off'), 'after': (get(input.imap_settings, 'enabled', false) == true ? 'on' : 'off')}, {'field': 'POP', 'before': (get(before, 'pop.on', false) == true ? 'on' : 'off'), 'after': (!(text(get(input.pop_settings, 'accessWindow')) in ['', 'disabled', 'accessWindowUnspecified']) ? 'on' : 'off')}]"
+        "rows": "[{'field': 'IMAP', 'before': before == null ? '' : get(before, 'imap.on', false) == true ? 'on' : 'off', 'after': (get(input.imap_settings, 'enabled', false) == true ? 'on' : 'off')}, {'field': 'POP', 'before': before == null ? '' : get(before, 'pop.on', false) == true ? 'on' : 'off', 'after': (!(text(get(input.pop_settings, 'accessWindow')) in ['', 'disabled', 'accessWindowUnspecified']) ? 'on' : 'off')}]"
       },
       "says": "Put back the IMAP and POP settings of {user}",
       "undo": false
@@ -3485,7 +3485,7 @@
         "read": "list_send_as",
         "input": "{'user': input.user}",
         "target": "text(input.user)",
-        "rows": "cel.bind(l, objects(get(before, 'send_as', [])).filter(a, a.email.lowerAscii() == text(input.email).lowerAscii()), size(l) == 0 ? [{'field': 'Send-as address', 'before': 'already gone', 'after': 'already gone'}] : l.map(a, [{'field': 'Send-as address', 'before': a.email, 'after': a.primary ? 'can’t be removed: their own address' : 'removed'}] + (a.default && !a.primary ? [{'field': 'New mail is sent as', 'before': a.email, 'after': text(input.user)}] : [])).flatten())"
+        "rows": "cel.bind(l, objects(get(before, 'send_as', [])).filter(a, a.email.lowerAscii() == text(input.email).lowerAscii()), before == null ? [{'field': 'Send-as address', 'before': text(input.email), 'after': 'removed'}] : size(l) == 0 ? [{'field': 'Send-as address', 'before': 'already gone', 'after': 'already gone'}] : l.map(a, [{'field': 'Send-as address', 'before': a.email, 'after': a.primary ? 'can’t be removed: their own address' : 'removed'}] + (a.default && !a.primary ? [{'field': 'New mail is sent as', 'before': a.email, 'after': text(input.user)}] : [])).flatten())"
       },
       "says": "Remove {email} from the addresses {user} can send as",
       "undo": {
@@ -3941,7 +3941,7 @@
         "read": "find_messages",
         "input": "{'user': input.user, 'sender': input.sender, 'subject': input.subject, 'since': input.since, 'until': input.until}",
         "target": "text(input.user)",
-        "rows": "cel.bind(n, size(asList(input.message_ids)) > 0 ? size(asList(input.message_ids)) : int(get(before, 'count', 0)), [{'field': 'Messages', 'before': text(n), 'after': n == 0 ? text(n) : 'in the bin'}] + (n == 0 ? [] : objects(get(before, 'messages', [])).filter(x, !(size(asList(input.message_ids)) > 0) || x.message_id in asList(input.message_ids)).map(x, {'field': 'Message', 'before': joinPresent([x.from, x.subject, x.sent], ' · '), 'after': 'in the bin'})))"
+        "rows": "before == null && size(asList(input.message_ids)) == 0 ? [{'field': 'Messages', 'before': '', 'after': 'in the bin'}] : cel.bind(n, size(asList(input.message_ids)) > 0 ? size(asList(input.message_ids)) : int(get(before, 'count', 0)), [{'field': 'Messages', 'before': text(n), 'after': n == 0 ? text(n) : 'in the bin'}] + (n == 0 ? [] : objects(get(before, 'messages', [])).filter(x, !(size(asList(input.message_ids)) > 0) || x.message_id in asList(input.message_ids)).map(x, {'field': 'Message', 'before': joinPresent([x.from, x.subject, x.sent], ' · '), 'after': 'in the bin'})))"
       },
       "says": "Move messages of {user} to the bin",
       "undo": {
@@ -6144,6 +6144,10 @@
               {
                 "label": "Sends as addresses elsewhere",
                 "value": "row.send_as.exists(s, s.other_domain && !s.primary) ? row.send_as.filter(s, s.other_domain && !s.primary).map(s, s.email).join(', ') : '-'"
+              },
+              {
+                "label": "Replies go to",
+                "value": "row.send_as.exists(s, s.primary && s.reply_to != '') ? row.send_as.filter(s, s.primary && s.reply_to != '')[0].reply_to : '-'"
               }
             ]
           }
@@ -6994,14 +6998,14 @@
       "Look at 2-step verification": "Uită-te la verificarea în doi pași",
       "On": "Pornită",
       "Required by your organisation": "Cerută de organizația ta",
-      "Look at the sign-ins of the last 7 days": "Uită-te la autentificările din ultimele 7 zile",
-      "Sign-ins of the last 7 days": "Autentificările din ultimele 7 zile",
+      "Look at the sign-ins of the last 7 days": "Uită-te la conectările din ultimele 7 zile",
+      "Sign-ins of the last 7 days": "Conectările din ultimele 7 zile",
       "What happened": "Ce s-a întâmplat",
       "Country": "Țara",
       "IP address": "Adresa IP",
       "Suspicious": "Suspectă",
-      "Look at their app passwords": "Uită-te la parolele de aplicații",
-      "App passwords": "Parole de aplicații",
+      "Look at their app passwords": "Uită-te la parolele de aplicație",
+      "App passwords": "Parole de aplicație",
       "Look at their connected apps": "Uită-te la aplicațiile conectate",
       "Connected apps": "Aplicații conectate",
       "Look at their mail settings": "Uită-te la setările de e-mail",
@@ -7011,16 +7015,16 @@
       "Filters that hide or forward mail": "Filtre care ascund sau redirecționează e-mailuri",
       "IMAP on": "IMAP pornit",
       "POP on": "POP pornit",
-      "Sends as addresses elsewhere": "Trimite ca adrese din altă parte",
+      "Sends as addresses elsewhere": "Trimite de pe adrese din altă parte",
       "Sign them out everywhere": "Deconectează contul peste tot",
-      "Remove their app passwords": "Șterge parolele de aplicații",
+      "Remove their app passwords": "Șterge parolele de aplicație",
       "Remove their connected apps": "Scoate aplicațiile conectate",
       "Replace their backup codes": "Înlocuiește codurile de rezervă",
       "Turn off mail forwarding": "Oprește redirecționarea e-mailului",
       "Remove the people who can read the mailbox": "Scoate-i pe cei care pot citi căsuța",
       "Remove filters that hide or forward mail": "Șterge filtrele care ascund sau redirecționează e-mailuri",
       "Turn off IMAP and POP": "Oprește IMAP și POP",
-      "Remove send-as addresses elsewhere": "Scoate adresele de expeditor din altă parte",
+      "Remove send-as addresses elsewhere": "Scoate adresele de expediere din altă parte",
       "Take a message out of mailboxes": "Scoate un mesaj din căsuțe",
       "In {system}, find the message \"Overdue invoice\" from billing@example.net in the mailboxes of sam@example.org and ada@example.org, and move it to the bin.": "În {system}, găsește mesajul „Overdue invoice” de la billing@example.net în căsuțele sam@example.org și ada@example.org și mută-l la coș.",
       "Find a message in the mailboxes you name, see how many there are, and move it to the bin. It can be undone for 30 days.": "Găsește un mesaj în căsuțele pe care le numești, vezi câte sunt și mută-l la coș. Se poate anula timp de 30 de zile.",
@@ -7036,7 +7040,8 @@
       "Set a new password for {user_key}": "Setează o parolă nouă pentru {user_key}",
       "Stop {delegate} from reading the mailbox of {user}": "Oprește accesul lui {delegate} la căsuța {user}",
       "Let {delegate} read the mailbox of {user}": "Dă-i lui {delegate} acces la căsuța {user}",
-      "Time": "Ora"
+      "Time": "Ora",
+      "Replies go to": "Răspunsurile merg la"
     }
   },
   "index": {

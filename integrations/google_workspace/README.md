@@ -59,6 +59,8 @@ This task does the whole list for one account after one approval. It is on the p
 - The task does not suspend the account. To block it while you look, use `suspend_user` first.
 - Undoing the task brings back the filters, IMAP and POP, the send-as addresses and the people who can read the mailbox. The rest can't be undone.
 - When something can't be read, the steps that depend on it fail and the task ends as failed. The other steps still run.
+- It shows where replies go when the person's own address has another reply address, but doesn't change it: the person does that in Gmail's settings.
+- It does not check the recovery email address and phone, which can also let a stranger back in. Look at them in the Google Admin console, and at the sign-ins, which show when they were changed.
 - A mailbox rule or an app can be there for a good reason. Tell the person what was removed.
 
 To take out messages sent from the account, use the task "Take a message out of mailboxes" ([Find and bin messages](#find-and-bin-messages)).
@@ -122,7 +124,7 @@ Google gives the members of one group at a time, so with more than 500 groups Go
 
 Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.
 
-Key `google_workspace`, declarative module, version 1.30.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.27.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
