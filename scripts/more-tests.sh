@@ -20,8 +20,8 @@ status=0
 for k in "$@"; do
   [ -d "more-tests/$k" ] || continue
   mkdir "$work/$k"
-  find "integrations/$k" -mindepth 1 -maxdepth 1 ! -name tests -exec cp -r {} "$work/$k/" \;
-  cp -r "more-tests/$k" "$work/$k/tests"
+  find "integrations/$k" -mindepth 1 -maxdepth 1 ! -name tests -exec cp -R {} "$work/$k/" \;
+  cp -R "more-tests/$k" "$work/$k/tests"
   incentru connector test "$work/$k" || status=1
 done
 exit "$status"
