@@ -46,6 +46,25 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 
 These actions follow Google's documentation and have not been tried on a real Google Workspace.
 
+## Lock out whoever took over an account
+
+This task does the whole list for one account after one approval. It is on the person's page and in **Find**, and an AI tool can run it.
+
+1. It shows what is there: 2-step verification, the sign-ins of the last 7 days, app passwords, connected apps, and the mail settings.
+2. It sets a new password, which is shown once in the app and never to an AI tool. Google asks the person for a new one when they next sign in.
+3. It signs them out everywhere, removes their app passwords and connected apps, and replaces their backup codes when 2-step verification is on.
+4. It turns off mail forwarding, IMAP and POP. It removes the people who can read the mailbox, filters that hide or forward mail, and send-as addresses of another domain.
+
+- You can leave out any step but the password and the sign-out. Turning off 2-step verification is left out unless you turn it on. Do that only when a stranger set it up and the person can't sign in.
+- The task does not suspend the account. To block it while you look, use `suspend_user` first.
+- Undoing the task brings back the filters, IMAP and POP, the send-as addresses and the people who can read the mailbox. The rest can't be undone.
+- When something can't be read, the steps that depend on it fail and the task ends as failed. The other steps still run.
+- A mailbox rule or an app can be there for a good reason. Tell the person what was removed.
+
+To take out messages sent from the account, use the task "Take a message out of mailboxes" ([Find and bin messages](#find-and-bin-messages)).
+
+This follows Google's documentation and has not been tried on a real Google Workspace.
+
 ## Mail settings
 
 Whoever took over an account often leaves something behind in its mailbox: a filter that hides warnings or forwards invoices, or an address to send from. "Show a person's mail settings" lists all of it in one place.
@@ -103,7 +122,7 @@ Google gives the members of one group at a time, so with more than 500 groups Go
 
 Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.
 
-Key `google_workspace`, declarative module, version 1.29.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.30.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 

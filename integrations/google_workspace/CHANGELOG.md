@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.30.0
+
+- New task "Lock out whoever took over an account". It shows the sign-ins, app passwords, connected apps, 2-step verification and mail settings of one account. After one approval it sets a new password, signs the person out everywhere, removes the app passwords and connected apps, replaces the backup codes and cleans up the mail settings. You can leave out any step but the password and the sign-out.
+- New task "Take a message out of mailboxes": counts a message in the mailboxes you name, then moves it to the bin.
+- Setting a password says who it is for, and so do adding and removing people who can read a mailbox.
+
 ## 1.29.0
 
 - Find a message in a person's mailbox by sender, subject and time: how many there are, and the sender, subject and time of the newest 10. The text of a message is never read.

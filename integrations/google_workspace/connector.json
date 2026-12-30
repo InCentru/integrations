@@ -4,7 +4,7 @@
   "language": 20,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.29.0",
+  "version": "1.30.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.",
@@ -1092,8 +1092,13 @@
         },
         "required": ["user_key"]
       },
-      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "ok": {"type": "boolean"}}},
-      "classes": {"user_key": "identifier"},
+      "output_schema": {"type": "object", "properties": {
+        "user_key": {"type": "string"},
+        "ok": {"type": "boolean"},
+        "login": {"type": "string", "description": "what the person signs in with"},
+        "must_change": {"type": "boolean"}
+      }},
+      "classes": {"user_key": "identifier", "login": "identifier", "must_change": "organisational"},
       "defaults": {"password": null, "change_password_at_next_login": null},
       "require": ["user_key"],
       "checks": [
@@ -1104,12 +1109,13 @@
       ],
       "requests": [
         {
+          "name": "set",
           "method": "PATCH",
           "path": "'/users/' + seg(input.user_key)",
           "json": "{'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)}"
         }
       ],
-      "output": "{'user_key': input.user_key, 'ok': true}",
+      "output": "{'user_key': input.user_key, 'ok': true, 'login': text(get(r.set.body, 'primaryEmail', input.user_key)), 'must_change': truthy(input.change_password_at_next_login)}",
       "preview": {
         "read": "get_user",
         "input": "{'user_key': input.user_key}",
@@ -1117,7 +1123,8 @@
         "rows": "[{'field': 'Password', 'after': 'changed'}] + (input.change_password_at_next_login == true ? [{'field': 'New password at next sign-in', 'after': 'asked for'}] : [])"
       },
       "undo": false,
-      "undo_note": "The earlier password can't be set back."
+      "undo_note": "The earlier password can't be set back.",
+      "says": "Set a new password for {user_key}"
     },
     "move_user": {
       "title": "Move a user",
@@ -4080,7 +4087,8 @@
         "target": "text(input.user)",
         "rows": "[{'field': 'Mailbox access', 'before': '', 'after': text(input.delegate)}]"
       },
-      "undo": "remove_mail_delegate"
+      "undo": "remove_mail_delegate",
+      "says": "Let {delegate} read the mailbox of {user}"
     },
     "remove_mail_delegate": {
       "title": "Take away someone's access to a person's mailbox",
@@ -4133,9 +4141,10 @@
       "output": "{'user': input.user, 'delegate': input.delegate, 'removed': true}",
       "preview": {
         "target": "text(input.user)",
-        "rows": "[{'field': 'Mailbox access', 'before': text(input.delegate), 'after': ''}]"
+        "rows": "[{'field': 'Mailbox access', 'before': text(input.delegate), 'after': 'removed'}]"
       },
-      "undo": "add_mail_delegate"
+      "undo": "add_mail_delegate",
+      "says": "Stop {delegate} from reading the mailbox of {user}"
     },
     "set_out_of_office": {
       "title": "Turn a person's out-of-office reply on or off",
@@ -6003,6 +6012,319 @@
           "input": {"group_key": "item", "member_key": "input.person.email"}
         }
       ]
+    },
+    {
+      "key": "hijacked",
+      "title": "Lock out whoever took over an account",
+      "request": "In {system}, someone took over the account of sam@example.org. Lock them out and tell me what you found.",
+      "actions": [
+        "get_two_step",
+        "list_sign_ins",
+        "list_app_passwords",
+        "list_connected_apps",
+        "get_mail_settings",
+        "set_password",
+        "sign_out_everywhere",
+        "remove_app_password",
+        "remove_connected_app",
+        "new_backup_codes",
+        "turn_off_forwarding",
+        "remove_mail_delegate",
+        "remove_mail_filter",
+        "turn_off_imap_pop",
+        "remove_send_as",
+        "turn_off_two_step"
+      ],
+      "description": "New password, sign out everywhere, and undo what a stranger may have set up in the account and its mail.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Whose account", "type": "person", "required": true},
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "new_password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "two_step",
+          "title": "Look at 2-step verification",
+          "action": "get_two_step",
+          "input": {"user_key": "input.person.id"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "show": {
+            "label": "2-step verification",
+            "rows": "[out]",
+            "columns": [
+              {"label": "On", "value": "row.on"},
+              {"label": "Required by your organisation", "value": "row.enforced"}
+            ]
+          }
+        },
+        {
+          "key": "sign_ins",
+          "title": "Look at the sign-ins of the last 7 days",
+          "action": "list_sign_ins",
+          "input": {"user_key": "input.person.id"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "show": {
+            "label": "Sign-ins of the last 7 days",
+            "rows": "out.sign_ins",
+            "columns": [
+              {"label": "Time", "value": "row.time"},
+              {"label": "What happened", "value": "row.what"},
+              {"label": "Country", "value": "row.country"},
+              {"label": "IP address", "value": "row.ip"},
+              {"label": "Suspicious", "value": "row.suspicious"}
+            ]
+          }
+        },
+        {
+          "key": "app_passwords",
+          "title": "Look at their app passwords",
+          "action": "list_app_passwords",
+          "input": {"user_key": "input.person.id"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "show": {
+            "label": "App passwords",
+            "rows": "out.programs",
+            "columns": [
+              {"label": "Name", "value": "row.program"},
+              {"label": "Created", "value": "row.created"},
+              {"label": "Last used", "value": "row.last_used"}
+            ]
+          }
+        },
+        {
+          "key": "apps",
+          "title": "Look at their connected apps",
+          "action": "list_connected_apps",
+          "input": {"user_key": "input.person.id"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "show": {
+            "label": "Connected apps",
+            "rows": "out.apps",
+            "columns": [
+              {"label": "App", "value": "row.app"},
+              {
+                "label": "Access",
+                "value": "row.scopes.map(s, s.replace('https://www.googleapis.com/auth/', '')).join(', ')"
+              }
+            ]
+          }
+        },
+        {
+          "key": "mail",
+          "title": "Look at their mail settings",
+          "action": "get_mail_settings",
+          "input": {"user": "input.person.email"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "show": {
+            "label": "Mail settings",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Forwards mail to", "value": "row.forwarding.enabled ? row.forwarding.to : '-'"},
+              {
+                "label": "People who can read the mailbox",
+                "value": "size(row.delegates) > 0 ? row.delegates.map(d, d.email).join(', ') : '-'"
+              },
+              {
+                "label": "Filters that hide or forward mail",
+                "value": "size(row.filters.filter(f, f.hiding || f.forward_to != ''))"
+              },
+              {"label": "IMAP on", "value": "row.imap.on"},
+              {"label": "POP on", "value": "row.pop.on"},
+              {
+                "label": "Sends as addresses elsewhere",
+                "value": "row.send_as.exists(s, s.other_domain && !s.primary) ? row.send_as.filter(s, s.other_domain && !s.primary).map(s, s.email).join(', ') : '-'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "password",
+          "title": "Set the new password",
+          "action": "set_password",
+          "input": {"user_key": "input.person.id", "password": "input.password", "change_password_at_next_login": "true"},
+          "when": "input.person.found",
+          "after_failure": true
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "input": {"user_key": "input.person.id"},
+          "when": "input.person.found",
+          "after_failure": true
+        },
+        {
+          "key": "remove_app_passwords",
+          "title": "Remove their app passwords",
+          "action": "remove_app_password",
+          "input": {"user_key": "input.person.id", "code_id": "item.code_id"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "optional": true,
+          "each": "steps.app_passwords.out.programs"
+        },
+        {
+          "key": "remove_apps",
+          "title": "Remove their connected apps",
+          "action": "remove_connected_app",
+          "input": {"user_key": "input.person.id", "client_id": "item.client_id"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "optional": true,
+          "each": "steps.apps.out.apps"
+        },
+        {
+          "key": "backup_codes",
+          "title": "Replace their backup codes",
+          "action": "new_backup_codes",
+          "input": {"user_key": "input.person.id"},
+          "when": "input.person.found && steps.two_step.out.on",
+          "after_failure": true,
+          "optional": true
+        },
+        {
+          "key": "forwarding",
+          "title": "Turn off mail forwarding",
+          "action": "turn_off_forwarding",
+          "input": {"user": "input.person.email"},
+          "when": "input.person.found && (!steps.mail.ok || steps.mail.out.forwarding.enabled)",
+          "after_failure": true,
+          "optional": true
+        },
+        {
+          "key": "delegates",
+          "title": "Remove the people who can read the mailbox",
+          "action": "remove_mail_delegate",
+          "input": {"user": "input.person.email", "delegate": "item.email"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "optional": true,
+          "each": "steps.mail.out.delegates"
+        },
+        {
+          "key": "filters",
+          "title": "Remove filters that hide or forward mail",
+          "action": "remove_mail_filter",
+          "input": {"user": "input.person.email", "filter_id": "item.filter_id"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "optional": true,
+          "each": "steps.mail.out.filters.filter(f, f.hiding || f.forward_to != '')"
+        },
+        {
+          "key": "imap_pop",
+          "title": "Turn off IMAP and POP",
+          "action": "turn_off_imap_pop",
+          "input": {"user": "input.person.email"},
+          "when": "input.person.found && (!steps.mail.ok || steps.mail.out.imap.on || steps.mail.out.pop.on)",
+          "after_failure": true,
+          "optional": true
+        },
+        {
+          "key": "send_as",
+          "title": "Remove send-as addresses elsewhere",
+          "action": "remove_send_as",
+          "input": {"user": "input.person.email", "email": "item"},
+          "when": "input.person.found",
+          "after_failure": true,
+          "optional": true,
+          "each": "steps.mail.out.send_as.filter(s, s.other_domain && !s.primary).map(s, s.email)"
+        },
+        {
+          "key": "two_step_off",
+          "title": "Turn off 2-step verification",
+          "action": "turn_off_two_step",
+          "input": {"user_key": "input.person.id"},
+          "when": "input.person.found && steps.two_step.out.on && !steps.two_step.out.enforced",
+          "after_failure": true,
+          "optional": true,
+          "off": true
+        }
+      ]
+    },
+    {
+      "key": "bin_message",
+      "title": "Take a message out of mailboxes",
+      "request": "In {system}, find the message \"Overdue invoice\" from billing@example.net in the mailboxes of sam@example.org and ada@example.org, and move it to the bin.",
+      "actions": ["find_messages", "bin_messages"],
+      "description": "Find a message in the mailboxes you name, see how many there are, and move it to the bin. It can be undone for 30 days.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "mailboxes",
+          "label": "Mailboxes",
+          "help": "Email addresses, at most 200.",
+          "type": "list",
+          "required": true
+        },
+        {
+          "key": "sender",
+          "label": "Sender",
+          "help": "The address, domain or name the message comes from. Fill in this or the subject.",
+          "type": "text"
+        },
+        {
+          "key": "subject",
+          "label": "Subject",
+          "help": "Words that stand next to each other in the subject. Fill in this or the sender.",
+          "type": "text"
+        },
+        {"key": "since", "label": "Arrived after", "type": "datetime"},
+        {"key": "until", "label": "Arrived before", "type": "datetime"}
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Count the messages in each mailbox",
+          "action": "find_messages",
+          "input": {
+            "user": "item",
+            "sender": "present(input.sender) ? dyn(input.sender) : null",
+            "subject": "present(input.subject) ? dyn(input.subject) : null",
+            "since": "present(input.since) ? dyn(input.since) : null",
+            "until": "present(input.until) ? dyn(input.until) : null"
+          },
+          "each": "input.mailboxes",
+          "show": {
+            "label": "Messages found",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Mailbox", "value": "row.user"},
+              {"label": "Messages", "value": "string(row.count) + (row.more ? '+' : '')"},
+              {"label": "Newest", "value": "size(row.messages) > 0 ? row.messages[0].subject : '-'"},
+              {"label": "From", "value": "size(row.messages) > 0 ? row.messages[0].from : '-'"},
+              {"label": "Time", "value": "size(row.messages) > 0 ? row.messages[0].sent : '-'"}
+            ]
+          }
+        },
+        {
+          "key": "bin",
+          "title": "Move them to the bin",
+          "action": "bin_messages",
+          "input": {
+            "user": "item.user",
+            "sender": "present(input.sender) ? dyn(input.sender) : null",
+            "subject": "present(input.subject) ? dyn(input.subject) : null",
+            "since": "present(input.since) ? dyn(input.since) : null",
+            "until": "present(input.until) ? dyn(input.until) : null",
+            "message_ids": "item.message_ids",
+            "inbox_ids": "item.inbox_ids"
+          },
+          "each": "steps.find.out.filter(o, int(get(o, 'count', 0)) > 0)",
+          "after_failure": true
+        }
+      ]
     }
   ],
   "translations": {
@@ -6664,7 +6986,56 @@
       "Which of them go back to the inbox.": "Care dintre ele se întorc în inbox.",
       "Move messages of {user} to the bin": "Mută la coș mesaje din căsuța {user}",
       "Take messages of {user} out of the bin": "Scoate din coș mesaje din căsuța {user}",
-      "Google empties the bin after 30 days. After that the messages are gone.": "Google golește coșul după 30 de zile. După aceea mesajele dispar definitiv."
+      "Google empties the bin after 30 days. After that the messages are gone.": "Google golește coșul după 30 de zile. După aceea mesajele dispar definitiv.",
+      "Lock out whoever took over an account": "Scoate-l pe cel care a preluat un cont",
+      "In {system}, someone took over the account of sam@example.org. Lock them out and tell me what you found.": "În {system}, cineva a preluat contul sam@example.org. Scoate-l din cont și spune-mi ce ai găsit.",
+      "New password, sign out everywhere, and undo what a stranger may have set up in the account and its mail.": "Parolă nouă, deconectare peste tot și anularea a ce a putut pune un străin în cont și în e-mail.",
+      "Look at 2-step verification": "Uită-te la verificarea în doi pași",
+      "On": "Pornită",
+      "Required by your organisation": "Cerută de organizația ta",
+      "Look at the sign-ins of the last 7 days": "Uită-te la autentificările din ultimele 7 zile",
+      "Sign-ins of the last 7 days": "Autentificările din ultimele 7 zile",
+      "What happened": "Ce s-a întâmplat",
+      "Country": "Țara",
+      "IP address": "Adresa IP",
+      "Suspicious": "Suspectă",
+      "Look at their app passwords": "Uită-te la parolele de aplicații",
+      "App passwords": "Parole de aplicații",
+      "Look at their connected apps": "Uită-te la aplicațiile conectate",
+      "Connected apps": "Aplicații conectate",
+      "Look at their mail settings": "Uită-te la setările de e-mail",
+      "Mail settings": "Setări de e-mail",
+      "Forwards mail to": "Redirecționează e-mailul la",
+      "People who can read the mailbox": "Cine poate citi căsuța",
+      "Filters that hide or forward mail": "Filtre care ascund sau redirecționează e-mailuri",
+      "IMAP on": "IMAP pornit",
+      "POP on": "POP pornit",
+      "Sends as addresses elsewhere": "Trimite ca adrese din altă parte",
+      "Sign them out everywhere": "Deconectează contul peste tot",
+      "Remove their app passwords": "Șterge parolele de aplicații",
+      "Remove their connected apps": "Scoate aplicațiile conectate",
+      "Replace their backup codes": "Înlocuiește codurile de rezervă",
+      "Turn off mail forwarding": "Oprește redirecționarea e-mailului",
+      "Remove the people who can read the mailbox": "Scoate-i pe cei care pot citi căsuța",
+      "Remove filters that hide or forward mail": "Șterge filtrele care ascund sau redirecționează e-mailuri",
+      "Turn off IMAP and POP": "Oprește IMAP și POP",
+      "Remove send-as addresses elsewhere": "Scoate adresele de expeditor din altă parte",
+      "Take a message out of mailboxes": "Scoate un mesaj din căsuțe",
+      "In {system}, find the message \"Overdue invoice\" from billing@example.net in the mailboxes of sam@example.org and ada@example.org, and move it to the bin.": "În {system}, găsește mesajul „Overdue invoice” de la billing@example.net în căsuțele sam@example.org și ada@example.org și mută-l la coș.",
+      "Find a message in the mailboxes you name, see how many there are, and move it to the bin. It can be undone for 30 days.": "Găsește un mesaj în căsuțele pe care le numești, vezi câte sunt și mută-l la coș. Se poate anula timp de 30 de zile.",
+      "Mailboxes": "Căsuțe",
+      "Email addresses, at most 200.": "Adrese de e-mail, cel mult 200.",
+      "Arrived after": "Sosit după",
+      "Arrived before": "Sosit înainte de",
+      "Count the messages in each mailbox": "Numără mesajele din fiecare căsuță",
+      "Messages found": "Mesaje găsite",
+      "Mailbox": "Căsuța",
+      "Newest": "Cel mai nou",
+      "Move them to the bin": "Mută-le la coș",
+      "Set a new password for {user_key}": "Setează o parolă nouă pentru {user_key}",
+      "Stop {delegate} from reading the mailbox of {user}": "Oprește accesul lui {delegate} la căsuța {user}",
+      "Let {delegate} read the mailbox of {user}": "Dă-i lui {delegate} acces la căsuța {user}",
+      "Time": "Ora"
     }
   },
   "index": {
