@@ -89,7 +89,7 @@ run google_workspace.sh 0 '1\n2, 4\ny\n\n\n'
 calls "service-accounts update .*--description=incentru-setup: look people mail"
 calls 'services enable admin.googleapis.com gmail.googleapis.com iam.googleapis.com'
 never 'keys create|projects create'
-same "$(short_scopes)" admin.directory.resource.calendar.readonly,admin.reports.audit.readonly,admin.reports.usage.readonly,admin.directory.user,admin.directory.group,admin.directory.group.member,admin.directory.orgunit,gmail.settings.basic,gmail.settings.sharing
+same "$(short_scopes)" admin.directory.resource.calendar.readonly,admin.reports.audit.readonly,admin.reports.usage.readonly,admin.directory.user,admin.directory.group,admin.directory.group.member,admin.directory.orgunit,admin.directory.user.security,gmail.settings.basic,gmail.settings.sharing
 
 name="asking for fewer parts keeps the earlier ones"; echo "- $name"
 run google_workspace.sh 0 '1\ny\n\n\n' --parts look
@@ -226,6 +226,14 @@ hides 'as the administrator'
 same "$(value mail_from)" reports@example.org
 same "$(value subject)" admin@example.org
 
+begin "finding and binning messages"
+run google_workspace.sh 0 '7\ny\n\n\n\n'
+calls 'services enable admin.googleapis.com gmail.googleapis.com iam.googleapis.com'
+shows "whoever has the key can read, change and send everyone's mail"
+same "$(short_scopes)" "$look_scopes,gmail.modify"
+calls '^token admin@example.org https://www.googleapis.com/auth/gmail.modify$'
+hides mail_from
+
 begin "answering no changes nothing"
 run google_workspace.sh 0 '1 2 3 4 5\nn\n'
 never "$changes_google"
@@ -247,8 +255,8 @@ begin "wrong arguments and answers"
 run google_workspace.sh 1 '' --parts look,everything
 run google_workspace.sh 1 '' --project '--help me'
 run google_workspace.sh 1 '' --force
-run google_workspace.sh 0 '7\n*\nn\nn\n1\nn\n'
-shows 'Type only numbers from 1 to 6.'
+run google_workspace.sh 0 '8\n*\nn\nn\n1\nn\n'
+shows 'Type only numbers from 1 to 7.'
 never "$changes_google"
 run google_workspace.sh 0 '' --help
 shows '--new-key'

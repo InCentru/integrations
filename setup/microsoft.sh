@@ -126,7 +126,7 @@ set_parts() {
 
 # Asks what incentru may do. $1 is what an earlier run was given; those parts stay.
 choose_parts() {
-  local before=$1 part number words
+  local before=$1 part number count words
   if [ -n "$PARTS" ]; then
     PARTS=$(tidy_parts "$PARTS $before")
     return
@@ -137,6 +137,7 @@ choose_parts() {
     number=$((number + 1))
     say "  $number  $(part_text "$part")"
   done
+  count=$number
   say ""
   [ -z "$before" ] || say "Chosen before, and kept: ${before// /, }."
   while true; do
@@ -144,12 +145,13 @@ choose_parts() {
     words=""
     for number in ${ANSWER//,/ }; do
       case $number in
-        [1-6]) words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")" ;;
+        [1-9]) if [ "$number" -gt "$count" ]; then words=wrong; break; fi ;;
         *) words=wrong; break ;;
       esac
+      words="$words $(echo "$PART_NAMES" | cut -d' ' -f"$number")"
     done
     [ "$words" = wrong ] || break
-    say "Type only numbers from 1 to 6."
+    say "Type only numbers from 1 to $count."
   done
   PARTS=$(tidy_parts "$words $before")
 }
