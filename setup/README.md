@@ -36,7 +36,8 @@ client_secret: ...
 
 **Run it again** to allow more: it finds what it made before, adds what is missing and makes no second
 key or secret unless you ask with `--new-key` or `--new-secret`. It never takes a permission away. To
-allow less, remove the setup and start again.
+allow less, remove the setup and start again. When a newer script can allow more for something you chose
+before, it leaves that as it is until you choose it again.
 
 ## What incentru may do
 
@@ -55,6 +56,8 @@ All of these begin with `https://www.googleapis.com/auth/`.
 | Rooms and group settings | `admin.directory.resource.calendar`, `apps.groups.settings` |
 | Send email | `gmail.send` |
 | Find and bin messages | `gmail.modify` |
+| Administrator roles | `admin.directory.rolemanagement` |
+| Licences | `apps.licensing` |
 
 - A scope that changes things takes the place of its `.readonly` one.
 - Listing shared drives comes with Files, because Google has no smaller scope for it.
@@ -72,17 +75,31 @@ These are application permissions of Microsoft Graph.
 
 | Choice | Permissions |
 |---|---|
-| Only look | `User.Read.All`, `GroupMember.Read.All`, `Directory.Read.All`, `LicenseAssignment.Read.All`, `Application.Read.All`, `Reports.Read.All`, `MailboxSettings.Read`, `TeamMember.Read.All`, `Channel.ReadBasic.All`, `DeviceManagementManagedDevices.Read.All` |
-| People | `User.ReadWrite.All`, `User-PasswordProfile.ReadWrite.All`, `GroupMember.ReadWrite.All` |
+| Only look | `User.Read.All`, `GroupMember.Read.All`, `Directory.Read.All`, `LicenseAssignment.Read.All`, `Application.Read.All`, `Reports.Read.All`, `MailboxSettings.Read`, `TeamMember.Read.All`, `Channel.ReadBasic.All`, `DeviceManagementManagedDevices.Read.All`, `AuditLog.Read.All`, `UserAuthenticationMethod.Read.All` |
+| People | `User.ReadWrite.All`, `User-PasswordProfile.ReadWrite.All`, `GroupMember.ReadWrite.All`, `User.RevokeSessions.All`, `User.DeleteRestore.All`, `Device.ReadWrite.All` |
 | Files | `Files.ReadWrite.All`, `Sites.Read.All` |
-| Mail settings | `MailboxSettings.ReadWrite` |
-| Teams | `TeamMember.ReadWrite.All`, `TeamSettings.ReadWrite.All`, `ChannelSettings.ReadWrite.All` |
+| Mail settings | `MailboxSettings.ReadWrite`, `ExchangeMessageTrace.Read.All` |
+| Teams | `TeamMember.ReadWrite.All`, `TeamSettings.ReadWrite.All`, `ChannelSettings.ReadWrite.All`, `Team.Create` |
 | Send email | none when limited to one mailbox, otherwise `Mail.Send` |
+| Ways of signing in | `UserAuthenticationMethod.ReadWrite.All` |
+| Groups | `Group.ReadWrite.All` |
+| Admin roles | `RoleManagement.ReadWrite.Directory` |
 
 - Listing SharePoint sites and shared files comes with Files, because those permissions open the files.
+- **The last three choices are powerful**, and what the secret can do then goes far beyond what incentru
+  does with it. Choose one only if you need it:
+  - With **Ways of signing in**, whoever has the secret can make a temporary pass and get into anyone's
+    account.
+  - With **Groups**, whoever has the secret can also read and change the messages and calendars of groups.
+    Microsoft has no smaller permission for making and deleting groups. Changing who is in a group needs only
+    People.
+  - With **Admin roles**, whoever has the secret can make anyone an administrator, and the app itself too.
+    It is also what incentru needs to add people to groups that can hold administrator roles.
 - `Group.Read.All` is left out, because it also opens the messages in groups and channels.
-- `RoleManagement.ReadWrite.Directory` is left out, because it can make anyone an administrator. Add it
-  by hand only if incentru should add people to groups that can hold administrator roles.
+- Sign-ins are shown only if your organisation has Microsoft Entra ID P1 or P2.
+- Mail settings shows who wrote to whom, when, and the subject of each message, but not what is in it. For
+  this Microsoft's own app `8bd644d1-64a1-4d4b-ae52-2e0cbf64e373` has to be in your directory, and the script
+  adds it. It can take some hours until it answers.
 - To reset the password of an administrator, or to suspend or delete one, the app also needs a
   directory role such as User Administrator, which you give it by hand.
 
@@ -137,6 +154,22 @@ Google has no smaller permission that does this, and can't limit it to some mail
 key can read, change and send the mail of everyone in your organisation.** Leave it out unless you need
 it. You can run the script again to add it on the day you do.
 
+### Administrator roles and licences
+
+These two are for Google Workspace. Leave them out unless you need them; you can run the script again to
+add them later.
+
+- **Administrator roles:** incentru can show who has which administrator role, give one and take one
+  away. **Whoever has the key can make anyone an administrator**, a super administrator too. If you only
+  want to look, add `admin.directory.rolemanagement.readonly` by hand instead of choosing this: in
+  the Google Admin console and in the connection's field **Allowed scopes**.
+- **Licences:** incentru can show who has which licence, give one, change it for another of the same
+  product and take it away. Giving a licence can cost money, and taking one away can delete the data it
+  kept, such as what Vault holds. Google has no permission that only looks at licences.
+
+Google also looks at the administrator incentru signs in as: only a super administrator can give and take
+roles, and licences need the privilege **License management**.
+
 ## What it makes, and who can use it
 
 - **Google:** a project named `incentru-` and eight characters, with the label `incentru-setup`, and in
@@ -146,7 +179,8 @@ it. You can run the script again to add it on the day you do.
 - **Microsoft:** an app registration called `incentru` with the tag `incentru-setup`, for your directory
   only, and a client secret valid for a year. With `--app`, it uses an app you already have. A Global
   Administrator or Privileged Role Administrator then accepts the permissions on Microsoft's page; the
-  script checks each one afterwards.
+  script checks each one afterwards. With Mail settings the script also adds Microsoft's own app for
+  message traces to your directory.
 
 The key or secret is written only to a private temporary folder, in memory where the system has one, and
 deleted when the script ends. It is shown once. If you stop before it was shown, the script deletes it at
@@ -170,4 +204,6 @@ exception is made: it goes on from there.
 the service account when the project was yours or is used for something else; or the app. Google and
 Microsoft keep deleted ones for 30 days. The entry in the Google Admin console has to be deleted by hand,
 and the script shows which one. If you limited sending email in Exchange, the scope `incentru sends email`
-stays there: `Remove-ManagementScope 'incentru sends email'` deletes it.
+stays there: `Remove-ManagementScope 'incentru sends email'` deletes it. Microsoft's app for message traces stays too,
+because something else may use it: `az ad sp delete --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373` takes it out
+of your directory.
