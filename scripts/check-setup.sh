@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 
 # Permissions the integrations name that microsoft.sh leaves out on purpose.
 left_out="
-Group.Read.All                                also opens messages; GroupMember.Read.All is enough
+Group.Read.All                                also opens messages; only deleted groups need it to be listed
 User.Invite.All                               only accepted in place of another one
 Device.Read.All                               only accepted in place of another one
 RoleManagement.Read.Directory                 only accepted in place of another one

@@ -446,7 +446,7 @@ begin "each of the powerful choices"
 touch "$FAKE/consent"
 run microsoft.sh 0 'y\n7 8 9\ny\n\n'
 same "$(names)" "$(echo "$look_names UserAuthenticationMethod.ReadWrite.All Group.ReadWrite.All RoleManagement.ReadWrite.Directory" | tr ' ' '\n' | grep . | sort | tr '\n' ' ')"
-shows "Whoever has the secret can then get into anyone's account"
+shows "Whoever has the secret can also make a temporary pass"
 shows 'it also opens the messages and calendars of groups'
 shows 'can then make anyone an administrator'
 

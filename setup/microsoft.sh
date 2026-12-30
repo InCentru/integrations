@@ -39,7 +39,7 @@ part_text() {
     mail) echo "Mail settings: change rules, forwarding and out-of-office, and see who wrote to whom, when and with which subject. It can't read mail, but forwarding decides who else gets it." ;;
     teams) echo "Teams: make and archive teams, change members and channels. It can't read messages." ;;
     send) echo "Send email: send as an address you choose, for reports and alerts. You can limit it to that one mailbox." ;;
-    signin) echo "Ways of signing in: remove a phone or an authenticator app, make a temporary pass. Whoever has the secret can then get into anyone's account." ;;
+    signin) echo "Ways of signing in: remove a phone or an authenticator app. Whoever has the secret can also make a temporary pass and get into anyone's account." ;;
     groups) echo "Groups: make, change and delete groups. Microsoft has no smaller permission for this, and it also opens the messages and calendars of groups." ;;
     roles) echo "Admin roles: give and take them. Whoever has the secret can then make anyone an administrator, and the app itself too." ;;
   esac
