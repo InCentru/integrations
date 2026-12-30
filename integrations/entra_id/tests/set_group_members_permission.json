@@ -1,0 +1,90 @@
+{
+  "action": "set_group_members",
+  "input": {
+    "group_id": "00000020-0000-4000-8000-000000000020",
+    "members": [
+      "ada.example@example.org"
+    ]
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/groups/00000020-0000-4000-8000-000000000020",
+      "query": {
+        "$select": "id,displayName,description,mail,groupTypes,mailEnabled,securityEnabled,onPremisesSyncEnabled,visibility,isAssignableToRole"
+      },
+      "status": 200,
+      "body": {
+        "id": "00000020-0000-4000-8000-000000000020",
+        "displayName": "Finance",
+        "description": null,
+        "mail": null,
+        "groupTypes": [],
+        "mailEnabled": false,
+        "securityEnabled": true,
+        "visibility": null,
+        "isAssignableToRole": null,
+        "onPremisesSyncEnabled": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/groups/00000020-0000-4000-8000-000000000020/members",
+      "query": {
+        "$select": "id,displayName,userPrincipalName,mail",
+        "$top": "999"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "@odata.type": "#microsoft.graph.user",
+            "id": "00000001-0000-4000-8000-000000000001",
+            "displayName": "Ada Example",
+            "userPrincipalName": "ada.example@example.org",
+            "mail": "ada.example@example.org"
+          },
+          {
+            "@odata.type": "#microsoft.graph.user",
+            "id": "00000002-0000-4000-8000-000000000002",
+            "displayName": "Jonas Sample",
+            "userPrincipalName": "jonas.sample@example.org",
+            "mail": "jonas.sample@example.org"
+          }
+        ]
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1.0/groups/00000020-0000-4000-8000-000000000020/members/00000002-0000-4000-8000-000000000002/$ref",
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "Authorization_RequestDenied",
+          "message": "Insufficient privileges to complete the operation."
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error_code": "permission_denied"
+  }
+}

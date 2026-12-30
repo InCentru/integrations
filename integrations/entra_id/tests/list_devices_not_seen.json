@@ -1,0 +1,89 @@
+{
+  "action": "list_devices",
+  "input": {
+    "not_seen_since": "2026-06-30"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/devices",
+      "query": {
+        "$count": "true",
+        "$filter": "approximateLastSignInDateTime le 2026-06-30T00:00:00Z",
+        "$select": "id,displayName,operatingSystem,operatingSystemVersion,accountEnabled,approximateLastSignInDateTime,isManaged,isCompliant,trustType,createdDateTime",
+        "$top": "50"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "00000041-0000-4000-8000-000000000041",
+            "displayName": "Jonas phone",
+            "operatingSystem": "Android",
+            "operatingSystemVersion": "15",
+            "accountEnabled": true,
+            "approximateLastSignInDateTime": "2026-05-01T07:00:00Z",
+            "isManaged": null,
+            "isCompliant": null,
+            "trustType": "Workplace"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/devices/00000041-0000-4000-8000-000000000041/registeredOwners",
+      "query": {
+        "$select": "id,displayName,userPrincipalName"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "@odata.type": "#microsoft.graph.user",
+            "id": "00000002-0000-4000-8000-000000000002",
+            "displayName": "Jonas Sample",
+            "userPrincipalName": "jonas.sample@example.org"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "rows": [
+        {
+          "compliant": null,
+          "device_id": "00000041-0000-4000-8000-000000000041",
+          "enabled": true,
+          "joined": "registered",
+          "last_seen": "2026-05-01T07:00:00Z",
+          "managed": false,
+          "name": "Jonas phone",
+          "owners": "Jonas Sample",
+          "system": "Android 15"
+        }
+      ],
+      "next_link": null,
+      "count": 1
+    }
+  }
+}

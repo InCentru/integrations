@@ -1,0 +1,168 @@
+{
+  "action": "give_admin_role",
+  "input": {
+    "user_id": "00000002-0000-4000-8000-000000000002",
+    "role": "User Administrator"
+  },
+  "connection": {
+    "tenant_id": "11111111-2222-3333-4444-555555555555",
+    "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "authority_host": "{{target}}",
+    "graph_base": "{{target}}/v1.0"
+  },
+  "secrets": {
+    "client_secret": "test-secret"
+  },
+  "responses": [
+    {
+      "method": "POST",
+      "path": "/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "body": {
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "access_token": "test-token"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/00000002-0000-4000-8000-000000000002",
+      "query": {
+        "$select": "id,displayName,userPrincipalName"
+      },
+      "status": 200,
+      "body": {
+        "id": "00000002-0000-4000-8000-000000000002",
+        "displayName": "Jonas Sample",
+        "userPrincipalName": "jonas.sample@example.org"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/roleManagement/directory/roleDefinitions",
+      "query": {
+        "$select": "id,displayName,isEnabled"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "62e90394-69f5-4237-9190-012177145e10",
+            "displayName": "Global Administrator",
+            "description": "Can manage all aspects of Microsoft Entra ID.",
+            "isBuiltIn": true,
+            "isEnabled": true
+          },
+          {
+            "id": "fe930be7-5e62-47db-91af-98c3a49a38b1",
+            "displayName": "User Administrator",
+            "description": "Can manage all aspects of users and groups.",
+            "isBuiltIn": true,
+            "isEnabled": true
+          },
+          {
+            "id": "729827e3-9c14-49f7-bb1b-9608f156bbb8",
+            "displayName": "Helpdesk Administrator",
+            "description": "Can reset passwords for non-administrators.",
+            "isBuiltIn": true,
+            "isEnabled": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/roleManagement/directory/roleAssignments",
+      "query": {
+        "$expand": "principal",
+        "$filter": "roleDefinitionId eq 'fe930be7-5e62-47db-91af-98c3a49a38b1'"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "id": "a3",
+            "principalId": "00000001-0000-4000-8000-000000000001",
+            "directoryScopeId": "/administrativeUnits/unit-1",
+            "roleDefinitionId": "fe930be7-5e62-47db-91af-98c3a49a38b1",
+            "principal": {
+              "@odata.type": "#microsoft.graph.user",
+              "id": "00000001-0000-4000-8000-000000000001",
+              "displayName": "Ada Example",
+              "givenName": "Ada",
+              "surname": "Example",
+              "userPrincipalName": "ada.example@example.org",
+              "mail": "ada.example@example.org",
+              "accountEnabled": true,
+              "userType": "Member",
+              "createdDateTime": "2025-02-03T08:00:00Z",
+              "jobTitle": "Accountant",
+              "department": "Finance",
+              "companyName": null,
+              "officeLocation": "Room 12",
+              "employeeId": null,
+              "businessPhones": [
+                "+40 256 000 001"
+              ],
+              "mobilePhone": null,
+              "streetAddress": null,
+              "city": null,
+              "state": null,
+              "postalCode": null,
+              "country": null,
+              "onPremisesSyncEnabled": null,
+              "externalUserState": null,
+              "externalUserStateChangeDateTime": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1.0/users/00000002-0000-4000-8000-000000000002/transitiveMemberOf/microsoft.graph.group",
+      "query": {
+        "$select": "id,displayName",
+        "$top": "999"
+      },
+      "status": 200,
+      "body": {
+        "value": [
+          {
+            "@odata.type": "#microsoft.graph.group",
+            "id": "00000020-0000-4000-8000-000000000020",
+            "displayName": "Finance"
+          },
+          {
+            "@odata.type": "#microsoft.graph.group",
+            "id": "00000021-0000-4000-8000-000000000021",
+            "displayName": "Marketing"
+          },
+          {
+            "@odata.type": "#microsoft.graph.group",
+            "id": "00000022-0000-4000-8000-000000000022",
+            "displayName": "All staff list"
+          },
+          {
+            "@odata.type": "#microsoft.graph.group",
+            "id": "00000023-0000-4000-8000-000000000023",
+            "displayName": "Everybody"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1.0/roleManagement/directory/roleAssignments",
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "Authorization_RequestDenied",
+          "message": "Insufficient privileges to complete the operation."
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error_code": "permission_denied"
+  }
+}
