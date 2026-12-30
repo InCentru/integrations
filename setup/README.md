@@ -55,6 +55,8 @@ All of these begin with `https://www.googleapis.com/auth/`.
 | Rooms and group settings | `admin.directory.resource.calendar`, `apps.groups.settings` |
 | Send email | `gmail.send` |
 | Find and bin messages | `gmail.modify` |
+| Administrator roles | `admin.directory.rolemanagement` |
+| Licences | `apps.licensing` |
 
 - A scope that changes things takes the place of its `.readonly` one.
 - Listing shared drives comes with Files, because Google has no smaller scope for it.
@@ -136,6 +138,22 @@ from an account that somebody else took over.
 Google has no smaller permission that does this, and can't limit it to some mailboxes. **Whoever has the
 key can read, change and send the mail of everyone in your organisation.** Leave it out unless you need
 it. You can run the script again to add it on the day you do.
+
+### Administrator roles and licences
+
+These two are for Google Workspace. Leave them out unless you need them; you can run the script again to
+add them later.
+
+- **Administrator roles:** incentru can show who has which administrator role, give one and take one
+  away. **Whoever has the key can make anyone an administrator**, a super administrator too. If you only
+  want to look, add `admin.directory.rolemanagement.readonly` by hand instead of choosing this: in
+  the Google Admin console and in the connection's field **Allowed scopes**.
+- **Licences:** incentru can show who has which licence, give one, change it for another of the same
+  product and take it away. Giving a licence can cost money, and taking one away can delete the data it
+  kept, such as what Vault holds. Google has no permission that only looks at licences.
+
+Google also looks at the administrator incentru signs in as: only a super administrator can give and take
+roles, and licences need the privilege **License management**.
 
 ## What it makes, and who can use it
 

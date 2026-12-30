@@ -234,6 +234,19 @@ same "$(short_scopes)" "$look_scopes,gmail.modify"
 calls '^token admin@example.org https://www.googleapis.com/auth/gmail.modify$'
 hides mail_from
 
+begin "administrator roles"
+run google_workspace.sh 0 '8\ny\n\n\n\n'
+calls 'services enable admin.googleapis.com iam.googleapis.com'
+shows 'Whoever has the key can make anyone an administrator'
+same "$(short_scopes)" "$look_scopes,admin.directory.rolemanagement"
+calls '^token admin@example.org https://www.googleapis.com/auth/admin.directory.rolemanagement$'
+
+name="running it again adds licences and keeps the roles"; echo "- $name"
+run google_workspace.sh 0 '1\n9\ny\n\n\n\n'
+calls 'services enable .*licensing.googleapis.com'
+shows 'Giving one can cost money'
+same "$(short_scopes)" "$look_scopes,admin.directory.rolemanagement,apps.licensing"
+
 begin "answering no changes nothing"
 run google_workspace.sh 0 '1 2 3 4 5\nn\n'
 never "$changes_google"
@@ -255,8 +268,8 @@ begin "wrong arguments and answers"
 run google_workspace.sh 1 '' --parts look,everything
 run google_workspace.sh 1 '' --project '--help me'
 run google_workspace.sh 1 '' --force
-run google_workspace.sh 0 '8\n*\nn\nn\n1\nn\n'
-shows 'Type only numbers from 1 to 7.'
+run google_workspace.sh 0 '10\n*\nn\nn\n1\nn\n'
+shows 'Type only numbers from 1 to 9.'
 never "$changes_google"
 run google_workspace.sh 0 '' --help
 shows '--new-key'
