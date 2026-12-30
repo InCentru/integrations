@@ -4,7 +4,7 @@
   "language": 20,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.",
@@ -111,12 +111,13 @@
       "As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings,https://www.googleapis.com/auth/admin.directory.user.security",
       "You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside and sign-ins, storage, giving files to someone, mail settings (two), rooms, group settings, and signing people out with their app passwords, connected apps and 2-step verification. If you allow less than the whole line, put the same list in Allowed scopes.",
       "Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
+      "Only if incentru should find messages in people's mailboxes and move them to the bin: add https://www.googleapis.com/auth/gmail.modify to the scopes too. Google has no smaller scope for it and can't limit it to some mailboxes: whoever has the key can read, change and send mail as anyone in your organisation. If Allowed scopes is filled in, add it there too. What to know first: https://github.com/InCentru/integrations/blob/main/setup/README.md#find-and-bin-messages",
       "Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use."
     ],
     "problems": {
       "denied": {
         "title": "Google did not accept the key, or the administrator may not do this.",
-        "fix": "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. To send email, it also needs https://www.googleapis.com/auth/gmail.send, and Send email as has to be a person's own address, not another name for it. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project."
+        "fix": "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. To send email, it also needs https://www.googleapis.com/auth/gmail.send, and Send email as has to be a person's own address, not another name for it. To find and bin messages, it also needs https://www.googleapis.com/auth/gmail.modify. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project."
       },
       "not_found": {
         "title": "Google could not find the administrator, customer ID or domain.",
@@ -3607,6 +3608,418 @@
       "says": "Let {user} send mail as {email}",
       "undo": {"action": "remove_send_as", "input": {"user": "input.user", "email": "input.email"}}
     },
+    "find_messages": {
+      "title": "Find a message in a mailbox",
+      "description": "Counts the messages of a mailbox by sender, subject and time, and shows the sender, subject and time of the newest 10, never their text. Leaves out the bin and spam. Needs the scope gmail.modify.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "sender": {
+            "type": "string",
+            "title": "Sender",
+            "description": "the sender's address, domain or name",
+            "x-help": "The address, domain or name the message comes from. Fill in this or the subject."
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "words of the subject, in this order",
+            "x-help": "Words that stand next to each other in the subject. Fill in this or the sender."
+          },
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "a time with its zone, such as 2026-11-02T09:00:00+02:00, or a day, which means its start in UTC; empty: any time",
+            "x-help": "Only messages that arrived from this moment on.",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "title": "Until",
+            "description": "a time with its zone, or a day, which means its start in UTC, so the day itself is left out; empty: now",
+            "x-help": "Only messages that arrived before this moment. For a whole day, give the start of the next one.",
+            "format": "date-time"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "message_id": {"type": "string"},
+                "from": {"type": "string"},
+                "subject": {"type": "string"},
+                "sent": {"type": "string"},
+                "in_inbox": {"type": "boolean"}
+              }
+            }
+          },
+          "message_ids": {"type": "array", "items": {"type": "string"}},
+          "inbox_ids": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "sender": "personal",
+        "subject": "text",
+        "since": "organisational",
+        "until": "organisational",
+        "message_ids": "identifier",
+        "inbox_ids": "identifier",
+        "count": "organisational",
+        "more": "organisational",
+        "messages": "text",
+        "message_id": "identifier",
+        "from": "personal",
+        "sent": "organisational",
+        "in_inbox": "organisational"
+      },
+      "require": ["user"],
+      "defaults": {"sender": "", "subject": "", "since": null, "until": null},
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {"if": "!truthy(input.sender) && !truthy(input.subject)", "error": "'Give sender or subject, or both.'"},
+        {
+          "if": "(text(input.sender) + text(input.subject)).contains('\"')",
+          "error": "'Leave out the quotation marks in sender and subject.'"
+        },
+        {
+          "if": "truthy(input.since) && !matches(text(input.since), '^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2}))?$')",
+          "error": "'since must be a day such as 2026-11-02, or a time such as 2026-11-02T09:00:00Z'"
+        },
+        {
+          "if": "truthy(input.until) && !matches(text(input.until), '^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2}))?$')",
+          "error": "'until must be a day such as 2026-11-02, or a time such as 2026-11-02T09:00:00Z'"
+        },
+        {
+          "if": "truthy(input.since) && truthy(input.until) && (size(text(input.since)) == 10 ? timestamp(text(input.since) + 'T00:00:00Z') : timestamp(text(input.since))) >= (size(text(input.until)) == 10 ? timestamp(text(input.until) + 'T00:00:00Z') : timestamp(text(input.until)))",
+          "error": "'since must be before until'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/gmail.modify'"},
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/me/messages'",
+          "query": {
+            "q": "joinPresent([truthy(input.sender) ? 'from:(\"' + text(input.sender) + '\")' : '', truthy(input.subject) ? 'subject:(\"' + text(input.subject) + '\")' : '', truthy(input.since) ? 'after:' + string(int((size(text(input.since)) == 10 ? timestamp(text(input.since) + 'T00:00:00Z') : timestamp(text(input.since))))) : '', truthy(input.until) ? 'before:' + string(int((size(text(input.until)) == 10 ? timestamp(text(input.until) + 'T00:00:00Z') : timestamp(text(input.until))))) : ''], ' ')",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'messages', [])).map(m, text(get(m, 'id')))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "500",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "inbox",
+          "when": "size(r.list.items) > 0",
+          "method": "GET",
+          "path": "'/users/me/messages'",
+          "query": {
+            "q": "joinPresent([truthy(input.sender) ? 'from:(\"' + text(input.sender) + '\")' : '', truthy(input.subject) ? 'subject:(\"' + text(input.subject) + '\")' : '', truthy(input.since) ? 'after:' + string(int((size(text(input.since)) == 10 ? timestamp(text(input.since) + 'T00:00:00Z') : timestamp(text(input.since))))) : '', truthy(input.until) ? 'before:' + string(int((size(text(input.until)) == 10 ? timestamp(text(input.until) + 'T00:00:00Z') : timestamp(text(input.until))))) : ''], ' ')",
+            "labelIds": "'INBOX'",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'messages', [])).map(m, text(get(m, 'id')))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "500",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "newest",
+          "for_each": "r.list.items.slice(0, math.least(10, size(r.list.items)))",
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/users/me/messages' + '/' + seg(item)",
+          "query": {
+            "format": "'metadata'",
+            "metadataHeaders": "['From', 'Subject']",
+            "fields": "'id,internalDate,labelIds,payload/headers'"
+          },
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'user': input.user, 'count': size(r.list.items), 'more': r.list.more, 'messages': r.newest.filter(x, x.status != 404).map(x, {'message_id': text(get(x, 'body.id')), 'from': text(first(objects(get(x, 'body.payload.headers', [])).filter(h, text(get(h, 'name')).lowerAscii() == 'from').map(h, get(h, 'value')))), 'subject': text(first(objects(get(x, 'body.payload.headers', [])).filter(h, text(get(h, 'name')).lowerAscii() == 'subject').map(h, get(h, 'value')))), 'sent': string(timestamp(int(text(get(x, 'body.internalDate', '0'))) / 1000)), 'in_inbox': 'INBOX' in asList(get(x, 'body.labelIds'))}), 'message_ids': r.list.items, 'inbox_ids': 'inbox' in r ? r.inbox.items : []}"
+    },
+    "bin_messages": {
+      "title": "Move messages to the bin",
+      "description": "Moves the messages of a mailbox that match the sender, subject and time to the bin, at most 1,000 at once. They can be put back until Google empties the bin after 30 days. Needs the scope gmail.modify.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "sender": {
+            "type": "string",
+            "title": "Sender",
+            "description": "the sender's address, domain or name",
+            "x-help": "The address, domain or name the message comes from. Fill in this or the subject."
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "words of the subject, in this order",
+            "x-help": "Words that stand next to each other in the subject. Fill in this or the sender."
+          },
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "a time with its zone, such as 2026-11-02T09:00:00+02:00, or a day, which means its start in UTC; empty: any time",
+            "x-help": "Only messages that arrived from this moment on.",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "title": "Until",
+            "description": "a time with its zone, or a day, which means its start in UTC, so the day itself is left out; empty: now",
+            "x-help": "Only messages that arrived before this moment. For a whole day, give the start of the next one.",
+            "format": "date-time"
+          },
+          "message_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Messages",
+            "description": "only these: message_ids from find_messages",
+            "x-help": "The IDs of the messages, from finding them; everything that matches if left empty."
+          },
+          "inbox_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Messages in the inbox",
+            "description": "inbox_ids from find_messages, given together with message_ids",
+            "x-help": "Which of them are in the inbox, so they can be put back there."
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "message_ids": {"type": "array", "items": {"type": "string"}},
+          "inbox_ids": {"type": "array", "items": {"type": "string"}},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "sender": "personal",
+        "subject": "text",
+        "since": "organisational",
+        "until": "organisational",
+        "message_ids": "identifier",
+        "inbox_ids": "identifier",
+        "count": "organisational",
+        "more": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user"],
+      "defaults": {"sender": "", "subject": "", "since": null, "until": null, "message_ids": [], "inbox_ids": []},
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {"if": "!truthy(input.sender) && !truthy(input.subject)", "error": "'Give sender or subject, or both.'"},
+        {
+          "if": "(text(input.sender) + text(input.subject)).contains('\"')",
+          "error": "'Leave out the quotation marks in sender and subject.'"
+        },
+        {
+          "if": "truthy(input.since) && !matches(text(input.since), '^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2}))?$')",
+          "error": "'since must be a day such as 2026-11-02, or a time such as 2026-11-02T09:00:00Z'"
+        },
+        {
+          "if": "truthy(input.until) && !matches(text(input.until), '^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2}))?$')",
+          "error": "'until must be a day such as 2026-11-02, or a time such as 2026-11-02T09:00:00Z'"
+        },
+        {
+          "if": "truthy(input.since) && truthy(input.until) && (size(text(input.since)) == 10 ? timestamp(text(input.since) + 'T00:00:00Z') : timestamp(text(input.since))) >= (size(text(input.until)) == 10 ? timestamp(text(input.until) + 'T00:00:00Z') : timestamp(text(input.until)))",
+          "error": "'since must be before until'"
+        },
+        {"if": "size(asList(input.message_ids)) > 1000", "error": "'Give at most 1,000 message_ids at once.'"}
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/gmail.modify'"},
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "when": "!(size(asList(input.message_ids)) > 0)",
+          "method": "GET",
+          "path": "'/users/me/messages'",
+          "query": {
+            "q": "joinPresent([truthy(input.sender) ? 'from:(\"' + text(input.sender) + '\")' : '', truthy(input.subject) ? 'subject:(\"' + text(input.subject) + '\")' : '', truthy(input.since) ? 'after:' + string(int((size(text(input.since)) == 10 ? timestamp(text(input.since) + 'T00:00:00Z') : timestamp(text(input.since))))) : '', truthy(input.until) ? 'before:' + string(int((size(text(input.until)) == 10 ? timestamp(text(input.until) + 'T00:00:00Z') : timestamp(text(input.until))))) : ''], ' ')",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'messages', [])).map(m, text(get(m, 'id')))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "500",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "inbox",
+          "when": "'list' in r && size(r.list.items) > 0",
+          "method": "GET",
+          "path": "'/users/me/messages'",
+          "query": {
+            "q": "joinPresent([truthy(input.sender) ? 'from:(\"' + text(input.sender) + '\")' : '', truthy(input.subject) ? 'subject:(\"' + text(input.subject) + '\")' : '', truthy(input.since) ? 'after:' + string(int((size(text(input.since)) == 10 ? timestamp(text(input.since) + 'T00:00:00Z') : timestamp(text(input.since))))) : '', truthy(input.until) ? 'before:' + string(int((size(text(input.until)) == 10 ? timestamp(text(input.until) + 'T00:00:00Z') : timestamp(text(input.until))))) : ''], ' ')",
+            "labelIds": "'INBOX'",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'messages', [])).map(m, text(get(m, 'id')))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "500",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "bin",
+          "when": "size((size(asList(input.message_ids)) > 0 ? asList(input.message_ids).map(i, text(i)) : r.list.items)) > 0",
+          "method": "POST",
+          "path": "'/users/me/messages' + '/batchModify'",
+          "json": "{'ids': (size(asList(input.message_ids)) > 0 ? asList(input.message_ids).map(i, text(i)) : r.list.items), 'addLabelIds': ['TRASH']}"
+        }
+      ],
+      "output": "{'user': input.user, 'count': size((size(asList(input.message_ids)) > 0 ? asList(input.message_ids).map(i, text(i)) : r.list.items)), 'more': 'list' in r && r.list.more, 'message_ids': (size(asList(input.message_ids)) > 0 ? asList(input.message_ids).map(i, text(i)) : r.list.items), 'inbox_ids': (size(asList(input.message_ids)) > 0 ? asList(input.inbox_ids).map(i, text(i)) : 'inbox' in r ? r.inbox.items : []), 'changed': 'bin' in r}",
+      "preview": {
+        "read": "find_messages",
+        "input": "{'user': input.user, 'sender': input.sender, 'subject': input.subject, 'since': input.since, 'until': input.until}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(n, size(asList(input.message_ids)) > 0 ? size(asList(input.message_ids)) : int(get(before, 'count', 0)), [{'field': 'Messages', 'before': text(n), 'after': n == 0 ? text(n) : 'in the bin'}] + (n == 0 ? [] : objects(get(before, 'messages', [])).filter(x, !(size(asList(input.message_ids)) > 0) || x.message_id in asList(input.message_ids)).map(x, {'field': 'Message', 'before': joinPresent([x.from, x.subject, x.sent], ' · '), 'after': 'in the bin'})))"
+      },
+      "says": "Move messages of {user} to the bin",
+      "undo": {
+        "action": "restore_messages",
+        "input": {"user": "input.user", "message_ids": "out.message_ids", "inbox_ids": "out.inbox_ids"}
+      },
+      "undo_note": "Google empties the bin after 30 days. After that the messages are gone."
+    },
+    "restore_messages": {
+      "title": "Take messages out of the bin",
+      "description": "Takes messages out of a mailbox's bin, and puts those that were in the inbox back there. Needs the scope gmail.modify.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "message_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Messages",
+            "description": "message_ids that bin_messages returned",
+            "x-help": "The IDs of the messages to take out of the bin."
+          },
+          "inbox_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Messages in the inbox",
+            "description": "inbox_ids that bin_messages returned",
+            "x-help": "Which of them go back to the inbox."
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "string"}, "count": {"type": "integer"}}},
+      "classes": {"user": "personal", "message_ids": "identifier", "inbox_ids": "identifier", "count": "organisational"},
+      "require": ["user"],
+      "defaults": {"inbox_ids": []},
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "size(asList(input.message_ids)) == 0",
+          "error": "'Give message_ids, as bin_messages returned them.'"
+        },
+        {
+          "if": "size(asList(input.message_ids)) > 1000 || size(asList(input.inbox_ids)) > 1000",
+          "error": "'Give at most 1,000 message_ids at once.'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/gmail.modify'"},
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {
+          "name": "back",
+          "when": "size(asList(input.message_ids)) > 0",
+          "method": "POST",
+          "path": "'/users/me/messages' + '/batchModify'",
+          "json": "{'ids': asList(input.message_ids).map(i, text(i)), 'removeLabelIds': ['TRASH']}"
+        },
+        {
+          "name": "inbox",
+          "when": "size(asList(input.inbox_ids)) > 0",
+          "method": "POST",
+          "path": "'/users/me/messages' + '/batchModify'",
+          "json": "{'ids': asList(input.inbox_ids).map(i, text(i)), 'addLabelIds': ['INBOX']}"
+        }
+      ],
+      "output": "{'user': input.user, 'count': size(asList(input.message_ids))}",
+      "preview": {
+        "target": "text(input.user)",
+        "rows": "[{'field': 'Messages', 'before': 'in the bin', 'after': text(size(asList(input.message_ids)))}]"
+      },
+      "says": "Take messages of {user} out of the bin",
+      "undo": false
+    },
     "add_mail_delegate": {
       "title": "Give someone access to a person's mailbox",
       "description": "Lets one person read, send and delete mail in another's Gmail mailbox. Both must be in the organisation.",
@@ -4765,15 +5178,11 @@
     "requests": [
       {
         "name": "scopes",
-        "for_each": "['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit', 'drive', 'admin.datatransfer', 'gmail.settings.basic', 'gmail.settings.sharing', 'admin.directory.resource.calendar', 'apps.groups.settings', 'admin.reports.audit.readonly', 'admin.reports.usage.readonly', 'admin.directory.user.security'] + (truthy(conn.mail_from) ? ['gmail.send'] : [])",
+        "for_each": "['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit', 'drive', 'admin.datatransfer', 'gmail.settings.basic', 'gmail.settings.sharing', 'admin.directory.resource.calendar', 'apps.groups.settings', 'admin.reports.audit.readonly', 'admin.reports.usage.readonly', 'admin.directory.user.security'] + (truthy(conn.mail_from) ? ['gmail.send'] : []) + ('gmail.modify' in regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ') ? ['gmail.modify'] : [])",
         "method": "GET",
         "path": "'/users/' + seg(conn.subject)",
-        "query": {
-          "fields": "'isAdmin,isDelegatedAdmin'"
-        },
-        "sign_in_with": {
-          "scope": "'https://www.googleapis.com/auth/' + item"
-        },
+        "query": {"fields": "'isAdmin,isDelegatedAdmin'"},
+        "sign_in_with": {"scope": "'https://www.googleapis.com/auth/' + item"},
         "optional": true,
         "ok_if": "true",
         "after": [
@@ -4793,25 +5202,19 @@
           "maxResults": "1"
         },
         "when": "!r.scopes.exists(s, s.item == 'admin.directory.user' && s.sign_in_refused)",
-        "sign_in_with": {
-          "scope": "'https://www.googleapis.com/auth/admin.directory.user'"
-        }
+        "sign_in_with": {"scope": "'https://www.googleapis.com/auth/admin.directory.user'"}
       },
       {
         "name": "orgunits",
         "method": "GET",
         "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/orgunits'",
-        "query": {
-          "type": "'all'"
-        },
+        "query": {"type": "'all'"},
         "optional": true,
         "when": "!r.scopes.exists(s, s.item == 'admin.directory.orgunit' && s.sign_in_refused)",
-        "sign_in_with": {
-          "scope": "'https://www.googleapis.com/auth/admin.directory.orgunit'"
-        }
+        "sign_in_with": {"scope": "'https://www.googleapis.com/auth/admin.directory.orgunit'"}
       }
     ],
-    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(tried, r.scopes.map(s, s.item), cel.bind(refused, r.scopes.filter(s, s.sign_in_refused).map(s, s.item), cel.bind(looking, tried.filter(s, !(s in allowed) && s + '.readonly' in allowed), cel.bind(missing, refused + looking.filter(s, !(s in refused)), cel.bind(gone, ['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].filter(s, s in refused), cel.bind(mail, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), cel.bind(me, cel.bind(own, r.scopes.filter(s, s.item == 'admin.directory.user' && s.status == 200.0), size(own) > 0 ? obj(own[0].body) : {}), cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': isAdmin ? 'Signed in as a super administrator' : 'Signed in', 'detail': text(conn.subject)}] + (['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].all(s, s in tried) || size(gone) > 0 ? [merge(probe('allow.people', size(gone) == 0, 'Can see people, groups and organisational units', \"Can't see or change people and groups: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', size(gone) == 0 ? ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members'] : ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members', 'create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user', 'set_password', 'group_add_member', 'group_remove_member']), size(gone) == 0 ? {} : {'detail': gone.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + (size(gone) > 0 ? [] : ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : [])) + ('drive' in tried ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive' in refused ? \"Can't see or change files and shared drives: the scope drive is missing\" : \"Can't change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role'])] : []) + ('admin.datatransfer' in tried ? [cel.bind(accounts, 'admin.directory.user' in refused && !('admin.datatransfer' in missing), probe('allow.transfer', !accounts && !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", accounts ? \"Can't give a person's files to someone else: the scope admin.directory.user is missing\" : \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", accounts ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['transfer_files', 'get_transfer']))] : []) + (['gmail.settings.basic', 'gmail.settings.sharing'].all(s, s in tried) || size(mail) > 0 ? [merge(probe('allow.mail', size(mail) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', ['get_mail_settings', 'turn_off_forwarding', 'list_mail_filters', 'remove_mail_filter', 'add_mail_filter', 'turn_off_imap_pop', 'restore_imap_pop', 'list_send_as', 'remove_send_as', 'add_send_as', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office']), size(mail) == 0 ? {} : {'detail': mail.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + ('admin.directory.resource.calendar' in tried ? [probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', ('admin.directory.resource.calendar' in refused ? \"Can't see or change rooms: the scope admin.directory.resource.calendar is missing\" : \"Can't change rooms: the scope admin.directory.resource.calendar is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', 'admin.directory.resource.calendar' in refused ? ['list_rooms', 'get_room', 'create_room', 'update_room', 'delete_room'] : ['create_room', 'update_room', 'delete_room'])] : []) + ('apps.groups.settings' in tried ? [probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['get_group_settings', 'update_group_settings'])] : []) + ('admin.reports.audit.readonly' in tried ? [probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside and see sign-ins', \"Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['find_shared_files', 'list_sign_ins'])] : []) + ('admin.reports.usage.readonly' in tried ? [probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['storage_per_person'])] : []) + ('admin.directory.user.security' in tried ? [probe('allow.security', !('admin.directory.user.security' in missing), 'Can sign people out and see their app passwords and connected apps', \"Can't sign people out or see their app passwords and connected apps: the scope admin.directory.user.security is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user.security to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['sign_out_everywhere', 'list_app_passwords', 'remove_app_password', 'list_connected_apps', 'remove_connected_app', 'get_two_step', 'new_backup_codes', 'turn_off_two_step'])] : []) + ('gmail.send' in tried ? [probe('allow.send', !('gmail.send' in missing), 'Can send email', \"Can't send email: the scope gmail.send is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.send to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['send'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}})))))))))))"
+    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(tried, r.scopes.map(s, s.item), cel.bind(refused, r.scopes.filter(s, s.sign_in_refused).map(s, s.item), cel.bind(looking, tried.filter(s, !(s in allowed) && s + '.readonly' in allowed), cel.bind(missing, refused + looking.filter(s, !(s in refused)), cel.bind(gone, ['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].filter(s, s in refused), cel.bind(mail, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), cel.bind(me, cel.bind(own, r.scopes.filter(s, s.item == 'admin.directory.user' && s.status == 200.0), size(own) > 0 ? obj(own[0].body) : {}), cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': isAdmin ? 'Signed in as a super administrator' : 'Signed in', 'detail': text(conn.subject)}] + (['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].all(s, s in tried) || size(gone) > 0 ? [merge(probe('allow.people', size(gone) == 0, 'Can see people, groups and organisational units', \"Can't see or change people and groups: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', size(gone) == 0 ? ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members'] : ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members', 'create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user', 'set_password', 'group_add_member', 'group_remove_member']), size(gone) == 0 ? {} : {'detail': gone.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + (size(gone) > 0 ? [] : ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : [])) + ('drive' in tried ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive' in refused ? \"Can't see or change files and shared drives: the scope drive is missing\" : \"Can't change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role'])] : []) + ('admin.datatransfer' in tried ? [cel.bind(accounts, 'admin.directory.user' in refused && !('admin.datatransfer' in missing), probe('allow.transfer', !accounts && !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", accounts ? \"Can't give a person's files to someone else: the scope admin.directory.user is missing\" : \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", accounts ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['transfer_files', 'get_transfer']))] : []) + (['gmail.settings.basic', 'gmail.settings.sharing'].all(s, s in tried) || size(mail) > 0 ? [merge(probe('allow.mail', size(mail) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', ['get_mail_settings', 'turn_off_forwarding', 'list_mail_filters', 'remove_mail_filter', 'add_mail_filter', 'turn_off_imap_pop', 'restore_imap_pop', 'list_send_as', 'remove_send_as', 'add_send_as', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office']), size(mail) == 0 ? {} : {'detail': mail.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + ('admin.directory.resource.calendar' in tried ? [probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', ('admin.directory.resource.calendar' in refused ? \"Can't see or change rooms: the scope admin.directory.resource.calendar is missing\" : \"Can't change rooms: the scope admin.directory.resource.calendar is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', 'admin.directory.resource.calendar' in refused ? ['list_rooms', 'get_room', 'create_room', 'update_room', 'delete_room'] : ['create_room', 'update_room', 'delete_room'])] : []) + ('apps.groups.settings' in tried ? [probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['get_group_settings', 'update_group_settings'])] : []) + ('admin.reports.audit.readonly' in tried ? [probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside and see sign-ins', \"Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['find_shared_files', 'list_sign_ins'])] : []) + ('admin.reports.usage.readonly' in tried ? [probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['storage_per_person'])] : []) + ('admin.directory.user.security' in tried ? [probe('allow.security', !('admin.directory.user.security' in missing), 'Can sign people out and see their app passwords and connected apps', \"Can't sign people out or see their app passwords and connected apps: the scope admin.directory.user.security is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user.security to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['sign_out_everywhere', 'list_app_passwords', 'remove_app_password', 'list_connected_apps', 'remove_connected_app', 'get_two_step', 'new_backup_codes', 'turn_off_two_step'])] : []) + ('gmail.modify' in tried ? [probe('allow.messages', !('gmail.modify' in missing), 'Can find and bin messages', \"Can't find or bin messages: the scope gmail.modify is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.modify to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['find_messages', 'bin_messages', 'restore_messages'])] : []) + ('gmail.send' in tried ? [probe('allow.send', !('gmail.send' in missing), 'Can send email', \"Can't send email: the scope gmail.send is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.send to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['send'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}})))))))))))"
   },
   "discover": {
     "requests": [
@@ -6062,7 +6465,8 @@
       "Only if you allowed fewer scopes than the setup steps list: the same list here, with commas or spaces between. Leave it empty otherwise.": "Doar dacă ai permis mai puține scope-uri decât cele din pașii de configurare: aceeași listă aici, cu virgule sau spații între ele. Altfel lasă gol.",
       "Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Cheia contului de serviciu: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: service_account_json este Cheia contului de serviciu, subject este Administratorul în numele căruia acționează, scopes este Scope-uri permise, iar mail_from, dacă ai ales trimiterea de emailuri, este Trimite emailuri ca.",
       "Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email": "Doar dacă incentru trebuie să trimită emailuri, cum ar fi rapoarte și alerte: adaugă la scope-uri și https://www.googleapis.com/auth/gmail.send și completează Trimite emailuri ca cu adresa căsuței de la care pleacă. Google nu poate limita asta la o singură căsuță: cine are cheia poate trimite în numele oricui din organizația ta. Ce altceva poți face: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
-      "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. To send email, it also needs https://www.googleapis.com/auth/gmail.send, and Send email as has to be a person's own address, not another name for it. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project.": "Deschide https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) și verifică dacă ID-ul clientului contului de serviciu apare acolo cu scope-urile folosite de incentru; modificările pot dura câteva minute până se aplică. Dacă ai completat Scope-uri permise, lista trebuie să fie exact cea de acolo. Ca să trimită emailuri, are nevoie și de https://www.googleapis.com/auth/gmail.send, iar Trimite emailuri ca trebuie să fie adresa principală a unei persoane, nu un alt nume al ei. Verifică dacă administratorul în numele căruia se acționează are privilegiile de gestionare a utilizatorilor și grupurilor și dacă Admin SDK API este pornit în proiectul Cloud.",
+      "Only if incentru should find messages in people's mailboxes and move them to the bin: add https://www.googleapis.com/auth/gmail.modify to the scopes too. Google has no smaller scope for it and can't limit it to some mailboxes: whoever has the key can read, change and send mail as anyone in your organisation. If Allowed scopes is filled in, add it there too. What to know first: https://github.com/InCentru/integrations/blob/main/setup/README.md#find-and-bin-messages": "Doar dacă incentru trebuie să găsească mesaje în căsuțele oamenilor și să le mute la coș: adaugă la scope-uri și https://www.googleapis.com/auth/gmail.modify. Google nu are un scope mai mic pentru asta și nu îl poate limita la unele căsuțe: cine are cheia poate citi, schimba și trimite e-mailuri în numele oricui din organizația ta. Dacă Scope-uri permise este completat, adaugă-l și acolo. Ce trebuie să știi înainte: https://github.com/InCentru/integrations/blob/main/setup/README.md#find-and-bin-messages",
+      "Open https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) and check that it lists the service account's client ID with the scopes incentru uses; changes can take a few minutes to apply. If you filled in Allowed scopes, that list has to match the one there exactly. To send email, it also needs https://www.googleapis.com/auth/gmail.send, and Send email as has to be a person's own address, not another name for it. To find and bin messages, it also needs https://www.googleapis.com/auth/gmail.modify. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project.": "Deschide https://admin.google.com/ac/owl/domainwidedelegation (Admin console → Security → Access and data control → API controls → Manage Domain Wide Delegation) și verifică dacă ID-ul clientului contului de serviciu apare acolo cu scope-urile folosite de incentru; modificările pot dura câteva minute până se aplică. Dacă ai completat Scope-uri permise, lista trebuie să fie exact cea de acolo. Ca să trimită emailuri, are nevoie și de https://www.googleapis.com/auth/gmail.send, iar Trimite emailuri ca trebuie să fie adresa principală a unei persoane, nu un alt nume al ei. Ca să găsească și să mute mesaje la coș, are nevoie și de https://www.googleapis.com/auth/gmail.modify. Verifică dacă administratorul în numele căruia se acționează are privilegiile de gestionare a utilizatorilor și grupurilor și dacă Admin SDK API este pornit în proiectul Cloud.",
       "Send an email": "Trimite un email",
       "Recipients": "Destinatari",
       "Attachments": "Atașamente",
@@ -6237,7 +6641,30 @@
       "Where replies go, if not to the same address.": "Unde ajung răspunsurile, dacă nu la aceeași adresă.",
       "The signature under mail sent from this address.": "Semnătura de sub e-mailurile trimise de pe această adresă.",
       "Turn on if the address is another name of the same person.": "Pornește dacă adresa este alt nume al aceleiași persoane.",
-      "Turn on to send new mail as this address unless the person picks another.": "Pornește ca e-mailurile noi să plece de pe această adresă, dacă persoana nu alege alta."
+      "Turn on to send new mail as this address unless the person picks another.": "Pornește ca e-mailurile noi să plece de pe această adresă, dacă persoana nu alege alta.",
+      "Find a message in a mailbox": "Găsește un mesaj într-o căsuță",
+      "Move messages to the bin": "Mută mesaje la coș",
+      "Take messages out of the bin": "Scoate mesaje din coș",
+      "Sender": "Expeditor",
+      "Messages": "Mesaje",
+      "in the bin": "la coș",
+      "Messages in the inbox": "Mesajele din inbox",
+      "Can find and bin messages": "Poate găsi mesaje și le poate muta la coș",
+      "Can't find or bin messages: the scope gmail.modify is missing": "Nu poate găsi sau muta mesaje la coș: lipsește scope-ul gmail.modify",
+      "Counts the messages of a mailbox by sender, subject and time, and shows the sender, subject and time of the newest 10, never their text. Leaves out the bin and spam. Needs the scope gmail.modify.": "Numără mesajele unei căsuțe după expeditor, subiect și dată și arată expeditorul, subiectul și data celor mai noi 10, niciodată textul lor. Lasă deoparte coșul și spamul. Cere scope-ul gmail.modify.",
+      "Moves the messages of a mailbox that match the sender, subject and time to the bin, at most 1,000 at once. They can be put back until Google empties the bin after 30 days. Needs the scope gmail.modify.": "Mută la coș mesajele unei căsuțe care se potrivesc cu expeditorul, subiectul și data, cel mult 1.000 odată. Pot fi puse la loc până când Google golește coșul, după 30 de zile. Cere scope-ul gmail.modify.",
+      "Takes messages out of a mailbox's bin, and puts those that were in the inbox back there. Needs the scope gmail.modify.": "Scoate mesaje din coșul unei căsuțe și le pune înapoi în inbox pe cele care erau acolo. Cere scope-ul gmail.modify.",
+      "The address, domain or name the message comes from. Fill in this or the subject.": "Adresa, domeniul sau numele de la care vine mesajul. Completează acest câmp sau subiectul.",
+      "Words that stand next to each other in the subject. Fill in this or the sender.": "Cuvinte care stau unul lângă altul în subiect. Completează acest câmp sau expeditorul.",
+      "Only messages that arrived from this moment on.": "Doar mesajele sosite începând cu acest moment.",
+      "Only messages that arrived before this moment. For a whole day, give the start of the next one.": "Doar mesajele sosite înainte de acest moment. Pentru o zi întreagă, dă începutul zilei următoare.",
+      "The IDs of the messages, from finding them; everything that matches if left empty.": "ID-urile mesajelor, de la căutare; tot ce se potrivește dacă lași gol.",
+      "Which of them are in the inbox, so they can be put back there.": "Care dintre ele sunt în inbox, ca să poată fi puse înapoi acolo.",
+      "The IDs of the messages to take out of the bin.": "ID-urile mesajelor de scos din coș.",
+      "Which of them go back to the inbox.": "Care dintre ele se întorc în inbox.",
+      "Move messages of {user} to the bin": "Mută la coș mesaje din căsuța {user}",
+      "Take messages of {user} out of the bin": "Scoate din coș mesaje din căsuța {user}",
+      "Google empties the bin after 30 days. After that the messages are gone.": "Google golește coșul după 30 de zile. După aceea mesajele dispar definitiv."
     }
   },
   "index": {

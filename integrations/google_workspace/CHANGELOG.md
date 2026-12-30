@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.0
+
+- Find a message in a person's mailbox by sender, subject and time: how many there are, and the sender, subject and time of the newest 10. The text of a message is never read.
+- Move the messages found to the bin, at most 1,000 at once, and put them back.
+- This is off until you allow the scope `https://www.googleapis.com/auth/gmail.modify`, which the setup script asks about. It opens every mailbox of the organisation, because Google has no smaller one for this.
+
 ## 1.28.0
 
 - List a person's Gmail filters, with what each one looks for and does in plain words, and see which ones hide or forward mail. Remove a filter, and put it back.
