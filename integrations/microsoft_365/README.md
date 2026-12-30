@@ -86,7 +86,7 @@ Fill in **Send email as** and allow sending, and reports, alerts and AI tools ca
 
 See mail rules, trace messages, find files shared outside, and manage teams, out-of-office replies and more in Microsoft 365.
 
-Key `microsoft_365`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
+Key `microsoft_365`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
 
 **Setup**
 

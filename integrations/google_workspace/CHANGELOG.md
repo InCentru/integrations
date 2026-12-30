@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.0
+
+- A task that goes through a list works on several things at the same time, so a long list is done sooner.
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.28.0
 
 - List, add and remove the other addresses of a person or a group. An address that someone else already has is refused, and nothing changes.

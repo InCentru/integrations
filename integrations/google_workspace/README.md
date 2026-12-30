@@ -137,7 +137,7 @@ Google gives the members of one group at a time, so with more than 500 groups Go
 
 Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.
 
-Key `google_workspace`, declarative module, version 1.28.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.29.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 

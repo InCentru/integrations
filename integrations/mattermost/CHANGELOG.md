@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0
+
+- A task that goes through a list works on several things at the same time, so a long list is done sooner.
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.16.1
 
 - Quiet channels are found among up to 10,000 channels of a team. It failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0
+
+- A task that goes through a list works on several things at the same time, so a long list is done sooner.
+- Needs incentru 0.5.0 or later.
+
 ## 1.13.0
 
 - The words of the connection check show in Romanian.

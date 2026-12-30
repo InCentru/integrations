@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.4.0
 
 - The records and the people are read once a day, so a table now uses about 40 calls a month instead of about 9,000.

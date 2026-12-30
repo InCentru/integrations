@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.6.1
 
 - Adding up invoices works with 1,000 invoices. It failed with "cost limit exceeded" from a few hundred.

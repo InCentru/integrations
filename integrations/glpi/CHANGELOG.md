@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.6.0
 
 - With an incentru release that finds a typed thing by its tag, a task finds a device by its inventory number when you type it.

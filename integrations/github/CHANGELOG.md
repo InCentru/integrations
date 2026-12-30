@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.0
+
+- A task that goes through a list counts what this integration adds as made, not as changed.
+- Needs incentru 0.5.0 or later.
+
 ## 1.19.0
 
 - Pick the issue or pull request to comment on from a list. Its repository is filled in, and an issue of another repository is refused.
