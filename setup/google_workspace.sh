@@ -9,7 +9,8 @@
 #   bash incentru.sh remove                    take away what this script made
 #
 #   --parts look,people,files,...              what incentru may do, without the menu: look, people,
-#                                              files, mail, rooms, send, messages
+#                                              files, mail, rooms, send, messages, roles,
+#                                              licences
 #   --project ID                               use this Google Cloud project instead of a new one
 #   --new-key                                  make another key when there is one already
 #   --help                                     show this text
@@ -26,7 +27,7 @@ SCOPE=https://www.googleapis.com/auth/
 DELEGATION_PAGE=https://admin.google.com/ac/owl/domainwidedelegation
 LABEL=incentru-setup
 
-PART_NAMES="look people files mail rooms send messages"
+PART_NAMES="look people files mail rooms send messages roles licences"
 
 part_text() {
   case $1 in
@@ -37,6 +38,8 @@ part_text() {
     rooms) echo "Rooms and group settings: change rooms, see and change who can join and post in groups." ;;
     send) echo "Send email: send as an address you choose, for reports and alerts. Google can't limit this to one address: whoever has the key can send as anyone in your organisation." ;;
     messages) echo "Find and bin messages: find a message in the mailboxes you choose, move it to the bin and back. Google has no smaller permission for this: whoever has the key can read, change and send everyone's mail." ;;
+    roles) echo "Administrator roles: see who has which, give them and take them away. Whoever has the key can make anyone an administrator." ;;
+    licences) echo "Licences: see who has which, give, change and take them away. Giving one can cost money, and taking one away can delete data. Google has no permission that only looks." ;;
   esac
 }
 
@@ -55,16 +58,19 @@ part_scopes() {
     rooms) echo "admin.directory.resource.calendar apps.groups.settings" ;;
     send) echo "gmail.send" ;;
     messages) echo "gmail.modify" ;;
+    roles) echo "admin.directory.rolemanagement" ;;
+    licences) echo "apps.licensing" ;;
   esac
 }
 
 # The Google APIs a part needs.
 part_apis() {
   case $1 in
-    look | people) echo "admin.googleapis.com" ;;
+    look | people | roles) echo "admin.googleapis.com" ;;
     files) echo "admin.googleapis.com drive.googleapis.com" ;;
     mail | send | messages) echo "gmail.googleapis.com" ;;
     rooms) echo "admin.googleapis.com groupssettings.googleapis.com" ;;
+    licences) echo "admin.googleapis.com licensing.googleapis.com" ;;
   esac
 }
 
