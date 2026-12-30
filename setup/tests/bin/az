@@ -13,6 +13,8 @@
 #   consent-late    the first try at reading what was accepted fails, as on a new app
 #   hidden          the owners may not be read
 #   principal-secret  the entry under Enterprise applications has a secret of its own
+#   no-trace        making the entry of Microsoft's app for message traces is refused
+#   unknown-permissions  names of permissions Microsoft doesn't have in this directory
 #   owners          names of the apps' owners besides the signed-in one
 set -euo pipefail
 echo "az $*" >>"$FAKE/calls"
@@ -45,7 +47,9 @@ case "$method $path" in
   "get organization"*) echo '{"value":[{"displayName":"Example Org"}]}' ;;
   "get applications?"*"tags/any(t:t eq 'incentru-setup')") apps | jq '{value: map(select(.tags // [] | index("incentru-setup")))}' ;;
   "get applications(appId="*) app_of "$in_quotes" ;;
-  "get servicePrincipals(appId='$graph_id')"*) cat "$(dirname "$0")/graph.json" ;;
+  "get servicePrincipals(appId='$graph_id')"*)
+    jq --arg gone "$(cat "$FAKE/unknown-permissions" 2>/dev/null)" '($gone | split("\n")) as $gone
+      | .appRoles |= map(select(.value as $value | $gone | index($value) | not))' "$(dirname "$0")/graph.json" ;;
   "get servicePrincipals(appId="*"/appRoleAssignments"*)
     if [ -e "$FAKE/consent-late" ]; then rm "$FAKE/consent-late"; no "Resource '$in_quotes' does not exist"; fi
     if [ -e "$FAKE/consent" ]; then
@@ -66,6 +70,7 @@ case "$method $path" in
       createdDateTime: "2026-01-02T03:04:05Z", passwordCredentials: []}' "$body" | tee "$FAKE/apps/object-$number.json" ;;
   "post servicePrincipals")
     if [ -e "$FAKE/not-ready" ]; then rm "$FAKE/not-ready"; no "The appId does not reference a valid application object."; fi
+    if [ -e "$FAKE/no-trace" ] && grep -q 8bd644d1 "$body"; then no "Insufficient privileges to complete the operation."; fi
     touch "$FAKE/principal-$(jq -r .appId "$body")"
     echo '{"id":"principal-object"}' ;;
   "patch applications/"*) jq -s '.[0] + .[1]' "$FAKE/apps/$object.json" "$body" >"$FAKE/new"; mv "$FAKE/new" "$FAKE/apps/$object.json" ;;

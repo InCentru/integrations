@@ -13,7 +13,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 openssl genrsa -out "$WORK/key.pem" 2048 2>/dev/null
 openssl rsa -in "$WORK/key.pem" -pubout -out "$WORK/public.pem" 2>/dev/null
-export TMPDIR=$WORK/tmp PATH="$PWD/tests/bin:$PATH" FAKE
+export LC_ALL=C TMPDIR=$WORK/tmp PATH="$PWD/tests/bin:$PATH" FAKE
 failures=0
 name=""
 
@@ -280,7 +280,7 @@ names() { # the permissions of the first app, by name
   jq -r --slurpfile graph tests/bin/graph.json '.requiredResourceAccess[].resourceAccess[].id as $id
     | $graph[0].appRoles[] | select(.id == $id) | .value' "$FAKE/apps/object-1.json" | sort | tr '\n' ' '
 }
-look_names="Application.Read.All Channel.ReadBasic.All DeviceManagementManagedDevices.Read.All Directory.Read.All GroupMember.Read.All LicenseAssignment.Read.All MailboxSettings.Read Reports.Read.All TeamMember.Read.All User.Read.All "
+look_names="Application.Read.All AuditLog.Read.All Channel.ReadBasic.All DeviceManagementManagedDevices.Read.All Directory.Read.All GroupMember.Read.All LicenseAssignment.Read.All MailboxSettings.Read Reports.Read.All TeamMember.Read.All User.Read.All UserAuthenticationMethod.Read.All "
 
 begin "a first run that only looks"
 touch "$FAKE/not-ready" "$FAKE/consent"
@@ -291,6 +291,8 @@ same "$(value client_secret)" client-secret~value
 same "$(names)" "$look_names"
 hides mail_from
 hides ExchangeOnline
+hides 'message traces'
+never 8bd644d1
 shows '----- incentru: microsoft_365, entra_id -----'
 same "$(jq -r .signInAudience "$FAKE/apps/object-1.json")" AzureADMyOrg
 
@@ -367,7 +369,7 @@ jq -n --arg id "$app" '{id: "object-1", appId: $id, displayName: "Our app", tags
   passwordCredentials: [{displayName: "other use", keyId: "secret-0", endDateTime: "2999-01-01T00:00:00Z"}]}' >"$FAKE/apps/object-1.json"
 run microsoft.sh 0 'y\ny\n\n' --app "$app" --parts teams
 same "$(value client_id)" "$app"
-same "$(names | wc -w)" 13
+same "$(names | wc -w)" 16
 shows client_secret
 run microsoft.sh 0 '' remove --app "$app"
 never "$changes_microsoft"
@@ -452,6 +454,62 @@ run microsoft.sh 0 'n\n'
 run microsoft.sh 0 'y\n2 3 4 5\nn\n'
 never "$changes_microsoft"
 hides RoleManagement
+
+begin "each of the powerful choices"
+touch "$FAKE/consent"
+run microsoft.sh 0 'y\n7 8 9\ny\n\n'
+same "$(names)" "$(echo "$look_names UserAuthenticationMethod.ReadWrite.All Group.ReadWrite.All RoleManagement.ReadWrite.Directory" | tr ' ' '\n' | grep . | sort | tr '\n' ' ')"
+shows "Whoever has the secret can also make a temporary pass"
+shows 'it also opens the messages and calendars of groups'
+shows 'can then make anyone an administrator'
+
+begin "mail settings add Microsoft's app for message traces"
+touch "$FAKE/consent"
+run microsoft.sh 0 'y\n4\ny\n\n'
+calls 'body {"appId":"8bd644d1-64a1-4d4b-ae52-2e0cbf64e373"}'
+shows "Microsoft's own app for message traces is added to your directory"
+shows 'It can take some hours'
+shows client_secret
+run microsoft.sh 0 'y\n1\n\ny\n'
+never "$changes_microsoft"
+
+begin "Microsoft's app for message traces is refused"
+touch "$FAKE/consent" "$FAKE/no-trace"
+run microsoft.sh 0 'y\n4\ny\n\n'
+shows 'Insufficient privileges'
+shows 'az ad sp create --id 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373'
+shows client_secret
+
+begin "an app from before some permissions were needed"
+mkdir -p "$FAKE/apps"
+touch "$FAKE/consent" "$FAKE/principal-$app"
+old='User.Read.All User.ReadWrite.All User-PasswordProfile.ReadWrite.All GroupMember.ReadWrite.All MailboxSettings.ReadWrite'
+jq --arg id "$app" --arg names "$old" '($names | split(" ")) as $names | {id: "object-1", appId: $id, displayName: "incentru",
+  tags: ["incentru-setup"], passwordCredentials: [{displayName: "incentru", keyId: "secret-0", endDateTime: "2999-01-01T00:00:00Z"}],
+  requiredResourceAccess: [{resourceAppId: "00000003-0000-0000-c000-000000000000",
+    resourceAccess: [.appRoles[] | select(.value as $value | $names | index($value)) | {id, type: "Role"}]}]}' \
+  tests/bin/graph.json >"$FAKE/apps/object-1.json"
+run microsoft.sh 0 'y\n1\n\nn\n'
+shows 'Allowed before: people, mail.'
+hides 'Chosen before, and kept'
+shows '      User.ReadWrite.All  (from people, chosen before)'
+hides User.RevokeSessions.All
+never "$changes_microsoft"
+run microsoft.sh 0 'y\n1\n2\ny\n'
+same "$(names | tr ' ' '\n' | grep -cE '^(User.RevokeSessions.All|User.DeleteRestore.All|Device.ReadWrite.All|MailboxSettings.ReadWrite)$')" 4
+same "$(names | grep -c ExchangeMessageTrace)" 0
+run microsoft.sh 0 'y\n1\n\nn\n'
+shows 'Allowed before: mail.'
+shows 'Chosen before, and kept: look, people.'
+
+begin "a permission this directory doesn't have"
+touch "$FAKE/consent"
+echo Team.Create >"$FAKE/unknown-permissions"
+run microsoft.sh 0 'y\n2\ny\n\n'
+shows client_secret
+run microsoft.sh 1 'y\n1\n5\n'
+shows 'Microsoft has no permission called Team.Create in this directory'
+never "$changes_microsoft"
 
 begin "not signed in"
 touch "$FAKE/signed-out"
