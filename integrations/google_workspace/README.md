@@ -1,6 +1,6 @@
 # Google Workspace
 
-Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
+Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.
 
 ## Setup
 
@@ -15,7 +15,8 @@ The service account acts through domain-wide delegation. People, groups and orga
 | For | Scope | Actions act as |
 |---|---|---|
 | Files and shared drives | `https://www.googleapis.com/auth/drive` | the file's owner, or the administrator for shared drives |
-| Files shared outside the organisation | `https://www.googleapis.com/auth/admin.reports.audit.readonly` | the administrator |
+| Signing people out, app passwords, connected apps, 2-step verification | `https://www.googleapis.com/auth/admin.directory.user.security` | the administrator |
+| Files shared outside the organisation, and sign-ins | `https://www.googleapis.com/auth/admin.reports.audit.readonly` | the administrator |
 | Storage per person | `https://www.googleapis.com/auth/admin.reports.usage.readonly` | the administrator |
 | Giving a person's files to someone else | `https://www.googleapis.com/auth/admin.datatransfer` | the administrator |
 | Mail forwarding, delegates and out-of-office | `https://www.googleapis.com/auth/gmail.settings.basic` and `https://www.googleapis.com/auth/gmail.settings.sharing` | the person whose mailbox it is |
@@ -32,6 +33,17 @@ The connection check asks Google for each scope and names the ones that are miss
 Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings API in the service account's Google Cloud project.
 
 "Find files shared outside the organisation" reads Google's Drive audit log, which keeps about six months: it shows the latest sharing change of each file, so check a file's shares now with "Show who can open a file" before changing them. Google fills in a day's storage figures two to three days later.
+
+## Account security
+
+- **An administrator's own sign-in security can be changed only by a super administrator.** If the administrator to act as is not one, Google refuses these changes for people who hold an administrator role.
+- Signing someone out ends their sessions in browsers and on devices. Gmail can take up to an hour. Connected apps and app passwords are separate ways in: remove them too. Set a new password as well, or whoever knows the old one signs in again.
+- Signing out, and removing app passwords and connected apps, can't be undone, so each of these always waits for a person's approval. The person makes a new app password or lets the app in again.
+- incentru never shows backup codes, only how many are left. After making new ones, read them in the Google Admin console, on the person's page under Security.
+- 2-step verification can't be turned off while the organisation requires it for that person. Make new backup codes instead. Google also refuses it for people in its Advanced Protection Program.
+- Google's log of sign-ins keeps about six months, and the latest ones can take a while to show. The country comes from the IP address, so a VPN can hide where someone is.
+
+These actions follow Google's documentation and have not been tried on a real Google Workspace.
 
 ## Send email
 
@@ -62,9 +74,9 @@ Google gives the members of one group at a time, so with more than 500 groups Go
 
 ## Reference
 
-Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
+Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.
 
-Key `google_workspace`, declarative module, version 1.26.1, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.27.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -73,8 +85,8 @@ Key `google_workspace`, declarative module, version 1.26.1, published by incentr
 3. Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.
 4. Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com
 5. Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.
-6. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings
-7. You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.
+6. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings,https://www.googleapis.com/auth/admin.directory.user.security
+7. You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside and sign-ins, storage, giving files to someone, mail settings (two), rooms, group settings, and signing people out with their app passwords, connected apps and 2-step verification. If you allow less than the whole line, put the same list in Allowed scopes.
 8. Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email
 9. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
 
@@ -110,9 +122,12 @@ Key `google_workspace`, declarative module, version 1.26.1, published by incentr
 | `get_mail_settings` (Show a person's mail forwarding, delegates and out-of-office) | reads | Shows a person's mail forwarding and forwarding addresses, mailbox delegates and out-of-office reply. Needs the Gmail settings scopes. |
 | `get_room` (Show a room) | reads | Shows one room or other calendar resource. |
 | `get_transfer` (Check a file transfer) | reads | Shows how far a file transfer has got. |
+| `get_two_step` (Check a person's 2-step verification) | reads | Shows whether 2-step verification is on, whether the organisation requires it, and how many backup codes are left, never the codes. |
 | `get_user` (Get a user) | reads | Reads one user's full record. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group; does nothing if they are already a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
+| `list_app_passwords` (List a person's app passwords) | reads | Lists the app passwords a person made: name, when each was made and last used. They let a mail program in without 2-step verification. |
+| `list_connected_apps` (List the apps connected to an account) | reads | Lists the apps a person let into their Google account: name, what each may do (scopes), and whether Google knows the app's maker. |
 | `list_file_shares` (Show who can open a file) | reads | Shows a Drive file's name and owner and everyone it is shared with: people, groups, the whole domain, or anyone with the link. |
 | `list_group_members` (List who is in a group) | reads | Lists a group's members and their role (owner, manager or member). Long lists come in pages. |
 | `list_groups` (List groups) | reads | Lists the groups of the account or domain, or the groups one user belongs to. |
@@ -120,8 +135,12 @@ Key `google_workspace`, declarative module, version 1.26.1, published by incentr
 | `list_rooms` (List rooms and other bookable resources) | reads | Lists the rooms and other calendar resources people can book, with their capacity, building and floor. |
 | `list_shared_drive_members` (List who is in a shared drive) | reads | Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader. |
 | `list_shared_drives` (List shared drives) | reads | Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope. |
+| `list_sign_ins` (Show a person's sign-ins) | reads | Lists sign-ins, failed ones and security changes from Google's log, newest first: when, IP address, country, how. 7 days by default; the log keeps six months. |
 | `list_users` (List users) | reads | Lists the users of the account or domain, optionally narrowed by a search query or an organisational unit. |
 | `move_user` (Move a user) | changes | Moves a user to another organisational unit. |
+| `new_backup_codes` (Make new backup codes) | changes | Makes ten new backup codes for 2-step verification; the old ones stop working. An administrator reads them in the Admin console: the person's page, Security. |
+| `remove_app_password` (Remove an app password) | changes | Removes one app password of a person, so the program that uses it can no longer sign in. |
+| `remove_connected_app` (Take away an app’s access) | changes | Takes away the access a person gave an app to their Google account. The person can let the app in again. |
 | `remove_file_share` (Stop sharing a file with someone) | changes | Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. |
 | `remove_mail_delegate` (Take away someone's access to a person's mailbox) | changes | Removes a delegate from a person's Gmail mailbox. |
 | `remove_shared_drive_member` (Remove someone from a shared drive) | changes | Removes a person or group from a shared drive. They lose access to its files unless they are shared with them another way. |
@@ -130,10 +149,12 @@ Key `google_workspace`, declarative module, version 1.26.1, published by incentr
 | `set_out_of_office` (Turn a person's out-of-office reply on or off) | changes | Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
 | `set_shared_drive_role` (Set a role in a shared drive) | changes | Gives a member of a shared drive exactly this role and end date, or takes them out of it. Sends no email. |
+| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's Google sessions, on the web and on devices. Gmail can take an hour; connected apps and app passwords keep working until removed. |
 | `storage_per_person` (Show how much storage each person uses) | reads | Shows storage per person (total, Drive, Gmail; MB) on a day. Figures come 2-3 days late; if empty with a warning, try an earlier day. Needs the usage scope. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user so they can no longer sign in. |
 | `transfer_files` (Give a person's files to someone else) | changes | Gives all of one person's Drive files to another, e.g. when they leave. Runs in background; see “Check a file transfer”. Needs the admin.datatransfer scope. |
 | `turn_off_forwarding` (Turn off a person's mail forwarding) | changes | Stops Gmail from forwarding a person's new mail automatically to another address. The forwarding address stays in their settings. |
+| `turn_off_two_step` (Turn off 2-step verification) | changes | Turns off a person's 2-step verification and removes their second steps, so they can set it up again. Not possible while the organisation requires it. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
 | `update_group_settings` (Change who can post to or join a group) | changes | Changes who may post to a group, join it and see its members and posts, and whether outsiders may be members. Only the values given change. |
 | `update_room` (Change a room) | changes | Changes a room's name, capacity, building, floor, kind or description. Only the values given change. |
@@ -142,14 +163,15 @@ Key `google_workspace`, declarative module, version 1.26.1, published by incentr
 **Privacy defaults** on this connector's connections
 
 - credential: `next_page_token`
-- personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
-- identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
-- text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `sent`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- personal: `changed_by`, `country`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `ip`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `shared_with`, `shares`, `sign_ins`, `to_user`, `to`, `user`, `users`, `who`
+- identifier: `client_id`, `code_id`, `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
+- text: `app`, `apps`, `description`, `file_name`, `message`, `out_of_office`, `program`, `programs`, `settings`, `subject`, `title`, `warnings`
+- organisational: `backup_codes_left`, `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `enforced`, `expires`, `failed_count`, `failed`, `floor`, `forwarding_on`, `hidden`, `installed`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `last_used`, `made`, `member_count`, `members_only`, `messages_mb`, `method`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `scopes`, `sent`, `signed_out`, `start`, `status`, `suspended`, `suspicious_count`, `suspicious`, `time`, `type`, `unregistered`, `used_mb`, `visibility`, `was_group`, `what`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
 
-- Google Workspace API Directory v1, Drive v3, Gmail v1, Reports v1, Data Transfer v1, Groups Settings v1, with fixtures, not live
+- Google Workspace API Directory v1 with its security parts (sign out, app passwords, tokens, backup codes, 2-step verification), Drive v3, Gmail v1, Reports v1 with the drive and login logs, Data Transfer v1, Groups Settings v1, with fixtures, not live
 
 The compatibility report of each release lists the results with their dates.

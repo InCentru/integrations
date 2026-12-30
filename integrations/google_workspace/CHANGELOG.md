@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.27.0
+
+- Sign a person out everywhere, and see their sign-ins of the last days: when, from which IP address and country, how, and whether they failed or looked suspicious to Google.
+- List and remove a person's app passwords, and the apps they connected to their Google account.
+- See whether someone's 2-step verification is on and how many backup codes are left, make new backup codes, and turn 2-step verification off so they can set it up again. The codes themselves never leave Google: an administrator reads them in the Admin console.
+- These need one more scope, `https://www.googleapis.com/auth/admin.directory.user.security`. Until an administrator allows it, the connection check of an existing connection shows one missing permission; everything else keeps working. Sign-ins use the scope for files shared outside.
+- Google Workspace now counts as a system with text that outsiders write, such as the names of connected apps. Once an AI tool has read such text, every change it asks for in the same session waits for a person's approval. You can turn this off for a connection.
+
 ## 1.26.1
 
 - Storage per person works for up to 10,000 people, and shared files are found in up to 5,000 log entries of each kind. Both failed with "cost limit exceeded". From about 650 rows this also needs an incentru newer than 0.4.2.

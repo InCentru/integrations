@@ -4,10 +4,10 @@
   "language": 20,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.26.1",
+  "version": "1.27.0",
   "publisher": "incentru",
   "category": "directory",
-  "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
+  "description": "Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#google_workspace",
   "logo": "logo.svg",
   "connection": {
@@ -108,8 +108,8 @@
       "Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.",
       "Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com",
       "Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.",
-      "As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings",
-      "You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.",
+      "As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings,https://www.googleapis.com/auth/admin.directory.user.security",
+      "You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside and sign-ins, storage, giving files to someone, mail settings (two), rooms, group settings, and signing people out with their app passwords, connected apps and 2-step verification. If you allow less than the whole line, put the same list in Allowed scopes.",
       "Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email",
       "Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use."
     ],
@@ -129,7 +129,7 @@
     }
   },
   "capabilities": ["test", "discover", "search"],
-  "privacy": {"preset": "hide-people"},
+  "privacy": {"preset": "hide-people", "outside_content": true},
   "actions": {
     "list_users": {
       "title": "List users",
@@ -472,6 +472,565 @@
         "rows": "[{'field': 'Account', 'before': before == null ? '' : (get(before, 'user.suspended', false) == true ? 'suspended' : 'active'), 'after': 'active'}]"
       },
       "undo": "suspend_user"
+    },
+    "sign_out_everywhere": {
+      "title": "Sign someone out everywhere",
+      "description": "Ends all of a person's Google sessions, on the web and on devices. Gmail can take an hour; connected apps and app passwords keep working until removed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "signed_out": {"type": "boolean"}}},
+      "classes": {"user_key": "identifier", "signed_out": "organisational"},
+      "require": ["user_key"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.user.security'"}],
+      "requests": [
+        {
+          "name": "out",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_key) + '/signOut'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.out.status == 403",
+              "code": "permission_denied",
+              "error": "'Google refused: ' + trimRight(text(get(r.out.body, 'error.message', 'no reason given')), '.') + \". Only a super administrator can change an administrator's sign-in security.\""
+            }
+          ]
+        }
+      ],
+      "output": "{'user_key': input.user_key, 'signed_out': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Sessions', 'before': 'current', 'after': 'ended everywhere'}]"
+      },
+      "says": "Sign {user_key} out everywhere",
+      "undo_note": "Signing out cannot be undone; the person signs in again.",
+      "always_approve": true,
+      "undo": false
+    },
+    "list_sign_ins": {
+      "title": "Show a person's sign-ins",
+      "description": "Lists sign-ins, failed ones and security changes from Google's log, newest first: when, IP address, country, how. 7 days by default; the log keeps six months.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          },
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "first day, in UTC; empty: 6 days before the last day",
+            "x-help": "The first day to look at; a week is shown if left empty.",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "title": "Until",
+            "description": "last day, in UTC; empty: today",
+            "x-help": "The last day to look at; today if left empty.",
+            "format": "date"
+          },
+          "max_events": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many log entries to read, at most 1000; 200 by default",
+            "x-help": "The most log entries to read, up to 1000; 200 if left empty."
+          }
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sign_ins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "time": {"type": "string"},
+                "what": {"type": "string"},
+                "failed": {"type": "boolean"},
+                "suspicious": {"type": "boolean"},
+                "ip": {"type": "string"},
+                "country": {"type": "string"},
+                "method": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "failed_count": {"type": "integer"},
+          "suspicious_count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "sign_ins": "personal",
+        "time": "organisational",
+        "what": "organisational",
+        "failed": "organisational",
+        "suspicious": "organisational",
+        "ip": "personal",
+        "country": "personal",
+        "method": "organisational",
+        "count": "organisational",
+        "failed_count": "organisational",
+        "suspicious_count": "organisational",
+        "more": "organisational"
+      },
+      "require": ["user_key"],
+      "defaults": {"since": null, "until": null, "max_events": 200},
+      "checks": [
+        {
+          "if": "truthy(input.since) && !matches(text(input.since), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'since must be a day such as 2026-11-01'"
+        },
+        {
+          "if": "truthy(input.until) && !matches(text(input.until), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'until must be a day such as 2026-11-01'"
+        },
+        {
+          "if": "truthy(input.since) && truthy(input.until) && text(input.since) > text(input.until)",
+          "error": "'since must not be after until'"
+        },
+        {"if": "int(input.max_events) < 1", "error": "'max_events must be at least 1'"}
+      ],
+      "vars": [
+        {"name": "api", "expr": "'admin'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.reports.audit.readonly'"}
+      ],
+      "requests": [
+        {
+          "name": "clock",
+          "method": "GET",
+          "path": "'/reports/v1/activity/users/' + seg(input.user_key) + '/applications/login'",
+          "query": {"maxResults": "1"}
+        },
+        {
+          "name": "log",
+          "method": "GET",
+          "path": "'/reports/v1/activity/users/' + seg(input.user_key) + '/applications/login'",
+          "query": {
+            "startTime": "cel.bind(oldest, string(cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) - duration('4300h')).substring(0, 19) + 'Z', cel.bind(s, (truthy(input.since) ? text(input.since) : string(cel.bind(now, cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))), truthy(input.until) && timestamp(text(input.until) + 'T00:00:00Z') < now ? timestamp(text(input.until) + 'T00:00:00Z') : timestamp(string(now).substring(0, 10) + 'T00:00:00Z')) - duration('144h')).substring(0, 10)) + 'T00:00:00Z', s < oldest ? oldest : s))",
+            "endTime": "!truthy(input.until) ? null : cel.bind(e, timestamp(text(input.until) + 'T00:00:00Z') + duration('24h'), e < cel.bind(p, text(get(r.clock.headers, 'date')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(p[2]) / 3 + 1, timestamp(p[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z'))) ? dyn(string(e)) : null)",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'items', [])).map(i, {'events': objects(get(i, 'events', [])).map(e, {'time': text(get(i, 'id.time')), 'what': text(get({'login_success': 'signed in', 'login_failure': 'sign-in failed', 'login_challenge': 'asked to prove it is them', 'login_verification': 'asked to prove it is them', 'logout': 'signed out', 'suspicious_login': 'suspicious sign-in', 'suspicious_login_less_secure_app': 'suspicious sign-in from a less secure app', 'suspicious_programmatic_login': 'suspicious sign-in from a program', 'user_signed_out_due_to_suspicious_session_cookie': 'signed out by Google: suspicious session', 'risky_sensitive_action_allowed': 'risky action allowed', 'risky_sensitive_action_blocked': 'risky action blocked', 'password_edit': 'password changed', 'recovery_email_edit': 'recovery email changed', 'recovery_phone_edit': 'recovery phone changed', 'recovery_secret_qa_edit': 'recovery question changed', '2sv_enroll': '2-step verification turned on', '2sv_disable': '2-step verification turned off', 'passkey_enrolled': 'passkey added', 'passkey_removed': 'passkey removed', 'email_forwarding_out_of_domain': 'mail forwarding outside turned on', 'account_disabled_hijacked': 'account turned off by Google: taken over', 'account_disabled_password_leak': 'account turned off by Google: password leaked', 'gov_attack_warning': 'warned of a government-backed attack'}, text(get(e, 'name')), get(e, 'name'))), 'failed': text(get(e, 'name')) == 'login_failure', 'suspicious': text(get(e, 'name')) in ['suspicious_login', 'suspicious_login_less_secure_app', 'suspicious_programmatic_login', 'user_signed_out_due_to_suspicious_session_cookie', 'account_disabled_hijacked', 'account_disabled_password_leak', 'gov_attack_warning'] || truthy(first(objects(get(e, 'parameters', [])).filter(p, text(get(p, 'name')) == 'is_suspicious').map(p, get(p, 'boolValue')))), 'ip': text(get(i, 'ipAddress')), 'country': text(get(i, 'networkInfo.regionCode')), 'method': objects(get(e, 'parameters', [])).filter(p, text(get(p, 'name')) == 'login_challenge_method').map(p, type(get(p, 'multiValue')) == list ? get(p, 'multiValue') : [get(p, 'value')]).flatten().filter(x, truthy(x)).map(x, text(x).replace('_', ' ')).join(', ')})})",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "1000",
+            "limit": "math.least(int(input.max_events), 1000)"
+          }
+        }
+      ],
+      "output": "cel.bind(rows, r.log.items.map(i, i.events).flatten(), {'sign_ins': rows, 'count': size(rows), 'failed_count': size(rows.filter(s, s.failed)), 'suspicious_count': size(rows.filter(s, s.suspicious)), 'more': r.log.more})"
+    },
+    "list_app_passwords": {
+      "title": "List a person's app passwords",
+      "description": "Lists the app passwords a person made: name, when each was made and last used. They let a mail program in without 2-step verification.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "programs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code_id": {"type": "integer"},
+                "program": {"type": "string"},
+                "created": {"type": "string"},
+                "last_used": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "programs": "text",
+        "code_id": "identifier",
+        "program": "text",
+        "created": "organisational",
+        "last_used": "organisational",
+        "count": "organisational"
+      },
+      "require": ["user_key"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.user.security'"}],
+      "requests": [{"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_key) + '/asps'"}],
+      "output": "cel.bind(rows, objects(get(r.list.body, 'items', [])).map(a, {'code_id': int(a.codeId), 'program': text(get(a, 'name')), 'created': cel.bind(t, text(get(a, 'creationTime')), t in ['', '0'] ? '' : string(timestamp(int(t)))), 'last_used': cel.bind(t, text(get(a, 'lastTimeUsed')), t in ['', '0'] ? '' : string(timestamp(int(t))))}), {'programs': rows, 'count': size(rows)})"
+    },
+    "remove_app_password": {
+      "title": "Remove an app password",
+      "description": "Removes one app password of a person, so the program that uses it can no longer sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          },
+          "code_id": {
+            "type": "integer",
+            "title": "App password",
+            "description": "the app password's code_id, from list_app_passwords",
+            "x-help": "The number “List a person's app passwords” shows for it."
+          }
+        },
+        "required": ["user_key", "code_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string"}, "code_id": {"type": "integer"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_key": "identifier", "code_id": "identifier", "changed": "organisational"},
+      "require": ["user_key", "code_id"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.user.security'"}],
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_key) + '/asps'"},
+        {
+          "name": "gone",
+          "when": "objects(get(r.now.body, 'items', [])).exists(a, int(a.codeId) == int(input.code_id))",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_key) + '/asps/' + seg(input.code_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.gone.status == 403",
+              "code": "permission_denied",
+              "error": "'Google refused: ' + trimRight(text(get(r.gone.body, 'error.message', 'no reason given')), '.') + \". Only a super administrator can change an administrator's sign-in security.\""
+            }
+          ]
+        }
+      ],
+      "output": "{'user_key': input.user_key, 'code_id': input.code_id, 'changed': 'gone' in r && r.gone.status != 404}",
+      "says": "Remove an app password of {user_key}",
+      "preview": {
+        "read": "list_app_passwords",
+        "input": "{'user_key': input.user_key}",
+        "target": "text(input.user_key)",
+        "rows": "cel.bind(a, objects(get(before, 'programs', [])).filter(a, int(a.code_id) == int(input.code_id)), before != null && size(a) == 0 ? [{'field': 'App password', 'before': 'already gone', 'after': 'already gone'}] : [{'field': 'App password', 'before': size(a) == 0 ? text(input.code_id) : text(a[0].program), 'after': 'removed'}] + (size(a) == 0 ? [] : [{'field': 'Last used', 'before': text(a[0].last_used) == '' ? 'never' : text(a[0].last_used), 'after': ''}]))"
+      },
+      "undo_note": "An app password can’t be brought back; the person makes a new one.",
+      "always_approve": true,
+      "undo": false
+    },
+    "list_connected_apps": {
+      "title": "List the apps connected to an account",
+      "description": "Lists the apps a person let into their Google account: name, what each may do (scopes), and whether Google knows the app's maker.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "client_id": {"type": "string"},
+                "app": {"type": "string"},
+                "scopes": {"type": "array", "items": {"type": "string"}},
+                "installed": {"type": "boolean"},
+                "unregistered": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "apps": "text",
+        "client_id": "identifier",
+        "app": "text",
+        "scopes": "organisational",
+        "installed": "organisational",
+        "unregistered": "organisational",
+        "count": "organisational"
+      },
+      "require": ["user_key"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.user.security'"}],
+      "requests": [{"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_key) + '/tokens'"}],
+      "output": "cel.bind(rows, objects(get(r.list.body, 'items', [])).map(a, {'client_id': text(get(a, 'clientId')), 'app': text(get(a, 'displayText')), 'scopes': get(a, 'scopes', []).map(s, text(s)), 'installed': truthy(get(a, 'nativeApp')), 'unregistered': truthy(get(a, 'anonymous'))}), {'apps': rows, 'count': size(rows)})"
+    },
+    "remove_connected_app": {
+      "title": "Take away an app’s access",
+      "description": "Takes away the access a person gave an app to their Google account. The person can let the app in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          },
+          "client_id": {
+            "type": "string",
+            "title": "App",
+            "description": "the app's client_id, from list_connected_apps",
+            "x-help": "The client ID “List the apps connected to an account” shows for it."
+          }
+        },
+        "required": ["user_key", "client_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string"}, "client_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_key": "identifier", "client_id": "identifier", "changed": "organisational"},
+      "require": ["user_key", "client_id"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.user.security'"}],
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_key) + '/tokens'"},
+        {
+          "name": "gone",
+          "when": "objects(get(r.now.body, 'items', [])).exists(a, text(get(a, 'clientId')) == text(input.client_id))",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_key) + '/tokens/' + seg(input.client_id)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.gone.status == 403",
+              "code": "permission_denied",
+              "error": "'Google refused: ' + trimRight(text(get(r.gone.body, 'error.message', 'no reason given')), '.') + \". Only a super administrator can change an administrator's sign-in security.\""
+            }
+          ]
+        }
+      ],
+      "output": "{'user_key': input.user_key, 'client_id': input.client_id, 'changed': 'gone' in r && r.gone.status != 404}",
+      "says": "Take away an app’s access to the account of {user_key}",
+      "preview": {
+        "read": "list_connected_apps",
+        "input": "{'user_key': input.user_key}",
+        "target": "text(input.user_key)",
+        "rows": "cel.bind(a, objects(get(before, 'apps', [])).filter(a, a.client_id == text(input.client_id)), before != null && size(a) == 0 ? [{'field': 'App', 'before': 'already gone', 'after': 'already gone'}] : [{'field': 'App', 'before': size(a) == 0 || text(a[0].app) == '' ? text(input.client_id) : text(a[0].app), 'after': 'no access'}] + (size(a) == 0 ? [] : [{'field': 'Could use', 'before': a[0].scopes.map(s, text(s).replace('https://www.googleapis.com/auth/', '')).join(', '), 'after': ''}]))"
+      },
+      "undo_note": "Only the person can let the app in again.",
+      "always_approve": true,
+      "undo": false
+    },
+    "get_two_step": {
+      "title": "Check a person's 2-step verification",
+      "description": "Shows whether 2-step verification is on, whether the organisation requires it, and how many backup codes are left, never the codes.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "email": {"type": "string"},
+          "name": {"type": "string"},
+          "on": {"type": "boolean"},
+          "enforced": {"type": "boolean"},
+          "backup_codes_left": {"type": ["integer", "null"]}
+        }
+      },
+      "classes": {
+        "email": "personal",
+        "name": "personal",
+        "on": "organisational",
+        "enforced": "organisational",
+        "backup_codes_left": "organisational"
+      },
+      "require": ["user_key"],
+      "vars": [
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.user.security'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_key)",
+          "query": {"fields": "'primaryEmail,name/fullName,isEnrolledIn2Sv,isEnforcedIn2Sv'"}
+        },
+        {
+          "name": "codes",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_key) + '/verificationCodes'",
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "{'email': text(get(r.user.body, 'primaryEmail')), 'name': text(get(r.user.body, 'name.fullName')), 'on': truthy(get(r.user.body, 'isEnrolledIn2Sv')), 'enforced': truthy(get(r.user.body, 'isEnforcedIn2Sv')), 'backup_codes_left': 'codes' in r && r.codes.status == 200 ? dyn(size(objects(get(r.codes.body, 'items', [])))) : null}"
+    },
+    "new_backup_codes": {
+      "title": "Make new backup codes",
+      "description": "Makes ten new backup codes for 2-step verification; the old ones stop working. An administrator reads them in the Admin console: the person's page, Security.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "made": {"type": "boolean"}}},
+      "classes": {"user_key": "identifier", "made": "organisational"},
+      "require": ["user_key"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.user.security'"}],
+      "requests": [
+        {
+          "name": "make",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_key) + '/verificationCodes/generate'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.make.status == 403",
+              "code": "permission_denied",
+              "error": "'Google refused: ' + trimRight(text(get(r.make.body, 'error.message', 'no reason given')), '.') + \". Only a super administrator can change an administrator's sign-in security.\""
+            }
+          ]
+        }
+      ],
+      "output": "{'user_key': input.user_key, 'made': true}",
+      "says": "Make new backup codes for {user_key}",
+      "preview": {
+        "read": "get_two_step",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'name')), cel.bind(e, text(get(before, 'email', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Backup codes', 'before': before != null && truthy(get(before, 'backup_codes_left')) ? 'the old codes work' : '', 'after': 'ten new ones, the old ones stop working'}]"
+      },
+      "undo_note": "The old codes can't be brought back. The new ones are in the Admin console, on the person's page under Security.",
+      "always_approve": true,
+      "undo": false
+    },
+    "turn_off_two_step": {
+      "title": "Turn off 2-step verification",
+      "description": "Turns off a person's 2-step verification and removes their second steps, so they can set it up again. Not possible while the organisation requires it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's primary email address or unique ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string"}, "on": {"type": "boolean"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_key": "identifier", "on": "organisational", "changed": "organisational"},
+      "require": ["user_key"],
+      "vars": [
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.user.security'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_key)",
+          "query": {"fields": "'primaryEmail,name/fullName,isEnrolledIn2Sv,isEnforcedIn2Sv'"},
+          "after": [
+            {
+              "if": "truthy(get(r.now.body, 'isEnrolledIn2Sv')) && truthy(get(r.now.body, 'isEnforcedIn2Sv'))",
+              "code": "conflict",
+              "error": "'The organisation requires 2-step verification for this person, so Google does not let it be turned off. Make new backup codes instead.'"
+            }
+          ]
+        },
+        {
+          "name": "off",
+          "when": "truthy(get(r.now.body, 'isEnrolledIn2Sv'))",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_key) + '/twoStepVerification/turnOff'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.off.status == 403",
+              "code": "permission_denied",
+              "error": "'Google refused: ' + trimRight(text(get(r.off.body, 'error.message', 'no reason given')), '.') + \". Only a super administrator can change an administrator's sign-in security.\""
+            }
+          ]
+        }
+      ],
+      "output": "{'user_key': input.user_key, 'on': false, 'changed': 'off' in r}",
+      "says": "Turn off 2-step verification for {user_key}",
+      "preview": {
+        "read": "get_two_step",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'name')), cel.bind(e, text(get(before, 'email', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': '2-step verification', 'before': before == null ? '' : (get(before, 'on', false) == true ? 'on' : 'off'), 'after': 'off'}]"
+      },
+      "undo_note": "Only the person can turn it on again, with their own phone or key.",
+      "always_approve": true,
+      "undo": false
     },
     "delete_user": {
       "title": "Delete a user",
@@ -3470,7 +4029,7 @@
     "requests": [
       {
         "name": "scopes",
-        "for_each": "['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit', 'drive', 'admin.datatransfer', 'gmail.settings.basic', 'gmail.settings.sharing', 'admin.directory.resource.calendar', 'apps.groups.settings', 'admin.reports.audit.readonly', 'admin.reports.usage.readonly'] + (truthy(conn.mail_from) ? ['gmail.send'] : [])",
+        "for_each": "['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit', 'drive', 'admin.datatransfer', 'gmail.settings.basic', 'gmail.settings.sharing', 'admin.directory.resource.calendar', 'apps.groups.settings', 'admin.reports.audit.readonly', 'admin.reports.usage.readonly', 'admin.directory.user.security'] + (truthy(conn.mail_from) ? ['gmail.send'] : [])",
         "method": "GET",
         "path": "'/users/' + seg(conn.subject)",
         "query": {
@@ -3516,7 +4075,7 @@
         }
       }
     ],
-    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(tried, r.scopes.map(s, s.item), cel.bind(refused, r.scopes.filter(s, s.sign_in_refused).map(s, s.item), cel.bind(looking, tried.filter(s, !(s in allowed) && s + '.readonly' in allowed), cel.bind(missing, refused + looking.filter(s, !(s in refused)), cel.bind(gone, ['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].filter(s, s in refused), cel.bind(mail, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), cel.bind(me, cel.bind(own, r.scopes.filter(s, s.item == 'admin.directory.user' && s.status == 200.0), size(own) > 0 ? obj(own[0].body) : {}), cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': isAdmin ? 'Signed in as a super administrator' : 'Signed in', 'detail': text(conn.subject)}] + (['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].all(s, s in tried) || size(gone) > 0 ? [merge(probe('allow.people', size(gone) == 0, 'Can see people, groups and organisational units', \"Can't see or change people and groups: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', size(gone) == 0 ? ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members'] : ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members', 'create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user', 'set_password', 'group_add_member', 'group_remove_member']), size(gone) == 0 ? {} : {'detail': gone.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + (size(gone) > 0 ? [] : ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : [])) + ('drive' in tried ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive' in refused ? \"Can't see or change files and shared drives: the scope drive is missing\" : \"Can't change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role'])] : []) + ('admin.datatransfer' in tried ? [cel.bind(accounts, 'admin.directory.user' in refused && !('admin.datatransfer' in missing), probe('allow.transfer', !accounts && !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", accounts ? \"Can't give a person's files to someone else: the scope admin.directory.user is missing\" : \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", accounts ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['transfer_files', 'get_transfer']))] : []) + (['gmail.settings.basic', 'gmail.settings.sharing'].all(s, s in tried) || size(mail) > 0 ? [merge(probe('allow.mail', size(mail) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', ['get_mail_settings', 'turn_off_forwarding', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office']), size(mail) == 0 ? {} : {'detail': mail.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + ('admin.directory.resource.calendar' in tried ? [probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', ('admin.directory.resource.calendar' in refused ? \"Can't see or change rooms: the scope admin.directory.resource.calendar is missing\" : \"Can't change rooms: the scope admin.directory.resource.calendar is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', 'admin.directory.resource.calendar' in refused ? ['list_rooms', 'get_room', 'create_room', 'update_room', 'delete_room'] : ['create_room', 'update_room', 'delete_room'])] : []) + ('apps.groups.settings' in tried ? [probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['get_group_settings', 'update_group_settings'])] : []) + ('admin.reports.audit.readonly' in tried ? [probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside', \"Can't find files shared outside: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['find_shared_files'])] : []) + ('admin.reports.usage.readonly' in tried ? [probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['storage_per_person'])] : []) + ('gmail.send' in tried ? [probe('allow.send', !('gmail.send' in missing), 'Can send email', \"Can't send email: the scope gmail.send is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.send to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['send'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}})))))))))))"
+    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(tried, r.scopes.map(s, s.item), cel.bind(refused, r.scopes.filter(s, s.sign_in_refused).map(s, s.item), cel.bind(looking, tried.filter(s, !(s in allowed) && s + '.readonly' in allowed), cel.bind(missing, refused + looking.filter(s, !(s in refused)), cel.bind(gone, ['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].filter(s, s in refused), cel.bind(mail, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), cel.bind(me, cel.bind(own, r.scopes.filter(s, s.item == 'admin.directory.user' && s.status == 200.0), size(own) > 0 ? obj(own[0].body) : {}), cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': isAdmin ? 'Signed in as a super administrator' : 'Signed in', 'detail': text(conn.subject)}] + (['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].all(s, s in tried) || size(gone) > 0 ? [merge(probe('allow.people', size(gone) == 0, 'Can see people, groups and organisational units', \"Can't see or change people and groups: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', size(gone) == 0 ? ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members'] : ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members', 'create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user', 'set_password', 'group_add_member', 'group_remove_member']), size(gone) == 0 ? {} : {'detail': gone.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + (size(gone) > 0 ? [] : ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : [])) + ('drive' in tried ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive' in refused ? \"Can't see or change files and shared drives: the scope drive is missing\" : \"Can't change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role'])] : []) + ('admin.datatransfer' in tried ? [cel.bind(accounts, 'admin.directory.user' in refused && !('admin.datatransfer' in missing), probe('allow.transfer', !accounts && !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", accounts ? \"Can't give a person's files to someone else: the scope admin.directory.user is missing\" : \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", accounts ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['transfer_files', 'get_transfer']))] : []) + (['gmail.settings.basic', 'gmail.settings.sharing'].all(s, s in tried) || size(mail) > 0 ? [merge(probe('allow.mail', size(mail) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', ['get_mail_settings', 'turn_off_forwarding', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office']), size(mail) == 0 ? {} : {'detail': mail.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + ('admin.directory.resource.calendar' in tried ? [probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', ('admin.directory.resource.calendar' in refused ? \"Can't see or change rooms: the scope admin.directory.resource.calendar is missing\" : \"Can't change rooms: the scope admin.directory.resource.calendar is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', 'admin.directory.resource.calendar' in refused ? ['list_rooms', 'get_room', 'create_room', 'update_room', 'delete_room'] : ['create_room', 'update_room', 'delete_room'])] : []) + ('apps.groups.settings' in tried ? [probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['get_group_settings', 'update_group_settings'])] : []) + ('admin.reports.audit.readonly' in tried ? [probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside and see sign-ins', \"Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['find_shared_files', 'list_sign_ins'])] : []) + ('admin.reports.usage.readonly' in tried ? [probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['storage_per_person'])] : []) + ('admin.directory.user.security' in tried ? [probe('allow.security', !('admin.directory.user.security' in missing), 'Can sign people out and see their app passwords and connected apps', \"Can't sign people out or see their app passwords and connected apps: the scope admin.directory.user.security is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user.security to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['sign_out_everywhere', 'list_app_passwords', 'remove_app_password', 'list_connected_apps', 'remove_connected_app', 'get_two_step', 'new_backup_codes', 'turn_off_two_step'])] : []) + ('gmail.send' in tried ? [probe('allow.send', !('gmail.send' in missing), 'Can send email', \"Can't send email: the scope gmail.send is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.send to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['send'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}})))))))))))"
   },
   "discover": {
     "requests": [
@@ -4430,7 +4989,6 @@
       "List shared drives": "Listează drive-urile partajate",
       "List who is in a shared drive": "Listează cine are acces la un drive partajat",
       "Mailbox access": "Acces la căsuța de e-mail",
-      "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.": "Gestionează persoane, grupuri, fișiere partajate, setări de e-mail și săli în Google Workspace, de la conturi la fișierele partajate în afara organizației.",
       "manager": "administrator",
       "Message": "Mesajul",
       "no access": "fără acces",
@@ -4760,11 +5318,11 @@
       "When their access ends, such as 2027-01-31T00:00:00Z. Left empty, someone new has no end, and someone already in the drive keeps theirs.": "Când se termină accesul, de exemplu 2027-01-31T00:00:00Z. Dacă lași gol, cineva nou are acces fără sfârșit, iar cine este deja în drive își păstrează data.",
       "Open domain-wide delegation": "Deschide delegarea la nivel de domeniu",
       "Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.": "Deschide pagina cu linkul de lângă câmpul cheii contului de serviciu și apasă Create service account. Deschide contul, alege Keys → Add key → Create new key → JSON și salvează fișierul. Dacă Google spune că nu ai voie să creezi chei, un administrator al organizației trebuie să ridice politica iam.disableServiceAccountKeyCreation pentru acest proiect.",
-      "As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings": "Ca super administrator, deschide pagina cu linkul de lângă câmpul administratorului și apasă Add new. ID-ul clientului este numărul de după client_id din fișierul JSON. Lipește asta la scope-uri: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings",
+      "As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings,https://www.googleapis.com/auth/admin.directory.user.security": "Ca super administrator, deschide pagina cu linkul de lângă câmpul administratorului și apasă Add new. ID-ul clientului este numărul de după client_id din fișierul JSON. Lipește asta la scope-uri: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings,https://www.googleapis.com/auth/admin.directory.user.security",
       "The quickest way is a script that you run yourself in Google Cloud Shell, as a super administrator. It asks what incentru may do, makes the service account and its key, and shows what to allow in the Admin console. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md": "Cel mai rapid este un script pe care îl rulezi chiar tu în Google Cloud Shell, ca super administrator. Te întreabă ce are voie să facă incentru, creează contul de serviciu și cheia lui și îți arată ce să permiți în Admin console. Ce creează și cum îl ștergi: https://github.com/InCentru/integrations/blob/main/setup/README.md",
       "Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/google_workspace.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.cloud.google.com și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/google_workspace.sh -o incentru.sh && bash incentru.sh",
       "Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com": "Fără script: alege sau creează un proiect în Google Cloud console și pornește deodată cele patru API-uri folosite de incentru: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com",
-      "You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.": "Poți permite mai puțin. Primele patru scope-uri sunt pentru persoane, grupuri, membrii lor și unități organizaționale, de care incentru are nevoie mereu; cu .readonly după fiecare din ele, poate doar să se uite. Celelalte sunt pentru fișiere și drive-uri partajate, fișiere partajate în afară, spațiu de stocare, predarea fișierelor altcuiva, setările de e-mail (două), săli și setări de grup. Dacă permiți mai puțin decât toată linia, pune aceeași listă în Scope-uri permise.",
+      "You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside and sign-ins, storage, giving files to someone, mail settings (two), rooms, group settings, and signing people out with their app passwords, connected apps and 2-step verification. If you allow less than the whole line, put the same list in Allowed scopes.": "Poți permite mai puțin. Primele patru scope-uri sunt pentru persoane, grupuri, membrii lor și unități organizaționale, de care incentru are nevoie mereu; cu .readonly după fiecare din ele, poate doar să se uite. Celelalte sunt pentru fișiere și drive-uri partajate, fișiere partajate în afară și conectări, spațiu de stocare, predarea fișierelor altcuiva, setările de e-mail (două), săli, setări de grup și deconectarea persoanelor, cu parolele de aplicație, aplicațiile conectate și verificarea lor în doi pași. Dacă permiți mai puțin decât toată linia, pune aceeași listă în Scope-uri permise.",
       "https://www.googleapis.com/auth/admin.directory.user.readonly": "https://www.googleapis.com/auth/admin.directory.user.readonly",
       "Allowed scopes": "Scope-uri permise",
       "Only if you allowed fewer scopes than the setup steps list: the same list here, with commas or spaces between. Leave it empty otherwise.": "Doar dacă ai permis mai puține scope-uri decât cele din pașii de configurare: aceeași listă aici, cu virgule sau spații între ele. Altfel lasă gol.",
@@ -4798,7 +5356,6 @@
       "Can change group members": "Poate modifica membrii grupurilor",
       "Can change rooms": "Poate modifica sălile",
       "Can create, change and suspend accounts": "Poate crea, modifica și suspenda conturi",
-      "Can find files shared outside": "Poate găsi fișierele partajate în exterior",
       "Can give a person's files to someone else": "Poate da altcuiva fișierele unei persoane",
       "Can reset passwords": "Poate reseta parole",
       "Can see and change files and shared drives": "Poate vedea și modifica fișierele și drive-urile partajate",
@@ -4816,7 +5373,6 @@
       "Can't change rooms: the scope admin.directory.resource.calendar is missing": "Nu poate modifica sălile: lipsește scope-ul admin.directory.resource.calendar",
       "Can't create, change or suspend accounts: the administrator privileges are missing": "Nu poate crea, modifica sau suspenda conturi: lipsesc drepturile de administrator",
       "Can't create, change or suspend accounts: the scope admin.directory.user is missing": "Nu poate crea, modifica sau suspenda conturi: lipsește scope-ul admin.directory.user",
-      "Can't find files shared outside: the scope admin.reports.audit.readonly is missing": "Nu poate găsi fișierele partajate în exterior: lipsește scope-ul admin.reports.audit.readonly",
       "Can't give a person's files to someone else: the scope admin.datatransfer is missing": "Nu poate da altcuiva fișierele unei persoane: lipsește scope-ul admin.datatransfer",
       "Can't reset passwords: the administrator privileges are missing": "Nu poate reseta parole: lipsesc drepturile de administrator",
       "Can't reset passwords: the scope admin.directory.user is missing": "Nu poate reseta parole: lipsește scope-ul admin.directory.user",
@@ -4838,7 +5394,60 @@
       "Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.": "Deschide https://admin.google.com/ac/owl/domainwidedelegation, adaugă scope-urile care lipsesc la scope-urile contului de serviciu. Dacă Scope-uri permise e completat aici, adaugă-le și acolo.",
       "Reached Google Workspace": "S-a conectat la Google Workspace",
       "Signed in": "Autentificat",
-      "Signed in as a super administrator": "Autentificat ca super administrator"
+      "Signed in as a super administrator": "Autentificat ca super administrator",
+      "Sign someone out everywhere": "Deconectează pe cineva de peste tot",
+      "Show a person's sign-ins": "Arată conectările unei persoane",
+      "List a person's app passwords": "Listează parolele de aplicație ale unei persoane",
+      "Remove an app password": "Șterge o parolă de aplicație",
+      "List the apps connected to an account": "Listează aplicațiile conectate la un cont",
+      "Take away an app’s access": "Retrage accesul unei aplicații",
+      "Check a person's 2-step verification": "Verifică verificarea în doi pași a unei persoane",
+      "Make new backup codes": "Fă coduri de rezervă noi",
+      "Turn off 2-step verification": "Oprește verificarea în doi pași",
+      "Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.": "Gestionează persoane, securitatea conturilor, grupuri, fișiere partajate, setări de e-mail și săli în Google Workspace.",
+      "Ends all of a person's Google sessions, on the web and on devices. Gmail can take an hour; connected apps and app passwords keep working until removed.": "Încheie toate sesiunile Google ale unei persoane, pe web și pe dispozitive. La Gmail poate dura o oră; aplicațiile conectate și parolele de aplicație merg până le ștergi.",
+      "Sign {user_key} out everywhere": "Deconectează {user_key} de peste tot",
+      "Sessions": "Sesiuni",
+      "current": "în curs",
+      "ended everywhere": "încheiate peste tot",
+      "Signing out cannot be undone; the person signs in again.": "Deconectarea nu se poate anula; persoana se conectează din nou.",
+      "Lists sign-ins, failed ones and security changes from Google's log, newest first: when, IP address, country, how. 7 days by default; the log keeps six months.": "Listează conectările, cele eșuate și schimbările de securitate din jurnalul Google, de la cele mai noi: când, adresa IP, țara, cum. Implicit 7 zile; jurnalul păstrează șase luni.",
+      "The first day to look at; a week is shown if left empty.": "Prima zi de căutat; se arată o săptămână, dacă lași gol.",
+      "The last day to look at; today if left empty.": "Ultima zi de căutat; azi, dacă lași gol.",
+      "The most log entries to read, up to 1000; 200 if left empty.": "Câte înregistrări din jurnal se citesc cel mult, până la 1000; 200, dacă lași gol.",
+      "Lists the app passwords a person made: name, when each was made and last used. They let a mail program in without 2-step verification.": "Listează parolele de aplicație făcute de o persoană: numele, când a fost făcută fiecare și ultima folosire. Cu ele, un program de e-mail intră fără verificarea în doi pași.",
+      "Removes one app password of a person, so the program that uses it can no longer sign in.": "Șterge o parolă de aplicație a unei persoane, ca programul care o folosește să nu se mai poată conecta.",
+      "App password": "Parolă de aplicație",
+      "The number “List a person's app passwords” shows for it.": "Numărul pe care îl arată „Listează parolele de aplicație ale unei persoane”.",
+      "Remove an app password of {user_key}": "Șterge o parolă de aplicație a lui {user_key}",
+      "already gone": "nu mai există",
+      "removed": "șters",
+      "Last used": "Ultima folosire",
+      "never": "niciodată",
+      "An app password can’t be brought back; the person makes a new one.": "O parolă de aplicație nu poate fi adusă înapoi; persoana își face una nouă.",
+      "Lists the apps a person let into their Google account: name, what each may do (scopes), and whether Google knows the app's maker.": "Listează aplicațiile lăsate de o persoană în contul ei Google: numele, ce poate face fiecare (scope-uri) și dacă Google știe cine a făcut-o.",
+      "Takes away the access a person gave an app to their Google account. The person can let the app in again.": "Retrage accesul dat de o persoană unei aplicații la contul ei Google. Persoana poate lăsa aplicația din nou.",
+      "App": "Aplicație",
+      "Could use": "Putea folosi",
+      "The client ID “List the apps connected to an account” shows for it.": "ID-ul de client pe care îl arată „Listează aplicațiile conectate la un cont”.",
+      "Take away an app’s access to the account of {user_key}": "Retrage accesul unei aplicații la contul lui {user_key}",
+      "Only the person can let the app in again.": "Doar persoana poate lăsa aplicația din nou.",
+      "Shows whether 2-step verification is on, whether the organisation requires it, and how many backup codes are left, never the codes.": "Arată dacă verificarea în doi pași este pornită, dacă organizația o cere și câte coduri de rezervă au rămas, niciodată codurile.",
+      "Makes ten new backup codes for 2-step verification; the old ones stop working. An administrator reads them in the Admin console: the person's page, Security.": "Face zece coduri de rezervă noi pentru verificarea în doi pași; cele vechi nu mai merg. Un administrator le citește în Admin console: pagina persoanei, Security.",
+      "Make new backup codes for {user_key}": "Fă coduri de rezervă noi pentru {user_key}",
+      "Backup codes": "Coduri de rezervă",
+      "the old codes work": "merg codurile vechi",
+      "ten new ones, the old ones stop working": "zece noi, cele vechi nu mai merg",
+      "The old codes can't be brought back. The new ones are in the Admin console, on the person's page under Security.": "Codurile vechi nu pot fi aduse înapoi. Cele noi sunt în Admin console, pe pagina persoanei, la Security.",
+      "Turns off a person's 2-step verification and removes their second steps, so they can set it up again. Not possible while the organisation requires it.": "Oprește verificarea în doi pași a unei persoane și îi șterge al doilea pas, ca să o poată configura din nou. Nu se poate cât timp organizația o cere.",
+      "Turn off 2-step verification for {user_key}": "Oprește verificarea în doi pași pentru {user_key}",
+      "2-step verification": "Verificare în doi pași",
+      "Only the person can turn it on again, with their own phone or key.": "Doar persoana o poate porni din nou, cu telefonul sau cheia ei.",
+      "Can sign people out and see their app passwords and connected apps": "Poate deconecta persoane și vedea parolele de aplicație și aplicațiile lor conectate",
+      "Can't sign people out or see their app passwords and connected apps: the scope admin.directory.user.security is missing": "Nu poate deconecta persoane și nici vedea parolele de aplicație și aplicațiile lor conectate: lipsește scope-ul admin.directory.user.security",
+      "Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user.security to the scopes of the service account. If Allowed scopes is filled in here, add it there too.": "Deschide https://admin.google.com/ac/owl/domainwidedelegation, adaugă https://www.googleapis.com/auth/admin.directory.user.security la scope-urile contului de serviciu. Dacă Scope-uri permise e completat aici, adaugă-l și acolo.",
+      "Can find files shared outside and see sign-ins": "Poate găsi fișierele partajate în exterior și vedea conectările",
+      "Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing": "Nu poate găsi fișierele partajate în exterior și nici vedea conectările: lipsește scope-ul admin.reports.audit.readonly"
     }
   },
   "index": {
