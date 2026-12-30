@@ -1258,10 +1258,10 @@
           "when": "size(r.gone.items.filter(u, u.user_id == text(input.user_key).trim() || u.email.lowerAscii() == text(input.user_key).trim().lowerAscii())) == 1",
           "method": "POST",
           "path": "'/users/' + seg(r.gone.items.filter(u, u.user_id == text(input.user_key).trim() || u.email.lowerAscii() == text(input.user_key).trim().lowerAscii())[0].user_id) + '/undelete'",
-          "json": "{'orgUnitPath': text(first([input.org_unit_path, r.gone.items.filter(u, u.user_id == text(input.user_key).trim() || u.email.lowerAscii() == text(input.user_key).trim().lowerAscii())[0].org_unit_path, '/']))}"
+          "json": "{'orgUnitPath': '/' + text(first([input.org_unit_path, r.gone.items.filter(u, u.user_id == text(input.user_key).trim() || u.email.lowerAscii() == text(input.user_key).trim().lowerAscii())[0].org_unit_path, '/'])).split('/').filter(p, p != '').join('/')}"
         }
       ],
-      "output": "'back' in r ? cel.bind(u, r.gone.items.filter(u, u.user_id == text(input.user_key).trim() || u.email.lowerAscii() == text(input.user_key).trim().lowerAscii())[0], {'user_key': input.user_key, 'user_id': u.user_id, 'email': u.email, 'name': u.name, 'org_unit_path': text(first([input.org_unit_path, u.org_unit_path, '/'])), 'changed': true}) : {'user_key': input.user_key, 'user_id': text(get(r.now.body, 'id')), 'email': text(get(r.now.body, 'primaryEmail')), 'name': text(get(r.now.body, 'name.fullName')), 'org_unit_path': text(get(r.now.body, 'orgUnitPath')), 'changed': false}",
+      "output": "'back' in r ? cel.bind(u, r.gone.items.filter(u, u.user_id == text(input.user_key).trim() || u.email.lowerAscii() == text(input.user_key).trim().lowerAscii())[0], {'user_key': input.user_key, 'user_id': u.user_id, 'email': u.email, 'name': u.name, 'org_unit_path': '/' + text(first([input.org_unit_path, u.org_unit_path, '/'])).split('/').filter(p, p != '').join('/'), 'changed': true}) : {'user_key': input.user_key, 'user_id': text(get(r.now.body, 'id')), 'email': text(get(r.now.body, 'primaryEmail')), 'name': text(get(r.now.body, 'name.fullName')), 'org_unit_path': text(get(r.now.body, 'orgUnitPath')), 'changed': false}",
       "preview": {
         "read": "list_deleted_users",
         "input": "{'user': input.user_key}",
@@ -1982,7 +1982,7 @@
           "concurrency": 4,
           "method": "GET",
           "path": "'/groups'",
-          "query": {"userKey": "item.id", "maxResults": "page.size", "pageToken": "page.cursor"},
+          "query": {"userKey": "item.email == '' ? item.id : item.email", "maxResults": "page.size", "pageToken": "page.cursor"},
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'groups', [])).map(g, {'id': text(get(g, 'id')), 'email': text(get(g, 'email')), 'name': text(get(g, 'name'))})",
@@ -1998,7 +1998,7 @@
           "concurrency": 4,
           "method": "GET",
           "path": "'/groups'",
-          "query": {"userKey": "item.id", "maxResults": "page.size", "pageToken": "page.cursor"},
+          "query": {"userKey": "item.email == '' ? item.id : item.email", "maxResults": "page.size", "pageToken": "page.cursor"},
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'groups', [])).map(g, {'id': text(get(g, 'id')), 'email': text(get(g, 'email')), 'name': text(get(g, 'name'))})",
@@ -2014,7 +2014,7 @@
           "concurrency": 4,
           "method": "GET",
           "path": "'/groups'",
-          "query": {"userKey": "item.id", "maxResults": "page.size", "pageToken": "page.cursor"},
+          "query": {"userKey": "item.email == '' ? item.id : item.email", "maxResults": "page.size", "pageToken": "page.cursor"},
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'groups', [])).map(g, {'id': text(get(g, 'id')), 'email': text(get(g, 'email')), 'name': text(get(g, 'name'))})",
@@ -2030,7 +2030,7 @@
           "concurrency": 4,
           "method": "GET",
           "path": "'/groups'",
-          "query": {"userKey": "item.id", "maxResults": "page.size", "pageToken": "page.cursor"},
+          "query": {"userKey": "item.email == '' ? item.id : item.email", "maxResults": "page.size", "pageToken": "page.cursor"},
           "paginate": {
             "type": "cursor",
             "items": "objects(get(resp.body, 'groups', [])).map(g, {'id': text(get(g, 'id')), 'email': text(get(g, 'email')), 'name': text(get(g, 'name'))})",
@@ -3044,13 +3044,13 @@
                   "type": "string",
                   "title": "Code",
                   "description": "the member's unique ID",
-                  "x-help": "The member's code, or give their email address."
+                  "x-help": "Used when there is no email address."
                 },
                 "email": {
                   "type": "string",
                   "title": "Email address",
                   "description": "the member's email address",
-                  "x-help": "Used when there is no code."
+                  "x-help": "The member's email address, or give their code."
                 },
                 "role": {
                   "type": "string",
@@ -3115,7 +3115,7 @@
           "concurrency": 4,
           "method": "POST",
           "path": "'/groups/' + seg(input.group_key) + '/members'",
-          "json": "merge(truthy(get(item, 'id')) ? {'id': text(item.id)} : {'email': text(get(item, 'email'))}, merge({'role': text(first([get(item, 'role'), 'MEMBER']))}, truthy(get(item, 'delivery_settings')) ? {'delivery_settings': text(item.delivery_settings)} : {}))",
+          "json": "merge(truthy(get(item, 'email')) ? {'email': text(item.email)} : {'id': text(get(item, 'id'))}, merge({'role': text(first([get(item, 'role'), 'MEMBER']))}, truthy(get(item, 'delivery_settings')) ? {'delivery_settings': text(item.delivery_settings)} : {}))",
           "ok_if": "true"
         },
         {
@@ -4216,7 +4216,14 @@
             "limit": "10000",
             "max_pages": 1000
           },
-          "when": "!r.roles.items.filter(o, o.role_id == text(input.role).trim() || o.role.lowerAscii() == text(input.role).trim().lowerAscii() || o.google_role.lowerAscii() == text(input.role).trim().lowerAscii())[0].super_admin"
+          "when": "!r.roles.items.filter(o, o.role_id == text(input.role).trim() || o.role.lowerAscii() == text(input.role).trim().lowerAscii() || o.google_role.lowerAscii() == text(input.role).trim().lowerAscii())[0].super_admin",
+          "after": [
+            {
+              "if": "size(r.held.items.filter(a, a.assignment_id != '' && a.unit_id == ('unit' in r ? regexReplace(text(get(r.unit.body, 'orgUnitId')), '^id:', '') : ''))) > 0 && !r.held.items.filter(a, a.assignment_id != '' && a.unit_id == ('unit' in r ? regexReplace(text(get(r.unit.body, 'orgUnitId')), '^id:', '') : '')).exists(a, regexReplace(a.expires, '([.][0-9]+)?(Z|[+]00:00)$', '') == regexReplace(text(input.expires), '([.][0-9]+)?(Z|[+]00:00)$', '') && a.condition == text(input.condition))",
+              "error": "'They have this role over the same unit already, with another end or condition. Take it away first, then give it again.'",
+              "code": "conflict"
+            }
+          ]
         },
         {
           "name": "super",
@@ -4855,10 +4862,16 @@
       "requests": [
         {
           "name": "one",
-          "when": "size(v.want) > 0 && !text(conn.customer_id).startsWith('C')",
+          "when": "size(v.want) == 0 || !text(conn.customer_id).startsWith('C')",
           "method": "GET",
           "path": "'/admin/directory/v1/users'",
-          "query": {"customer": "'my_customer'", "maxResults": "'1'", "fields": "'users(customerId)'"}
+          "query": {"customer": "'my_customer'", "maxResults": "'1'", "fields": "'users(customerId)'"},
+          "after": [
+            {
+              "if": "size(v.want) == 0",
+              "error": "'There is no licence called ' + text(first([input.sku, input.licence])) + '. Give its name as listed, or its product ID and SKU ID.'"
+            }
+          ]
         },
         {
           "name": "list",
@@ -11975,9 +11988,9 @@
       "The group to put back.": "Grupul de pus la loc.",
       "Members to put back": "Membri de pus la loc",
       "Who to put back, with the role each of them had.": "Cine se pune la loc, cu rolul pe care îl avea fiecare.",
-      "Used when there is no code.": "Se folosește când nu există cod.",
+      "The member's email address, or give their code.": "Adresa de e-mail a membrului; sau dă codul lui.",
       "Code": "Codul",
-      "The member's code, or give their email address.": "Codul membrului; sau dă adresa lui de e-mail.",
+      "Used when there is no email address.": "Se folosește când nu există adresă de e-mail.",
       "Members to take out": "Membri de scos",
       "Who to take out again.": "Cine se scoate din nou.",
       "Change the licence again to undo it.": "Schimbă licența din nou ca să anulezi acțiunea.",
