@@ -19,7 +19,7 @@ The service account acts through domain-wide delegation. People, groups and orga
 | Files shared outside the organisation, and sign-ins | `https://www.googleapis.com/auth/admin.reports.audit.readonly` | the administrator |
 | Storage per person | `https://www.googleapis.com/auth/admin.reports.usage.readonly` | the administrator |
 | Giving a person's files to someone else | `https://www.googleapis.com/auth/admin.datatransfer` | the administrator |
-| Mail forwarding, delegates and out-of-office | `https://www.googleapis.com/auth/gmail.settings.basic` and `https://www.googleapis.com/auth/gmail.settings.sharing` | the person whose mailbox it is |
+| Mail forwarding, delegates, out-of-office, filters, IMAP and POP, and send-as addresses | `https://www.googleapis.com/auth/gmail.settings.basic` and `https://www.googleapis.com/auth/gmail.settings.sharing` | the person whose mailbox it is |
 | Rooms and other bookable resources | `https://www.googleapis.com/auth/admin.directory.resource.calendar` | the administrator |
 | Group settings | `https://www.googleapis.com/auth/apps.groups.settings` | the administrator |
 | Sending email | `https://www.googleapis.com/auth/gmail.send` | the address in **Send email as** |
@@ -44,6 +44,18 @@ Turn on the Drive API, the Gmail API, the Admin SDK API and the Groups Settings 
 - Google's log of sign-ins keeps about six months, and the latest ones can take a while to show. The country comes from the IP address, so a VPN can hide where someone is.
 
 These actions follow Google's documentation and have not been tried on a real Google Workspace.
+
+## Mail settings
+
+Whoever took over an account often leaves something behind in its mailbox: a filter that hides warnings or forwards invoices, or an address to send from. "Show a person's mail settings" lists all of it in one place.
+
+- A filter counts as hiding mail when it forwards it, puts it in the bin or in spam, skips the inbox, or marks it as read. Many people have such filters for good reasons, so read what a filter does before you remove it.
+- A removed filter can be put back and gets a new ID. One that forwards mail can come back only while its address is still among the mailbox's forwarding addresses.
+- Turning off IMAP and POP stops mail programs that read the mailbox that way. The person can turn them on again in Gmail's settings, unless the organisation doesn't allow it.
+- A removed send-as address can be put back. An address outside the organisation has to be confirmed again by its owner, from an email Google sends. One that sends through its own mail server has to be added again in Gmail, because Google doesn't give out its password.
+- "Other domain" marks a send-as address whose domain differs from the person's own address. If your organisation has several domains, it can be one of yours.
+
+The actions for filters, IMAP and POP, and send-as addresses follow Google's documentation and have not been tried on a real Google Workspace.
 
 ## Send email
 
@@ -76,7 +88,7 @@ Google gives the members of one group at a time, so with more than 500 groups Go
 
 Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.
 
-Key `google_workspace`, declarative module, version 1.27.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.28.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -109,6 +121,8 @@ Key `google_workspace`, declarative module, version 1.27.0, published by incentr
 | Action | | What it does |
 |---|---|---|
 | `add_mail_delegate` (Give someone access to a person's mailbox) | changes | Lets one person read, send and delete mail in another's Gmail mailbox. Both must be in the organisation. |
+| `add_mail_filter` (Put back a mail filter) | changes | Adds a filter to a Gmail mailbox as list_mail_filters or remove_mail_filter gave it. It gets a new ID. |
+| `add_send_as` (Let a person send mail as another address) | changes | Adds an address a person can send mail as from Gmail. Google asks the owner of an address outside the organisation to confirm it by email. |
 | `add_shared_drive_member` (Add someone to a shared drive) | changes | Adds a person or group to a shared drive with a role, or changes the role of someone already in it. Sends no email. |
 | `change_file_share` (Change what someone can do with a file) | changes | Changes one share of a Drive file to view, comment or edit. With “Organisation only”, a link anyone can open becomes a domain-only one with the same role. |
 | `create_room` (Add a room) | changes | Adds a room people can book in Google Calendar. |
@@ -119,7 +133,7 @@ Key `google_workspace`, declarative module, version 1.27.0, published by incentr
 | `find_shared_files` (Find files shared outside the organisation) | reads | Finds files shared by link, publicly or outside, in about six months of Drive's audit log: each file's latest change, not current shares. Needs the audit scope. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
 | `get_group_settings` (Show a group's settings) | reads | Shows who may post to a group, join it and see its members and posts, and whether outsiders may be members. |
-| `get_mail_settings` (Show a person's mail forwarding, delegates and out-of-office) | reads | Shows a person's mail forwarding and forwarding addresses, mailbox delegates and out-of-office reply. Needs the Gmail settings scopes. |
+| `get_mail_settings` (Show a person's mail settings) | reads | Shows a person's mail forwarding, delegates, out-of-office reply, filters, IMAP and POP, and send-as addresses. Needs the Gmail settings scopes. |
 | `get_room` (Show a room) | reads | Shows one room or other calendar resource. |
 | `get_transfer` (Check a file transfer) | reads | Shows how far a file transfer has got. |
 | `get_two_step` (Check a person's 2-step verification) | reads | Shows whether 2-step verification is on, whether the organisation requires it, and how many backup codes are left, never the codes. |
@@ -131,8 +145,10 @@ Key `google_workspace`, declarative module, version 1.27.0, published by incentr
 | `list_file_shares` (Show who can open a file) | reads | Shows a Drive file's name and owner and everyone it is shared with: people, groups, the whole domain, or anyone with the link. |
 | `list_group_members` (List who is in a group) | reads | Lists a group's members and their role (owner, manager or member). Long lists come in pages. |
 | `list_groups` (List groups) | reads | Lists the groups of the account or domain, or the groups one user belongs to. |
+| `list_mail_filters` (List a person's mail filters) | reads | Lists the filters of a Gmail mailbox: which mail each one looks for, what it does with it, and whether it hides mail from the inbox or forwards it. |
 | `list_org_units` (List organisational units) | reads | Lists the organisational units of the account. |
 | `list_rooms` (List rooms and other bookable resources) | reads | Lists the rooms and other calendar resources people can book, with their capacity, building and floor. |
+| `list_send_as` (List a person's send-as addresses) | reads | Lists the addresses a person can send mail as from Gmail, and which of them belong to another domain than their own address. |
 | `list_shared_drive_members` (List who is in a shared drive) | reads | Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader. |
 | `list_shared_drives` (List shared drives) | reads | Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope. |
 | `list_sign_ins` (Show a person's sign-ins) | reads | Lists sign-ins, failed ones and security changes from Google's log, newest first: when, IP address, country, how. 7 days by default; the log keeps six months. |
@@ -143,7 +159,10 @@ Key `google_workspace`, declarative module, version 1.27.0, published by incentr
 | `remove_connected_app` (Take away an app’s access) | changes | Takes away the access a person gave an app to their Google account. The person can let the app in again. |
 | `remove_file_share` (Stop sharing a file with someone) | changes | Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. |
 | `remove_mail_delegate` (Take away someone's access to a person's mailbox) | changes | Removes a delegate from a person's Gmail mailbox. |
+| `remove_mail_filter` (Remove a person's mail filter) | changes | Removes one filter of a Gmail mailbox. Mail it already moved, forwarded or labelled stays as it is. |
+| `remove_send_as` (Remove a person's send-as address) | changes | Removes an address a person can send mail as from Gmail. Their own address always stays. |
 | `remove_shared_drive_member` (Remove someone from a shared drive) | changes | Removes a person or group from a shared drive. They lose access to its files unless they are shared with them another way. |
+| `restore_imap_pop` (Put back a person's IMAP and POP settings) | changes | Puts the IMAP and POP settings of a Gmail mailbox back as they were. |
 | `restore_out_of_office` (Put back a person's out-of-office reply) | changes | Puts a person's out-of-office reply back as it was: its text, days, who gets it and whether it was on. |
 | `send` (Send an email) | changes | Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as. |
 | `set_out_of_office` (Turn a person's out-of-office reply on or off) | changes | Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off. |
@@ -154,6 +173,7 @@ Key `google_workspace`, declarative module, version 1.27.0, published by incentr
 | `suspend_user` (Suspend a user) | changes | Suspends a user so they can no longer sign in. |
 | `transfer_files` (Give a person's files to someone else) | changes | Gives all of one person's Drive files to another, e.g. when they leave. Runs in background; see “Check a file transfer”. Needs the admin.datatransfer scope. |
 | `turn_off_forwarding` (Turn off a person's mail forwarding) | changes | Stops Gmail from forwarding a person's new mail automatically to another address. The forwarding address stays in their settings. |
+| `turn_off_imap_pop` (Turn off IMAP and POP for a person) | changes | Stops mail programs from reading a Gmail mailbox over IMAP or POP. Gmail on the web and in Google's own apps keeps working. |
 | `turn_off_two_step` (Turn off 2-step verification) | changes | Turns off a person's 2-step verification and removes their second steps, so they can set it up again. Not possible while the organisation requires it. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
 | `update_group_settings` (Change who can post to or join a group) | changes | Changes who may post to a group, join it and see its members and posts, and whether outsiders may be members. Only the values given change. |
@@ -163,15 +183,15 @@ Key `google_workspace`, declarative module, version 1.27.0, published by incentr
 **Privacy defaults** on this connector's connections
 
 - credential: `next_page_token`
-- personal: `changed_by`, `country`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `ip`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `shared_with`, `shares`, `sign_ins`, `to_user`, `to`, `user`, `users`, `who`
-- identifier: `client_id`, `code_id`, `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
-- text: `app`, `apps`, `description`, `file_name`, `message`, `out_of_office`, `program`, `programs`, `settings`, `subject`, `title`, `warnings`
-- organisational: `backup_codes_left`, `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `enforced`, `expires`, `failed_count`, `failed`, `floor`, `forwarding_on`, `hidden`, `installed`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `last_used`, `made`, `member_count`, `members_only`, `messages_mb`, `method`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `scopes`, `sent`, `signed_out`, `start`, `status`, `suspended`, `suspicious_count`, `suspicious`, `time`, `type`, `unregistered`, `used_mb`, `visibility`, `was_group`, `what`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- personal: `changed_by`, `country`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forward_to`, `forwarding_addresses`, `forwarding`, `from_user`, `from`, `fullname`, `givenname`, `group`, `groups`, `ip`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `reply_to`, `send_as`, `shared_with`, `shares`, `sign_ins`, `to_user`, `to`, `user`, `users`, `who`
+- identifier: `client_id`, `code_id`, `drive_id`, `file_id`, `filter_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
+- text: `app`, `apps`, `description`, `file_name`, `filter`, `filters`, `imap_settings`, `message`, `out_of_office`, `pop_settings`, `program`, `programs`, `settings`, `signature`, `subject`, `title`, `warnings`, `words`
+- organisational: `backup_codes_left`, `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `default`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `does`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `enforced`, `expires`, `failed_count`, `failed`, `floor`, `forwarding_on`, `hidden`, `hiding_count`, `hiding`, `imap_on`, `imap`, `installed`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `last_used`, `made`, `member_count`, `members_only`, `messages_mb`, `method`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `other_domain`, `outside_members_allowed`, `pop_on`, `pop`, `previous_expires_at`, `previous_role`, `primary`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `scopes`, `sent`, `signed_out`, `start`, `status`, `suspended`, `suspicious_count`, `suspicious`, `time`, `treat_as_alias`, `type`, `unregistered`, `used_mb`, `visibility`, `was_group`, `what`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
 ## Tested with
 
-- Google Workspace API Directory v1 with its security parts (sign out, app passwords, tokens, backup codes, 2-step verification), Drive v3, Gmail v1, Reports v1 with the drive and login logs, Data Transfer v1, Groups Settings v1, with fixtures, not live
+- Google Workspace API Directory v1 with its security parts (sign out, app passwords, tokens, backup codes, 2-step verification), Drive v3, Gmail v1 with its settings (forwarding, delegates, filters, IMAP, POP, send-as), Reports v1 with the drive and login logs, Data Transfer v1, Groups Settings v1, with fixtures, not live
 
 The compatibility report of each release lists the results with their dates.

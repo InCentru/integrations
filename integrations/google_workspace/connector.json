@@ -4,7 +4,7 @@
   "language": 20,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, account security, groups, shared files, mail settings and rooms in Google Workspace.",
@@ -2737,8 +2737,8 @@
       "output": "cel.bind(people, r.usage.items.sortBy(p, -int(p.used_mb)), {'people': people, 'date': input.date, 'warnings': objects(get(r.usage.body, 'warnings', [])).map(w, text(get(w, 'message'))), 'count': size(people), 'more': r.usage.more})"
     },
     "get_mail_settings": {
-      "title": "Show a person's mail forwarding, delegates and out-of-office",
-      "description": "Shows a person's mail forwarding and forwarding addresses, mailbox delegates and out-of-office reply. Needs the Gmail settings scopes.",
+      "title": "Show a person's mail settings",
+      "description": "Shows a person's mail forwarding, delegates, out-of-office reply, filters, IMAP and POP, and send-as addresses. Needs the Gmail settings scopes.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -2783,6 +2783,61 @@
                 "description": "the reply exactly as Gmail keeps it, to give restore_out_of_office to put it back"
               }
             }
+          },
+          "imap": {
+            "type": "object",
+            "properties": {
+              "on": {"type": "boolean"},
+              "settings": {
+                "type": "object",
+                "description": "the settings exactly as Gmail keeps them, to give restore_imap_pop to put them back"
+              }
+            }
+          },
+          "pop": {
+            "type": "object",
+            "properties": {
+              "on": {"type": "boolean"},
+              "settings": {
+                "type": "object",
+                "description": "the settings exactly as Gmail keeps them, to give restore_imap_pop to put them back"
+              }
+            }
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "filter_id": {"type": "string"},
+                "from": {"type": "string"},
+                "to": {"type": "string"},
+                "subject": {"type": "string"},
+                "words": {"type": "string"},
+                "does": {"type": "string"},
+                "forward_to": {"type": "string"},
+                "hiding": {"type": "boolean"},
+                "filter": {
+                  "type": "object",
+                  "description": "the filter exactly as Gmail keeps it, to give add_mail_filter to put it back"
+                }
+              }
+            }
+          },
+          "send_as": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {"type": "string"},
+                "name": {"type": "string"},
+                "reply_to": {"type": "string"},
+                "primary": {"type": "boolean"},
+                "default": {"type": "boolean"},
+                "other_domain": {"type": "boolean"},
+                "status": {"type": "string"}
+              }
+            }
           }
         }
       },
@@ -2802,7 +2857,24 @@
         "start": "organisational",
         "end": "organisational",
         "only_domain": "organisational",
-        "settings": "text"
+        "settings": "text",
+        "imap": "organisational",
+        "pop": "organisational",
+        "on": "organisational",
+        "filters": "text",
+        "send_as": "personal",
+        "filter_id": "identifier",
+        "from": "personal",
+        "words": "text",
+        "does": "organisational",
+        "forward_to": "personal",
+        "hiding": "organisational",
+        "filter": "text",
+        "name": "personal",
+        "reply_to": "personal",
+        "primary": "organisational",
+        "default": "organisational",
+        "other_domain": "organisational"
       },
       "require": ["user"],
       "checks": [
@@ -2823,9 +2895,13 @@
         {"name": "fwd", "method": "GET", "path": "'/users/me/settings/autoForwarding'"},
         {"name": "addrs", "method": "GET", "path": "'/users/me/settings/forwardingAddresses'"},
         {"name": "delegates", "method": "GET", "path": "'/users/me/settings/delegates'"},
-        {"name": "vacation", "method": "GET", "path": "'/users/me/settings/vacation'"}
+        {"name": "vacation", "method": "GET", "path": "'/users/me/settings/vacation'"},
+        {"name": "imap", "method": "GET", "path": "'/users/me/settings/imap'"},
+        {"name": "pop", "method": "GET", "path": "'/users/me/settings/pop'"},
+        {"name": "filters", "method": "GET", "path": "'/users/me/settings/filters'"},
+        {"name": "sendas", "method": "GET", "path": "'/users/me/settings/sendAs'"}
       ],
-      "output": "cel.bind(vac, obj(r.vacation.body), {'user': input.user, 'forwarding': {'enabled': get(r.fwd.body, 'enabled', false) == true, 'to': text(get(r.fwd.body, 'emailAddress')), 'keep': text(get(r.fwd.body, 'disposition'))}, 'forwarding_addresses': objects(get(r.addrs.body, 'forwardingAddresses', [])).map(a, {'email': text(get(a, 'forwardingEmail')), 'status': text(get(a, 'verificationStatus'))}), 'delegates': objects(get(r.delegates.body, 'delegates', [])).map(d, {'email': text(get(d, 'delegateEmail')), 'status': text(get(d, 'verificationStatus'))}), 'out_of_office': {'enabled': get(vac, 'enableAutoReply', false) == true, 'subject': text(get(vac, 'responseSubject')), 'message': text(first([get(vac, 'responseBodyPlainText'), htmlText(text(get(vac, 'responseBodyHtml')))])), 'start': truthy(get(vac, 'startTime')) ? string(timestamp(int(text(vac.startTime)) / 1000)) : '', 'end': truthy(get(vac, 'endTime')) ? string(timestamp(int(text(vac.endTime)) / 1000)) : '', 'only_domain': get(vac, 'restrictToDomain', false) == true, 'settings': vac}})"
+      "output": "cel.bind(vac, obj(r.vacation.body), {'user': input.user, 'forwarding': {'enabled': get(r.fwd.body, 'enabled', false) == true, 'to': text(get(r.fwd.body, 'emailAddress')), 'keep': text(get(r.fwd.body, 'disposition'))}, 'forwarding_addresses': objects(get(r.addrs.body, 'forwardingAddresses', [])).map(a, {'email': text(get(a, 'forwardingEmail')), 'status': text(get(a, 'verificationStatus'))}), 'delegates': objects(get(r.delegates.body, 'delegates', [])).map(d, {'email': text(get(d, 'delegateEmail')), 'status': text(get(d, 'verificationStatus'))}), 'out_of_office': {'enabled': get(vac, 'enableAutoReply', false) == true, 'subject': text(get(vac, 'responseSubject')), 'message': text(first([get(vac, 'responseBodyPlainText'), htmlText(text(get(vac, 'responseBodyHtml')))])), 'start': truthy(get(vac, 'startTime')) ? string(timestamp(int(text(vac.startTime)) / 1000)) : '', 'end': truthy(get(vac, 'endTime')) ? string(timestamp(int(text(vac.endTime)) / 1000)) : '', 'only_domain': get(vac, 'restrictToDomain', false) == true, 'settings': vac}, 'imap': {'on': get(r.imap.body, 'enabled', false) == true, 'settings': obj(r.imap.body)}, 'pop': {'on': !(text(get(r.pop.body, 'accessWindow')) in ['', 'disabled', 'accessWindowUnspecified']), 'settings': obj(r.pop.body)}, 'filters': objects(get(r.filters.body, 'filter', [])).map(f, {'filter_id': text(get(f, 'id')), 'from': text(get(f, 'criteria.from')), 'to': text(get(f, 'criteria.to')), 'subject': text(get(f, 'criteria.subject')), 'words': joinPresent([text(get(f, 'criteria.query')), truthy(get(f, 'criteria.negatedQuery')) ? 'without: ' + text(get(f, 'criteria.negatedQuery')) : '', get(f, 'criteria.hasAttachment', false) == true ? 'with attachments' : '', truthy(get(f, 'criteria.size')) ? (text(get(f, 'criteria.sizeComparison')) == 'smaller' ? 'smaller than ' : 'larger than ') + text(get(f, 'criteria.size')) + ' bytes' : ''], ', '), 'does': joinPresent([truthy(get(f, 'action.forward')) ? 'forwards it' : '', 'TRASH' in asList(get(f, 'action.addLabelIds')) ? 'puts it in the bin' : '', 'SPAM' in asList(get(f, 'action.addLabelIds')) ? 'puts it in spam' : '', 'INBOX' in asList(get(f, 'action.removeLabelIds')) ? 'skips the inbox' : '', 'UNREAD' in asList(get(f, 'action.removeLabelIds')) ? 'marks it as read' : '', 'SPAM' in asList(get(f, 'action.removeLabelIds')) ? 'never puts it in spam' : '', 'STARRED' in asList(get(f, 'action.addLabelIds')) ? 'stars it' : '', 'IMPORTANT' in asList(get(f, 'action.addLabelIds')) ? 'marks it as important' : '', 'IMPORTANT' in asList(get(f, 'action.removeLabelIds')) ? 'never marks it as important' : '', asList(get(f, 'action.addLabelIds')).exists(l, !(l in ['TRASH', 'SPAM', 'STARRED', 'IMPORTANT'])) ? 'adds a label' : ''], ', '), 'forward_to': text(get(f, 'action.forward')), 'hiding': truthy(get(f, 'action.forward')) || asList(get(f, 'action.addLabelIds')).exists(l, l in ['TRASH', 'SPAM']) || asList(get(f, 'action.removeLabelIds')).exists(l, l in ['INBOX', 'UNREAD']), 'filter': compact({'criteria': get(f, 'criteria'), 'action': get(f, 'action')})}), 'send_as': objects(get(r.sendas.body, 'sendAs', [])).map(a, {'email': text(get(a, 'sendAsEmail')), 'name': text(get(a, 'displayName')), 'reply_to': text(get(a, 'replyToAddress')), 'primary': get(a, 'isPrimary', false) == true, 'default': get(a, 'isDefault', false) == true, 'other_domain': text(get(a, 'sendAsEmail')).lowerAscii().replace(text(get(a, 'sendAsEmail')).lowerAscii().split('@')[0] + '@', '') != text(input.user).lowerAscii().split('@')[1], 'status': text(get(a, 'verificationStatus'))})})"
     },
     "turn_off_forwarding": {
       "title": "Turn off a person's mail forwarding",
@@ -2843,8 +2919,11 @@
         },
         "required": ["user"]
       },
-      "output_schema": {"type": "object", "properties": {"user": {"type": "string"}, "forwarding_on": {"type": "boolean"}}},
-      "classes": {"user": "personal", "forwarding_on": "organisational"},
+      "output_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string"}, "forwarding_on": {"type": "boolean"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user": "personal", "forwarding_on": "organisational", "changed": "organisational"},
       "require": ["user"],
       "checks": [
         {
@@ -2860,8 +2939,17 @@
         },
         {"name": "as", "expr": "text(input.user)"}
       ],
-      "requests": [{"method": "PUT", "path": "'/users/me/settings/autoForwarding'", "json": "{'enabled': false}"}],
-      "output": "{'user': input.user, 'forwarding_on': false}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/me/settings/autoForwarding'"},
+        {
+          "name": "off",
+          "when": "get(r.now.body, 'enabled', false) == true",
+          "method": "PUT",
+          "path": "'/users/me/settings/autoForwarding'",
+          "json": "{'enabled': false}"
+        }
+      ],
+      "output": "{'user': input.user, 'forwarding_on': false, 'changed': 'off' in r}",
       "preview": {
         "read": "get_mail_settings",
         "input": "{'user': input.user}",
@@ -2869,7 +2957,655 @@
         "rows": "[{'field': 'Forwarding', 'before': get(before, 'forwarding.enabled', false) == true ? 'on, to ' + text(get(before, 'forwarding.to')) : 'off', 'after': 'off'}]"
       },
       "undo": false,
-      "undo_note": "The person can turn forwarding on again in Gmail's settings."
+      "undo_note": "The person can turn forwarding on again in Gmail's settings.",
+      "says": "Turn off mail forwarding of {user}"
+    },
+    "list_mail_filters": {
+      "title": "List a person's mail filters",
+      "description": "Lists the filters of a Gmail mailbox: which mail each one looks for, what it does with it, and whether it hides mail from the inbox or forwards it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "filter_id": {"type": "string"},
+                "from": {"type": "string"},
+                "to": {"type": "string"},
+                "subject": {"type": "string"},
+                "words": {"type": "string"},
+                "does": {"type": "string"},
+                "forward_to": {"type": "string"},
+                "hiding": {"type": "boolean"},
+                "filter": {
+                  "type": "object",
+                  "description": "the filter exactly as Gmail keeps it, to give add_mail_filter to put it back"
+                }
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "hiding_count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "filters": "text",
+        "filter_id": "identifier",
+        "from": "personal",
+        "to": "personal",
+        "subject": "text",
+        "words": "text",
+        "does": "organisational",
+        "forward_to": "personal",
+        "hiding": "organisational",
+        "filter": "text",
+        "count": "organisational",
+        "hiding_count": "organisational"
+      },
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [{"name": "list", "method": "GET", "path": "'/users/me/settings/filters'"}],
+      "output": "cel.bind(rows, objects(get(r.list.body, 'filter', [])).map(f, {'filter_id': text(get(f, 'id')), 'from': text(get(f, 'criteria.from')), 'to': text(get(f, 'criteria.to')), 'subject': text(get(f, 'criteria.subject')), 'words': joinPresent([text(get(f, 'criteria.query')), truthy(get(f, 'criteria.negatedQuery')) ? 'without: ' + text(get(f, 'criteria.negatedQuery')) : '', get(f, 'criteria.hasAttachment', false) == true ? 'with attachments' : '', truthy(get(f, 'criteria.size')) ? (text(get(f, 'criteria.sizeComparison')) == 'smaller' ? 'smaller than ' : 'larger than ') + text(get(f, 'criteria.size')) + ' bytes' : ''], ', '), 'does': joinPresent([truthy(get(f, 'action.forward')) ? 'forwards it' : '', 'TRASH' in asList(get(f, 'action.addLabelIds')) ? 'puts it in the bin' : '', 'SPAM' in asList(get(f, 'action.addLabelIds')) ? 'puts it in spam' : '', 'INBOX' in asList(get(f, 'action.removeLabelIds')) ? 'skips the inbox' : '', 'UNREAD' in asList(get(f, 'action.removeLabelIds')) ? 'marks it as read' : '', 'SPAM' in asList(get(f, 'action.removeLabelIds')) ? 'never puts it in spam' : '', 'STARRED' in asList(get(f, 'action.addLabelIds')) ? 'stars it' : '', 'IMPORTANT' in asList(get(f, 'action.addLabelIds')) ? 'marks it as important' : '', 'IMPORTANT' in asList(get(f, 'action.removeLabelIds')) ? 'never marks it as important' : '', asList(get(f, 'action.addLabelIds')).exists(l, !(l in ['TRASH', 'SPAM', 'STARRED', 'IMPORTANT'])) ? 'adds a label' : ''], ', '), 'forward_to': text(get(f, 'action.forward')), 'hiding': truthy(get(f, 'action.forward')) || asList(get(f, 'action.addLabelIds')).exists(l, l in ['TRASH', 'SPAM']) || asList(get(f, 'action.removeLabelIds')).exists(l, l in ['INBOX', 'UNREAD']), 'filter': compact({'criteria': get(f, 'criteria'), 'action': get(f, 'action')})}), {'user': input.user, 'filters': rows, 'count': size(rows), 'hiding_count': size(rows.filter(f, f.hiding))})"
+    },
+    "remove_mail_filter": {
+      "title": "Remove a person's mail filter",
+      "description": "Removes one filter of a Gmail mailbox. Mail it already moved, forwarded or labelled stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "filter_id": {
+            "type": "string",
+            "title": "Filter",
+            "description": "filter_id from list_mail_filters",
+            "x-help": "The ID of the filter, from the list of filters."
+          }
+        },
+        "required": ["user", "filter_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "filter_id": {"type": "string"},
+          "filter": {"type": "object", "properties": {}},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"user": "personal", "filter_id": "identifier", "filter": "text", "changed": "organisational"},
+      "require": ["user", "filter_id"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/users/me/settings/filters'"},
+        {
+          "name": "gone",
+          "when": "objects(get(r.list.body, 'filter', [])).exists(f, text(get(f, 'id')) == text(input.filter_id))",
+          "method": "DELETE",
+          "path": "'/users/me/settings/filters/' + seg(input.filter_id)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'user': input.user, 'filter_id': text(input.filter_id), 'filter': obj(first(objects(get(r.list.body, 'filter', [])).filter(f, text(get(f, 'id')) == text(input.filter_id)).map(f, compact({'criteria': get(f, 'criteria'), 'action': get(f, 'action')})))), 'changed': 'gone' in r && r.gone.status != 404}",
+      "preview": {
+        "read": "list_mail_filters",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(l, objects(get(before, 'filters', [])).filter(f, f.filter_id == text(input.filter_id)), size(l) == 0 ? [{'field': 'Filter', 'before': 'already gone', 'after': 'already gone'}] : l.map(f, [{'field': 'Filter', 'before': (joinPresent([f.from, f.to, f.subject, f.words], '') == '' ? 'all mail' : joinPresent([f.from, f.to, f.subject, f.words], ' · ')), 'after': 'removed'}, {'field': 'What it does', 'before': f.does, 'after': ''}] + (f.forward_to == '' ? [] : [{'field': 'Forwards to', 'before': f.forward_to, 'after': ''}])).flatten())"
+      },
+      "says": "Remove a mail filter of {user}",
+      "undo": {"action": "add_mail_filter", "input": {"user": "input.user", "filter": "out.filter"}},
+      "undo_note": "A filter that forwards mail can come back only while its address is still among the mailbox's forwarding addresses."
+    },
+    "add_mail_filter": {
+      "title": "Put back a mail filter",
+      "description": "Adds a filter to a Gmail mailbox as list_mail_filters or remove_mail_filter gave it. It gets a new ID.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "filter": {
+            "type": "object",
+            "title": "Filter",
+            "description": "filter as list_mail_filters gave it: criteria and action",
+            "x-help": "The filter as it was read before, in JSON.",
+            "x-long": true
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string"}, "filter_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user": "personal", "filter_id": "identifier", "filter": "text", "changed": "organisational"},
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "type(get(input, 'filter')) != map || type(get(input.filter, 'criteria')) != map || type(get(input.filter, 'action')) != map",
+          "error": "'Give filter, with its criteria and action, as list_mail_filters gave it.'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/users/me/settings/filters'"},
+        {
+          "name": "add",
+          "when": "size(objects(get(r.list.body, 'filter', [])).filter(f, obj(get(f, 'criteria')) == obj(get(input.filter, 'criteria')) && obj(get(f, 'action')) == obj(get(input.filter, 'action')))) == 0",
+          "method": "POST",
+          "path": "'/users/me/settings/filters'",
+          "json": "compact({'criteria': get(input.filter, 'criteria'), 'action': get(input.filter, 'action')})"
+        }
+      ],
+      "output": "{'user': input.user, 'filter_id': 'add' in r ? text(get(r.add.body, 'id')) : text(objects(get(r.list.body, 'filter', [])).filter(f, obj(get(f, 'criteria')) == obj(get(input.filter, 'criteria')) && obj(get(f, 'action')) == obj(get(input.filter, 'action')))[0].id), 'changed': 'add' in r}",
+      "preview": {
+        "target": "text(input.user)",
+        "rows": "[obj(input.filter)].map(f, {'filter_id': text(get(f, 'id')), 'from': text(get(f, 'criteria.from')), 'to': text(get(f, 'criteria.to')), 'subject': text(get(f, 'criteria.subject')), 'words': joinPresent([text(get(f, 'criteria.query')), truthy(get(f, 'criteria.negatedQuery')) ? 'without: ' + text(get(f, 'criteria.negatedQuery')) : '', get(f, 'criteria.hasAttachment', false) == true ? 'with attachments' : '', truthy(get(f, 'criteria.size')) ? (text(get(f, 'criteria.sizeComparison')) == 'smaller' ? 'smaller than ' : 'larger than ') + text(get(f, 'criteria.size')) + ' bytes' : ''], ', '), 'does': joinPresent([truthy(get(f, 'action.forward')) ? 'forwards it' : '', 'TRASH' in asList(get(f, 'action.addLabelIds')) ? 'puts it in the bin' : '', 'SPAM' in asList(get(f, 'action.addLabelIds')) ? 'puts it in spam' : '', 'INBOX' in asList(get(f, 'action.removeLabelIds')) ? 'skips the inbox' : '', 'UNREAD' in asList(get(f, 'action.removeLabelIds')) ? 'marks it as read' : '', 'SPAM' in asList(get(f, 'action.removeLabelIds')) ? 'never puts it in spam' : '', 'STARRED' in asList(get(f, 'action.addLabelIds')) ? 'stars it' : '', 'IMPORTANT' in asList(get(f, 'action.addLabelIds')) ? 'marks it as important' : '', 'IMPORTANT' in asList(get(f, 'action.removeLabelIds')) ? 'never marks it as important' : '', asList(get(f, 'action.addLabelIds')).exists(l, !(l in ['TRASH', 'SPAM', 'STARRED', 'IMPORTANT'])) ? 'adds a label' : ''], ', '), 'forward_to': text(get(f, 'action.forward')), 'hiding': truthy(get(f, 'action.forward')) || asList(get(f, 'action.addLabelIds')).exists(l, l in ['TRASH', 'SPAM']) || asList(get(f, 'action.removeLabelIds')).exists(l, l in ['INBOX', 'UNREAD']), 'filter': compact({'criteria': get(f, 'criteria'), 'action': get(f, 'action')})}).map(f, [{'field': 'Filter', 'before': '', 'after': (joinPresent([f.from, f.to, f.subject, f.words], '') == '' ? 'all mail' : joinPresent([f.from, f.to, f.subject, f.words], ' · '))}, {'field': 'What it does', 'before': '', 'after': f.does}] + (f.forward_to == '' ? [] : [{'field': 'Forwards to', 'before': '', 'after': f.forward_to}])).flatten()"
+      },
+      "says": "Put back a mail filter of {user}",
+      "undo": {"action": "remove_mail_filter", "input": {"user": "input.user", "filter_id": "out.filter_id"}}
+    },
+    "turn_off_imap_pop": {
+      "title": "Turn off IMAP and POP for a person",
+      "description": "Stops mail programs from reading a Gmail mailbox over IMAP or POP. Gmail on the web and in Google's own apps keeps working.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "imap_on": {"type": "boolean"},
+          "pop_on": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"user": "personal", "imap_on": "organisational", "pop_on": "organisational", "changed": "organisational"},
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {"name": "imap", "method": "GET", "path": "'/users/me/settings/imap'"},
+        {"name": "pop", "method": "GET", "path": "'/users/me/settings/pop'"},
+        {
+          "name": "imap_off",
+          "when": "get(r.imap.body, 'enabled', false) == true",
+          "method": "PUT",
+          "path": "'/users/me/settings/imap'",
+          "json": "merge(obj(r.imap.body), {'enabled': false})"
+        },
+        {
+          "name": "pop_off",
+          "when": "!(text(get(r.pop.body, 'accessWindow')) in ['', 'disabled', 'accessWindowUnspecified'])",
+          "method": "PUT",
+          "path": "'/users/me/settings/pop'",
+          "json": "merge(obj(r.pop.body), {'accessWindow': 'disabled'})"
+        }
+      ],
+      "output": "{'user': input.user, 'imap_on': false, 'pop_on': false, 'changed': 'imap_off' in r || 'pop_off' in r}",
+      "preview": {
+        "read": "get_mail_settings",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "[{'field': 'IMAP', 'before': (get(before, 'imap.on', false) == true ? 'on' : 'off'), 'after': 'off'}, {'field': 'POP', 'before': (get(before, 'pop.on', false) == true ? 'on' : 'off'), 'after': 'off'}]"
+      },
+      "says": "Turn off IMAP and POP for {user}",
+      "undo": {
+        "action": "restore_imap_pop",
+        "input": {"user": "input.user", "imap_settings": "before.imap.settings", "pop_settings": "before.pop.settings"}
+      },
+      "undo_note": "POP set to give only new mail starts again from the moment it is put back."
+    },
+    "restore_imap_pop": {
+      "title": "Put back a person's IMAP and POP settings",
+      "description": "Puts the IMAP and POP settings of a Gmail mailbox back as they were.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "imap_settings": {
+            "type": "object",
+            "title": "IMAP settings",
+            "description": "imap.settings as get_mail_settings gave it",
+            "x-help": "The settings as they were read before, in JSON.",
+            "x-long": true
+          },
+          "pop_settings": {
+            "type": "object",
+            "title": "POP settings",
+            "description": "pop.settings as get_mail_settings gave it",
+            "x-help": "The settings as they were read before, in JSON.",
+            "x-long": true
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string"}, "imap_on": {"type": "boolean"}, "pop_on": {"type": "boolean"}}
+      },
+      "classes": {
+        "user": "personal",
+        "imap_settings": "text",
+        "pop_settings": "text",
+        "imap_on": "organisational",
+        "pop_on": "organisational"
+      },
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "type(get(input, 'imap_settings')) != map || type(get(input, 'pop_settings')) != map",
+          "error": "'Give imap_settings and pop_settings, as get_mail_settings gave them.'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {"name": "imap", "method": "PUT", "path": "'/users/me/settings/imap'", "json": "input.imap_settings"},
+        {"name": "pop", "method": "PUT", "path": "'/users/me/settings/pop'", "json": "input.pop_settings"}
+      ],
+      "output": "{'user': input.user, 'imap_on': get(r.imap.body, 'enabled', false) == true, 'pop_on': !(text(get(r.pop.body, 'accessWindow')) in ['', 'disabled', 'accessWindowUnspecified'])}",
+      "preview": {
+        "read": "get_mail_settings",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "[{'field': 'IMAP', 'before': (get(before, 'imap.on', false) == true ? 'on' : 'off'), 'after': (get(input.imap_settings, 'enabled', false) == true ? 'on' : 'off')}, {'field': 'POP', 'before': (get(before, 'pop.on', false) == true ? 'on' : 'off'), 'after': (!(text(get(input.pop_settings, 'accessWindow')) in ['', 'disabled', 'accessWindowUnspecified']) ? 'on' : 'off')}]"
+      },
+      "says": "Put back the IMAP and POP settings of {user}",
+      "undo": false
+    },
+    "list_send_as": {
+      "title": "List a person's send-as addresses",
+      "description": "Lists the addresses a person can send mail as from Gmail, and which of them belong to another domain than their own address.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "send_as": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {"type": "string"},
+                "name": {"type": "string"},
+                "reply_to": {"type": "string"},
+                "primary": {"type": "boolean"},
+                "default": {"type": "boolean"},
+                "other_domain": {"type": "boolean"},
+                "status": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "send_as": "personal",
+        "email": "personal",
+        "name": "personal",
+        "reply_to": "personal",
+        "primary": "organisational",
+        "default": "organisational",
+        "other_domain": "organisational",
+        "status": "organisational",
+        "count": "organisational"
+      },
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [{"name": "list", "method": "GET", "path": "'/users/me/settings/sendAs'"}],
+      "output": "{'user': input.user, 'send_as': objects(get(r.list.body, 'sendAs', [])).map(a, {'email': text(get(a, 'sendAsEmail')), 'name': text(get(a, 'displayName')), 'reply_to': text(get(a, 'replyToAddress')), 'primary': get(a, 'isPrimary', false) == true, 'default': get(a, 'isDefault', false) == true, 'other_domain': text(get(a, 'sendAsEmail')).lowerAscii().replace(text(get(a, 'sendAsEmail')).lowerAscii().split('@')[0] + '@', '') != text(input.user).lowerAscii().split('@')[1], 'status': text(get(a, 'verificationStatus'))}), 'count': size(objects(get(r.list.body, 'sendAs', [])))}"
+    },
+    "remove_send_as": {
+      "title": "Remove a person's send-as address",
+      "description": "Removes an address a person can send mail as from Gmail. Their own address always stays.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "email": {
+            "type": "string",
+            "title": "Send-as address",
+            "description": "email from list_send_as",
+            "x-help": "The address to remove from the list of addresses they can send as."
+          }
+        },
+        "required": ["user", "email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "email": {"type": "string"},
+          "name": {"type": "string"},
+          "reply_to": {"type": "string"},
+          "signature": {"type": "string"},
+          "treat_as_alias": {"type": "boolean"},
+          "default": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "email": "personal",
+        "name": "personal",
+        "reply_to": "personal",
+        "signature": "text",
+        "treat_as_alias": "organisational",
+        "default": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user", "email"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "!text(input.email).contains('@')",
+          "error": "'email must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/me/settings/sendAs'",
+          "after": [
+            {
+              "if": "objects(get(r.list.body, 'sendAs', [])).exists(a, text(get(a, 'sendAsEmail')).lowerAscii() == text(input.email).lowerAscii() && get(a, 'isPrimary', false) == true)",
+              "code": "invalid_input",
+              "error": "'This is the own address of the mailbox, which can\\'t be removed.'"
+            }
+          ]
+        },
+        {
+          "name": "gone",
+          "when": "objects(get(r.list.body, 'sendAs', [])).exists(a, text(get(a, 'sendAsEmail')).lowerAscii() == text(input.email).lowerAscii())",
+          "method": "DELETE",
+          "path": "'/users/me/settings/sendAs/' + seg(input.email)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(a, obj(first(objects(get(r.list.body, 'sendAs', [])).filter(a, text(get(a, 'sendAsEmail')).lowerAscii() == text(input.email).lowerAscii()))), {'user': input.user, 'email': text(input.email), 'name': text(get(a, 'displayName')), 'reply_to': text(get(a, 'replyToAddress')), 'signature': text(get(a, 'signature')), 'treat_as_alias': get(a, 'treatAsAlias', false) == true, 'default': get(a, 'isDefault', false) == true, 'changed': 'gone' in r && r.gone.status != 404})",
+      "preview": {
+        "read": "list_send_as",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(l, objects(get(before, 'send_as', [])).filter(a, a.email.lowerAscii() == text(input.email).lowerAscii()), size(l) == 0 ? [{'field': 'Send-as address', 'before': 'already gone', 'after': 'already gone'}] : l.map(a, [{'field': 'Send-as address', 'before': a.email, 'after': a.primary ? 'can’t be removed: their own address' : 'removed'}] + (a.default && !a.primary ? [{'field': 'New mail is sent as', 'before': a.email, 'after': text(input.user)}] : [])).flatten())"
+      },
+      "says": "Remove {email} from the addresses {user} can send as",
+      "undo": {
+        "action": "add_send_as",
+        "input": {
+          "user": "input.user",
+          "email": "out.email",
+          "name": "out.name",
+          "reply_to": "out.reply_to",
+          "signature": "out.signature",
+          "treat_as_alias": "out.treat_as_alias",
+          "default": "out.default"
+        }
+      },
+      "undo_note": "An address outside the organisation works again only after its owner confirms it from an email Google sends. An address that sends through its own mail server has to be added again in Gmail, with its password."
+    },
+    "add_send_as": {
+      "title": "Let a person send mail as another address",
+      "description": "Adds an address a person can send mail as from Gmail. Google asks the owner of an address outside the organisation to confirm it by email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Mailbox owner",
+            "description": "the email address of the person whose mailbox it is",
+            "x-help": "The person whose mailbox it is.",
+            "x-kind": "person"
+          },
+          "email": {
+            "type": "string",
+            "title": "Send-as address",
+            "description": "the address to send as",
+            "x-help": "The address that mail will come from."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name shown",
+            "description": "the sender name shown with the address",
+            "x-help": "The name people see next to the address; the name of the account if left empty."
+          },
+          "reply_to": {
+            "type": "string",
+            "title": "Reply to",
+            "description": "address that gets the replies; empty: the send-as address",
+            "x-help": "Where replies go, if not to the same address."
+          },
+          "signature": {
+            "type": "string",
+            "title": "Signature",
+            "description": "signature for new mail, in HTML",
+            "x-help": "The signature under mail sent from this address.",
+            "x-long": true
+          },
+          "treat_as_alias": {
+            "type": "boolean",
+            "title": "Same person",
+            "description": "whether Gmail treats the address as another name of the same person",
+            "x-help": "Turn on if the address is another name of the same person."
+          },
+          "default": {
+            "type": "boolean",
+            "title": "Use for new mail",
+            "description": "whether new mail is sent as this address",
+            "x-help": "Turn on to send new mail as this address unless the person picks another."
+          }
+        },
+        "required": ["user", "email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "email": {"type": "string"},
+          "status": {"type": "string"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "email": "personal",
+        "name": "personal",
+        "reply_to": "personal",
+        "signature": "text",
+        "treat_as_alias": "organisational",
+        "default": "organisational",
+        "status": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user", "email"],
+      "defaults": {"name": "", "reply_to": "", "signature": "", "treat_as_alias": true, "default": false},
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "!text(input.email).contains('@')",
+          "error": "'email must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/users/me/settings/sendAs'"},
+        {
+          "name": "add",
+          "when": "!objects(get(r.list.body, 'sendAs', [])).exists(a, text(get(a, 'sendAsEmail')).lowerAscii() == text(input.email).lowerAscii())",
+          "method": "POST",
+          "path": "'/users/me/settings/sendAs'",
+          "json": "merge({'sendAsEmail': text(input.email), 'treatAsAlias': input.treat_as_alias == true, 'isDefault': input.default == true}, compact({'displayName': truthy(input.name) ? dyn(input.name) : null, 'replyToAddress': truthy(input.reply_to) ? dyn(input.reply_to) : null, 'signature': truthy(input.signature) ? dyn(input.signature) : null}))"
+        }
+      ],
+      "output": "{'user': input.user, 'email': text(input.email), 'status': text('add' in r ? get(r.add.body, 'verificationStatus') : first(objects(get(r.list.body, 'sendAs', [])).filter(a, text(get(a, 'sendAsEmail')).lowerAscii() == text(input.email).lowerAscii()).map(a, get(a, 'verificationStatus')))), 'changed': 'add' in r}",
+      "preview": {
+        "read": "list_send_as",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "cel.bind(there, objects(get(before, 'send_as', [])).exists(a, a.email.lowerAscii() == text(input.email).lowerAscii()), [{'field': 'Send-as address', 'before': there ? text(input.email) : '', 'after': text(input.email)}] + (there ? [] : (truthy(input.name) ? [{'field': 'Name', 'before': '', 'after': text(input.name)}] : []) + (truthy(input.reply_to) ? [{'field': 'Reply to', 'before': '', 'after': text(input.reply_to)}] : []) + (input.default == true ? [{'field': 'Use for new mail', 'before': 'no', 'after': 'yes'}] : [])))"
+      },
+      "says": "Let {user} send mail as {email}",
+      "undo": {"action": "remove_send_as", "input": {"user": "input.user", "email": "input.email"}}
     },
     "add_mail_delegate": {
       "title": "Give someone access to a person's mailbox",
@@ -4075,7 +4811,7 @@
         }
       }
     ],
-    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(tried, r.scopes.map(s, s.item), cel.bind(refused, r.scopes.filter(s, s.sign_in_refused).map(s, s.item), cel.bind(looking, tried.filter(s, !(s in allowed) && s + '.readonly' in allowed), cel.bind(missing, refused + looking.filter(s, !(s in refused)), cel.bind(gone, ['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].filter(s, s in refused), cel.bind(mail, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), cel.bind(me, cel.bind(own, r.scopes.filter(s, s.item == 'admin.directory.user' && s.status == 200.0), size(own) > 0 ? obj(own[0].body) : {}), cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': isAdmin ? 'Signed in as a super administrator' : 'Signed in', 'detail': text(conn.subject)}] + (['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].all(s, s in tried) || size(gone) > 0 ? [merge(probe('allow.people', size(gone) == 0, 'Can see people, groups and organisational units', \"Can't see or change people and groups: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', size(gone) == 0 ? ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members'] : ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members', 'create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user', 'set_password', 'group_add_member', 'group_remove_member']), size(gone) == 0 ? {} : {'detail': gone.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + (size(gone) > 0 ? [] : ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : [])) + ('drive' in tried ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive' in refused ? \"Can't see or change files and shared drives: the scope drive is missing\" : \"Can't change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role'])] : []) + ('admin.datatransfer' in tried ? [cel.bind(accounts, 'admin.directory.user' in refused && !('admin.datatransfer' in missing), probe('allow.transfer', !accounts && !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", accounts ? \"Can't give a person's files to someone else: the scope admin.directory.user is missing\" : \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", accounts ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['transfer_files', 'get_transfer']))] : []) + (['gmail.settings.basic', 'gmail.settings.sharing'].all(s, s in tried) || size(mail) > 0 ? [merge(probe('allow.mail', size(mail) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', ['get_mail_settings', 'turn_off_forwarding', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office']), size(mail) == 0 ? {} : {'detail': mail.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + ('admin.directory.resource.calendar' in tried ? [probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', ('admin.directory.resource.calendar' in refused ? \"Can't see or change rooms: the scope admin.directory.resource.calendar is missing\" : \"Can't change rooms: the scope admin.directory.resource.calendar is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', 'admin.directory.resource.calendar' in refused ? ['list_rooms', 'get_room', 'create_room', 'update_room', 'delete_room'] : ['create_room', 'update_room', 'delete_room'])] : []) + ('apps.groups.settings' in tried ? [probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['get_group_settings', 'update_group_settings'])] : []) + ('admin.reports.audit.readonly' in tried ? [probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside and see sign-ins', \"Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['find_shared_files', 'list_sign_ins'])] : []) + ('admin.reports.usage.readonly' in tried ? [probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['storage_per_person'])] : []) + ('admin.directory.user.security' in tried ? [probe('allow.security', !('admin.directory.user.security' in missing), 'Can sign people out and see their app passwords and connected apps', \"Can't sign people out or see their app passwords and connected apps: the scope admin.directory.user.security is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user.security to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['sign_out_everywhere', 'list_app_passwords', 'remove_app_password', 'list_connected_apps', 'remove_connected_app', 'get_two_step', 'new_backup_codes', 'turn_off_two_step'])] : []) + ('gmail.send' in tried ? [probe('allow.send', !('gmail.send' in missing), 'Can send email', \"Can't send email: the scope gmail.send is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.send to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['send'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}})))))))))))"
+    "output": "cel.bind(allowed, regexReplace(text(get(conn, 'scopes')), '[\\\\s,;]+', ' ').replace('https://www.googleapis.com/auth/', '').split(' ').filter(s, s != ''), cel.bind(tried, r.scopes.map(s, s.item), cel.bind(refused, r.scopes.filter(s, s.sign_in_refused).map(s, s.item), cel.bind(looking, tried.filter(s, !(s in allowed) && s + '.readonly' in allowed), cel.bind(missing, refused + looking.filter(s, !(s in refused)), cel.bind(gone, ['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].filter(s, s in refused), cel.bind(mail, ['gmail.settings.basic', 'gmail.settings.sharing'].filter(s, s in missing), cel.bind(me, cel.bind(own, r.scopes.filter(s, s.item == 'admin.directory.user' && s.status == 200.0), size(own) > 0 ? obj(own[0].body) : {}), cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, cel.bind(known, 'isAdmin' in me && !(delegated && !isAdmin), {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': isAdmin ? 'Signed in as a super administrator' : 'Signed in', 'detail': text(conn.subject)}] + (['admin.directory.user', 'admin.directory.group', 'admin.directory.group.member', 'admin.directory.orgunit'].all(s, s in tried) || size(gone) > 0 ? [merge(probe('allow.people', size(gone) == 0, 'Can see people, groups and organisational units', \"Can't see or change people and groups: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', size(gone) == 0 ? ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members'] : ['list_users', 'get_user', 'list_groups', 'list_group_members', 'get_group', 'list_org_units', 'find_outside_members', 'create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user', 'set_password', 'group_add_member', 'group_remove_member']), size(gone) == 0 ? {} : {'detail': gone.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + (size(gone) > 0 ? [] : ('admin.directory.user' in missing || known ? [probe('allow.accounts', isAdmin && !('admin.directory.user' in missing), 'Can create, change and suspend accounts', 'admin.directory.user' in missing ? \"Can't create, change or suspend accounts: the scope admin.directory.user is missing\" : \"Can't create, change or suspend accounts: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user'])] : []) + ('admin.directory.user' in missing || known ? [probe('allow.password', isAdmin && !('admin.directory.user' in missing), 'Can reset passwords', 'admin.directory.user' in missing ? \"Can't reset passwords: the scope admin.directory.user is missing\" : \"Can't reset passwords: the administrator privileges are missing\", 'admin.directory.user' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['set_password'])] : []) + ('admin.directory.group.member' in missing || known ? [probe('allow.groups', isAdmin && !('admin.directory.group.member' in missing), 'Can change group members', 'admin.directory.group.member' in missing ? \"Can't change group members: the scope admin.directory.group.member is missing\" : \"Can't change group members: the administrator privileges are missing\", 'admin.directory.group.member' in missing ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.group.member to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Make the connected account an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : [])) + ('drive' in tried ? [probe('allow.files', !('drive' in missing), 'Can see and change files and shared drives', ('drive' in refused ? \"Can't see or change files and shared drives: the scope drive is missing\" : \"Can't change files and shared drives: the scope drive is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/drive to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['list_file_shares', 'change_file_share', 'remove_file_share', 'list_shared_drives', 'list_shared_drive_members', 'add_shared_drive_member', 'remove_shared_drive_member', 'set_shared_drive_role'])] : []) + ('admin.datatransfer' in tried ? [cel.bind(accounts, 'admin.directory.user' in refused && !('admin.datatransfer' in missing), probe('allow.transfer', !accounts && !('admin.datatransfer' in missing), \"Can give a person's files to someone else\", accounts ? \"Can't give a person's files to someone else: the scope admin.directory.user is missing\" : \"Can't give a person's files to someone else: the scope admin.datatransfer is missing\", accounts ? 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user to the scopes of the service account. If Allowed scopes is filled in here, add it there too.' : 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.datatransfer to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['transfer_files', 'get_transfer']))] : []) + (['gmail.settings.basic', 'gmail.settings.sharing'].all(s, s in tried) || size(mail) > 0 ? [merge(probe('allow.mail', size(mail) == 0, 'Can see and change mail settings', \"Can't see or change mail settings: scopes are missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add the missing scopes to the scopes of the service account. If Allowed scopes is filled in here, add them there too.', ['get_mail_settings', 'turn_off_forwarding', 'list_mail_filters', 'remove_mail_filter', 'add_mail_filter', 'turn_off_imap_pop', 'restore_imap_pop', 'list_send_as', 'remove_send_as', 'add_send_as', 'add_mail_delegate', 'remove_mail_delegate', 'set_out_of_office', 'restore_out_of_office']), size(mail) == 0 ? {} : {'detail': mail.map(s, 'https://www.googleapis.com/auth/' + (s in looking ? s + '.readonly' : s)).join(', ')})] : []) + ('admin.directory.resource.calendar' in tried ? [probe('allow.rooms', !('admin.directory.resource.calendar' in missing), 'Can change rooms', ('admin.directory.resource.calendar' in refused ? \"Can't see or change rooms: the scope admin.directory.resource.calendar is missing\" : \"Can't change rooms: the scope admin.directory.resource.calendar is missing\"), 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.resource.calendar to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', 'admin.directory.resource.calendar' in refused ? ['list_rooms', 'get_room', 'create_room', 'update_room', 'delete_room'] : ['create_room', 'update_room', 'delete_room'])] : []) + ('apps.groups.settings' in tried ? [probe('allow.group_settings', !('apps.groups.settings' in missing), 'Can see and change group settings', \"Can't see or change group settings: the scope apps.groups.settings is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/apps.groups.settings to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['get_group_settings', 'update_group_settings'])] : []) + ('admin.reports.audit.readonly' in tried ? [probe('allow.shared_outside', !('admin.reports.audit.readonly' in missing), 'Can find files shared outside and see sign-ins', \"Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.audit.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['find_shared_files', 'list_sign_ins'])] : []) + ('admin.reports.usage.readonly' in tried ? [probe('allow.storage', !('admin.reports.usage.readonly' in missing), 'Can see storage per person', \"Can't see storage per person: the scope admin.reports.usage.readonly is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.reports.usage.readonly to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['storage_per_person'])] : []) + ('admin.directory.user.security' in tried ? [probe('allow.security', !('admin.directory.user.security' in missing), 'Can sign people out and see their app passwords and connected apps', \"Can't sign people out or see their app passwords and connected apps: the scope admin.directory.user.security is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user.security to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['sign_out_everywhere', 'list_app_passwords', 'remove_app_password', 'list_connected_apps', 'remove_connected_app', 'get_two_step', 'new_backup_codes', 'turn_off_two_step'])] : []) + ('gmail.send' in tried ? [probe('allow.send', !('gmail.send' in missing), 'Can send email', \"Can't send email: the scope gmail.send is missing\", 'Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/gmail.send to the scopes of the service account. If Allowed scopes is filled in here, add it there too.', ['send'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}})))))))))))"
   },
   "discover": {
     "requests": [
@@ -5005,7 +5741,6 @@
       "Seats": "Locuri",
       "Set someone's out-of-office reply": "Setează răspunsul automat de absență al cuiva",
       "Show a group's settings": "Arată setările unui grup",
-      "Show a person's mail forwarding, delegates and out-of-office": "Arată redirecționarea e-mailului, delegații și răspunsul de absență ale unei persoane",
       "Show a room": "Arată o sală",
       "Show how much storage each person uses": "Arată cât spațiu de stocare folosește fiecare persoană",
       "Show who can open a file": "Arată cine poate deschide un fișier",
@@ -5287,7 +6022,6 @@
       "Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader.": "Listează membrii unui drive partajat și rolurile lor: organizer (manager), fileOrganizer (manager de conținut), writer (colaborator), commenter (poate comenta), reader (poate vedea).",
       "Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope.": "Listează drive-urile partajate ale organizației, cu ID-urile lor și cine le poate deschide fișierele. Cere scope-ul drive.",
       "Finds files shared by link, publicly or outside, in about six months of Drive's audit log: each file's latest change, not current shares. Needs the audit scope.": "Găsește fișiere partajate prin link, public sau în afară, în jurnalul Drive (circa șase luni): ultima schimbare, nu partajarea actuală. Cere scope-ul de audit.",
-      "Shows a person's mail forwarding and forwarding addresses, mailbox delegates and out-of-office reply. Needs the Gmail settings scopes.": "Arată redirecționarea și adresele de redirecționare ale unei persoane, delegații căsuței și răspunsul de absență. Cere scope-urile pentru setările Gmail.",
       "The shared drive whose members to list.": "Drive-ul partajat ai cărui membri să-i listeze.",
       "The shared drive to add them to.": "Drive-ul partajat în care adaugi.",
       "The shared drive to remove them from.": "Drive-ul partajat din care scoți.",
@@ -5447,7 +6181,63 @@
       "Can't sign people out or see their app passwords and connected apps: the scope admin.directory.user.security is missing": "Nu poate deconecta persoane și nici vedea parolele de aplicație și aplicațiile lor conectate: lipsește scope-ul admin.directory.user.security",
       "Open https://admin.google.com/ac/owl/domainwidedelegation, add https://www.googleapis.com/auth/admin.directory.user.security to the scopes of the service account. If Allowed scopes is filled in here, add it there too.": "Deschide https://admin.google.com/ac/owl/domainwidedelegation, adaugă https://www.googleapis.com/auth/admin.directory.user.security la scope-urile contului de serviciu. Dacă Scope-uri permise e completat aici, adaugă-l și acolo.",
       "Can find files shared outside and see sign-ins": "Poate găsi fișierele partajate în exterior și vedea conectările",
-      "Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing": "Nu poate găsi fișierele partajate în exterior și nici vedea conectările: lipsește scope-ul admin.reports.audit.readonly"
+      "Can't find files shared outside or see sign-ins: the scope admin.reports.audit.readonly is missing": "Nu poate găsi fișierele partajate în exterior și nici vedea conectările: lipsește scope-ul admin.reports.audit.readonly",
+      "Show a person's mail settings": "Arată setările de e-mail ale unei persoane",
+      "Shows a person's mail forwarding, delegates, out-of-office reply, filters, IMAP and POP, and send-as addresses. Needs the Gmail settings scopes.": "Arată redirecționarea, delegații, răspunsul de absență, filtrele, IMAP și POP și adresele de expediere ale unei persoane. Cere scope-urile pentru setările Gmail.",
+      "List a person's mail filters": "Arată filtrele de e-mail ale unei persoane",
+      "Remove a person's mail filter": "Șterge un filtru de e-mail al unei persoane",
+      "Put back a mail filter": "Pune la loc un filtru de e-mail",
+      "Turn off IMAP and POP for a person": "Oprește IMAP și POP pentru o persoană",
+      "Put back a person's IMAP and POP settings": "Pune la loc setările IMAP și POP ale unei persoane",
+      "List a person's send-as addresses": "Arată adresele de expediere ale unei persoane",
+      "Remove a person's send-as address": "Șterge o adresă de expediere a unei persoane",
+      "Let a person send mail as another address": "Lasă o persoană să trimită e-mailuri de pe altă adresă",
+      "no": "nu",
+      "can’t be removed: their own address": "nu se poate șterge: adresa ei proprie",
+      "yes": "da",
+      "all mail": "toate e-mailurile",
+      "IMAP": "IMAP",
+      "POP": "POP",
+      "Filter": "Filtru",
+      "What it does": "Ce face",
+      "Forwards to": "Redirecționează către",
+      "New mail is sent as": "E-mailurile noi se trimit de pe",
+      "Send-as address": "Adresă de expediere",
+      "Name shown": "Numele afișat",
+      "Reply to": "Răspunsurile merg la",
+      "Signature": "Semnătură",
+      "Same person": "Aceeași persoană",
+      "Use for new mail": "Folosește-o pentru e-mailurile noi",
+      "IMAP settings": "Setările IMAP",
+      "POP settings": "Setările POP",
+      "Turn off mail forwarding of {user}": "Oprește redirecționarea e-mailului pentru {user}",
+      "Remove a mail filter of {user}": "Șterge un filtru de e-mail al contului {user}",
+      "Put back a mail filter of {user}": "Pune la loc un filtru de e-mail al contului {user}",
+      "Turn off IMAP and POP for {user}": "Oprește IMAP și POP pentru {user}",
+      "Put back the IMAP and POP settings of {user}": "Pune la loc setările IMAP și POP pentru {user}",
+      "Remove {email} from the addresses {user} can send as": "Scoate {email} dintre adresele de pe care poate trimite {user}",
+      "Let {user} send mail as {email}": "Permite contului {user} să trimită e-mailuri de pe {email}",
+      "Lists the filters of a Gmail mailbox: which mail each one looks for, what it does with it, and whether it hides mail from the inbox or forwards it.": "Arată filtrele unei căsuțe Gmail: ce e-mailuri caută fiecare, ce face cu ele și dacă le ascunde din inbox sau le redirecționează.",
+      "Removes one filter of a Gmail mailbox. Mail it already moved, forwarded or labelled stays as it is.": "Șterge un filtru al unei căsuțe Gmail. E-mailurile deja mutate, redirecționate sau etichetate de el rămân cum sunt.",
+      "The ID of the filter, from the list of filters.": "ID-ul filtrului, din lista de filtre.",
+      "A filter that forwards mail can come back only while its address is still among the mailbox's forwarding addresses.": "Un filtru care redirecționează e-mailuri poate fi pus la loc doar cât timp adresa lui este încă printre adresele de redirecționare ale căsuței.",
+      "Adds a filter to a Gmail mailbox as list_mail_filters or remove_mail_filter gave it. It gets a new ID.": "Adaugă un filtru într-o căsuță Gmail, așa cum l-a dat list_mail_filters sau remove_mail_filter. Primește un ID nou.",
+      "The filter as it was read before, in JSON.": "Filtrul așa cum a fost citit înainte, în JSON.",
+      "Stops mail programs from reading a Gmail mailbox over IMAP or POP. Gmail on the web and in Google's own apps keeps working.": "Nu mai lasă programele de e-mail să citească o căsuță Gmail prin IMAP sau POP. Gmail pe web și în aplicațiile Google merge în continuare.",
+      "POP set to give only new mail starts again from the moment it is put back.": "Dacă POP dădea doar e-mailurile noi, o ia de la capăt din momentul în care e pus la loc.",
+      "Puts the IMAP and POP settings of a Gmail mailbox back as they were.": "Pune la loc setările IMAP și POP ale unei căsuțe Gmail, așa cum erau.",
+      "The settings as they were read before, in JSON.": "Setările așa cum au fost citite înainte, în JSON.",
+      "Lists the addresses a person can send mail as from Gmail, and which of them belong to another domain than their own address.": "Arată adresele de pe care o persoană poate trimite e-mailuri din Gmail și care dintre ele sunt pe alt domeniu decât adresa ei.",
+      "Removes an address a person can send mail as from Gmail. Their own address always stays.": "Șterge o adresă de pe care o persoană poate trimite e-mailuri din Gmail. Adresa ei proprie rămâne întotdeauna.",
+      "The address to remove from the list of addresses they can send as.": "Adresa de șters din lista celor de pe care poate trimite.",
+      "An address outside the organisation works again only after its owner confirms it from an email Google sends. An address that sends through its own mail server has to be added again in Gmail, with its password.": "O adresă din afara organizației merge din nou doar după ce proprietarul ei o confirmă dintr-un e-mail trimis de Google. O adresă care trimite prin propriul server de e-mail trebuie adăugată din nou în Gmail, cu parola ei.",
+      "Adds an address a person can send mail as from Gmail. Google asks the owner of an address outside the organisation to confirm it by email.": "Adaugă o adresă de pe care o persoană poate trimite e-mailuri din Gmail. Google îi cere proprietarului unei adrese din afara organizației să o confirme prin e-mail.",
+      "The address that mail will come from.": "Adresa de pe care vor veni e-mailurile.",
+      "The name people see next to the address; the name of the account if left empty.": "Numele pe care îl văd oamenii lângă adresă; numele contului dacă lași gol.",
+      "Where replies go, if not to the same address.": "Unde ajung răspunsurile, dacă nu la aceeași adresă.",
+      "The signature under mail sent from this address.": "Semnătura de sub e-mailurile trimise de pe această adresă.",
+      "Turn on if the address is another name of the same person.": "Pornește dacă adresa este alt nume al aceleiași persoane.",
+      "Turn on to send new mail as this address unless the person picks another.": "Pornește ca e-mailurile noi să plece de pe această adresă, dacă persoana nu alege alta."
     }
   },
   "index": {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.28.0
+
+- List a person's Gmail filters, with what each one looks for and does in plain words, and see which ones hide or forward mail. Remove a filter, and put it back.
+- See whether a person's mailbox can be read over IMAP and POP, and turn both off or back on.
+- List the addresses a person can send mail as, remove one, and add one.
+- "Show a person's mail settings" shows all of this together with forwarding, delegates and the out-of-office reply.
+- Turning off mail forwarding says when it was already off, and changes nothing then.
+- No new permission is needed: these use the two Gmail settings scopes.
+
 ## 1.27.0
 
 - Sign a person out everywhere, and see their sign-ins of the last days: when, from which IP address and country, how, and whether they failed or looked suspicious to Google.
