@@ -36,7 +36,7 @@ if [ -z "$(shared microsoft.sh)" ] || ! diff <(shared google_workspace.sh) <(sha
 fi
 
 google=$(sed -n '/^part_scopes()/,/^}/p' setup/google_workspace.sh | grep -oE '[a-z.]+')
-for scope in $(grep -ohE 'https://www\.googleapis\.com/auth/[a-z._]+' integrations/google_workspace/connector.json | sort -u); do
+for scope in $(grep -ohE 'https://www\.googleapis\.com/auth/[a-z._]*[a-z]' integrations/google_workspace/connector.json | sort -u); do
   name=${scope##*/}
   if ! grep -qxF -- "$name" <<<"$google"; then
     echo "setup/google_workspace.sh doesn't ask for $name, which the integration uses."
